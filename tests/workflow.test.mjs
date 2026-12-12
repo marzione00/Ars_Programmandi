@@ -5,7 +5,8 @@ import vm from 'node:vm';
 import {cleanIde,cleanRegistry,validTitle} from '../assets/advanced.mjs';
 import {scriptName} from '../assets/core.mjs';
 import {checkScript,checkedState,boundedText} from '../assets/security.mjs';
-import {MAX_NOTEBOOK_IMAGES} from '../assets/workspace.mjs';
+import {MAX_NOTEBOOK_IMAGES,missingPackage} from '../assets/workspace.mjs';
+import {chunkInfo,cellHead,headInner,chunkHead,defaultYaml} from '../assets/rmd.mjs';
 
 // Run the actual application functions with controllable storage/R promises.
 // This complements the browser suites; it does not claim DOM or runtime coverage.
@@ -43,6 +44,8 @@ function harness({write,commit,execute}={}) {
   terminal.inert=false;
   const ctx=vm.createContext({
     console,Map,Promise,Error,cleanIde,cleanRegistry,validTitle,scriptName,checkScript,checkedState,boundedText,MAX_NOTEBOOK_IMAGES,
+    chunkInfo,cellHead,headInner,chunkHead,defaultYaml,missingPackage,
+    installed:[],exclusive:async(label,fn)=>{try{await fn();}catch(error){logs.push(['install',error.message]);}},install:async()=>{},
     $,editor:{value:'x <- 1'},name:{value:'analisi.R'},
     document:{createElement:tag=>new Element(tag),querySelector:()=>terminal,
       querySelectorAll:selector=>{
@@ -245,4 +248,108 @@ test('editing a running cell never attaches figures generated for the former sou
   const {ctx}=harness({execute:async(code,{onResult})=>{started.resolve();await pending.promise;onResult('old',true,['data:image/png;base64,iVBORw0KGgoAAAA']);}});
   const run=ctx.runCell(0);await started.promise;ctx.ide.cells[0].source='changed';pending.resolve();await run;
   assert.equal(ctx.ide.cells[0].images.length,0);assert.equal(ctx.ide.cells[0].output,'');
+});
+
+test('a full run skips chunks marked eval=FALSE; the chunk button still runs them',async()=>{
+  const calls=[];
+  const {ctx}=harness({execute:async(code,{onResult})=>{calls.push(code);onResult(code,true);}});
+  ctx.ide=cleanIde({cells:[{type:'text',yaml:true,source:'---\ntitle: x\n---'},{type:'r',source:'A'},{type:'r',source:'B',head:'```{r, eval=FALSE}'},{type:'r',source:'#| eval: false\nC'},{type:'text',source:'testo'},{type:'r',source:'D'}]});
+  await ctx.runNotebook();
+  assert.deepEqual(calls,['A','D']);
+  assert.equal(await ctx.runCell(2),true);
+  assert.deepEqual(calls,['A','D','B']);
+  assert.equal(await ctx.runCell(0),false);assert.equal(await ctx.runCell(4),false);
+});
+
+test('running the chunks above stops before the chosen chunk',async()=>{
+  const calls=[];
+  const {ctx,$}=harness({execute:async(code,{onResult})=>{calls.push(code);onResult(code,true);}});
+  ctx.ide=cleanIde({cells:[{type:'r',source:'A'},{type:'text',source:'t'},{type:'r',source:'B'},{type:'r',source:'C'}]});
+  ctx.renderNotebook();
+  const third=$('notebook-cells').children[3].children[0].children.find(node=>node.textContent==='⤒ Precedenti');
+  await third.listeners.click();
+  assert.deepEqual(calls,['A','B']);
+  assert.equal(ctx.ide.cells[3].output,'');assert.equal(ctx.notebookRunning,false);
+  // The toolbar handler ignores the click event and runs everything.
+  await $('run-notebook').onclick({type:'click'});
+  assert.deepEqual(calls,['A','B','A','B','C']);
+});
+
+test('YAML header stays first; new cells land below it and chunk headers are validated',async()=>{
+  const {ctx,$}=harness();
+  ctx.ide=cleanIde({title:'Rocce',cells:[{type:'r',source:'A'}]});
+  $('add-yaml-cell').onclick();
+  assert.equal(ctx.ide.cells[0].yaml,true);assert.match(ctx.ide.cells[0].source,/^---\ntitle: "Rocce"\noutput: html_notebook\n---$/);
+  $('add-yaml-cell').onclick();
+  assert.equal(ctx.ide.cells.filter(cell=>cell.yaml).length,1);
+  ctx.addCell('r',0);
+  assert.equal(ctx.ide.cells[0].yaml,true);assert.equal(ctx.ide.cells[1].source,'# Scrivi codice R\n');
+  ctx.renderNotebook();
+  const [header,first]=$('notebook-cells').children;
+  assert.equal(header.children[0].children.some(node=>node.textContent==='↑'||node.textContent==='↓'),false);
+  // Nothing moves above the header.
+  first.children[0].children.find(node=>node.textContent==='↑').listeners.click();
+  assert.equal(ctx.ide.cells[0].yaml,true);
+  const options=first.children[1].children[1];
+  assert.equal(options.value,'r');
+  options.value='r dati, eval=FALSE';options.onchange();
+  assert.equal(ctx.ide.cells[1].head,'```{r dati, eval=FALSE}');
+  const again=$('notebook-cells').children[1];
+  assert.match(again.children[0].children[0].textContent,/Codice R · dati$/);
+  const field=again.children[1].children[1];
+  field.value='python';field.onchange();
+  assert.equal(field.value,'r dati, eval=FALSE');assert.equal(ctx.ide.cells[1].head,'```{r dati, eval=FALSE}');
+  assert.equal($('status').dataset.error,'true');
+});
+
+test('editing prose leaves results current; editing code marks them stale',async()=>{
+  const {ctx,$}=harness();
+  ctx.ide=cleanIde({cells:[{type:'text',source:'t'},{type:'r',source:'A',output:'1'},{type:'r',source:'B',output:'2'}]});
+  ctx.renderNotebook();
+  const [prose,first]=$('notebook-cells').children;
+  const area=cell=>cell.children.find(node=>node.tag==='textarea');
+  area(prose).value='testo nuovo';area(prose).oninput();
+  assert.equal(ctx.ide.cells[0].source,'testo nuovo');
+  assert.deepEqual(ctx.ide.cells.map(cell=>cell.stale),[false,false,false]);
+  area(first).value='A2';area(first).oninput();
+  assert.deepEqual(ctx.ide.cells.map(cell=>cell.stale),[false,true,true]);
+});
+
+test('a chunk that needs a missing package offers the download once and runs again',async()=>{
+  const calls=[],asked=[],wanted=[];let available=false;
+  const {ctx}=harness({execute:async(code,{onResult})=>{calls.push(code);if(available)onResult('fatto',true);else onResult('Error in loadNamespace(x) : there is no package called ‘knitr’',false);}});
+  ctx.confirm=message=>{asked.push(message);return true;};
+  ctx.install=async names=>{wanted.push(...names);available=true;ctx.installed.push({name:'knitr'});};
+  ctx.ide=cleanIde({cells:[{type:'r',source:'knitr::opts_chunk$set(echo = TRUE)'},{type:'r',source:'B'}]});
+  await ctx.runNotebook();
+  assert.deepEqual(wanted,['knitr']);assert.equal(asked.length,1);assert.match(asked[0],/knitr/);
+  assert.deepEqual(calls,['knitr::opts_chunk$set(echo = TRUE)','knitr::opts_chunk$set(echo = TRUE)','B']);
+  assert.equal(ctx.ide.cells[0].output,'fatto');assert.equal(ctx.notebookRunning,false);
+});
+
+test('a refused or failed package download leaves the R error in the cell and stops the run',async()=>{
+  const calls=[];let answer=false,installs=0;
+  const {ctx,logs}=harness({execute:async(code,{onResult})=>{calls.push(code);onResult("Errore: non c'è alcun pacchetto chiamato 'sf'",false);}});
+  ctx.confirm=()=>answer;
+  ctx.install=async()=>{installs++;throw Error('Non installati o non disponibili per WebR: sf');};
+  ctx.ide=cleanIde({cells:[{type:'r',source:'library(sf)'},{type:'r',source:'B'}]});
+  await ctx.runNotebook();
+  assert.equal(installs,0);assert.deepEqual(calls,['library(sf)']);assert.match(ctx.ide.cells[0].output,/sf/);
+  answer=true;
+  assert.equal(await ctx.runCell(0),false);
+  // One offer per run: the chunk is not executed again when the package is still missing.
+  assert.equal(installs,1);assert.deepEqual(calls,['library(sf)','library(sf)']);
+  assert.ok(logs.some(entry=>entry[0]==='install'));
+  assert.equal(missingPackage('there is no package called "a;b"'),'');assert.equal(missingPackage('object not found'),'');
+});
+
+test('a chunk that ran without printing is told apart from one never run',async()=>{
+  const {ctx,$}=harness({execute:async(code,{onResult})=>onResult('',true)});
+  ctx.ide=cleanIde({cells:[{type:'r',source:'x <- 1'},{type:'r',source:'y <- 2'}]});
+  await ctx.runCell(0);
+  assert.equal(ctx.ide.cells[0].ran,true);assert.equal('ran' in ctx.ide.cells[1],false);
+  const output=cell=>cell.children.find(node=>node.className==='cell-output').textContent;
+  const [first,second]=$('notebook-cells').children;
+  assert.equal(output(first),'Eseguita senza output testuale.');assert.equal(output(second),'Non eseguita');
+  assert.equal(cleanIde(JSON.parse(JSON.stringify(ctx.ide))).cells[0].ran,true);
 });

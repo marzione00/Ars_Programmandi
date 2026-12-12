@@ -15,6 +15,11 @@ export function cleanImages(images) {
     return image;
   });
 }
+// Name of the package an R error reports as not installed, if it is a valid package name.
+export function missingPackage(message) {
+  const m=/(?:there is no package called|non c'è alcun pacchetto chiamato) [‘'"]([A-Za-z][A-Za-z0-9.]{0,99})[’'"]/.exec(String(message));
+  return m?m[1]:'';
+}
 export function completionContext(code, position) {
   const before=code.slice(0,position), prefix=before.match(/[A-Za-z0-9._]*$/)?.[0]??'';
   const column=before.match(/([A-Za-z.][A-Za-z0-9._]*)\$[A-Za-z0-9._]*$/);

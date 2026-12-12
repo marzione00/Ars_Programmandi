@@ -53,3 +53,17 @@ Accettazione: studente completa un'esercitazione con soli browser e tablet, e co
 8. Verificare zoom dei grafici, chiusura del dialogo e stampa del notebook con figure. Controllare il footer compatto e i link a licenze/attribuzioni.
 
 Per ripetere le regressioni R con le espressioni generate dal workbench, aprire `tests/workspace-smoke.R` nell’editor ed eseguire tutto in una sessione di prova. L’ultima riga deve stampare `PASS`.
+
+
+## Notebook R Markdown e Quarto 2.2.0
+
+1. In RStudio Desktop creare un R Notebook dal modello predefinito e un documento Quarto con un chunk `#| eval: false`. Calcolare l’hash dei due file.
+2. In «Notebook» usare «Apri .Rmd / .qmd»: nessun codice deve partire. Scaricare subito con «.Rmd ↓» e confrontare l’hash con l’originale: deve coincidere. Ripetere con un file salvato da Windows (CRLF).
+3. «Esegui tutte le celle R»: il chunk `setup` con `knitr::opts_chunk$set()` deve proporre il download di knitr; accettare e verificare che il chunk venga rieseguito e che la sequenza prosegua. Rifiutare in una seconda prova: l’errore di R resta nella cella e la sequenza si ferma.
+4. Modificare un solo chunk e l’etichetta di un altro, salvare con «Salva .Rmd nel progetto», scaricare il file e confrontarlo con l’originale (`diff`): devono cambiare soltanto quelle righe. Riaprire il file in RStudio ed eseguirlo.
+5. Verificare «Precedenti», Ctrl/⌘+Shift+Invio e Ctrl/⌘+Alt+I, anche con tastiera esterna su tablet. Un chunk con `eval=FALSE` deve restare escluso da «Esegui tutte» e partire dal proprio pulsante.
+6. Ricaricare la pagina: documento, output e figure devono tornare. Cambiare progetto e rientrare. Includere il notebook in un backup ZIP e ripristinarlo.
+7. Report HTML: il titolo viene dall’intestazione YAML, i chunk `include=FALSE` mancano, quelli `echo=FALSE` mostrano solo il risultato, tabelle ed elenchi sono resi. Stampare in PDF.
+8. Su iPad e Android scegliere un file `.Rmd` dal selettore di sistema; se il sistema non lo consente, caricarlo dal pannello File e usare «Apri notebook».
+9. Dopo alcune esecuzioni il pannello File non deve contenere `Rplots.pdf`. Un `pdf("grafico.pdf")` esplicito deve continuare a creare il proprio file.
+10. Eseguire `python3 tools/check.py --browser` e registrare browser, sistema e risultati.

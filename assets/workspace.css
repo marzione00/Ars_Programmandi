@@ -29,4 +29,15 @@ dialog h2 {font-size:1.15rem;margin:0}
  .workspace-divider:focus-visible {outline:2px solid var(--gold);outline-offset:-2px}
  .tool-menu[open]>.inline-tools {position:absolute;z-index:5;top:100%;left:0;width:min(620px,80vw);box-shadow:0 12px 24px #0008}
 }
-@media print {dialog,.workspace-divider,.cell-stale {display:none!important}.cell-figures img{max-height:700px;object-fit:contain}.cell-figures{break-inside:avoid}}
+.chunk-options {display:flex;align-items:center;gap:4px;margin:0 0 6px;color:var(--muted);font:var(--fs-2) var(--mono)}
+.chunk-options input {flex:1;min-width:0;font:var(--fs-2) var(--mono);padding:4px 6px}
+.cell-note {color:var(--muted);font-size:.875rem;margin:6px 0 0}
+.notebook-cell textarea.yaml-source {min-height:0}
+#notebook-doc {color:var(--teal)}
+.notebook-preview h5,.notebook-preview h6 {color:var(--teal);margin:8px 0}
+.notebook-preview ul,.notebook-preview ol {margin:0 0 6px;padding-left:22px}
+.notebook-preview blockquote {margin:6px 0;padding-left:12px;border-left:3px solid var(--line)}
+.notebook-preview table {display:block;overflow:auto;border-collapse:collapse;margin:8px 0}
+.notebook-preview th,.notebook-preview td {border:1px solid var(--line);padding:4px 10px;text-align:left}
+.notebook-preview hr {border:0;border-top:1px solid var(--line);margin:10px 0}
+@media print {dialog,.workspace-divider,.cell-stale,.cell-note,.chunk-options {display:none!important}.cell-figures img{max-height:700px;object-fit:contain}.cell-figures{break-inside:avoid}}
