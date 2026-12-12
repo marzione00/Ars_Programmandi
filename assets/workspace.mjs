@@ -20,6 +20,13 @@ export function missingPackage(message) {
   const m=/(?:there is no package called|non c'è alcun pacchetto chiamato) [‘'"]([A-Za-z][A-Za-z0-9.]{0,99})[’'"]/.exec(String(message));
   return m?m[1]:'';
 }
+// Site that the R engine refused to contact and that the user may authorise (assets/r-worker.js writes
+// the message). Plain HTTP counts only when the laboratory itself is served that way, during development.
+export function refusedSite(message, insecure=false) {
+  const m=/Lab_R: il sito (https?:\/\/[A-Za-z0-9.:[\]-]{1,255}) non è autorizzato\./.exec(String(message));
+  if(!m)return '';
+  try{const target=new URL(m[1]);return target.origin===m[1]&&(target.protocol==='https:'||insecure)?m[1]:'';}catch{return '';}
+}
 export function completionContext(code, position) {
   const before=code.slice(0,position), prefix=before.match(/[A-Za-z0-9._]*$/)?.[0]??'';
   const column=before.match(/([A-Za-z.][A-Za-z0-9._]*)\$[A-Za-z0-9._]*$/);

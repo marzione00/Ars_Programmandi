@@ -1,4 +1,4 @@
-# GeoStat Lab · R Workbench — 2.2.0
+# GeoStat Lab · R Workbench — 2.3.0
 
 Ambiente di analisi scientifica in R per computer e tablet. Importa dati, scrivi codice, esplora gli oggetti e prepara grafici e report direttamente nel browser. L’identità visiva riprende [GeoStat Lab](https://marzione00.github.io/Lab_Geo/).
 
@@ -41,9 +41,9 @@ I controlli del visualizzatore limitano il trasferimento al frontend, non la mem
 
 ## Sicurezza e riservatezza
 
-L’app non invia intenzionalmente script o dataset a GitHub. Codice R e pacchetti possono comunicare con la rete: eseguire soltanto codice fidato e non usare dati sensibili. Le anteprime testuali sono inerti; HTML e SVG importati non vengono eseguiti. Le figure dei notebook accettano solo PNG incorporati con limiti di dimensione e pixel. Nessun programma R viene avviato automaticamente da un progetto importato; gli RData richiedono conferma separata.
+L’app non invia intenzionalmente script o dataset a GitHub. Il motore R è confinato da `assets/r-worker.js`, caricato prima di webR: il codice R contatta soltanto il sito del laboratorio e `repo.r-wasm.org`, non esegue JavaScript (`webr::eval_js()` restituisce un errore), non raggiunge i progetti salvati nel browser né la cache dell’applicazione e non rende persistenti archivi di propria iniziativa. Quando il codice chiede un altro sito, per esempio per leggere un CSV, il laboratorio mostra il nome del sito e chiede conferma; l’autorizzazione vale per quel sito fino al riavvio di R. Un sito autorizzato può ricevere ciò che il codice decide di inviare, compresi i file e gli oggetti del progetto aperto: eseguire soltanto codice fidato e non usare dati sensibili. Un pacchetto WebAssembly che porta con sé frammenti JavaScript propri viene rifiutato finché i frammenti non sono stati esaminati e aggiunti all’elenco in `assets/r-worker.js`. Prima di eseguire codice che contiene caratteri invisibili di direzione del testo il laboratorio chiede conferma. Le anteprime testuali sono inerti; HTML e SVG importati non vengono eseguiti. Le figure dei notebook accettano solo PNG incorporati con limiti di dimensione e pixel. Nessun programma R viene avviato automaticamente da un progetto importato; gli RData richiedono conferma separata.
 
-Sospendere il salvataggio non elimina dati precedenti. Per un dispositivo condiviso scaricare il lavoro, cancellare i dati locali e chiudere le altre schede. Evitare più schede concorrenti sullo stesso progetto. La CSP e i limiti UI non costituiscono una sandbox inviolabile.
+Sospendere il salvataggio non elimina dati precedenti. Per un dispositivo condiviso scaricare il lavoro, cancellare i dati locali e chiudere le altre schede. Evitare più schede concorrenti sullo stesso progetto. La CSP, il confinamento del motore e i limiti UI non costituiscono una sandbox inviolabile.
 
 [Privacy](PRIVACY.md) · [Segnalazioni di sicurezza](SECURITY.md) · [Modello delle minacce](docs/THREAT_MODEL.md) · [Configurazione](docs/SECURITY_CONFIGURATION.md)
 
@@ -53,11 +53,13 @@ Sospendere il salvataggio non elimina dati precedenti. Per un dispositivo condiv
 python3 tools/check.py
 ```
 
-Il controllo esegue test Node e verifica SHA-256/SRI. Per le cinque suite browser, installare le dipendenze di `tests/requirements.txt` e Chromium in un ambiente di test, quindi usare `python3 tools/check.py --browser`. Servono anche OpenSSL e `pdftotext`. Il comando segnala errore se il browser manca; non installa software automaticamente.
+Il controllo esegue test Node e verifica SHA-256/SRI. Per le sei suite browser, installare le dipendenze di `tests/requirements.txt` e Chromium in un ambiente di test, quindi usare `python3 tools/check.py --browser`. Servono anche OpenSSL e `pdftotext`. Il comando segnala errore se il browser manca; non installa software automaticamente.
 
 [Esiti e limiti del collaudo](tests/REPORT.md) · [Protocollo manuale](tests/COLLAUDO.md) · [Revisione correttiva 2.0.2](REVISIONE_2.0.2.md)
 
-La 2.2.0 aggiunge il notebook R Markdown e Quarto (`assets/rmd.mjs`), l’anteprima Markdown estesa e due correzioni: un chunk eseguito senza output testuale non compare più come «Non eseguita», e l’esecuzione non lascia più un file `Rplots.pdf` tra i file del progetto. Lo stato delle verifiche è in `tests/REPORT.md`.
+La 2.3.0 confina il motore R (`assets/r-worker.js`, `tests/confinement.test.mjs`, `tests/security_runtime.py`). Prima della modifica il codice R raggiungeva qualunque sito, eseguiva JavaScript nel worker, scriveva nella cache dell’applicazione e vedeva l’archivio dei progetti, perché un worker caricato dalla rete non eredita la CSP della pagina; le misure e i limiti residui sono in `tests/REPORT.md` e nel modello delle minacce.
+
+La 2.2.0 aggiunge il notebook R Markdown e Quarto (`assets/rmd.mjs`), l’anteprima Markdown estesa e due correzioni: un chunk eseguito senza output testuale non compare più come «Non eseguita», e l’esecuzione non lascia più un file `Rplots.pdf` tra i file del progetto. Lo stato delle verifiche di quella versione è in `tests/REPORT-2.2.0.md`.
 
 La 2.1.0 include le correzioni 2.0.2 per rinomina dei progetti, concorrenza del notebook, tokenizer e salvataggio. CSS del template, icone, manifesto PWA e runtime originari restano invariati; i nuovi controlli usano un foglio di stile separato che eredita il tema.
 

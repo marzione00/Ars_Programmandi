@@ -47,7 +47,11 @@ def download(page, selector):
 def run(page, errors, dialogs):
     ui = page.locator
     idle(page)
-    assert 'R version 4.6.0' in ui('#console-output').inner_text() or True
+    # The reports below name the version of R: read it from the engine.
+    ui('#console-input').fill('cat(R.version.string)')
+    ui('#console-input').press('Enter')
+    idle(page)
+    assert 'R version 4.6.0' in ui('#console-output').inner_text()
     capture_downloads(page)
     ui('#tab-notebook').click()
     expect(ui('#notebook-doc')).to_contain_text('non ancora salvato')

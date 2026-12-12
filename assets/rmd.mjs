@@ -4,7 +4,7 @@
 // A document is cut into segments that keep their original text (`raw`).
 // A cell that was not edited is written back from `raw`, byte for byte;
 // only edited or new cells are regenerated.
-export const RMD_EXT = /\.(?:rmd|qmd|rmarkdown)$/i;
+export const RMD_EXT = /\.(?:rmd|qmd)$/i;
 export const MAX_RMD_CELL = 50_000, MAX_RMD_RAW = 60_000, MAX_RMD_CELLS = 200, MAX_RMD_TOTAL = 500_000;
 
 const splitLines = text => text.match(/[^\n]*\n|[^\n]+$/g) ?? [];
@@ -36,7 +36,7 @@ export function parseRmd(text) {
   const all = splitLines(text), segments = [];
   let i = 0, textStart = 0;
   const pushText = end => { if (end > textStart) segments.push({type: 'text', raw: all.slice(textStart, end).join('')}); };
-  if (all.length && /^---[ \t]*$/.test(bare(all[0]).replace(/^﻿/, ''))) {
+  if (all.length && /^---[ \t]*$/.test(bare(all[0]).replace(/^\uFEFF/, ''))) {
     let j = 1;
     while (j < all.length && !/^(?:---|\.\.\.)[ \t]*$/.test(bare(all[j]))) j++;
     if (j < all.length) {
@@ -123,7 +123,7 @@ const isFalse = value => /^(?:FALSE|F|false|no)$/.test(String(value ?? '').trim(
 // Label and options of an R cell. Only literal values are read; R expressions are never evaluated.
 export function chunkInfo(cell) {
   const m = chunkMatch(fenceOpen(cellHead(cell)));
-  const options = {};
+  const options = Object.create(null); // names come from the document: no inherited members
   let label = '';
   for (const part of splitTop(m?.[2] ?? '')) {
     const eq = part.search(/=(?!=)/);
@@ -137,7 +137,7 @@ export function chunkInfo(cell) {
   }
   if (options.label !== undefined) label = options.label;
   return {
-    engine: m?.[1] ?? 'r', label: unquote(label).slice(0, 200), options,
+    label: unquote(label).slice(0, 200), options,
     eval: !isFalse(options.eval), echo: !isFalse(options.echo), include: !isFalse(options.include),
   };
 }
@@ -189,6 +189,7 @@ export function cellsFromRmd(text) {
   return {cells, eol: crlf * 2 > breaks ? '\r\n' : '\n'};
 }
 
+// Header for a notebook that becomes a document: an R Notebook, or an HTML page for Quarto.
 export function defaultYaml(title, quarto = false) {
   const safe = String(title).replace(/[\x00-\x1f\x7f]/g, ' ').replace(/\\/g, '\\\\').replace(/"/g, '\\"');
   return `---\ntitle: "${safe}"\n${quarto ? 'format: html' : 'output: html_notebook'}\n---`;
@@ -215,14 +216,10 @@ function proseText(cell, eol) {
   return {text: String(cell.source).replace(/\n/g, eol) + eol + eol, exact: false};
 }
 
-// Text of the document for the cells. `title` adds a default header when the notebook has none.
-export function rmdFromCells(cells, {eol = '\n', title, quarto = false} = {}) {
+// Text of the document for the cells.
+export function rmdFromCells(cells, {eol = '\n'} = {}) {
   if (eol !== '\r\n') eol = '\n';
   let out = '', exact = true;
-  if (title !== undefined && !cells.some(cell => cell.type === 'text' && cell.yaml)) {
-    out = defaultYaml(title, quarto).replace(/\n/g, eol) + eol + eol;
-    exact = false;
-  }
   cells.forEach((cell, i) => {
     const piece = cell.type === 'r' ? chunkText(cell, eol) : proseText(cell, eol);
     const previous = cells[i - 1];

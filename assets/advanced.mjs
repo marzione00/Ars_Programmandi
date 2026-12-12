@@ -1,5 +1,5 @@
 import {cleanImages,MAX_NOTEBOOK_IMAGES} from './workspace.mjs';
-import {RMD_EXT,MAX_RMD_CELLS,MAX_RMD_RAW,validHead,chunkInfo,yamlTitle} from './rmd.mjs';
+import {RMD_EXT,MAX_RMD_CELL,MAX_RMD_CELLS,MAX_RMD_RAW,MAX_RMD_TOTAL,validHead,chunkInfo,yamlTitle} from './rmd.mjs';
 // Pure helpers for the scientific workbench. Untrusted text never becomes executable HTML.
 import {scriptName, rQuote, ROOT, MAX_FILE, MAX_PROJECT} from './core.mjs';
 import {checkScript,checkedState,checkLocalFiles,validPackage,checkedPackages,userPath,checkedTree} from './security.mjs';
@@ -31,9 +31,9 @@ export const PROFILES=Object.freeze({lite:{file:16*1048576,plots:5,width:640,pix
 export const PACKAGE_PROFILES={Statistica:['MASS','boot','car','lmtest','broom'],DataScience:['ggplot2','dplyr','tidyr','readxl','writexl'],Geostatistica:['gstat','sf','sp','terra'],MachineLearning:['randomForest','rpart','e1071','caret'],Spaziale:['sf','terra','stars','sp']};
 export const COMPLETIONS=['library','install.packages','mean','median','sd','var','summary','head','str','data.frame','read.csv','read.csv2','read.table','write.csv','saveRDS','readRDS','plot','hist','boxplot','ggplot','aes','geom_point','geom_smooth','lm','glm','predict','anova','t.test','cor','prcomp','set.seed','rnorm','runif','sample','seq','rep','length','nrow','ncol','names','subset','aggregate','lapply','sapply','apply','ifelse','is.na','na.omit','sessionInfo','print','help','source','list.files','getwd','setwd','dir.create','pdf','png','svg','dev.off'];
 export function validTitle(s){s=String(s).trim();if(!s||s.length>80||/[\x00-\x1f\x7f]/.test(s))throw Error('Nome progetto non valido (1–80 caratteri).');return s;}
-export function cleanIde(v={}){if(!v||typeof v!=='object')throw Error('Metadati IDE non validi.');const tabs=[];const seen=new Set();let length=0;for(const t of (Array.isArray(v.tabs)?v.tabs:[])){if(tabs.length>=24)throw Error('Massimo 24 script aperti.');const n=scriptName(t.name),c=checkScript(t.code);length+=c.length;if(length>1500000||seen.has(n.toLowerCase()))throw Error('Schede duplicate o troppo grandi.');seen.add(n.toLowerCase());tabs.push({name:n,code:c});}const cells=[];let total=0,rawTotal=0;for(const c of (Array.isArray(v.cells)?v.cells:[])){if(cells.length>=MAX_RMD_CELLS||!['text','r'].includes(c.type)||typeof c.source!=='string'||c.source.length>50000)throw Error('Cella notebook non valida.');total+=c.source.length;if(total>500000)throw Error('Notebook troppo grande.');const cell={type:c.type,source:checkScript(c.source),output:typeof c.output==='string'?c.output.slice(0,12000):'',images:cleanImages(c.images),stale:c.stale===true};
+export function cleanIde(v={}){if(!v||typeof v!=='object')throw Error('Metadati IDE non validi.');const tabs=[];const seen=new Set();let length=0;for(const t of (Array.isArray(v.tabs)?v.tabs:[])){if(tabs.length>=24)throw Error('Massimo 24 script aperti.');const n=scriptName(t.name),c=checkScript(t.code);length+=c.length;if(length>1500000||seen.has(n.toLowerCase()))throw Error('Schede duplicate o troppo grandi.');seen.add(n.toLowerCase());tabs.push({name:n,code:c});}const cells=[];let total=0,rawTotal=0;for(const c of (Array.isArray(v.cells)?v.cells:[])){if(cells.length>=MAX_RMD_CELLS||!['text','r'].includes(c.type)||typeof c.source!=='string'||c.source.length>MAX_RMD_CELL)throw Error('Cella notebook non valida.');total+=c.source.length;if(total>MAX_RMD_TOTAL)throw Error('Notebook troppo grande.');const cell={type:c.type,source:checkScript(c.source),output:typeof c.output==='string'?c.output.slice(0,12000):'',images:cleanImages(c.images),stale:c.stale===true};
 // R Markdown fidelity: original segment text, edited chunk header, YAML header flag.
-if(c.type==='text'&&c.yaml===true)cell.yaml=true;if(c.type==='r'&&c.ran===true)cell.ran=true;if(typeof c.raw==='string'&&c.raw.length<=MAX_RMD_RAW&&!c.raw.includes('\0')){rawTotal+=c.raw.length;if(rawTotal>600000)throw Error('Notebook troppo grande.');cell.raw=c.raw;}if(c.type==='r'&&validHead(c.head))cell.head=c.head;
+if(c.type==='text'&&c.yaml===true)cell.yaml=true;if(c.type==='r'&&c.ran===true)cell.ran=true;if(typeof c.raw==='string'&&c.raw.length<=MAX_RMD_RAW&&!c.raw.includes('\0')){rawTotal+=c.raw.length;if(rawTotal>MAX_RMD_TOTAL)throw Error('Notebook troppo grande.');cell.raw=c.raw;}if(c.type==='r'&&validHead(c.head))cell.head=c.head;
 cells.push(cell);}if(cells.reduce((n,c)=>n+c.images.reduce((m,s)=>m+s.length,0),0)>MAX_NOTEBOOK_IMAGES)throw Error('Figure del notebook oltre 2 MiB. Esporta o rimuovi alcune figure.');const title=validTitle(v.title??'Progetto iniziale');const doc=v.doc&&typeof v.doc==='object'&&typeof v.doc.name==='string'&&userPath(v.doc.name)&&RMD_EXT.test(v.doc.name)?{name:v.doc.name,eol:v.doc.eol==='\r\n'?'\r\n':'\n'}:null;return {title,tabs,cells,...(doc?{doc}:{}),split:Number.isInteger(v.split)&&v.split>=30&&v.split<=70?v.split:57,history:(Array.isArray(v.history)?v.history:[]).slice(-8).filter(h=>h&&typeof h.code==='string'&&h.code.length<=200000&&typeof h.name==='string').map(h=>({name:scriptName(h.name),code:checkScript(h.code),time:String(h.time??'').slice(0,40)})),layout:['auto','desktop','tablet'].includes(v.layout)?v.layout:'auto',profile:Object.hasOwn(PROFILES,v.profile)?v.profile:'standard',font:[14,16,18,20,22].includes(v.font)?v.font:16,width:['balanced','editor','results'].includes(v.width)?v.width:'balanced'};}
 export function cleanRegistry(v){if(v===undefined)return [{id:'initial',title:'Progetto iniziale'}];if(!Array.isArray(v)||v.length<1||v.length>20)throw Error('Registro progetti non valido.');const seen=new Set();return v.map(p=>{if(!p||typeof p.id!=='string'||! /^(initial|[a-f0-9]{32})$/.test(p.id)||seen.has(p.id))throw Error('Identificatore progetto non valido.');seen.add(p.id);return {id:p.id,title:validTitle(p.title)};});}
 export function cleanArchive(a){if(!a||typeof a!=='object')throw Error('Progetto non disponibile.');return {state:checkedState(a.state),files:[...checkLocalFiles(a.files)],ide:cleanIde(a.ide)};}
@@ -49,7 +49,7 @@ export function cleanVersions(rows){return rows.filter(p=>validPackage(p.name)).
 const GREEK={alpha:'α',beta:'β',gamma:'γ',delta:'δ',epsilon:'ε',theta:'θ',lambda:'λ',mu:'μ',sigma:'σ',rho:'ρ',pi:'π',phi:'φ',omega:'ω',Delta:'Δ',Sigma:'Σ',sum:'∑',prod:'∏',int:'∫',infty:'∞',times:'×',cdot:'·',pm:'±',leq:'≤',geq:'≥',neq:'≠',approx:'≈',bar:'¯'};
 export function mathMarkup(tex){if(typeof tex!=='string'||tex.length>1000)return '<code>'+escapeHTML(tex)+'</code>';let i=0,steps=0;function group(depth){if(depth>14||++steps>3000)throw Error('Formula troppo complessa');if(tex[i]==='{'){i++;const s=sequence('}',depth+1);if(tex[i]!=='}')throw Error('Gruppo incompleto');i++;return '<mrow>'+s+'</mrow>';}return atom(depth+1);}function atom(depth){if(depth>14||++steps>3000)throw Error('Formula troppo complessa');let c=tex[i++];if(c===undefined)throw Error('Formula incompleta');if(c==='{'){i--;return group(depth+1);}if(c==='\\'){const m=tex.slice(i).match(/^[A-Za-z]+/);if(!m){const s=tex[i++]??'';return '<mo>'+escapeHTML(s)+'</mo>';}i+=m[0].length;const cmd=m[0];if(cmd==='frac')return '<mfrac>'+group(depth+1)+group(depth+1)+'</mfrac>';if(cmd==='sqrt')return '<msqrt>'+group(depth+1)+'</msqrt>';if(cmd==='bar'||cmd==='hat')return '<mover>'+group(depth+1)+'<mo>'+(cmd==='bar'?'¯':'^')+'</mo></mover>';if(Object.hasOwn(GREEK,cmd))return '<mo>'+GREEK[cmd]+'</mo>';if(cmd==='left'||cmd==='right')return atom(depth+1);return '<mtext>'+escapeHTML('\\'+cmd)+'</mtext>';}if(/\d/.test(c)){while(/\d|\./.test(tex[i]??''))c+=tex[i++];return '<mn>'+escapeHTML(c)+'</mn>';}if(/[A-Za-z]/.test(c))return '<mi>'+c+'</mi>';if(/\s/.test(c))return '<mspace width="0.2em"/>';return '<mo>'+escapeHTML(c)+'</mo>';}function sequence(stop,depth){let s='';while(i<tex.length&&tex[i]!==stop){let a=atom(depth);let sub=null,sup=null;while(tex[i]==='_'||tex[i]==='^'){const t=tex[i++];const v=group(depth+1);if(t==='_')sub=v;else sup=v;}if(sub&&sup)a='<msubsup>'+a+sub+sup+'</msubsup>';else if(sub)a='<msub>'+a+sub+'</msub>';else if(sup)a='<msup>'+a+sup+'</msup>';s+=a;}return s;}try{return '<math xmlns="http://www.w3.org/1998/Math/MathML"><mrow>'+sequence(null,0)+'</mrow></math>';}catch{return '<code>'+escapeHTML(tex)+'</code>';}}
 // Inline markup: escapes, formulas, strong, code and emphasis. Links and images stay inert text.
-const INLINE=/\\([\\`*_{}\[\]()#+.!$|~-])|\$([^$\n]{1,1000})\$|\*\*([^*\n]{1,1000})\*\*|`([^`\n]{1,1000})`|(!?)\[([^\]\n]{0,500})\]\(([^()\s]{1,2000})(?:[ \t]+"[^"\n]{0,200}")?\)|<(https?:\/\/[^\s<>]{1,2000})>|\*([^\s*](?:[^*\n]{0,998}[^\s*])?)\*|(^|[^A-Za-z0-9_])_([^\s_](?:[^_\n]{0,998}[^\s_])?)_(?![A-Za-z0-9_])/g;
+const INLINE=/\\([\\`*_{}[\]()#+.!$|~-])|\$([^$\n]{1,1000})\$|\*\*([^*\n]{1,1000})\*\*|`([^`\n]{1,1000})`|(!?)\[([^\]\n]{0,500})\]\(([^()\s]{1,2000})(?:[ \t]+"[^"\n]{0,200}")?\)|<(https?:\/\/[^\s<>]{1,2000})>|\*([^\s*](?:[^*\n]{0,998}[^\s*])?)\*|(^|[^A-Za-z0-9_])_([^\s_](?:[^_\n]{0,998}[^\s_])?)_(?![A-Za-z0-9_])/g;
 function inlineMarkup(line){
   let out='',last=0;
   for(const m of line.matchAll(INLINE)){
@@ -69,6 +69,7 @@ function inlineMarkup(line){
 const MD_FENCE=/^[ \t]*(`{3,}|~{3,})(.*)$/, MD_ITEM=/^( *)([-*+]|\d{1,9}[.)])[ \t]+(.*)$/, MD_QUOTE=/^ {0,3}>/;
 const MD_HEAD=/^ {0,3}(#{1,6})[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$/, MD_RULE=/^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/;
 const MD_DIVIDER=/^ {0,3}\|?[ \t]*:?-+:?[ \t]*(?:\|[ \t]*:?-+:?[ \t]*)*\|?[ \t]*$/;
+const MD_MATH=/^ {0,3}\$\$[ \t]*$/, MD_BREAK=/(?: {2,}|\\)$/;
 function tableCells(row){
   const cells=[];let cell='';
   const text=row.trim().replace(/^\|/,'');
@@ -96,7 +97,7 @@ function listMarkup(items){
 function blockStart(row){return MD_FENCE.test(row)||MD_ITEM.test(row)||MD_QUOTE.test(row)||MD_HEAD.test(row)||MD_RULE.test(row)||/^ {0,3}(?::{3,}|\$\$)/.test(row);}
 function blocksMarkup(rows,depth){
   const out=[];let para=[],i=0;
-  const flush=()=>{if(para.length)out.push('<p>'+para.map((line,k)=>inlineMarkup(line.replace(/(?: {2,}|\\)$/,''))+(k<para.length-1&&/(?: {2,}|\\)$/.test(line)?'<br/>':'')).join('\n')+'</p>');para=[];};
+  const flush=()=>{if(para.length)out.push('<p>'+para.map((line,k)=>inlineMarkup(line.replace(MD_BREAK,''))+(k<para.length-1&&MD_BREAK.test(line)?'<br/>':'')).join('\n')+'</p>');para=[];};
   while(i<rows.length){
     const row=rows[i];let m;
     if(row.trim()===''){flush();i++;}
@@ -105,8 +106,8 @@ function blocksMarkup(rows,depth){
       while(j<rows.length&&!close.test(rows[j]))j++;
       out.push('<pre><code>'+escapeHTML(rows.slice(i+1,j).map(line=>line.startsWith(indent)?line.slice(indent.length):line).join('\n'))+'</code></pre>');i=j+1;
     }
-    else if(/^ {0,3}\$\$[ \t]*$/.test(row)){
-      flush();let j=i+1;while(j<rows.length&&!/^ {0,3}\$\$[ \t]*$/.test(rows[j]))j++;
+    else if(MD_MATH.test(row)){
+      flush();let j=i+1;while(j<rows.length&&!MD_MATH.test(rows[j]))j++;
       out.push('<p class="formula">'+mathMarkup(rows.slice(i+1,j).join(' ').trim())+'</p>');i=j+1;
     }
     else if((m=row.match(/^\$\$(.{1,1000})\$\$$/))){flush();out.push('<p class="formula">'+mathMarkup(m[1])+'</p>');i++;}

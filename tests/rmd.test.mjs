@@ -149,17 +149,16 @@ test('options: literal values only, comparison operators are not assignments', (
 
 test('notebook without a file becomes a document RStudio opens as a notebook', () => {
   const cells = [{type: 'text', source: '# Titolo\n'}, {type: 'r', source: 'x <- 1\n', output: '[1] 1'}, {type: 'r', source: ''}, {type: 'text', source: 'Fine'}];
-  const text = rmdFromCells(cells, {title: 'Prova "uno"'});
+  const header = (title, quarto) => ({type: 'text', yaml: true, source: defaultYaml(title, quarto)});
+  const text = rmdFromCells([header('Prova "uno"'), ...cells]);
   assert.equal(text, '---\ntitle: "Prova \\"uno\\""\noutput: html_notebook\n---\n\n# Titolo\n\n\n```{r}\nx <- 1\n```\n\n```{r}\n```\n\nFine\n');
   assert.ok(!text.includes('[1] 1'));
   const back = cellsFromRmd(text).cells;
   assert.deepEqual(back.map(cell => cell.source), ['---\ntitle: "Prova \\"uno\\""\noutput: html_notebook\n---', '# Titolo', 'x <- 1', '', 'Fine']);
   assert.equal(roundTrip(text), text);
-  assert.ok(rmdFromCells(cells, {title: 'Q', quarto: true}).includes('format: html'));
+  assert.ok(rmdFromCells([header('Q', true), ...cells], {eol: '\r\n'}).startsWith('---\r\ntitle: "Q"\r\nformat: html\r\n---\r\n\r\n# Titolo'));
   assert.equal(defaultYaml('a\nb'), '---\ntitle: "a b"\noutput: html_notebook\n---');
-  // With a header in the notebook no default one is added.
-  assert.ok(!rmdFromCells(back, {title: 'altro'}).includes('altro'));
-  assert.equal(rmdFromCells([], {}), '');
+  assert.equal(rmdFromCells([]), '');
 });
 
 test('structure edits: inserted, deleted and reordered cells stay well formed', () => {
@@ -193,8 +192,8 @@ test('limits: long prose is split at blank lines, oversized input is refused', (
 });
 
 test('file names and titles', () => {
-  for (const name of ['analisi.Rmd', 'lezioni/m01.qmd', 'a.RMD', 'b.Rmarkdown']) assert.equal(rmdName(' ' + name + ' '), name);
-  for (const bad of ['analisi.R', 'analisi.md', 'rmd', '', null]) assert.throws(() => rmdName(bad));
+  for (const name of ['analisi.Rmd', 'lezioni/m01.qmd', 'a.RMD', 'b.Qmd']) assert.equal(rmdName(' ' + name + ' '), name);
+  for (const bad of ['analisi.R', 'analisi.md', 'b.Rmarkdown', 'rmd', '', null]) assert.throws(() => rmdName(bad));
   assert.equal(yamlTitle([{type: 'text', yaml: true, source: "---\ntitle: 'Uno'\n---"}]), 'Uno');
   assert.equal(yamlTitle([{type: 'text', source: 'title: no'}]), undefined);
 });
@@ -240,4 +239,16 @@ test('generated documents: 2000 shapes read and written without change', () => {
     assert.deepEqual(rCells(rmdFromCells(touched, {})).map(cell => cell.source), cells.filter(c => c.type === 'r').map(c => c.source), JSON.stringify(text));
   }
   assert.ok(chunks > 1000, `only ${chunks} chunks generated`);
+});
+
+test('option names taken from a document cannot reach object prototypes', () => {
+  const text = '```{r trappola, __proto__=1, constructor=2, toString=3, eval=FALSE}\n#| hasOwnProperty: 4\n#| __proto__: 5\nx <- 1\n```\n';
+  const info = chunkInfo(cellsFromRmd(text).cells.find(cell => cell.type === 'r'));
+  assert.equal(Object.getPrototypeOf(info.options), null);
+  assert.deepEqual(Object.keys(info.options).sort(), ['__proto__', 'constructor', 'eval', 'hasOwnProperty', 'toString']);
+  assert.equal(info.options.__proto__, '5');
+  assert.equal(info.label, 'trappola');
+  assert.equal(info.eval, false);
+  assert.equal({}.constructor, Object);
+  assert.equal(Object.prototype.eval, undefined);
 });

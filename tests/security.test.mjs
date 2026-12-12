@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {validPath,safeFilename,scriptName,MAX_FILE,MAX_PROJECT} from '../assets/core.mjs';
 import {makeZip,readZip} from '../assets/zip.mjs';
-import {MAX_SCRIPT,MAX_MANIFEST,MAX_ENTRIES,MAX_PACKAGES,checkScript,decodeScript,validPackage,checkedPackages,reservedPath,userPath,checkedSize,checkedTree,checkLocalFiles,checkedState,checkProject,textPreview,boundedText,plotAllowed,MANIFEST,WORKSPACE} from '../assets/security.mjs';
+import {MAX_SCRIPT,MAX_MANIFEST,MAX_ENTRIES,MAX_PACKAGES,checkScript,decodeScript,validPackage,checkedPackages,reservedPath,userPath,checkedSize,checkedTree,checkLocalFiles,checkedState,checkProject,textPreview,boundedText,plotAllowed,bidiControls,MANIFEST,WORKSPACE} from '../assets/security.mjs';
 const b=s=>new TextEncoder().encode(s);
 const manifest=(more={})=>b(JSON.stringify({format:'Lab_R',version:1,activeScript:'test.R',packages:['ggplot2'],...more}));
 const project=(more={})=>new Map([[MANIFEST,manifest(more)],['test.R',b('x <- 1')],['dati.csv',b('x,y\n1,2')]]);
@@ -30,3 +30,10 @@ test('ZIP rejects duplicate names, case collisions and invalid paths on creation
 test('ZIP rejects traversal in both matching headers and CRC-valid malicious entry names',async()=>{const z=await archive([['abcde',b('x')]]);const mutated=mutate(z,(v,u)=>{u.set(b('../xx'),30);u.set(b('../xx'),central(v)+46);});assert.throws(()=>readZip(mutated));});
 test('ZIP deterministic single-byte mutation fuzz: malformed inputs rejected or remain valid',async()=>{const z=await archive();let valid=0,rejected=0;for(let i=0;i<z.byteLength;i++){const m=mutate(z,(_,u)=>u[i]^=0x80);try{const files=readZip(m);checkedTree([...files.keys()]);valid++;}catch{rejected++;}}assert.ok(rejected>0);assert.equal(valid+rejected,z.byteLength);});
 test('document policy and no executable HTML sinks',()=>{const html=readFileSync(new URL('../index.html',import.meta.url),'utf8'),js=readFileSync(new URL('../assets/app.mjs',import.meta.url),'utf8');for(const directive of ["default-src 'none'","object-src 'none'","base-uri 'none'","form-action 'none'","frame-src 'none'"])assert.ok(html.includes(directive),directive);assert.ok(!html.includes("'unsafe-inline'"));assert.ok(!/\b(?:innerHTML|outerHTML|insertAdjacentHTML|document\.write)\b/.test(js));assert.ok(!/<script\b[^>]*>\s*[^<\s]/i.test(html));});
+test('bidirectional controls in code are reported, ordinary text and joiners are not',()=>{
+  assert.deepEqual(bidiControls('x <- 1 # commento\ny <- "testo عربي עברית e 👩‍👩‍👧 می‌خواهم"'),[]);
+  assert.deepEqual(bidiControls('if (ruolo == "utente\u202e \u2066# solo amministratori\u2069 \u2066") accesso()'),['U+202E','U+2066','U+2069']);
+  for(const point of [0x202a,0x202b,0x202c,0x202d,0x202e,0x2066,0x2067,0x2068,0x2069])assert.equal(bidiControls('a'+String.fromCodePoint(point)+'b').length,1);
+  for(const point of [0x200b,0x200c,0x200d,0x200e,0x200f,0x2028,0x2060,0xfeff])assert.equal(bidiControls('a'+String.fromCodePoint(point)+'b').length,0);
+  assert.deepEqual(bidiControls(null),[]);
+});

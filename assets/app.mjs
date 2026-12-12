@@ -1,9 +1,9 @@
-import {completionContext,completionExpression,completionText,searchScripts,dataPageExpression,parseDataPage,dataExportExpression,MAX_NOTEBOOK_IMAGES,missingPackage} from './workspace.mjs';
+import {completionContext,completionExpression,completionText,searchScripts,dataPageExpression,parseDataPage,dataExportExpression,MAX_NOTEBOOK_IMAGES,missingPackage,refusedSite} from './workspace.mjs';
 import {ROOT,BASE,VERSION,MAX_FILE,MAX_PROJECT,EXAMPLES,rQuote,validPath,safeFilename,scriptName,packageNames,selectedCode,tokenize} from './core.mjs';
 import {makeZip,readZip} from './zip.mjs';
-import {RMD_EXT,cellsFromRmd,rmdFromCells,chunkInfo,cellHead,headInner,chunkHead,rmdName,defaultYaml} from './rmd.mjs';
+import {RMD_EXT,MAX_RMD_CELL,cellsFromRmd,rmdFromCells,chunkInfo,cellHead,headInner,chunkHead,rmdName,defaultYaml} from './rmd.mjs';
 import {getLocal,setLocal,setBatch,stopStorage,purgeStorage,STATE_KEY,PURGE_KEY} from './storage.mjs';
-import {MAX_SCRIPT,MAX_ENTRIES,MAX_PACKAGES,MAX_OUTPUT,MAX_LOG_ROWS,MAX_PLOT_PIXELS,MAX_PLOTS,WARN_MS,MANIFEST,WORKSPACE,checkScript,decodeScript,validPackage,checkedPackages,reservedPath,userPath,checkedSize,checkedTree,checkLocalFiles,checkedState,checkProject,textPreview,boundedText,plotAllowed} from './security.mjs';
+import {MAX_SCRIPT,MAX_ENTRIES,MAX_PACKAGES,MAX_OUTPUT,MAX_LOG_ROWS,MAX_PLOT_PIXELS,MAX_PLOTS,WARN_MS,MANIFEST,WORKSPACE,checkScript,decodeScript,validPackage,checkedPackages,reservedPath,userPath,checkedSize,checkedTree,checkLocalFiles,checkedState,checkProject,textPreview,boundedText,plotAllowed,bidiControls} from './security.mjs';
 import {availableArchiveName,draftArchive,IDE_FILE,PROFILES,PACKAGE_PROFILES,COMPLETIONS,validTitle,cleanIde,cleanRegistry,cleanArchive,catalogRows,csvExport,importExpression,notebookHTML,hashBytes,cleanVersions,markdownMarkup} from "./advanced.mjs";
 const $=id=>document.getElementById(id), editor=$('editor'), name=$('script-name'), consoleInput=$('console-input');
 const enc=new TextEncoder(),dec=new TextDecoder();
@@ -14,6 +14,16 @@ const saveFailures=new Map(),saveAttempts=new Map();
 try{sessionOnly=sessionStorage.getItem('lab-r-session-only')==='1';}catch{}
 // Do not initialize a framed laboratory; HTTP frame-ancestors is still required for robust protection.
 if(window.top!==window.self){document.body.replaceChildren(document.createTextNode('Lab_R: apri il laboratorio direttamente, non dentro un iframe.'));throw new Error('Lab_R non consente l’esecuzione in iframe.');}
+// The R engine starts only through the laboratory's own worker script, which confines it before webR
+// runs (assets/r-worker.js). Any other worker, including one requested by the engine, is refused.
+let engineWorker=null;const declinedSites=new Set();
+{const NativeWorker=globalThis.Worker,engine=new URL('webr-worker.js',BASE).href,confined=new URL('r-worker.js',import.meta.url).href;
+if(typeof NativeWorker==='function')globalThis.Worker=class extends NativeWorker{constructor(url,options){if(String(url)!==engine)throw new DOMException('Lab_R avvia soltanto il worker del motore R.','SecurityError');super(confined,options);engineWorker=this;declinedSites.clear();}};}
+// R contacts a site outside the default list only after the user agrees, one site at a time and until
+// the engine restarts. The engine keeps the list; the page only forwards the decision.
+function offerSite(message){const site=refusedSite(message,location.protocol==='http:');if(!site||!engineWorker||purging||declinedSites.has(site))return;
+  if(!confirm(`Il codice R chiede di contattare ${site}.\n\nChi gestisce quel sito può ricevere ciò che il codice decide di inviare, compresi i file e gli oggetti del progetto aperto. Autorizzare questo sito fino al prossimo riavvio di R?`)){declinedSites.add(site);log(`Sito non autorizzato: ${site}. La scelta vale fino al prossimo riavvio di R.`,'info');return;}
+  engineWorker.postMessage({type:'lab-r-network',origin:site});log(`Sito autorizzato fino al prossimo riavvio di R: ${site}. Esegui di nuovo il codice.`,'info');}
 let r=null, ready=false,busy=false,starting=false,filesReady=false,previewUrl=null,downloadUrl=null,localFiles=new Map(),restoredPackages=[],installed=[],basePackages=new Set(),plots=[],plotIndex=-1,history=[],historyIndex=0,autosaveTimer,saveQueue=Promise.resolve(),activeTab='console';
 const errText=e=>e instanceof Error?e.message:String(e);
 function status(s,error=false) {
@@ -171,7 +181,7 @@ function renderPlot(){const el=$('plot-container');if(plotIndex<0||!plots.length
 function addPlots(images,keepFigures=false){const figures=[];if(purging){for(const img of images??[])img.close?.();return;}let count=0;for(const img of images??[]){try{if(count>=MAX_PLOTS||!plotAllowed(img.width,img.height))continue;const c=document.createElement('canvas');const scale=Math.min(1,profile().width/Math.max(img.width,img.height));c.width=Math.max(1,Math.round(img.width*scale));c.height=Math.max(1,Math.round(img.height*scale));c.setAttribute('aria-label','Grafico prodotto da R');c.getContext('2d').drawImage(img,0,0,c.width,c.height);if(keepFigures&&figures.length<4){const png=c.toDataURL('image/png');if(png.length<=512*1024)figures.push(png);else log('Figura oltre 512 KiB: disponibile nei Grafici, omessa dal notebook.','warning');}plots.push(c);plotPixels+=c.width*c.height;count++;while(plots.length>profile().plots||plotPixels>profile().pixels){const old=plots.shift();plotPixels-=old.width*old.height;old.width=old.height=0;}}finally{img.close?.();}}if(count){plotIndex=plots.length-1;renderPlot();log(`${count} grafico/i conservato/i — scheda Grafici.`,'info');}if((images?.length??0)>count)log('Alcuni grafici superano i limiti di visualizzazione.','warning');return figures;}
 $('prev-plot').onclick=()=>{plotIndex=Math.max(0,plotIndex-1);renderPlot();};$('next-plot').onclick=()=>{plotIndex=Math.min(plots.length-1,plotIndex+1);renderPlot();};$('clear-plots').onclick=()=>{for(const c of plots)c.width=c.height=0;plots=[];plotPixels=0;plotIndex=-1;renderPlot();};$('save-plot').onclick=()=>plots[plotIndex]?.toBlob(blob=>{if(blob)download(blob,`grafico-${plotIndex+1}.png`);},'image/png');$('clear-console').onclick=()=>{$('console-output').replaceChildren();logChars=0;};
 async function conditionMessage(data){if(typeof data==='string')return data;try{const m=await data.get('message');const js=await m.toJs();return (js.values??[]).join(' ');}catch{return String(data);}}
-async function execute(code,opts={}){if(purging||projectChanging||(notebookRunning&&!opts.notebook)||!code.trim())return;try{checkScript(code);}catch(e){status(errText(e),true);return;}if(!opts.stay)showTab('console');if(!opts.onResult){for(const cell of ide.cells)if(cell.type==='r')cell.stale=true;renderNotebook();}await exclusive('R / esecuzione in corso…',async()=>{log('> '+code,'command');let shelter;let error=null, captured=[],figures=[];try{shelter=await new r.Shelter();const cap=await shelter.captureR(code,{withAutoprint:true,captureConditions:true,captureStreams:true,captureGraphics:true,throwJsException:false});
+async function execute(code,opts={}){if(purging||projectChanging||(notebookRunning&&!opts.notebook)||!code.trim())return;try{checkScript(code);}catch(e){status(errText(e),true);return;}const hidden=bidiControls(code);if(hidden.length&&!confirm(`Il codice contiene caratteri invisibili di direzione del testo (${hidden.join(', ')}), che possono farlo apparire diverso da ciò che viene eseguito. Eseguirlo comunque?`)){const note=`Esecuzione annullata: il codice contiene caratteri di direzione del testo (${hidden.join(', ')}).`;status(note,true);opts.onResult?.(note,false,[]);return;}if(!opts.stay)showTab('console');if(!opts.onResult){for(const cell of ide.cells)if(cell.type==='r')cell.stale=true;renderNotebook();}await exclusive('R / esecuzione in corso…',async()=>{log('> '+code,'command');let shelter;let error=null, captured=[],figures=[];try{shelter=await new r.Shelter();const cap=await shelter.captureR(code,{withAutoprint:true,captureConditions:true,captureStreams:true,captureGraphics:true,throwJsException:false});
       const output = cap.output ?? [];
       const failure = output.find(item => item.type === 'error');
       if (failure) error = boundedText(await conditionMessage(failure.data)) || 'Errore R';
@@ -192,7 +202,7 @@ async function execute(code,opts={}){if(purging||projectChanging||(notebookRunni
         }
       }
       if (failure) log(error,'error');
-      figures=addPlots(cap.images,Boolean(opts.onResult))??[];}catch(e){error=errText(e);log(error,'error');}finally{if(shelter)try{await shelter.purge();}catch{}}try{if(ide.profile!=='lite')await refreshEnv();if(viewerName&&!$('data-viewer').hidden){try{await loadDataPage();}catch{$('data-viewer').hidden=true;viewerName='';viewerData=null;}}await refreshFiles();await refreshPackages();if(!sessionOnly&&ide.profile!=='lite'){try{localFiles=await snapshotFiles();await persistFiles();}catch(e){log('Checkpoint file non riuscito: '+errText(e),'warning');}}await persistState();await saveIde();}catch(e){log('Aggiornamento pannelli: '+errText(e),'warning');}opts.onResult?.(error!==null?[error,...captured].join('\n'):captured.join('\n'),error===null,figures);if(error){status(error,true);return false;}});}
+      figures=addPlots(cap.images,Boolean(opts.onResult))??[];}catch(e){error=errText(e);log(error,'error');}finally{if(shelter)try{await shelter.purge();}catch{}}try{if(ide.profile!=='lite')await refreshEnv();if(viewerName&&!$('data-viewer').hidden){try{await loadDataPage();}catch{$('data-viewer').hidden=true;viewerName='';viewerData=null;}}await refreshFiles();await refreshPackages();if(!sessionOnly&&ide.profile!=='lite'){try{localFiles=await snapshotFiles();await persistFiles();}catch(e){log('Checkpoint file non riuscito: '+errText(e),'warning');}}await persistState();await saveIde();}catch(e){log('Aggiornamento pannelli: '+errText(e),'warning');}opts.onResult?.(error!==null?[error,...captured].join('\n'):captured.join('\n'),error===null,figures);offerSite(error??captured.join('\n'));if(error){status(error,true);return false;}});}
 function runSelected(){execute(selectedCode(editor.value,editor.selectionStart,editor.selectionEnd));}$('run-all').onclick=()=>execute(editor.value);$('run-selection').onclick=runSelected;$('console-form').onsubmit=e=>{e.preventDefault();if(!ready||busy)return;const code=consoleInput.value;if(!code.trim())return;if(code.length<=MAX_SCRIPT){history.push(code);while(history.length>100||history.reduce((s,x)=>s+x.length,0)>500000)history.shift();}historyIndex=history.length;consoleInput.value='';execute(code);};consoleInput.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('console-form').requestSubmit();}else if(e.key==='ArrowUp'&&!consoleInput.value.includes('\n')){e.preventDefault();historyIndex=Math.max(0,historyIndex-1);consoleInput.value=history[historyIndex]??'';}else if(e.key==='ArrowDown'&&!consoleInput.value.includes('\n')){e.preventDefault();historyIndex=Math.min(history.length,historyIndex+1);consoleInput.value=history[historyIndex]??'';}});
 async function exportProject(){
   const snapshot=await projectSnapshot();
@@ -787,7 +797,7 @@ function renderNotebook(){
       options.onchange=()=>{try{const head=chunkHead(options.value,cellHead(cell));if(head!==cellHead(cell)){cell.head=head;renderNotebook();saveIde();}}catch(e){options.value=headInner(cellHead(cell));status(errText(e),true);}};
       row.append(open,options,close);article.append(row);
     }
-    const ta=document.createElement('textarea');ta.value=cell.source;ta.rows=Math.max(cell.type==='r'?5:4,Math.min(18,cell.source.split('\n').length+1));ta.maxLength=50000;ta.spellcheck=cell.type!=='r'&&!cell.yaml;ta.setAttribute('aria-label',`Cella ${i+1}`);
+    const ta=document.createElement('textarea');ta.value=cell.source;ta.rows=Math.max(cell.type==='r'?5:4,Math.min(18,cell.source.split('\n').length+1));ta.maxLength=MAX_RMD_CELL;ta.spellcheck=cell.type!=='r'&&!cell.yaml;ta.setAttribute('aria-label',`Cella ${i+1}`);
     if(cell.yaml)ta.className='yaml-source';
     // Only code changes make results stale; prose can be edited freely.
     ta.oninput=()=>{cell.source=ta.value;if(cell.type==='r'){for(const following of ide.cells.slice(i))if(following.type==='r')following.stale=true;const note=article.querySelector('.cell-stale');if(note)note.textContent='Risultati da aggiornare: codice o celle precedenti modificati.';for(const [j,row] of Array.from(host.children).entries()){const mark=row.querySelector('.cell-stale');if(mark&&ide.cells[j]?.stale)mark.textContent='Risultati da aggiornare: codice o celle precedenti modificati.';}}saveIde();};
@@ -806,7 +816,9 @@ function renderNotebook(){
   });
   ui();
 }
-function addCell(type,at=ide.cells.length){if(notebookStructureLocked())return;try{const cell=type==='yaml'?{type:'text',yaml:true,source:defaultYaml(ide.title,/\.qmd$/i.test(ide.doc?.name??''))}:{type,source:type==='r'?'# Scrivi codice R\n':'# Titolo\n',output:''};const cells=ide.cells.slice();cells.splice(type==='yaml'?0:Math.max(at,ide.cells[0]?.yaml?1:0),0,cell);ide=cleanIde({...ide,cells});renderNotebook();saveIde();}catch(e){status(errText(e),true);}}
+// Header of a notebook that becomes a document; `file` decides between R Markdown and Quarto.
+function headerCell(file){return {type:'text',yaml:true,source:defaultYaml(ide.title,/\.qmd$/i.test(file??''))};}
+function addCell(type,at=ide.cells.length){if(notebookStructureLocked())return;try{const cell=type==='yaml'?headerCell(ide.doc?.name):{type,source:type==='r'?'# Scrivi codice R\n':'# Titolo\n',output:''};const cells=ide.cells.slice();cells.splice(type==='yaml'?0:Math.max(at,ide.cells[0]?.yaml?1:0),0,cell);ide=cleanIde({...ide,cells});renderNotebook();saveIde();}catch(e){status(errText(e),true);}}
 $('add-text-cell').onclick=()=>addCell('text');
 $('add-r-cell').onclick=()=>addCell('r');
 $('add-yaml-cell').onclick=()=>{if(ide.cells.some(cell=>cell.yaml)){status('Il notebook ha già un’intestazione YAML.');return;}addCell('yaml');};
@@ -852,31 +864,32 @@ $('run-notebook').onclick=()=>runNotebook();
 $('save-notebook').onclick=()=>fileOperation('Salvataggio notebook…',async()=>{if((await fileEntries()).some(([path])=>path===IDE_FILE)&&!confirm('Sovrascrivere '+IDE_FILE+' con il notebook?'))return;await putLocalFile(IDE_FILE,enc.encode(JSON.stringify(cleanIde(ide))));await persistFiles();await refreshFiles();});$('notebook-html').onclick=()=>download(notebookHTML(ide.title,ide.cells),'notebook.html','text/html;charset=utf-8');$('notebook-r').onclick=()=>download(ide.cells.filter(c=>c.type==='r').map(c=>c.source).join('\n\n'),'notebook.R','text/plain;charset=utf-8');$('print-notebook').onclick=()=>{showTab('notebook');window.print();};
 // R Markdown and Quarto documents: the text is the source, outputs stay in the project.
 function notebookName(){return ide.doc?.name??((ide.title.normalize('NFKD').replace(/[^A-Za-z0-9_-]+/g,'-').replace(/^-+|-+$/g,'')||'notebook')+'.Rmd');}
-// A notebook that was never a document gets a default header; a document is written as it is.
-function notebookText(name){return rmdFromCells(cleanIde(ide).cells,{eol:ide.doc?.eol,title:ide.doc?undefined:ide.title,quarto:/\.qmd$/i.test(name)});}
+// Cells as they are written to a file: a notebook that was never a document gets the default header,
+// a document is written as it is.
+function documentCells(file){const cells=cleanIde(ide).cells;return ide.doc||cells.some(cell=>cell.yaml)?cells:[headerCell(file),...cells];}
 // Opening never runs code: cells are filled and left unexecuted.
 function openNotebook(text,path){
-  const name=rmdName(path);if(!userPath(name))throw Error('Percorso del notebook non valido.');
+  const file=rmdName(path);if(!userPath(file))throw Error('Percorso del notebook non valido.');
   const {cells,eol}=cellsFromRmd(text);
-  if(ide.cells.length&&!confirm('Aprire '+name+' nel notebook? Le celle e gli output attuali verranno sostituiti.'))return;
-  ide=cleanIde({...ide,cells,doc:{name,eol}});renderNotebook();saveIde();showTab('notebook');
-  log('Notebook aperto: '+name+' · '+cells.filter(cell=>cell.type==='r').length+' chunk R. Nessun codice è stato eseguito.','info');
+  if(ide.cells.length&&!confirm('Aprire '+file+' nel notebook? Le celle e gli output attuali verranno sostituiti.'))return;
+  ide=cleanIde({...ide,cells,doc:{name:file,eol}});renderNotebook();saveIde();showTab('notebook');
+  log('Notebook aperto: '+file+' · '+cells.filter(cell=>cell.type==='r').length+' chunk R. Nessun codice è stato eseguito.','info');
 }
 $('open-rmd').onclick=()=>$('rmd-picker').click();
 $('rmd-picker').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;fileOperation('Apertura notebook…',async()=>{if(f.size>MAX_SCRIPT*4)throw Error('Notebook troppo grande.');if(!safeFilename(f.name))throw Error('Nome del file non valido.');openNotebook(decodeScript(new Uint8Array(await f.arrayBuffer())),f.name);});};
 $('save-rmd').onclick=()=>fileOperation('Salvataggio notebook…',async()=>{
   const answer=prompt('Nome del notebook nel progetto (.Rmd o .qmd)',notebookName());if(answer===null)return;
-  const name=rmdName(answer);if(!userPath(name))throw Error('Percorso del notebook non valido.');
-  if((await fileEntries()).some(([path])=>path===name)&&!confirm('Sovrascrivere '+name+'?'))return;
+  const file=rmdName(answer);if(!userPath(file))throw Error('Percorso del notebook non valido.');
+  if((await fileEntries()).some(([path])=>path===file)&&!confirm('Sovrascrivere '+file+'?'))return;
   // The header written to the file also appears in the notebook, so both stay the same document.
-  if(!ide.doc&&!ide.cells.some(cell=>cell.yaml)){ide=cleanIde({...ide,cells:[{type:'text',yaml:true,source:defaultYaml(ide.title,/\.qmd$/i.test(name))},...ide.cells]});renderNotebook();}
-  const eol=ide.doc?.eol??'\n';
-  await putLocalFile(name,enc.encode(rmdFromCells(cleanIde(ide).cells,{eol})));
-  ide.doc={name,eol};
+  const cells=documentCells(file),eol=ide.doc?.eol??'\n';
+  if(cells.length!==ide.cells.length){ide=cleanIde({...ide,cells});renderNotebook();}
+  await putLocalFile(file,enc.encode(rmdFromCells(cells,{eol})));
+  ide.doc={name:file,eol};
   await persistFiles();await refreshFiles();renderNotebook();saveIde();
-  log('Notebook salvato nel progetto: '+name+'. Gli output restano nel progetto, fuori dal file.','info');
+  log('Notebook salvato nel progetto: '+file+'. Gli output restano nel progetto, fuori dal file.','info');
 });
-$('download-rmd').onclick=()=>{try{const name=notebookName();download(notebookText(name),name.split('/').at(-1),'text/markdown;charset=utf-8');}catch(e){status(errText(e),true);}};
+$('download-rmd').onclick=()=>{try{const file=notebookName();download(rmdFromCells(documentCells(file),{eol:ide.doc?.eol}),file.split('/').at(-1),'text/markdown;charset=utf-8');}catch(e){status(errText(e),true);}};
 const exercises={descriptive:{text:'Statistica descrittiva. Calcola media, deviazione standard e istogramma di x. Salva la media in m.',code:'x <- c(12, 15, 18, 21, 24)\n# Completa qui\n',test:'exists("m") && isTRUE(all.equal(m, 18))'},regression:{text:'Stima la regressione lineare mpg ~ wt su mtcars. Conserva il modello in fit e interpreta il coefficiente.',code:'data(mtcars)\n# fit <- ...\n',test:'exists("fit") && inherits(fit, "lm") && isTRUE(all.equal(unname(coef(fit)[2]), unname(coef(lm(mpg ~ wt, data=mtcars))[2])))'},custom:{text:'',code:'',test:''}};
 function loadExercise(key){const x=exercises[key]??exercises.custom;$('exercise-text').value=x.text;$('exercise-code').value=x.code;$('exercise-test').value=x.test;$('exercise-result').textContent='';}
 function exerciseSnapshot(){return {format:'Lab_R-exercise',version:1,text:$('exercise-text').value.slice(0,12000),code:checkScript($('exercise-code').value.slice(0,50000)),test:checkScript($('exercise-test').value.slice(0,10000))};}

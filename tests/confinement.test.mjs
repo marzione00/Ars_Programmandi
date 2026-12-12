@@ -1,0 +1,340 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync,readdirSync} from 'node:fs';
+import {gunzipSync} from 'node:zlib';
+import vm from 'node:vm';
+import {refusedSite} from '../assets/workspace.mjs';
+
+// assets/r-worker.js runs here inside a bare context that imitates a worker: the checks cover the
+// decisions of the confinement, not the browser. tests/security_runtime.py repeats the attacks in
+// Chromium with the real engine.
+const read=path=>readFileSync(new URL(path,import.meta.url),'utf8');
+const source=read('../assets/r-worker.js');
+const list=name=>{
+  const a=source.indexOf(`const ${name} = new Set([`),b=source.indexOf('\n  ]);',a);
+  assert.ok(a>=0&&b>a,name);
+  return JSON.parse('['+source.slice(source.indexOf('\n',a),b).replace(/,\s*$/,'')+']');
+};
+const constant=name=>JSON.parse(new RegExp(`const ${name} = (".*");`).exec(source)[1]);
+const TRUSTED=list('TRUSTED'),RESERVED=list('RESERVED');
+const HEAD=constant('HEAD'),READ_MID=constant('READ_MID'),READ_TAIL=constant('READ_TAIL'),SAVE_MID=constant('SAVE_MID'),SAVE_DEST=constant('SAVE_DEST'),SAVE_TAIL=constant('SAVE_TAIL');
+const quote=text=>'`'+text+'`';
+const readForm=(url,headers=[])=>HEAD+url+READ_MID+headers.map(quote).join(',')+READ_TAIL;
+const saveForm=(url,path,headers=[])=>HEAD+url+SAVE_MID+headers.map(quote).join(',')+SAVE_DEST+path+SAVE_TAIL;
+
+class RError extends Error {}
+function engine(page='https://lab.example/R_Lab/') {
+  const calls={fetch:[],open:[],scripts:[],databases:[],downloads:[],warnings:[],listeners:[]};
+  const context=vm.createContext({URL,DOMException,console:{warn:(...a)=>calls.warnings.push(a.join(' '))}});
+  const run=code=>vm.runInContext(code,context);
+  run('globalThis.self=globalThis;');
+  const self=run('self');
+  self.location=new URL('assets/r-worker.js',page);
+  self.addEventListener=(type,listener)=>calls.listeners.push([type,listener]);
+  self.fetch=input=>{calls.fetch.push(typeof input==='string'?input:input.url);return Promise.resolve('sent');};
+  self.importScripts=(...urls)=>{calls.scripts.push(...urls);};
+  self.Request=class Request{constructor(url){this.url=url;}};
+  self.XMLHttpRequest=class XMLHttpRequest{open(method,url){calls.open.push(url);}};
+  for(const name of ['WebSocket','Worker','SharedWorker','EventSource','WebTransport','BroadcastChannel'])self[name]=class{constructor(){this.native=name;}};
+  self.caches={open:()=>Promise.resolve('cache')};
+  self.CacheStorage=class CacheStorage{open(){return Promise.resolve('cache');}match(){}has(){}delete(){}keys(){}};
+  self.IDBFactory=class IDBFactory{
+    open(name,version){calls.databases.push(['open',name,version]);return 'request';}
+    deleteDatabase(name){calls.databases.push(['delete',name]);return 'request';}
+    databases(){return Promise.resolve([{name:'/lab-r-library-v060'},{name:'GeoStat-Lab-R-v1'},{name:'emscripten_filesystem'}]);}
+  };
+  self.indexedDB=new self.IDBFactory();
+  self.StorageManager=class StorageManager{getDirectory(){return Promise.resolve('directory');}};
+  self.Module={
+    allocateUTF8OnStack:text=>text,
+    _Rf_error:message=>{throw new RError(message);},
+    downloadFileContent:(url,headers)=>{calls.downloads.push([url,headers]);return {status:404};},
+  };
+  vm.runInContext(source,context,{filename:'r-worker.js'});
+  const message=data=>{
+    let stopped=false;
+    for(const [type,listener] of calls.listeners)if(type==='message')listener({data,stopImmediatePropagation(){stopped=true;}});
+    return stopped;
+  };
+  return {self,run,calls,message};
+}
+const rError=(fn,pattern)=>assert.throws(fn,error=>error instanceof RError&&pattern.test(error.message));
+const jsError=(fn,pattern=/non può eseguire JavaScript/)=>assert.throws(fn,error=>!(error instanceof RError)&&pattern.test(error.message));
+// Values built inside the context belong to another realm: compare errors by name and data by value.
+const typeError=fn=>assert.throws(fn,error=>error.name==='TypeError');
+const plain=value=>JSON.parse(JSON.stringify(value));
+
+test('the confinement loads only the bundled webR worker, after its own setup',()=>{
+  const {calls}=engine();
+  assert.deepEqual(calls.scripts,['https://lab.example/R_Lab/vendor/webr/webr-worker.js']);
+  assert.equal(source.match(/^importScripts\(/gm).length,1);
+  assert.ok(source.trimEnd().endsWith("importScripts(new URL('../vendor/webr/webr-worker.js', self.location.href).href);"));
+});
+
+test('eval runs the snippets of the bundle and nothing else',()=>{
+  const {self,run,calls}=engine();
+  assert.equal(TRUSTED.length,58);
+  for(const snippet of TRUSTED)assert.equal(typeof self.eval(snippet),'function',snippet.slice(0,60));
+  for(const code of ['1+1','self.pwned=1','fetch("https://evil.example")',TRUSTED[0]+' ',' '+TRUSTED[0],TRUSTED[0]+'self.pwned=1;',TRUSTED[0].replace('=>','=> self.pwned=1,')]) {
+    jsError(()=>self.eval(code));
+    jsError(()=>run(`eval(${JSON.stringify(code)})`));
+    jsError(()=>run(`(0,eval)(${JSON.stringify(code)})`));
+    jsError(()=>run(`globalThis.eval(${JSON.stringify(code)})`));
+  }
+  for(const value of [undefined,null,7,{toString:()=>TRUSTED[0]},[TRUSTED[0]]])jsError(()=>self.eval(value));
+  assert.equal(self.pwned,undefined);
+  assert.ok(calls.warnings.some(text=>text.includes('JavaScript rifiutato')));
+});
+
+test('webr::eval_js and the persistence snippets end as ordinary R errors',()=>{
+  const {self}=engine();
+  for(const code of ['globalThis.Module.webr.evalJs(0x1d96658, 0)','globalThis.Module.webr.evalJs(0xabc, 1)'])rError(()=>self.eval(code),/non può eseguire JavaScript/);
+  for(const code of ['globalThis.Module.webr.evalJs(0x1, 0);self.pwned=1','globalThis.Module.webr.evalJs(self.pwned=1, 0)'])jsError(()=>self.eval(code));
+  assert.equal(RESERVED.length,4);
+  for(const marker of ['Module.FS.syncfs(','filesystems.IDBFS','filesystems.NODEFS','Module.mountDriveFS('])assert.equal(RESERVED.filter(s=>s.includes(marker)).length,1,marker);
+  for(const snippet of RESERVED){
+    assert.ok(!TRUSTED.includes(snippet));
+    const stub=self.eval(snippet);
+    rError(()=>stub(1,2,3),/archivi persistenti/);
+  }
+  assert.equal(self.pwned,undefined);
+});
+
+test('the gate cannot be replaced or bypassed through function constructors and timers',()=>{
+  const {self,run}=engine();
+  const gate=self.eval;
+  run('try{eval=function(){return "open";};}catch{}');
+  assert.throws(()=>run('"use strict";eval=1;'));
+  typeError(()=>run('Object.defineProperty(self,"eval",{value:()=>"open"})'));
+  assert.equal(run('delete self.eval'),false);
+  assert.equal(self.eval,gate);
+  for(const code of [
+    'new Function("return 1")','Function("return 1")','(function(){}).constructor("return 1")','(()=>{}).constructor("return 1")',
+    '(async()=>{}).constructor("return 1")','(function*(){}).constructor("yield 1")','(async function*(){}).constructor("yield 1")',
+    'Reflect.construct(Function,["return 1"])','setTimeout("self.pwned=1",0)','setInterval("self.pwned=1",1000)',
+  ])jsError(()=>run(code));
+  assert.equal(run('(function(){}) instanceof Function&&typeof (()=>1)==="function"'),true);
+  typeError(()=>run('Object.defineProperty(Function.prototype,"constructor",{value:1})'));
+});
+
+test('downloads run only as the two webR forms, towards permitted sites',()=>{
+  const {self,calls,message}=engine();
+  for(const url of ['https://lab.example/R_Lab/dati.csv','dati.csv','/altro/dati.csv','https://repo.r-wasm.org/bin/emscripten/contrib/4.6/PACKAGES.rds','HTTPS://REPO.R-WASM.ORG/x']) {
+    assert.equal(self.eval(readForm(url)),null);
+    assert.equal(self.eval(saveForm(url,'/tmp/Rtmp/file con spazi.rds',['X-Uno: valore uno','Accept: text/plain'])),404);
+  }
+  assert.equal(calls.downloads.length,10);
+  assert.deepEqual(plain(calls.downloads.at(-1)),['HTTPS://REPO.R-WASM.ORG/x',['X-Uno: valore uno','Accept: text/plain']]);
+  const foreign=['https://evil.example/x','https://lab.example.evil.example/x','https://lab.example@evil.example/x','//evil.example/x','https://repo.r-wasm.org.evil.example/x','https://repo.r-wasm.org:444/x','http://repo.r-wasm.org/x','http://lab.example/R_Lab/x'];
+  for(const url of foreign){
+    rError(()=>self.eval(readForm(url)),/^Lab_R: (il sito \S+ non è autorizzato\.|il motore R non può contattare questo indirizzo\.)/);
+    rError(()=>self.eval(saveForm(url,'x.rds')),/non è autorizzato|non può contattare/);
+  }
+  for(const url of ['ftp://lab.example/x','file:///etc/passwd','javascript:self.pwned=1','blob:https://lab.example/1','data:text/plain,x','ws://lab.example/x','https://'])rError(()=>self.eval(readForm(url)),/non può contattare questo indirizzo/);
+  assert.equal(calls.downloads.length,10);
+  // The user agrees to one site: only that origin opens.
+  rError(()=>self.eval(readForm('https://dati.example/a.csv')),/il sito https:\/\/dati\.example non è autorizzato\./);
+  assert.equal(message({type:'lab-r-network',origin:'https://dati.example'}),true);
+  assert.equal(self.eval(readForm('https://dati.example/a.csv')),null);
+  rError(()=>self.eval(readForm('https://altro.dati.example/a.csv')),/non è autorizzato/);
+  assert.equal(calls.downloads.length,11);
+});
+
+test('text spliced into a download cannot leave its template literal',t=>{
+  const {self,calls}=engine();
+  const ok='https://lab.example/x';
+  let reached=0;self.pwned=()=>{reached++;};
+  // A lone dollar sign is ordinary text (OData addresses use it); "${", backticks and backslashes are not.
+  assert.equal(self.eval(readForm(ok+'?$top=5&costo=10$',['Filtro: $a'])),null);
+  assert.equal(self.eval(saveForm(ok+'?$select=a','/tmp/$R/a$',['a: $'])),404);
+  assert.deepEqual(plain(calls.downloads),[[ok+'?$top=5&costo=10$',['Filtro: $a']],[ok+'?$select=a',['a: $']]]);
+  const refusedDownloads=[
+    readForm(ok+'`+self.pwned(1)+`'),readForm(ok+'${self.pwned(1)}'),readForm(ok+'\\'),readForm(ok+'\\`'),readForm(ok+'$`+self.pwned(1)+`'),
+    readForm(ok,['a: b`,self.pwned(1),`c']),readForm(ok,['a: ${self.pwned(1)}']),readForm(ok,['a\\']),readForm(ok,['$${self.pwned(1)}']),
+    saveForm(ok,'x`);self.pwned(1);(`'),saveForm(ok,'${self.pwned(1)}'),saveForm(ok,'x\\'),saveForm(ok,'x',['a`+self.pwned(1)+`']),
+    readForm(ok)+'self.pwned(1);',readForm(ok).replace('return null;','self.pwned(1);return null;'),saveForm(ok,'x').replace("'w+'","'w+',self.pwned(1)"),
+    readForm(ok)+'\n',readForm(ok).replace(READ_MID,'`,[ '),saveForm(ok,'x').replace(SAVE_MID,'`, [ '),HEAD+ok,
+    readForm(ok,['a']).replace('`a`','`a`,'),readForm(ok,['a']).replace('`a`',',`a`'),readForm(ok,['a']).replace('`a`','`a``b`'),readForm(ok,['a']).replace('`a`','self.pwned(1)'),
+  ];
+  for(const code of refusedDownloads)rError(()=>self.eval(code),/non può contattare questo indirizzo/);
+  for(const code of [';self.pwned(1);'+readForm(ok),' '+readForm(ok),readForm(ok).replace('Module.downloadFileContent','self.pwned'),readForm(ok).replace('(() => {','(() => {self.pwned(1);')])jsError(()=>self.eval(code));
+  assert.equal(reached,0);assert.equal(calls.downloads.length,2);
+  // Deterministic mutations of valid requests: whatever still runs is one of the two forms with inert parts.
+  let seed=20261212;const random=n=>{seed=(Math.imul(seed,1103515245)+12345)>>>0;return seed%n;};
+  const alphabet=['`','$','{','}','\\',')','(',';',',',' ','a','/','.',"'",'"','\n'];
+  const inert=text=>!/[`\\]|\$\{/.test(text);
+  let ran=0,refused=0;
+  for(let i=0;i<4000;i++){
+    const base=i%2?readForm('https://lab.example/dati/a.csv',i%4===1?['A: b','C: d']:[]):saveForm('https://repo.r-wasm.org/p.rds','/tmp/R/p.rds',i%4===0?['A: b']:[]);
+    const at=random(base.length+1),kind=random(3),insert=alphabet[random(alphabet.length)];
+    const code=kind===0?base.slice(0,at)+insert+base.slice(at):kind===1?base.slice(0,at)+base.slice(at+1):base.slice(0,at)+insert+base.slice(at+1);
+    const before=calls.downloads.length;
+    try{self.eval(code);}catch(error){refused++;assert.equal(calls.downloads.length,before);continue;}
+    ran++;
+    // What ran is exactly one of the two forms, rebuilt here from the parts the engine received.
+    const [url,headers]=plain(calls.downloads.at(-1));
+    const path=code.includes(SAVE_DEST)?code.slice(code.indexOf(SAVE_DEST)+SAVE_DEST.length,code.length-SAVE_TAIL.length):'';
+    assert.ok(inert(url)&&headers.every(inert)&&inert(path),code);
+    assert.ok(code===readForm(url,headers)||code===saveForm(url,path,headers),code);
+    assert.ok(['https://lab.example','https://repo.r-wasm.org'].includes(new URL(url,'https://lab.example/R_Lab/assets/r-worker.js').origin),url);
+  }
+  t.diagnostic(`4000 mutazioni: ${ran} eseguite come forma valida, ${refused} rifiutate`);
+  assert.ok(ran>150&&refused>3000,`${ran} eseguite, ${refused} rifiutate`);
+  assert.equal(reached,0);
+});
+
+test('fetch, XMLHttpRequest and importScripts follow the same list of sites',async()=>{
+  const {self,calls,message}=engine();
+  assert.equal(await self.fetch('dati.csv'),'sent');
+  assert.equal(await self.fetch(new self.Request('https://repo.r-wasm.org/x')),'sent');
+  assert.equal(await self.fetch('blob:https://lab.example/1'),'sent');
+  assert.deepEqual(calls.fetch,['https://lab.example/R_Lab/assets/dati.csv','https://repo.r-wasm.org/x','blob:https://lab.example/1']);
+  for(const input of ['https://evil.example/x',new self.Request('https://evil.example/x'),new URL('https://evil.example/x'),'ftp://lab.example/x','javascript:1'])
+    await assert.rejects(self.fetch(input),error=>error.name==='TypeError'&&/non è autorizzato|non può contattare/.test(error.message));
+  assert.equal(calls.fetch.length,3);
+  const request=new self.XMLHttpRequest();
+  request.open('GET','../vendor/webr/R.wasm');request.open('GET','https://repo.r-wasm.org/x',false);
+  assert.deepEqual(calls.open,['https://lab.example/R_Lab/vendor/webr/R.wasm','https://repo.r-wasm.org/x']);
+  // The address is read once: an object cannot answer the check and the request differently.
+  let turn=0;const shifting={toString:()=>turn++?'https://evil.example/x':'https://lab.example/x'};
+  request.open('GET',shifting);assert.equal(calls.open.at(-1),'https://lab.example/x');
+  for(const url of ['https://evil.example/x','//evil.example/x','https://lab.example:8443/x','file:///x'])
+    assert.throws(()=>request.open('GET',url),error=>error.name==='NetworkError'&&/^Lab_R: /.test(error.message));
+  assert.equal(calls.open.length,3);
+  self.importScripts('https://lab.example/R_Lab/vendor/webr/R.js');
+  assert.equal(calls.scripts.at(-1),'https://lab.example/R_Lab/vendor/webr/R.js');
+  message({type:'lab-r-network',origin:'https://dati.example'});
+  for(const url of ['https://lab.example/R_Lab/assets/app.mjs','https://lab.example/Altro_Sito/vendor/webr/R.js','https://lab.example/R_Lab/vendor/webr/../../x.js','https://repo.r-wasm.org/x.js','https://dati.example/x.js','blob:https://lab.example/1','data:text/javascript,1','https://evil.example/R_Lab/vendor/webr/R.js'])
+    assert.throws(()=>self.importScripts(url),/non può caricare questo script/);
+  assert.throws(()=>self.importScripts('https://lab.example/R_Lab/vendor/webr/R.js','https://evil.example/x.js'),/non può caricare/);
+  assert.equal(calls.scripts.length,2);
+});
+
+test('only the page can add a site, and only a complete HTTPS origin',()=>{
+  const secure=engine();
+  for(const origin of ['https://dati.example/percorso','https://dati.example/','https://*.example','*','http://dati.example','ftp://dati.example','javascript:1','',null,undefined,7,['https://dati.example'],{toString:()=>'https://dati.example'},'https://DATI.example','https://dati.example:443'])
+    assert.equal(secure.message({type:'lab-r-network',origin}),true,String(origin));
+  rError(()=>secure.self.eval(readForm('https://dati.example/a')),/non è autorizzato/);
+  rError(()=>secure.self.eval(readForm('http://dati.example/a')),/non può contattare questo indirizzo/);
+  assert.equal(secure.message({type:'lab-r-network',origin:'https://dati.example'}),true);
+  assert.equal(secure.self.eval(readForm('https://dati.example/a')),null);
+  // Messages of webR pass untouched.
+  for(const data of [{type:'request',data:{}},{type:'lab-r-other'},null,'testo',undefined])assert.equal(secure.message(data),false);
+  // Plain HTTP can be authorised only while the laboratory itself is served over HTTP (development).
+  const local=engine('http://127.0.0.1:8000/');
+  rError(()=>local.self.eval(readForm('http://127.0.0.1:9000/a')),/il sito http:\/\/127\.0\.0\.1:9000 non è autorizzato\./);
+  local.message({type:'lab-r-network',origin:'http://127.0.0.1:9000'});
+  assert.equal(local.self.eval(readForm('http://127.0.0.1:9000/a')),null);
+});
+
+test('channels, site cache and databases of the laboratory are out of reach',async()=>{
+  const {self,run,calls}=engine();
+  for(const name of ['WebSocket','Worker','SharedWorker','EventSource','WebTransport','BroadcastChannel'])assert.throws(()=>new self[name]('https://evil.example'),/non può aprire questo canale/,name);
+  // webR installs its own proxies for the first two; the others stay closed.
+  class Proxy{}
+  self.WebSocket=Proxy;self.Worker=Proxy;assert.equal(self.WebSocket,Proxy);assert.equal(self.Worker,Proxy);
+  for(const name of ['SharedWorker','EventSource','WebTransport','BroadcastChannel']){run(`try{${name}=function(){};}catch{}`);assert.throws(()=>new self[name](),/non può aprire/);}
+  assert.equal(self.caches,undefined);
+  await assert.rejects(self.CacheStorage.prototype.open.call({},'lab-r-shell'),/cache del sito/);
+  await assert.rejects(self.CacheStorage.prototype.keys.call({}),/cache del sito/);
+  assert.equal(self.indexedDB.open('/lab-r-library-v060',21),'request');
+  for(const [name,version] of [['GeoStat-Lab-R-v1',1],['GeoStat-Lab-R-v1',21],['emscripten_filesystem',1],['/lab-r-library-v060',22],['/lab-r-library-v060',undefined],['lab-r-library',21],['',21],[{toString:()=>'/x'},21]])
+    assert.throws(()=>self.indexedDB.open(name,version),error=>error.name==='SecurityError',`${name}@${version}`);
+  assert.equal(self.indexedDB.deleteDatabase('/lab-r-library-v060'),'request');
+  assert.throws(()=>self.indexedDB.deleteDatabase('GeoStat-Lab-R-v1'),error=>error.name==='SecurityError');
+  assert.deepEqual(calls.databases,[['open','/lab-r-library-v060',21],['delete','/lab-r-library-v060']]);
+  assert.deepEqual(plain(await self.indexedDB.databases()),[{name:'/lab-r-library-v060'}]);
+  await assert.rejects(self.StorageManager.prototype.getDirectory.call({}),/file privati/);
+  for(const [owner,name] of [['XMLHttpRequest.prototype','open'],['IDBFactory.prototype','open'],['IDBFactory.prototype','databases'],['CacheStorage.prototype','open'],['self','fetch'],['self','importScripts'],['self','caches'],['self','setTimeout']])
+    typeError(()=>run(`Object.defineProperty(${owner},${JSON.stringify(name)},{value:1})`));
+});
+
+test('the page starts the engine only through the confinement and offers sites one at a time',()=>{
+  const app=read('../assets/app.mjs');
+  const a=app.indexOf('let engineWorker=null;'),b=app.indexOf('let r=null,',a);
+  assert.ok(a>0&&b>a);
+  const created=[],posted=[],logs=[],answers=[];
+  class Worker{constructor(url,options){created.push([String(url),options]);}postMessage(data){posted.push(data);}}
+  const context=vm.createContext({Worker,URL,DOMException,String,BASE:'https://lab.example/R_Lab/vendor/webr/',MODULE:'https://lab.example/R_Lab/assets/app.mjs',refusedSite,
+    location:{protocol:'https:'},purging:false,log:(text,type)=>logs.push([type,text]),confirm:text=>{answers.push(text);return answers.length>1;}});
+  vm.runInContext('globalThis.globalThis=globalThis;'+app.slice(a,b).replaceAll('import.meta.url','MODULE')+';globalThis.offerSite=offerSite;',context);
+  const Locked=context.Worker;
+  assert.notEqual(Locked,Worker);
+  for(const url of ['https://evil.example/w.js','blob:https://lab.example/1','data:text/javascript,1','https://lab.example/R_Lab/assets/r-worker.js','https://lab.example/R_Lab/vendor/webr/webr-worker.js?x','https://lab.example/R_Lab/vendor/webr/R.js'])
+    assert.throws(()=>new Locked(url),error=>error.name==='SecurityError',url);
+  assert.equal(created.length,0);
+  context.offerSite('Lab_R: il sito https://dati.example non è autorizzato. …');
+  assert.equal(answers.length,0,'no engine, no question');
+  const worker=new Locked('https://lab.example/R_Lab/vendor/webr/webr-worker.js',{name:'webR'});
+  assert.ok(worker instanceof Worker);
+  assert.deepEqual(created,[['https://lab.example/R_Lab/assets/r-worker.js',{name:'webR'}]]);
+  const refused='Error in file(con, "r") : Lab_R: il sito https://dati.example non è autorizzato. Il laboratorio chiede conferma prima che R contatti un sito esterno.';
+  context.offerSite(refused);                       // first answer: no
+  context.offerSite(refused);                       // not asked again in this session of R
+  assert.equal(answers.length,1);assert.equal(posted.length,0);
+  assert.ok(answers[0].includes('https://dati.example')&&answers[0].includes('progetto aperto'));
+  context.offerSite(refused.replace('dati.example','altri.example'));   // second answer: yes
+  assert.deepEqual(plain(posted),[{type:'lab-r-network',origin:'https://altri.example'}]);
+  for(const text of ['Errore qualsiasi','Lab_R: il sito http://dati.example non è autorizzato.','Lab_R: il sito https://dati.example/x non è autorizzato.','Lab_R: il motore R non può contattare questo indirizzo.'])context.offerSite(text);
+  assert.equal(answers.length,2);assert.equal(posted.length,1);
+  new Locked('https://lab.example/R_Lab/vendor/webr/webr-worker.js');   // a restarted engine forgets refusals
+  context.offerSite(refused);
+  assert.equal(answers.length,3);
+  // No other place of the application creates workers or reaches the engine worker.
+  for(const path of ['../assets/app.mjs','../assets/advanced.mjs','../assets/workspace.mjs','../assets/core.mjs','../assets/security.mjs','../assets/storage.mjs','../assets/zip.mjs','../assets/rmd.mjs'])
+    assert.ok(!/new\s+(?:Shared)?Worker\s*\(/.test(read(path)),path);
+  assert.equal(app.match(/engineWorker\.postMessage\(/g).length,1);
+});
+
+test('refusedSite reads only the message of the confinement',()=>{
+  assert.equal(refusedSite('Lab_R: il sito https://dati.example non è autorizzato. Il laboratorio…'),'https://dati.example');
+  assert.equal(refusedSite('Error : Lab_R: il sito https://xn--80ak6aa92e.com:8443 non è autorizzato.'),'https://xn--80ak6aa92e.com:8443');
+  assert.equal(refusedSite('Lab_R: il sito http://127.0.0.1:9000 non è autorizzato.'),'');
+  assert.equal(refusedSite('Lab_R: il sito http://127.0.0.1:9000 non è autorizzato.',true),'http://127.0.0.1:9000');
+  for(const text of ['','Lab_R: il sito https://dati.example/x non è autorizzato.','Lab_R: il sito https://dati.example:443 non è autorizzato.','Lab_R: il sito https://DATI.example non è autorizzato.','Lab_R: il sito https://user@dati.example non è autorizzato.','Lab_R: il sito javascript:alert(1) non è autorizzato.','Lab_R: il sito https://аpple.example non è autorizzato.','Lab_R: il sito https://dati.example non è autorizzato',null,undefined,{}])
+    assert.equal(refusedSite(text,true),'',String(text));
+  assert.equal(refusedSite('Lab_R: il sito https://'+'a'.repeat(300)+'.example non è autorizzato.'),'');
+});
+
+test('default sites, document policy and offline shell agree with the confinement',()=>{
+  const html=read('../index.html'),sw=read('../sw.js');
+  const policy=/http-equiv="Content-Security-Policy" content="([^"]+)"/.exec(html)[1];
+  const directive=name=>policy.split(';').map(part=>part.trim().split(/\s+/)).find(part=>part[0]===name)?.slice(1);
+  assert.deepEqual(directive('connect-src'),["'self'",'https://repo.r-wasm.org']);
+  assert.ok(source.includes("const NETWORK = new Set([self.location.origin, 'https://repo.r-wasm.org']);"));
+  assert.deepEqual(directive('script-src'),["'self'","'wasm-unsafe-eval'"]);
+  assert.deepEqual(directive('worker-src'),["'self'",'blob:']);
+  assert.ok(sw.includes("'assets/r-worker.js'"));
+  // First-party code keeps no sink that turns text into markup or code (eval inside R source is R's).
+  for(const path of ['../assets/app.mjs','../assets/advanced.mjs','../assets/workspace.mjs','../assets/core.mjs','../assets/security.mjs','../assets/storage.mjs','../assets/zip.mjs','../assets/rmd.mjs','../sw.js'])
+    assert.ok(!/\b(?:innerHTML|outerHTML|insertAdjacentHTML|createContextualFragment|srcdoc)\b|document\.write|(?<![:.\w])eval\s*\(|new\s+Function\b|javascript:/.test(read(path)),path);
+});
+
+test('the allow-list is exactly the JavaScript text carried by the pinned engine',()=>{
+  // Every WebAssembly module of the bundle: the engine, its two numerical libraries and the
+  // libraries packed in the file-system images. Their integrity is pinned by SHA256SUMS.
+  const root=new URL('../vendor/webr/',import.meta.url),modules=[];
+  for(const name of ['R.wasm','libRblas.so','libRlapack.so'])modules.push([name,readFileSync(new URL(name,root))]);
+  for(const name of readdirSync(root,{recursive:true})){
+    if(!name.endsWith('.js.metadata'))continue;
+    const files=JSON.parse(readFileSync(new URL(name,root),'utf8')).files.filter(file=>file.filename.endsWith('.so'));
+    if(!files.length)continue;
+    const image=gunzipSync(readFileSync(new URL(name.replace(/\.js\.metadata$/,'.data.gz'),root)));
+    for(const file of files)modules.push([name+file.filename,image.subarray(file.start,file.end)]);
+  }
+  assert.equal(modules.length,5);
+  for(const [name,bytes] of modules)assert.equal(bytes.subarray(0,4).toString('latin1'),'\0asm',name);
+  const script=/Module\.|globalThis|=> ?\{|importScripts|XMLHttpRequest|fetch\(|new Worker|indexedDB|eval\(/,strings=new Set();
+  for(const [,bytes] of modules)for(const match of bytes.toString('latin1').matchAll(/[\t\n\x20-\x7e]{12,}/g))strings.add(match[0]);
+  const carried=[...strings].filter(text=>script.test(text));
+  const body=snippet=>/^\((?:\$\d+(?:,\$\d+)*)?\) => \{ ([\s\S]*) \};$/.exec(snippet)[1];
+  const listed=new Set([...TRUSTED,...RESERVED].map(body));
+  assert.equal(listed.size,62);
+  const forms=new Set(['globalThis.Module.webr.evalJs(%p, %d)',HEAD+'%s'+READ_MID+'%s'+READ_TAIL,HEAD+'%s'+SAVE_MID+'%s'+SAVE_DEST+'%s'+SAVE_TAIL]);
+  const unknown=carried.filter(text=>!listed.has(text)&&!forms.has(text)&&!text.startsWith('#  File src/library/'));
+  assert.deepEqual(unknown,[],'JavaScript text of the engine that the confinement does not know');
+  for(const text of [...listed,...forms])assert.ok(strings.has(text),'not in the engine: '+text.slice(0,80));
+  assert.ok(carried.length>=60);
+  // The arguments webR prints into the eval_js call are the ones the gate recognises.
+  assert.ok(source.includes('const EVAL_JS = /^globalThis\\.Module\\.webr\\.evalJs\\(0x[0-9a-f]+, [01]\\)$/;'));
+});

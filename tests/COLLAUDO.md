@@ -67,3 +67,17 @@ Per ripetere le regressioni R con le espressioni generate dal workbench, aprire 
 8. Su iPad e Android scegliere un file `.Rmd` dal selettore di sistema; se il sistema non lo consente, caricarlo dal pannello File e usare «Apri notebook».
 9. Dopo alcune esecuzioni il pannello File non deve contenere `Rplots.pdf`. Un `pdf("grafico.pdf")` esplicito deve continuare a creare il proprio file.
 10. Eseguire `python3 tools/check.py --browser` e registrare browser, sistema e risultati.
+
+## Confinamento del motore R 2.3.0
+
+Da eseguire sul sito pubblicato, con gli strumenti di sviluppo aperti sulla scheda Rete, in Chrome, Safari e Firefox e su iPad e Android.
+
+1. Avvio: R deve partire e disegnare `hist(rnorm(100))`. Un errore «Lab_R: il motore R non può eseguire JavaScript» all’avvio indica un frammento del motore assente dall’elenco di `assets/r-worker.js`: annotare il testo riportato nella console del worker.
+2. Pacchetti: installare `ggplot2`, `readxl`, `dplyr` e `knitr` dal Package Manager e caricarli con `library()`. Se un pacchetto non si carica con il messaggio del punto 1, annotare pacchetto, versione e frammento: va esaminato prima di essere ammesso. Questa prova non è stata possibile nell’ambiente di sviluppo.
+3. Sito esterno: `dati <- read.csv("https://raw.githubusercontent.com/mwaskom/seaborn-data/master/iris.csv")`. Deve comparire la richiesta con il nome del sito. Rifiutare: nella scheda Rete non deve partire alcuna richiesta verso quel sito e il comando ripetuto non deve riproporre la domanda. Riavviare R, ripetere e accettare: dopo «Esegui di nuovo il codice» i dati devono arrivare. Dopo un nuovo riavvio il sito deve tornare non autorizzato.
+4. JavaScript: `webr::eval_js("1 + 1")` deve restituire l’errore R del laboratorio e la sessione deve restare utilizzabile.
+5. Persistenza: `webr::mount("/x", type = "IDBFS")` e `webr::syncfs(FALSE)` devono restituire un errore R. In Applicazione → IndexedDB devono comparire soltanto il database dei progetti e, su origine dedicata con cache attiva, quello della cache dei pacchetti.
+6. Cache dei pacchetti (solo origine dedicata): abilitare, installare un pacchetto, «Salva cache», ricaricare, ripristinare. Il percorso passa dal confinamento e non è stato provato su HTTPS.
+7. Aggiornamento: con la versione precedente già visitata, ricaricare due volte. Il service worker deve servire `assets/r-worker.js` dalla nuova cache `2.3.0-confinamento`; a rete assente lo shell deve aprirsi.
+8. Eseguire `python3 tools/check.py --browser` e registrare browser, sistema e risultati delle sei suite.
+

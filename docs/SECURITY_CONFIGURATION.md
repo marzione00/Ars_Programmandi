@@ -43,3 +43,15 @@ Documentazione ufficiale: https://docs.github.com/en/repositories/configuring-br
 ## Distribuzione 2.0.2
 
 Pubblicare anche `manifest.webmanifest`, `sw.js` e icone. Controllare che lo scope del service worker sia soltanto la directory del laboratorio. Incrementare il nome della cache dello shell per ogni release; non cacheare risposte arbitrarie o dati degli studenti. Preferire origine HTTPS dedicata; la cache libreria IDBFS è sperimentale e non si abilita su percorsi GitHub Pages condivisi. Verificarne cancellazione e compatibilità prima di proporla agli studenti.
+
+## Confinamento del motore R (2.3.0)
+
+`assets/r-worker.js` è legato al motore incluso. A ogni aggiornamento di webR o di R:
+
+- [ ] sostituire `vendor/webr/` e rieseguire `node --test tests/confinement.test.mjs`: il test «the allow-list is exactly the JavaScript text carried by the pinned engine» elenca i frammenti del nuovo motore assenti dall’elenco e quelli dell’elenco non più presenti;
+- [ ] leggere ogni frammento nuovo prima di aggiungerlo a `TRUSTED`; un frammento che monta archivi persistenti o li sincronizza va in `RESERVED`. Il testo rifiutato compare anche nella console del worker con il prefisso «Lab_R: JavaScript rifiutato al motore R»;
+- [ ] controllare che le due forme di download (`HEAD`, `READ_*`, `SAVE_*`) coincidano con quelle del nuovo motore e che la versione dello schema IDBFS (`IDBFS_SCHEMA`) sia ancora 21;
+- [ ] eseguire `python3 tools/check.py --browser`: `tests/security_runtime.py` ripete gli attacchi con R reale e un sito estraneo locale.
+
+L’elenco dei siti predefiniti (`NETWORK`) deve coincidere con `connect-src` in `index.html`. Non aggiungere caratteri jolly, domini di terzi o un’autorizzazione permanente: i siti ulteriori passano dalla conferma dell’utente. Lo stesso criterio vale per un pacchetto che richiede frammenti JavaScript propri: aggiungerli soltanto dopo averli letti, con il nome del pacchetto e la versione in un commento.
+
