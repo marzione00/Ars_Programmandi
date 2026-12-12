@@ -19,8 +19,10 @@
       return typeof value === 'string' && target.origin === value && (target.protocol === 'https:' || (target.protocol === 'http:' && self.location.protocol === 'http:')) ? value : '';
     } catch { return ''; }
   };
+  const reported = new Set(); // sites refused while the engine serves the current request of the page
   self.addEventListener('message', event => {
     const data = event.data;
+    reported.clear();
     if (!data || data.type !== 'lab-r-network') return;
     event.stopImmediatePropagation();
     if (site(data.origin)) NETWORK.add(data.origin);
@@ -111,7 +113,7 @@
   const SAVE_TAIL = "`, 'w+');  var data = new Uint8Array(resp.response);  Module.FS.write(stream, data, 0, data.length, 0);  Module.FS.close(stream);}return resp.status;})();";
   const INERT = '(?:[^`$\\\\]|\\$(?!\\{))*', LIST = '(?:`' + INERT + '`(?:,`' + INERT + '`)*)?';
   const literal = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const DOWNLOADS = [
+  const DOWNLOADS = [ // url() connections first, download.file() second
     new RegExp('^' + literal(HEAD) + '(' + INERT + ')' + literal(READ_MID) + LIST + literal(READ_TAIL) + '$'),
     new RegExp('^' + literal(HEAD) + '(' + INERT + ')' + literal(SAVE_MID) + LIST + literal(SAVE_DEST) + INERT + literal(SAVE_TAIL) + '$'),
   ];
@@ -121,12 +123,26 @@
   const refusal = what => 'Lab_R: il motore R non può ' + what + '.';
   const NO_SCRIPT = refusal('eseguire JavaScript in questo laboratorio');
   const NO_ADDRESS = refusal('contattare questo indirizzo');
-  // Inside an R evaluation a refusal becomes an ordinary R error, which tryCatch() and the console
-  // treat like any other. Rf_error() does not return.
+  // Where webR itself raises R errors from JavaScript (eval_js, mounts) a refusal becomes an ordinary
+  // R error, which tryCatch() and the console treat like any other. Rf_error() does not return.
   const raise = message => {
     const engine = self.Module;
     if (engine && typeof engine._Rf_error === 'function') engine._Rf_error(engine.allocateUTF8OnStack(message));
     throw new Error(message);
+  };
+  // A download that may not run is answered as a failed request, in the shape the C code of the engine
+  // expects from these snippets: a response record (status, length) for url(), the status alone for
+  // download.file(). An R error raised here would leave the connection half built: webR frees a
+  // buffer that it sets only after the snippet returns.
+  const FORBIDDEN = 403;
+  const failure = () => self.allocate(new Uint8Array(new Uint32Array([FORBIDDEN, 0]).buffer), 0);
+  // The page is told which site was refused (an empty text when the address cannot be authorised), so
+  // that the laboratory can explain it and ask the user: once per site and a few sites per request.
+  const tell = self.postMessage.bind(self);
+  const report = origin => {
+    if (reported.has(origin) || reported.size >= 4) return;
+    reported.add(origin);
+    tell({type: 'lab-r-refused', site: origin});
   };
   const lock = (target, name, value, writable = false) => {
     Object.defineProperty(target, name, {value, writable, configurable: false, enumerable: false});
@@ -137,15 +153,16 @@
       if (scope === self || Object.prototype.hasOwnProperty.call(scope, name)) lock(scope, name, value);
     }
   };
-  // Where a request may go: the absolute address, or the reason why it is refused. The wording for a
-  // site the user can authorise is read by the page (refusedSite in assets/workspace.mjs).
+  // Where a request may go: the absolute address, or the reason why it is refused.
   const route = (url, local) => {
-    let target;
-    try { target = new URL(String(url), self.location.href); } catch { return {refused: NO_ADDRESS}; }
-    if (target.protocol === 'blob:' || target.protocol === 'data:') return local ? {address: target.href} : {refused: NO_ADDRESS};
-    if (target.protocol !== 'https:' && target.protocol !== 'http:') return {refused: NO_ADDRESS};
-    if (NETWORK.has(target.origin)) return {address: target.href};
-    return {refused: site(target.origin) ? 'Lab_R: il sito ' + target.origin + ' non è autorizzato. Il laboratorio chiede conferma prima che R contatti un sito esterno.' : NO_ADDRESS};
+    let target = null;
+    try { target = new URL(String(url), self.location.href); } catch { /* refused below */ }
+    if (target && (target.protocol === 'blob:' || target.protocol === 'data:') && local) return {address: target.href};
+    const web = target && (target.protocol === 'https:' || target.protocol === 'http:');
+    if (web && NETWORK.has(target.origin)) return {address: target.href};
+    const origin = web ? site(target.origin) : '';
+    report(origin);
+    return {refused: origin ? 'Lab_R: il sito ' + origin + ' non è autorizzato. Il laboratorio chiede conferma prima che R contatti un sito esterno.' : NO_ADDRESS};
   };
 
   // Dynamic code.
@@ -155,13 +172,15 @@
     if (typeof code === 'string') {
       if (TRUSTED.has(code)) return nativeEval(code);
       if (RESERVED.has(code)) return reserved;
-      for (const form of DOWNLOADS) {
+      for (const [index, form] of DOWNLOADS.entries()) {
         const match = form.exec(code);
         if (!match) continue;
-        const {address, refused} = route(match[1], false);
-        return address ? nativeEval(code) : raise(refused);
+        if (route(match[1], false).address) return nativeEval(code);
+        return index === 0 ? failure() : FORBIDDEN;
       }
-      if (code.startsWith(HEAD)) return raise(NO_ADDRESS); // a download whose address or headers are not inert text
+      // A download whose address or headers are not inert text. The record is a valid answer for
+      // both forms: read as a status by download.file(), its address is not a success code.
+      if (code.startsWith(HEAD)) { report(''); return failure(); }
       if (EVAL_JS.test(code)) return raise(NO_SCRIPT);
       // The text helps whoever maintains the list above; it goes to the console of the engine.
       console.warn('Lab_R: JavaScript rifiutato al motore R:', code.slice(0, 2000));
@@ -200,7 +219,7 @@
   const ENGINE = new URL('../vendor/webr/', self.location.href).href;
   const nativeImport = self.importScripts;
   everywhere('importScripts', function (...urls) {
-    const addresses = urls.map(url => route(url, false).address ?? '');
+    const addresses = urls.map(url => { try { return new URL(String(url), self.location.href).href; } catch { return ''; } });
     if (!addresses.every(address => address.startsWith(ENGINE))) throw new Error(refusal('caricare questo script'));
     return nativeImport.apply(self, addresses);
   });

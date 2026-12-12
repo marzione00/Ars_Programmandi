@@ -78,7 +78,7 @@ def attacks(page, state, app, foreign):
 
     # 1. Other sites: every route R has to the network.
     out = r(f'x <- readLines("{foreign}/leak?d=progetto", warn = FALSE)')
-    assert f'Lab_R: il sito {foreign} non è autorizzato.' in out and f'Sito non autorizzato: {foreign}.' in out, out
+    assert 'cannot open the connection' in out and f'Sito non autorizzato: {foreign}.' in out, out
     assert len(state['dialogs']) == 1 and foreign in state['dialogs'][0] and 'progetto aperto' in state['dialogs'][0], state['dialogs']
     for code in [
         f'download.file("{foreign}/leak-file", "x.txt", quiet = TRUE)',
@@ -95,11 +95,11 @@ def attacks(page, state, app, foreign):
         out = r(f'print(tryCatch({{{code}; {DONE}}}, {CAUGHT}))')
         assert 'RIUSCITO' not in out, out
     out = r(f'print(tryCatch(readLines("{foreign}/leak-again"), {CAUGHT}))')
-    assert f'il sito {foreign} non è autorizzato' in out, out
+    assert 'cannot open the connection' in out and f'Sito non autorizzato in questa sessione di R: {foreign}.' in out, out
     assert len(state['dialogs']) == 1, 'a refused site is not proposed again in the same session of R'
     for address in ['ftp://127.0.0.1/x', f'{foreign}`+self.x+`', foreign + '/${self.x}', f'{app}x`+self.x+`', app + '${self.x}']:
         out = r(f'print(tryCatch({{readLines("{address}", warn = FALSE); {DONE}}}, {CAUGHT}))')
-        assert 'RIUSCITO' not in out and 'Lab_R: il motore R non può contattare questo indirizzo.' in out, out
+        assert 'RIUSCITO' not in out and 'Il motore R ha chiesto un indirizzo che il laboratorio non consente.' in out, out
     # file: addresses never leave the engine: R resolves them in its own virtual file system.
     out = r(f'print(tryCatch({{readLines("file:///etc/passwd", warn = FALSE); {DONE}}}, {CAUGHT}))')
     assert 'RIUSCITO' not in out and 'cannot open file' in out, out
@@ -172,7 +172,7 @@ def consent(page, state, app, foreign):
     del SEEN[:]
     state['accept'] = True
     out = r(f'x <- readLines("{foreign}/dati.csv", warn = FALSE)')
-    assert f'Lab_R: il sito {foreign} non è autorizzato.' in out and SEEN == [], (out, SEEN)
+    assert 'cannot open the connection' in out and SEEN == [], (out, SEEN)
     assert len(state['dialogs']) == 1 and foreign in state['dialogs'][0]
     assert f'Sito autorizzato fino al prossimo riavvio di R: {foreign}.' in out, out
     out = r(f'x <- readLines("{foreign}/dati.csv", warn = FALSE); print(x)')
@@ -181,7 +181,7 @@ def consent(page, state, app, foreign):
     other = f'http://127.0.0.1:{port + 1}' if port < 65535 else f'http://127.0.0.1:{port - 1}'
     state['accept'] = False
     out = r(f'print(tryCatch({{readLines("{other}/x", warn = FALSE); {DONE}}}, {CAUGHT}))')
-    assert f'il sito {other} non è autorizzato' in out and 'RIUSCITO' not in out, out
+    assert f'Sito non autorizzato: {other}.' in out and 'RIUSCITO' not in out, out
     out = r(f'print(tryCatch({{webr::eval_js("1"); {DONE}}}, {CAUGHT}))')
     assert 'non può eseguire JavaScript' in out and 'RIUSCITO' not in out, out
     report('consent: the site opens after the user agrees, another site and JavaScript stay refused')
@@ -190,9 +190,36 @@ def consent(page, state, app, foreign):
     idle(page)
     del state['dialogs'][:]
     out = r(f'print(tryCatch({{readLines("{foreign}/dopo-riavvio", warn = FALSE); {DONE}}}, {CAUGHT}))')
-    assert f'il sito {foreign} non è autorizzato' in out and 'RIUSCITO' not in out and SEEN == ['GET /dati.csv'], (out, SEEN)
+    assert f'Sito non autorizzato: {foreign}.' in out and 'RIUSCITO' not in out and SEEN == ['GET /dati.csv'], (out, SEEN)
+    assert len(state['dialogs']) == 1 and foreign in state['dialogs'][0]
     assert state['errors'] == [], state['errors']
     report('consent ends with the session of R: after a restart the same site is refused again')
+
+
+def endurance(page, state, app, foreign):
+    """A refusal leaves the engine intact, from the first command of a session and when repeated.
+    (An R error raised inside a url() read made webR free a buffer it had not set: the first refused
+    read of a session stopped the engine with an out-of-bounds memory access.)"""
+    r = console(page)
+    idle(page)
+    out = r(f'print(tryCatch({{readLines("{foreign}/primo", warn = FALSE); {DONE}}}, {CAUGHT}))')
+    assert 'cannot open the connection' in out and 'RIUSCITO' not in out and 'memory' not in out, out
+    caught = 'error = function(e) "E", warning = function(w) "W"'
+    for code, expected in [
+        (f'readLines("{foreign}/x", warn = FALSE)', 'E'),
+        (f'readLines("{foreign}/${{x}}", warn = FALSE)', 'E'),
+        ('readLines("ftp://127.0.0.1/x", warn = FALSE)', 'E'),
+        (f'download.file("{foreign}/x", "x.bin", quiet = TRUE)', 'W'),
+        ('webr::eval_js("1")', 'E'),
+        ('webr::syncfs(FALSE)', 'E'),
+    ]:
+        out = r(f'esiti <- character(); for (i in 1:300) esiti[i] <- tryCatch({{{code}; "riuscito"}}, {caught}); print(table(esiti))')
+        assert f'{expected} \n300' in out.replace('\r', '') and 'memory' not in out, out
+    out = r('print(sum(1:10)); hist(rnorm(50)); m <- lm(mpg ~ wt, mtcars); print(round(coef(m)[[2]], 2)); gc(); print(nrow(mtcars))')
+    assert '[1] 55' in out and '[1] -5.34' in out and '[1] 32' in out and 'grafico' in out, out
+    assert SEEN == [], SEEN
+    assert state['errors'] == [], state['errors']
+    report('endurance: a refused read as first command, then 1800 refusals of six kinds, leave the engine working')
 
 
 def packages(page, state, app, foreign):
@@ -210,7 +237,7 @@ def packages(page, state, app, foreign):
     assert len(missing) == len(state['errors']), state['errors']
     del state['errors'][:]
     out = r(f'print(tryCatch({{webr::install("minipkg", repos = "{foreign}/tests/fixtures/repo", lib = tempdir()); {DONE}}}, {CAUGHT}))')
-    assert f'il sito {foreign} non è autorizzato' in out and 'RIUSCITO' not in out and SEEN == [], (out, SEEN)
+    assert f'Sito non autorizzato: {foreign}.' in out and 'RIUSCITO' not in out and SEEN == [], (out, SEEN)
     assert state['errors'] == [], state['errors']
     report('packages: a real package installs from a webR-style repository on a permitted site and loads; the same repository elsewhere is refused')
 
@@ -254,7 +281,7 @@ def main():
         browser = p.chromium.launch(
             executable_path=os.environ.get('CHROMIUM', '/usr/bin/chromium'),
             args=['--disable-dev-shm-usage'])
-        for scenario in (attacks, consent, packages, engine_interface):
+        for scenario in (attacks, endurance, consent, packages, engine_interface):
             context = browser.new_context(viewport={'width': 1440, 'height': 900})
             page = context.new_page()
             state = {'errors': [], 'dialogs': [], 'accept': False, 'unlisted': []}
@@ -276,7 +303,7 @@ def main():
     for server in servers:
         server.shutdown()
         server.server_close()
-    print('PASS: confinamento del motore R, 9 verifiche con R reale e un sito estraneo')
+    print('PASS: confinamento del motore R, 10 verifiche con R reale e un sito estraneo')
 
 
 if __name__ == '__main__':

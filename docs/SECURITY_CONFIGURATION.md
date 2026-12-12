@@ -51,7 +51,8 @@ Pubblicare anche `manifest.webmanifest`, `sw.js` e icone. Controllare che lo sco
 - [ ] sostituire `vendor/webr/` e rieseguire `node --test tests/confinement.test.mjs`: il test «the allow-list is exactly the JavaScript text carried by the pinned engine» elenca i frammenti del nuovo motore assenti dall’elenco e quelli dell’elenco non più presenti;
 - [ ] leggere ogni frammento nuovo prima di aggiungerlo a `TRUSTED`; un frammento che monta archivi persistenti o li sincronizza va in `RESERVED`. Il testo rifiutato compare anche nella console del worker con il prefisso «Lab_R: JavaScript rifiutato al motore R»;
 - [ ] controllare che le due forme di download (`HEAD`, `READ_*`, `SAVE_*`) coincidano con quelle del nuovo motore e che la versione dello schema IDBFS (`IDBFS_SCHEMA`) sia ancora 21;
-- [ ] eseguire `python3 tools/check.py --browser`: `tests/security_runtime.py` ripete gli attacchi con R reale e un sito estraneo locale.
+- [ ] controllare nella patch dei download di webR (`patches/R-*/emscripten-xhr-download.diff`, funzione `xhr_open`) che la risposta attesa dallo snippet sia ancora il record «stato, lunghezza, dati»: il confinamento risponde con quel record a un download rifiutato;
+- [ ] eseguire `python3 tools/check.py --browser`: `tests/security_runtime.py` ripete gli attacchi con R reale e un sito estraneo locale, `tests/https_origin.py` prova la cache dei pacchetti su HTTPS. Dove sono disponibili WebKitGTK e Selenium, `tests/security_webkit.py` ripete gli attacchi nel motore della famiglia di Safari.
 
 L’elenco dei siti predefiniti (`NETWORK`) deve coincidere con `connect-src` in `index.html`. Non aggiungere caratteri jolly, domini di terzi o un’autorizzazione permanente: i siti ulteriori passano dalla conferma dell’utente. Lo stesso criterio vale per un pacchetto che richiede frammenti JavaScript propri: aggiungerli soltanto dopo averli letti, con il nome del pacchetto e la versione in un commento.
 
