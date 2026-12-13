@@ -74,6 +74,34 @@ def check(page):
     expect(outputs.last).to_have_text('Non eseguita')
     print('PASS cell error beyond the display limit stops the notebook', flush=True)
 
+    # A script tab left just before the page closes, while its content had not yet reached IndexedDB:
+    # here every write of the tabs is aborted, as when the page goes away during the write.
+    page.once('dialog', lambda dialog: dialog.accept('seconda.R'))
+    ui('#tab-new').click()
+    expect(ui('#script-tabs button')).to_have_count(2)
+    page.evaluate('''() => {
+      const put = IDBObjectStore.prototype.put;
+      IDBObjectStore.prototype.put = function (value, key) {
+        const request = put.call(this, value, key);
+        if (key === 'ide') this.transaction.abort();
+        return request;
+      };
+    }''')
+    editor.fill('# seconda scheda\nx <- 2\n')
+    ui('#script-tabs button').first.click()
+    page.reload()
+    expect(ui('#run-all')).to_be_enabled(timeout=120000)
+    ui('#script-tabs button', has_text='seconda.R').click()
+    assert editor.input_value() == '# seconda scheda\nx <- 2\n', editor.input_value()
+    print('PASS a script tab left just before the page closes keeps its last edit', flush=True)
+
+    # macOS can give an accented letter as a letter followed by a combining mark.
+    ui('#tab-files').click()
+    ui('#file-filter').fill('')
+    ui('#file-picker').set_input_files([{'name': 'citta\u0300.csv', 'mimeType': 'text/csv', 'buffer': b'x\n1\n'}])
+    expect(ui('#file-list')).to_contain_text('citt\u00e0.csv')
+    print('PASS a file name with a decomposed accent is imported in composed form', flush=True)
+
 
 if __name__ == '__main__':
     root = Path(os.environ.get('LAB_R_ROOT', Path(__file__).resolve().parents[1]))

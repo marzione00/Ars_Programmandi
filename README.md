@@ -31,7 +31,7 @@ Aprire `http://localhost:8000/`. Non usare `file://`. Per PWA e hash usare HTTPS
 
 ## Salvataggio e limiti
 
-Script, file e notebook vengono salvati in IndexedDB quando disponibile. Una copia di emergenza dello script attivo è associata al progetto in localStorage. Gli errori di salvataggio restano visibili fino al successivo salvataggio riuscito della risorsa interessata. Il browser può eliminare questi dati: esportare regolarmente il progetto.
+Script, file e notebook vengono salvati in IndexedDB quando disponibile. Una copia di emergenza dello script attivo è associata al progetto in localStorage; un’altra conserva lo script della scheda appena lasciata finché le schede non sono state scritte in IndexedDB. Gli errori di salvataggio restano visibili fino al successivo salvataggio riuscito della risorsa interessata. Il browser può eliminare questi dati: esportare regolarmente il progetto.
 
 Limiti: 32 MiB per file (16 MiB per import nel profilo Lite), 96 MiB complessivi, 1000 file, 200 celle notebook e 9 MiB per i metadati esportati. Un documento `.Rmd` o `.qmd` è accettato fino a 200.000 caratteri, con chunk e paragrafi fino a 50.000 caratteri ciascuno. Lo ZIP usa il formato STORE del workbench; archivi compressi generici non sono supportati. Il cambio progetto riavvia la sessione: gli oggetti R in RAM non vengono trasferiti.
 

@@ -53,7 +53,7 @@ function harness({write,commit,execute}={}) {
         return key?[...nodes].filter(node=>Object.hasOwn(node.dataset,key)):[];
       }},
     log:(...args)=>logs.push(args),errText:e=>e.message??String(e),
-    clearTimeout(){},startWatch(){},stopWatch(){},writeEmergency(){},
+    clearTimeout(){},startWatch(){},stopWatch(){},writeEmergency(){},writeTabCopy(){},dropTabCopy(){},restoreTabCopy(){},
     renderProjectSelect(){},invalidateRepro(){},renderMarkup(){},
     scheduleSave(){ctx.scheduled=(ctx.scheduled??0)+1;},
     prompt:()=> 'Renamed project',confirm:()=>true,
