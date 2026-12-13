@@ -5,24 +5,97 @@ do not rely on error messages alone. Run from a checkout with Python Playwright 
 CHROMIUM selects the browser executable. LAB_R_ROOT can point to an extracted ZIP.
 """
 import functools
+import gzip
 import http.server
+import io
+import json
 import os
 from pathlib import Path
+import re
+import tarfile
 import threading
 import time
 
 from playwright.sync_api import expect, sync_playwright
 
 ROOT = Path(os.environ.get('LAB_R_ROOT', Path(__file__).resolve().parents[1])).resolve()
+FIXTURE = ROOT / 'tests/fixtures/repo'
 SEEN = []
 CAUGHT = 'error=function(e) conditionMessage(e), warning=function(w) conditionMessage(w)'
 # Printed only when the attempt went through; written so that the echo of the command does not contain it.
 DONE = 'paste0("RIU", "SCITO")'
 
 
+def image(archive):
+    """The archive as the webR repository serves it: also a file-system image. An index of its files, by
+    position in the uncompressed archive, is the last entry; webr::install() mounts such an archive
+    instead of unpacking it."""
+    raw = gzip.decompress(archive)
+    with tarfile.open(fileobj=io.BytesIO(raw)) as tar:
+        members = tar.getmembers()
+    files = [{'filename': m.name[m.name.index('/'):], 'start': m.offset_data, 'end': m.offset_data + m.size} for m in members if m.isfile()]
+    end = max(m.offset_data + -(-m.size // 512) * 512 for m in members)
+    index = json.dumps({'files': files}).encode()
+    entry = tarfile.TarInfo('.vfs-index.json')
+    entry.size = len(index)
+    return gzip.compress(raw[:end] + entry.tobuf(tarfile.USTAR_FORMAT) + index + bytes(-len(index) % 512 + 1024), mtime=0)
+
+
+def library(text):
+    """The smallest WebAssembly library that carries one text of JavaScript the way compiled packages do
+    (an EM_ASM constant of Emscripten): the engine evaluates the text while it loads the library."""
+    def leb(n, signed=False):
+        out = bytearray()
+        while True:
+            byte, n = n & 0x7f, n >> 7
+            last = n == 0 and not (signed and byte & 0x40)
+            out.append(byte | (0 if last else 0x80))
+            if last:
+                return bytes(out)
+    name = lambda label: leb(len(label)) + label.encode()
+    section = lambda kind, body: bytes([kind]) + leb(len(body)) + body
+    const = lambda value: bytes([0x7f, 0, 0x41]) + leb(value, True) + b'\x0b'  # an immutable i32
+    data = text.encode() + b'\0'
+    memory = leb(len(data)) + bytes(3)  # size of the data; alignment and table are not used
+    return (b'\0asm' + bytes([1, 0, 0, 0])
+            + section(0, name('dylink.0') + bytes([1]) + leb(len(memory)) + memory)
+            + section(2, leb(2) + name('env') + name('memory') + bytes([2, 0, 0]) + name('env') + name('__memory_base') + bytes([3, 0x7f, 0]))
+            + section(6, leb(2) + const(0) + const(len(data)))
+            + section(7, leb(2) + name('__start_em_asm') + bytes([3, 1]) + name('__stop_em_asm') + bytes([3, 2]))
+            + section(11, leb(1) + bytes([0, 0x23, 0, 0x0b]) + leb(len(data)) + data))
+
+
+def listed():
+    """The texts that libraries of packages may carry, from assets/r-worker.js, as the libraries hold them:
+    without the function the engine wraps around each one."""
+    source = (ROOT / 'assets/r-worker.js').read_text(encoding='utf-8')
+    block = source[source.index('const LIBRARIES = new Set(['):]
+    texts = [json.loads(line.strip().rstrip(',')) for line in block[:block.index(']);')].splitlines() if line.strip().startswith('"')]
+    return [re.fullmatch(r'\((?:\$\d+(?:,\$\d+)*)?\) => \{ (.*) \};', text, re.S).group(1) for text in texts]
+
+
+# A second package repository, which exists only in the answers of the local server: the archives of
+# tests/fixtures/repo turned into file-system images.
+IMAGES = 'immagini'
+IMAGE_FILES = {f'/{IMAGES}/{file.relative_to(FIXTURE).as_posix()}': image(file.read_bytes()) if file.suffix == '.tgz' else file.read_bytes()
+               for file in FIXTURE.rglob('*') if file.is_file() and file.suffix != '.R'}
+
+
 class Quiet(http.server.SimpleHTTPRequestHandler):
+    """The laboratory, with the repository of images beside its files."""
+
     def log_message(self, *args):
         pass
+
+    def do_GET(self):
+        body = IMAGE_FILES.get(self.path)
+        if body is None:
+            return super().do_GET()
+        self.send_response(200)
+        self.send_header('Content-Type', 'application/octet-stream')
+        self.send_header('Content-Length', str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
 
 
 class Foreign(http.server.BaseHTTPRequestHandler):
@@ -242,6 +315,42 @@ def packages(page, state, app, foreign):
     report('packages: a real package installs from a webR-style repository on a permitted site and loads; the same repository elsewhere is refused')
 
 
+def libraries(page, state, app, foreign):
+    """What the packages of the real repository add to a package of plain R code: archives that are also
+    file-system images, which webr::install() mounts, and compiled libraries with JavaScript text of
+    their own (s2, which sf needs, is one)."""
+    r = console(page)
+    idle(page)
+    del SEEN[:]
+    out = r('lib <- file.path(tempdir(), "montati"); dir.create(lib); avvisi <- character(); '
+            f'withCallingHandlers(webr::install("minipkg", repos = "{app}{IMAGES}", lib = lib), '
+            'warning = function(w) { avvisi <<- c(avvisi, conditionMessage(w)); invokeRestart("muffleWarning") }); print(grep("Falling back", avvisi, value = TRUE)); '
+            'print(file.exists(file.path(lib, c("minipkg/DESCRIPTION", ".vfs-index.json")))); .libPaths(c(lib, .libPaths())); library(minipkg); print(saluto()); '
+            'unloadNamespace("minipkg"); webr::unmount(file.path(lib, "minipkg")); print(length(list.files(file.path(lib, "minipkg"))))')
+    # No fallback to unpacking, nothing unpacked beside the package, and a mount to undo afterwards.
+    assert 'character(0)\n[1]  TRUE FALSE\n[1] "ciao dal pacchetto di prova"\n[1] 0' in out.replace('\r', ''), out
+    missing = [e for e in state['errors'] if 'PACKAGES' in e or 'Failed to load resource' in e]
+    assert len(missing) == len(state['errors']), state['errors']
+    del state['errors'][:]
+    report('libraries: an archive that is also a file-system image, as in the webR repository, is mounted and its package loads')
+    load = lambda text, label: ('p <- file.path(tempdir(), "%s.so"); writeBin(as.raw(c(%s)), p); print(tryCatch({dyn.load(p); %s}, error = function(e) conditionMessage(e)))'
+                                % (label, ','.join(map(str, library(text))), DONE))
+    texts = listed()
+    assert len(texts) == 4, texts
+    for number, text in enumerate(texts):
+        out = r(load(text, f'nota{number}'))
+        assert 'RIUSCITO' in out, out
+    assert state['unlisted'] == [], state['unlisted']
+    out = r(load("{ self.fetch('" + foreign + "/libreria'); }", 'ignota'))
+    assert 'non può caricare questa libreria: contiene JavaScript che il laboratorio non ha verificato.' in out and 'RIUSCITO' not in out and SEEN == [], (out, SEEN)
+    # The refused text is on the console of the engine, for whoever maintains the list.
+    assert all('/libreria' in text for text in state['unlisted']), state['unlisted']
+    del state['unlisted'][:]
+    out = r('print(sum(1:10))')
+    assert '[1] 55' in out and state['errors'] == [], (out, state['errors'])
+    report('libraries: the JavaScript text of s2, later and sodium loads with its library; a library with other text is refused and R keeps working')
+
+
 def engine_interface(page, state, app, foreign):
     """A second engine started from the page goes through the same confinement; the laboratory's own
     route to persistent storage (the package cache) keeps working."""
@@ -281,7 +390,7 @@ def main():
         browser = p.chromium.launch(
             executable_path=os.environ.get('CHROMIUM', '/usr/bin/chromium'),
             args=['--disable-dev-shm-usage'])
-        for scenario in (attacks, endurance, consent, packages, engine_interface):
+        for scenario in (attacks, endurance, consent, packages, libraries, engine_interface):
             context = browser.new_context(viewport={'width': 1440, 'height': 900})
             page = context.new_page()
             state = {'errors': [], 'dialogs': [], 'accept': False, 'unlisted': []}
@@ -303,7 +412,7 @@ def main():
     for server in servers:
         server.shutdown()
         server.server_close()
-    print('PASS: confinamento del motore R, 10 verifiche con R reale e un sito estraneo')
+    print('PASS: confinamento del motore R, 12 verifiche con R reale e un sito estraneo')
 
 
 if __name__ == '__main__':

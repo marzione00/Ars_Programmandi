@@ -30,8 +30,8 @@
 
   // JavaScript the engine may evaluate: the EM_ASM constants compiled into the bundled webR 0.6.0
   // libraries, compared as exact text. Anything else is refused, including webr::eval_js() and
-  // snippets carried by a WebAssembly library that is not part of the bundle. A package that needs
-  // its own snippets must be reviewed and added here.
+  // snippets carried by a WebAssembly library that is not part of the bundle, unless LIBRARIES
+  // below lists them.
   const TRUSTED = new Set([
     "($0) => { { Module.canvasCtx.setLineDash([$0]); } };",
     "($0) => { { const canvas = Module.webr.canvas[$0]; if (!canvas.capture) { const image = canvas.offscreen.transferToImageBitmap(); Module.webr.channel.write({ type: 'canvas', data: { event: 'canvasImage', image, id: $0, } }, [image]); } } };",
@@ -100,6 +100,20 @@
     "($0,$1) => { { if (typeof IN_NODE === 'boolean' && IN_NODE === false) { const msg = Module.allocateUTF8OnStack( 'The `NODEFS` filesystem object can only be used when running in Node.' ); Module._Rf_error(msg); } const root = UTF8ToString($0); const mountpoint = UTF8ToString($1); try { Module.FS.mount(Module.FS.filesystems.NODEFS, { root }, mountpoint); } catch (e) { let msg = e.message; if (e.name === \"ErrnoError\" && e.errno === 10) { const dir = Module.UTF8ToString($1); msg = \"Unable to mount directory, `\" + dir + \"` is already mounted.\"; } Module._Rf_error(Module.allocateUTF8OnStack(msg)); } } };",
     "($0,$1,$2) => { { const driveName = UTF8ToString($0); const browsingContextId = UTF8ToString($1); const mountpoint = UTF8ToString($2); try { Module.mountDriveFS(mountpoint, { driveName, browsingContextId }); } catch (e) { let msg = e.message; if (e.name === \"ErrnoError\" && e.errno === 10) { const dir = Module.UTF8ToString($2); msg = \"Unable to mount directory, `\" + dir + \"` is already mounted.\"; } Module._Rf_error(Module.allocateUTF8OnStack(msg)); } } };"
   ]);
+  // Text carried by libraries of packages of the webR repository, read in full and found harmless:
+  // none of it reaches the network, the storage of the browser or code built from text. A library
+  // with any other text does not load; the refused text goes to the console of the engine, where it
+  // can be read before it is added here (docs/SECURITY_CONFIGURATION.md). Packages that exist to run
+  // JavaScript, such as V8, stay out by design.
+  const LIBRARIES = new Set([
+    // s2 1.1.7, needed by sf, gstat, stars, spdep and tmap: a question about the build.
+    "() => { { return (typeof wasmOffsetConverter !== 'undefined'); } };",
+    // later 1.4.2.9000, needed by shiny, plotly and DT: a timer of webR that calls a function of the library.
+    "($0,$1,$2) => { { globalThis.Module.webr.setTimeoutWasm($0, $1, $2); } };",
+    // sodium 1.4.0: the source of random numbers of libsodium.
+    "() => { { return Module.getRandomValue(); } };",
+    "() => { { if (Module.getRandomValue === undefined) { try { var window_ = 'object' === typeof window ? window : self; var crypto_ = typeof window_.crypto !== 'undefined' ? window_.crypto : window_.msCrypto; crypto_ = (crypto_ === undefined) ? crypto : crypto_; var randomValuesStandard = function() { var buf = new Uint32Array(1); crypto_.getRandomValues(buf); return buf[0] >>> 0; }; randomValuesStandard(); Module.getRandomValue = randomValuesStandard; } catch (e) { try { var crypto = require('crypto'); var randomValueNodeJS = function() { var buf = crypto['randomBytes'](4); return (buf[0] << 24 | buf[1] << 16 | buf[2] << 8 | buf[3]) >>> 0; }; randomValueNodeJS(); Module.getRandomValue = randomValueNodeJS; } catch (e) { throw 'No secure random number generator found'; } } } } };"
+  ]);
 
   // Downloads. webR writes every download of R (url(), download.file(), package indexes) as a
   // snippet with the address, the headers and the destination spliced into template literals.
@@ -123,6 +137,9 @@
   const refusal = what => 'Lab_R: il motore R non può ' + what + '.';
   const NO_SCRIPT = refusal('eseguire JavaScript in questo laboratorio');
   const NO_ADDRESS = refusal('contattare questo indirizzo');
+  const NO_LIBRARY = refusal('caricare questa libreria: contiene JavaScript che il laboratorio non ha verificato');
+  // The shape of the text of a library, as the engine evaluates it while loading the library.
+  const CARRIED = /^\([\w$, ]*\) => /;
   // Where webR itself raises R errors from JavaScript (eval_js, mounts) a refusal becomes an ordinary
   // R error, which tryCatch() and the console treat like any other. Rf_error() does not return.
   const raise = message => {
@@ -170,7 +187,7 @@
   const reserved = () => raise('Lab_R: da codice R non si possono montare o sincronizzare archivi persistenti. Usa i comandi del laboratorio.');
   everywhere('eval', function (code) {
     if (typeof code === 'string') {
-      if (TRUSTED.has(code)) return nativeEval(code);
+      if (TRUSTED.has(code) || LIBRARIES.has(code)) return nativeEval(code);
       if (RESERVED.has(code)) return reserved;
       for (const [index, form] of DOWNLOADS.entries()) {
         const match = form.exec(code);
@@ -184,6 +201,7 @@
       if (EVAL_JS.test(code)) return raise(NO_SCRIPT);
       // The text helps whoever maintains the list above; it goes to the console of the engine.
       console.warn('Lab_R: JavaScript rifiutato al motore R:', code.slice(0, 2000));
+      if (CARRIED.test(code)) throw new Error(NO_LIBRARY);
     }
     throw new Error(NO_SCRIPT);
   });

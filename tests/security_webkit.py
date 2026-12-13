@@ -149,7 +149,7 @@ def main():
         threading.Thread(target=server.serve_forever, daemon=True).start()
     app, foreign = ['http://127.0.0.1:%d' % server.server_address[1] for server in servers]
     app += '/'
-    names = sys.argv[1:] or ['attacks', 'endurance', 'consent', 'packages', 'engine_interface']
+    names = sys.argv[1:] or ['attacks', 'endurance', 'consent', 'packages', 'libraries', 'engine_interface']
     engine, failed = '', []
     for name in names:
         options = Options()
