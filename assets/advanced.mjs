@@ -47,21 +47,29 @@ export async function hashBytes(data){if(!globalThis.crypto?.subtle)throw Error(
 export function cleanVersions(rows){return rows.filter(p=>validPackage(p.name)).slice(0,500).map(p=>({name:p.name,version:String(p.version).slice(0,100),state:p.state==='caricato'?'caricato':'installato'}));}
 // Restricted Markdown + mathematical notation. Escaping comes before markup; raw HTML and links are inert.
 const GREEK={alpha:'α',beta:'β',gamma:'γ',delta:'δ',epsilon:'ε',theta:'θ',lambda:'λ',mu:'μ',sigma:'σ',rho:'ρ',pi:'π',phi:'φ',omega:'ω',Delta:'Δ',Sigma:'Σ',sum:'∑',prod:'∏',int:'∫',infty:'∞',times:'×',cdot:'·',pm:'±',leq:'≤',geq:'≥',neq:'≠',approx:'≈',bar:'¯'};
-export function mathMarkup(tex){if(typeof tex!=='string'||tex.length>1000)return '<code>'+escapeHTML(tex)+'</code>';let i=0,steps=0;function group(depth){if(depth>14||++steps>3000)throw Error('Formula troppo complessa');if(tex[i]==='{'){i++;const s=sequence('}',depth+1);if(tex[i]!=='}')throw Error('Gruppo incompleto');i++;return '<mrow>'+s+'</mrow>';}return atom(depth+1);}function atom(depth){if(depth>14||++steps>3000)throw Error('Formula troppo complessa');let c=tex[i++];if(c===undefined)throw Error('Formula incompleta');if(c==='{'){i--;return group(depth+1);}if(c==='\\'){const m=tex.slice(i).match(/^[A-Za-z]+/);if(!m){const s=tex[i++]??'';return '<mo>'+escapeHTML(s)+'</mo>';}i+=m[0].length;const cmd=m[0];if(cmd==='frac')return '<mfrac>'+group(depth+1)+group(depth+1)+'</mfrac>';if(cmd==='sqrt')return '<msqrt>'+group(depth+1)+'</msqrt>';if(cmd==='bar'||cmd==='hat')return '<mover>'+group(depth+1)+'<mo>'+(cmd==='bar'?'¯':'^')+'</mo></mover>';if(Object.hasOwn(GREEK,cmd))return '<mo>'+GREEK[cmd]+'</mo>';if(cmd==='left'||cmd==='right')return atom(depth+1);return '<mtext>'+escapeHTML('\\'+cmd)+'</mtext>';}if(/\d/.test(c)){while(/\d|\./.test(tex[i]??''))c+=tex[i++];return '<mn>'+escapeHTML(c)+'</mn>';}if(/[A-Za-z]/.test(c))return '<mi>'+c+'</mi>';if(/\s/.test(c))return '<mspace width="0.2em"/>';return '<mo>'+escapeHTML(c)+'</mo>';}function sequence(stop,depth){let s='';while(i<tex.length&&tex[i]!==stop){let a=atom(depth);let sub=null,sup=null;while(tex[i]==='_'||tex[i]==='^'){const t=tex[i++];const v=group(depth+1);if(t==='_')sub=v;else sup=v;}if(sub&&sup)a='<msubsup>'+a+sub+sup+'</msubsup>';else if(sub)a='<msub>'+a+sub+'</msub>';else if(sup)a='<msup>'+a+sup+'</msup>';s+=a;}return s;}try{return '<math xmlns="http://www.w3.org/1998/Math/MathML"><mrow>'+sequence(null,0)+'</mrow></math>';}catch{return '<code>'+escapeHTML(tex)+'</code>';}}
+export function mathMarkup(tex){if(typeof tex!=='string'||tex.length>1000)return '<code>'+escapeHTML(tex)+'</code>';let i=0,steps=0;function group(depth){if(depth>14||++steps>3000)throw Error('Formula troppo complessa');if(tex[i]==='{'){i++;const s=sequence('}',depth+1);if(tex[i]!=='}')throw Error('Gruppo incompleto');i++;return '<mrow>'+s+'</mrow>';}return atom(depth+1);}function atom(depth){if(depth>14||++steps>3000)throw Error('Formula troppo complessa');let c=tex[i++];if(c===undefined)throw Error('Formula incompleta');if(c==='{'){i--;return group(depth+1);}if(c==='\\'){const m=tex.slice(i).match(/^[A-Za-z]+/);if(!m){const s=tex[i++]??'';return s===' '?'<mspace width="0.2em"/>':'<mo>'+escapeHTML(s)+'</mo>';}i+=m[0].length;const cmd=m[0];
+if(cmd==='quad'||cmd==='qquad')return '<mtext>'+(cmd==='quad'?'\u2003':'\u2003\u2003')+'</mtext>';
+if(cmd==='text'||cmd==='mathrm'){
+  const label=/^\s*\{([^{}]*)\}/.exec(tex.slice(i));
+  if(label){i+=label[0].length;return '<mtext>'+escapeHTML(label[1])+'</mtext>';}
+}
+if(cmd==='frac')return '<mfrac>'+group(depth+1)+group(depth+1)+'</mfrac>';if(cmd==='sqrt')return '<msqrt>'+group(depth+1)+'</msqrt>';if(cmd==='bar'||cmd==='hat')return '<mover>'+group(depth+1)+'<mo>'+(cmd==='bar'?'¯':'^')+'</mo></mover>';if(Object.hasOwn(GREEK,cmd))return '<mo>'+GREEK[cmd]+'</mo>';if(cmd==='left'||cmd==='right')return atom(depth+1);return '<mtext>'+escapeHTML('\\'+cmd)+'</mtext>';}if(/\d/.test(c)){while(/\d|\./.test(tex[i]??''))c+=tex[i++];return '<mn>'+escapeHTML(c)+'</mn>';}if(/[A-Za-z]/.test(c))return '<mi>'+c+'</mi>';if(/\s/.test(c))return '<mspace width="0.2em"/>';return '<mo>'+escapeHTML(c)+'</mo>';}function sequence(stop,depth){let s='';while(i<tex.length&&tex[i]!==stop){let a=atom(depth);let sub=null,sup=null;while(tex[i]==='_'||tex[i]==='^'){const t=tex[i++];const v=group(depth+1);if(t==='_')sub=v;else sup=v;}if(sub&&sup)a='<msubsup>'+a+sub+sup+'</msubsup>';else if(sub)a='<msub>'+a+sub+'</msub>';else if(sup)a='<msup>'+a+sup+'</msup>';s+=a;}return s;}try{return '<math xmlns="http://www.w3.org/1998/Math/MathML"><mrow>'+sequence(null,0)+'</mrow></math>';}catch{return '<code>'+escapeHTML(tex)+'</code>';}}
 // Inline markup: escapes, formulas, strong, code and emphasis. Links and images stay inert text.
 const INLINE=/\\([\\`*_{}[\]()#+.!$|~-])|\$([^$\n]{1,1000})\$|\*\*([^*\n]{1,1000})\*\*|`([^`\n]{1,1000})`|(!?)\[([^\]\n]{0,500})\]\(([^()\s]{1,2000})(?:[ \t]+"[^"\n]{0,200}")?\)|<(https?:\/\/[^\s<>]{1,2000})>|\*([^\s*](?:[^*\n]{0,998}[^\s*])?)\*|(^|[^A-Za-z0-9_])_([^\s_](?:[^_\n]{0,998}[^\s_])?)_(?![A-Za-z0-9_])/g;
-function inlineMarkup(line){
+function inlineMarkup(line){return inlineFragment(line,0);}
+function inlineFragment(line,depth){
+  if(depth>4)return escapeHTML(line);
   let out='',last=0;
   for(const m of line.matchAll(INLINE)){
     out+=escapeHTML(line.slice(last,m.index));
     if(m[1]!==undefined)out+=escapeHTML(m[1]);
     else if(m[2]!==undefined)out+=mathMarkup(m[2]);
-    else if(m[3]!==undefined)out+='<strong>'+escapeHTML(m[3])+'</strong>';
+    else if(m[3]!==undefined)out+='<strong>'+inlineFragment(m[3],depth+1)+'</strong>';
     else if(m[4]!==undefined)out+='<code>'+escapeHTML(m[4])+'</code>';
     else if(m[7]!==undefined)out+=escapeHTML(m[5]?'[immagine: '+m[6]+']':m[6]&&m[6]!==m[7]?m[6]+' ('+m[7]+')':m[7]);
     else if(m[8]!==undefined)out+=escapeHTML(m[8]);
-    else if(m[9]!==undefined)out+='<em>'+escapeHTML(m[9])+'</em>';
-    else out+=escapeHTML(m[10])+'<em>'+escapeHTML(m[11])+'</em>';
+    else if(m[9]!==undefined)out+='<em>'+inlineFragment(m[9],depth+1)+'</em>';
+    else out+=escapeHTML(m[10])+'<em>'+inlineFragment(m[11],depth+1)+'</em>';
     last=m.index+m[0].length;
   }
   return out+escapeHTML(line.slice(last));
@@ -69,7 +77,20 @@ function inlineMarkup(line){
 const MD_FENCE=/^[ \t]*(`{3,}|~{3,})(.*)$/, MD_ITEM=/^( *)([-*+]|\d{1,9}[.)])[ \t]+(.*)$/, MD_QUOTE=/^ {0,3}>/;
 const MD_HEAD=/^ {0,3}(#{1,6})[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$/, MD_RULE=/^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/;
 const MD_DIVIDER=/^ {0,3}\|?[ \t]*:?-+:?[ \t]*(?:\|[ \t]*:?-+:?[ \t]*)*\|?[ \t]*$/;
-const MD_MATH=/^ {0,3}\$\$[ \t]*$/, MD_BREAK=/(?: {2,}|\\)$/;
+const MD_BREAK=/(?: {2,}|\\)$/;
+// TeX delimiters can share a line with their formula or stand on their own.
+// Bound the search and leave malformed source visible, including later headings.
+function displayMath(rows,i){
+  const first=rows[i].trim();
+  if(!first.startsWith('$$')&&!first.startsWith('\\['))return null;
+  const close=first.startsWith('$$')?'$$':'\\]';
+  let tex=first.slice(2),j=i+1;
+  while(!tex.endsWith(close)){
+    if(j>=rows.length||tex.length>1000||!rows[j].trim()||MD_FENCE.test(rows[j])||MD_HEAD.test(rows[j]))return null;
+    tex+=' '+rows[j++].trimEnd();
+  }
+  return {tex:tex.slice(0,-2).trim(),end:j};
+}
 function tableCells(row){
   const cells=[];let cell='';
   const text=row.trim().replace(/^\|/,'');
@@ -106,11 +127,9 @@ function blocksMarkup(rows,depth){
       while(j<rows.length&&!close.test(rows[j]))j++;
       out.push('<pre><code>'+escapeHTML(rows.slice(i+1,j).map(line=>line.startsWith(indent)?line.slice(indent.length):line).join('\n'))+'</code></pre>');i=j+1;
     }
-    else if(MD_MATH.test(row)){
-      flush();let j=i+1;while(j<rows.length&&!MD_MATH.test(rows[j]))j++;
-      out.push('<p class="formula">'+mathMarkup(rows.slice(i+1,j).join(' ').trim())+'</p>');i=j+1;
+    else if((m=displayMath(rows,i))){
+      flush();out.push('<p class="formula">'+mathMarkup(m.tex)+'</p>');i=m.end;
     }
-    else if((m=row.match(/^\$\$(.{1,1000})\$\$$/))){flush();out.push('<p class="formula">'+mathMarkup(m[1])+'</p>');i++;}
     else if((m=MD_HEAD.exec(row))){flush();const level=Math.min(m[1].length+1,6);out.push('<h'+level+'>'+inlineMarkup(m[2])+'</h'+level+'>');i++;}
     else if(para.length&&/^ {0,3}(?:=+|-+)[ \t]*$/.test(row)){const level=row.includes('=')?2:3;out.push('<h'+level+'>'+para.map(inlineMarkup).join(' ')+'</h'+level+'>');para=[];i++;}
     else if(MD_RULE.test(row)){flush();out.push('<hr/>');i++;}

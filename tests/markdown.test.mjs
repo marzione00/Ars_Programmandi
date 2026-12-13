@@ -109,3 +109,20 @@ test('long hostile lines are rendered in bounded time', () => {
     assert.ok(performance.now() - started < 3000, text.slice(0, 12) + ' took too long');
   }
 });
+
+test('multi-line display formulas keep TeX subscripts, spacing and text units', () => {
+  const html = md('$$\\bar{\\rho}_{\\text{campioni}} = \\frac{\\sum_{j=1}^{6} n_j\\bar{\\rho}_j}{\\sum_{j=1}^{6} n_j},\n\\qquad\n\\bar{\\rho}_{\\text{stazioni}} = \\frac{1}{6}\\sum_{j=1}^{6}\\bar{\\rho}_j.$$\n\n$$\\bar{x}_{\\text{dopo}} = 9{,}5125\\ \\text{mg/L}.$$');
+  assert.equal(html.match(/<math /g)?.length, 2);
+  assert.doesNotMatch(html, /\$\$|\\(?:text|qquad|frac)|<em>/);
+  for (const word of ['campioni','stazioni','dopo','mg/L']) assert.ok(html.includes('<mtext>'+word+'</mtext>'));
+  assert.ok(html.includes('<mtext>\u2003\u2003</mtext>'));
+  assert.ok(html.includes('<msubsup>'));
+  assert.ok(md('\\[\nx = \\text{a < b & c}\n\\]').includes('<mtext>a &lt; b &amp; c</mtext>'));
+  assert.ok(md('$$\nx\n\n## Risultati').endsWith('<h3>Risultati</h3>'));
+});
+
+test('references in emphasized attributions and formulas within bold text remain inert', () => {
+  assert.equal(md('*Fonte [CC BY-NC-SA 4.0](https://example.org/).*'), '<p><em>Fonte CC BY-NC-SA 4.0 (https://example.org/).</em></p>');
+  assert.ok(md('**Media $\\bar{x}$**').includes('<strong>Media <math '));
+  assert.ok(md('*<img src=x onerror=alert(1)>*').includes('&lt;img'));
+});

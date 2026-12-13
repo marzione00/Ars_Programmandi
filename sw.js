@@ -1,7 +1,7 @@
 // Cache only the fixed shell. R, packages and user files have their own lifecycles.
 const scope = self.registration.scope;
 const prefix = 'lab-r-shell-' + new URL(scope).pathname + ':';
-const cacheName = prefix + '2.3.0-confinamento';
+const cacheName = prefix + '2.3.0-confinamento-rmd';
 const paths = [
   './', 'index.html', 'manifest.webmanifest', 'assets/app.mjs', 'assets/core.mjs',
   'assets/security.mjs', 'assets/storage.mjs', 'assets/zip.mjs', 'assets/advanced.mjs',

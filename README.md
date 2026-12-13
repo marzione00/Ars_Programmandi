@@ -4,6 +4,14 @@ Ambiente di analisi scientifica in R per computer e tablet. Importa dati, scrivi
 
 L’applicazione è statica: il motore **webR 0.6.0**, incluso in `vendor/webr/`, esegue R sul dispositivo. I pacchetti aggiuntivi provengono dal repository binario webR; non serve un account né un server di calcolo.
 
+## Aprire una lezione
+
+Scegli **Apri .Rmd**, trascina il documento nella scheda File o Notebook oppure fai clic sul nome in Esplora. Se i file sono già stati caricati, non serve importarli di nuovo. La vista Notebook mostra il titolo e il testo impaginato. **Modifica testo** e **Modifica YAML** permettono di intervenire sul sorgente. Puoi leggere la lezione prima di avviare R.
+
+Per lavorare su una raccolta scegli **Carica cartella** e seleziona la cartella che contiene i documenti e le sottocartelle con i dati. Il primo documento si apre automaticamente. Usa il selettore **Documento** per cambiare lezione dopo aver salvato le modifiche. I blocchi vengono eseguiti a partire dalla cartella del documento e condividono la sessione R. La cartella iniziale viene ripristinata alla fine di ciascun blocco.
+
+Le anteprime si limitano alle risorse locali. Markdown e LaTeX sono interpretati in parte. Le espressioni R nel testo, i linguaggi diversi da R e i componenti specifici di knitr, Pandoc e Quarto richiedono l’ambiente di origine per la compilazione. I documenti oltre i limiti della vista a celle restano leggibili come sorgente paginato.
+
 ## Workspace
 
 - **Editor:** fino a 24 script, evidenziazione, ricerca/sostituzione, ricerca nelle schede aperte, vai a riga, controllo della sintassi e checkpoint. Il completamento esplicito (Ctrl+Spazio) interroga R per colonne, argomenti di chiamate semplici e funzioni dei namespace già caricati. Non è un language server.

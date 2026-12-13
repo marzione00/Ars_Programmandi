@@ -198,6 +198,30 @@ def run(page, errors, dialogs):
     expect(ui('#notebook-doc')).to_have_text('Documento: quarto-opzioni.qmd')
     report('non-notebook file is refused')
 
+    # 13. Opening via the regular project importer must select Notebook, even for mixed uploads.
+    ui('#tab-files').click()
+    ui('#file-picker').set_input_files([
+        {'name': 'misure.csv', 'mimeType': 'text/csv', 'buffer': b'x\n1\n'},
+        {'name': 'campioni.RMD', 'mimeType': 'application/octet-stream', 'buffer': FIXTURE},
+        {'name': 'misura.Rmd', 'mimeType': 'text/plain', 'buffer': crlf},
+    ])
+    expect(ui('#notebook-doc')).to_have_text('Documento: campioni.RMD')
+    expect(ui('#panel-notebook')).to_be_visible()
+    expect(ui('#rmd-files')).to_have_value('campioni.RMD')
+    expect(ui('#rmd-title')).to_be_visible()
+    idle(page)
+    ui('#tab-files').click()
+    ui('#explorer-files').get_by_role('button', name='misura.Rmd', exact=True).click()
+    expect(ui('#notebook-doc')).to_have_text('Documento: misura.Rmd')
+    expect(ui('#panel-notebook')).to_be_visible()
+    assert download(page, '#download-rmd')[0] == crlf
+    page.set_viewport_size({'width': 390, 'height': 844})
+    ui('#rmd-files').select_option('campioni.RMD')
+    expect(ui('#notebook-doc')).to_have_text('Documento: campioni.RMD')
+    assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')
+    assert ui('#notebook-cells .cell-output').all_inner_texts() == ['Non eseguita'] * 5
+    report('Files, Explorer and mobile document picker open R Markdown without running code')
+
     assert not errors, errors
 
 
@@ -268,7 +292,7 @@ def main():
         browser.close()
     server.shutdown()
     server.server_close()
-    print('PASS: notebook R Markdown / Quarto, 16 verifiche con R reale')
+    print('PASS: notebook R Markdown / Quarto, 17 verifiche con R reale')
 
 
 if __name__ == '__main__':
