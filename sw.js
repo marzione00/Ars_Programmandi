@@ -1,12 +1,12 @@
 // Cache only the fixed shell. R, packages and user files have their own lifecycles.
 const scope = self.registration.scope;
 const prefix = 'lab-r-shell-' + new URL(scope).pathname + ':';
-const cacheName = prefix + '2.3.1-notebook';
+const cacheName = prefix + '2.3.2-notebook';
 // Keep aggiorna.html and its script outside the shell, including for future updates.
 const paths = [
   './', 'index.html', 'manifest.webmanifest', 'assets/app.mjs', 'assets/core.mjs',
   'assets/security.mjs', 'assets/storage.mjs', 'assets/zip.mjs', 'assets/advanced.mjs',
-  'assets/workbench.css', 'assets/workspace.css', 'assets/workspace.mjs', 'assets/rmd.mjs', 'assets/r-worker.js', 'assets/recover.js', 'assets/mark.svg', 'assets/icon-192.png', 'assets/icon-512.png',
+  'assets/workbench.css', 'assets/workspace.css', 'assets/workspace.mjs', 'assets/rmd.mjs', 'assets/notebook-csv.mjs', 'assets/r-worker.js', 'assets/recover.js', 'assets/mark.svg', 'assets/icon-192.png', 'assets/icon-512.png',
 ];
 const shellURLs = new Set(paths.map(path => new URL(path, scope).href));
 let loadingShell;

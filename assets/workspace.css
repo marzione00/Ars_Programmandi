@@ -73,6 +73,11 @@ dialog h2 {font-size:1.15rem;margin:0}
 .notebook-bar>*,#rmd-choice select{min-width:0;max-width:100%}
 #rmd-choice{display:flex;align-items:center;flex:1 1 158px;color:var(--muted);font-size:.875rem}
 #notebook-start{border-color:var(--gold);color:var(--gold)}
+#notebook-csv,.csv-recovery button{border-color:var(--teal);color:var(--teal)}
+.csv-recovery{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:9px 10px;background:#122837;color:var(--ink);font:.9rem/1.5 var(--sans)}
+.csv-recovery span{flex:1 1 190px;overflow-wrap:anywhere}
+.csv-recovery button{max-width:100%;white-space:normal}
+@media print{.csv-recovery{display:none!important}}
 #rmd-files{width:100%;text-overflow:ellipsis}
 #rmd-title{font:600 clamp(1.35rem,2.1vw,1.9rem)/1.22 var(--sans);margin:.38em 0 .65em;color:var(--ink);letter-spacing:-.02em;overflow-wrap:anywhere;outline:none}
 #notebook-cells .cell-head strong{min-width:6em;overflow-wrap:anywhere;flex:1 1 auto}

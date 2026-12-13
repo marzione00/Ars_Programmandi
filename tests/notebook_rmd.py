@@ -268,6 +268,45 @@ def legacy(page, errors, dialogs):
     assert not errors, errors
 
 
+def csv_notebook(page, errors, dialogs):
+    ui = page.locator
+    idle(page)
+
+    def csv(name, value):
+        return {'name': name, 'mimeType': 'text/csv', 'buffer': ('valore\r\n%d\r\n' % value).encode()}
+
+    # One CSV was uploaded before the lesson. Reuse it, then resolve the
+    # other CSV after an actual R error, without running the code on upload.
+    ui('#file-picker').set_input_files(csv('a.csv', 40))
+    expect(ui('#file-list')).to_contain_text('a.csv')
+    idle(page)
+    source = b'```{r}\nx <- read.csv("dati/a.csv")\ny <- read.csv("./dati/b.csv")\ncat(x$valore + y$valore)\n```\n'
+    ui('#rmd-picker').set_input_files({'name': 'somma.Rmd', 'mimeType': 'text/markdown', 'buffer': source})
+    expect(ui('#notebook-missing')).to_contain_text('dati/a.csv, dati/b.csv')
+    ui('#notebook-use-csv').click()
+    expect(ui('#notebook-missing')).to_have_text('Manca il file dati/b.csv.')
+    assert ui('#console-output .log-command').count() == 0
+    ui('#run-notebook').click()
+    idle(page)
+    expect(ui('.csv-recovery')).to_contain_text('File mancante · dati/b.csv')
+    commands = ui('#console-output .log-command').count()
+    with page.expect_file_chooser() as picker:
+        ui('.csv-recovery button').click()
+    assert picker.value.is_multiple()
+    picker.value.set_files(csv('b.csv', 2))
+    expect(ui('#notebook-data')).to_be_hidden()
+    expect(ui('.csv-recovery')).to_contain_text('File disponibile · dati/b.csv')
+    assert ui('#console-output .log-command').count() == commands
+    ui('.csv-recovery button').click()
+    idle(page)
+    expect(ui('.cell-output')).to_have_text('42')
+    expect(ui('.csv-recovery')).to_have_count(0)
+    expect(ui('#notebook-csv')).to_be_visible()
+    assert not errors, errors
+    assert not dialogs, dialogs
+    report('notebook recovers an existing CSV, offers upload under an R error and retries on request')
+
+
 def main():
     handler = functools.partial(Quiet, directory=str(ROOT))
     server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler)
@@ -277,7 +316,7 @@ def main():
         browser = p.chromium.launch(
             executable_path=os.environ.get('CHROMIUM', '/usr/bin/chromium'),
             args=['--disable-dev-shm-usage'])
-        for scenario in (run, legacy):
+        for scenario in (run, legacy, csv_notebook):
             context = browser.new_context(viewport={'width': 1440, 'height': 900})
             page = context.new_page()
             errors, dialogs = [], []
@@ -295,7 +334,7 @@ def main():
         browser.close()
     server.shutdown()
     server.server_close()
-    print('PASS: notebook R Markdown / Quarto, 17 verifiche con R reale')
+    print('PASS: notebook R Markdown / Quarto, 18 verifiche con R reale')
 
 
 if __name__ == '__main__':

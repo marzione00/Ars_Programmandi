@@ -1,3 +1,4 @@
+import {csvReferences} from './notebook-csv.mjs';
 import {completionContext,completionExpression,completionText,searchScripts,dataPageExpression,parseDataPage,dataExportExpression,MAX_NOTEBOOK_IMAGES,missingPackage,siteOrigin} from './workspace.mjs';
 import {ROOT,BASE,VERSION,MAX_FILE,MAX_PROJECT,EXAMPLES,rQuote,validPath,safeFilename,scriptName,packageNames,selectedCode,tokenize} from './core.mjs';
 import {makeZip,readZip} from './zip.mjs';
@@ -321,23 +322,141 @@ function renderDocumentChoices(){
   syncDocumentView();
   checkNotebookData();
 }
-function checkNotebookData(){
-  // Recognise literal relative references only. Never fetch or evaluate
-  // anything from an imported document while reading it.
+// CSV paths in R Markdown are relative to the document, not the top of
+// the webR project. Reading a notebook must never execute R or move files.
+const isCsv=name=>/\.csv$/i.test(name);
+const leafName=path=>path.split('/').at(-1);
+function notebookFolder(){
   const path=ide.doc?.name??'';
-  const folder=path.slice(0,path.lastIndexOf('/')+1);
-  const code=ide.doc?ide.cells.filter(c=>c.type==='r').map(c=>c.source).join('\n'):'';
-  const missing=['dati','R'].filter(dir=>{
-    const ref=dir==='dati'?/["'](?:\.\/)?dati(?:\/|["'])/:/["'](?:\.\/)?R\//;
-    return ref.test(code)&&!projectPaths.some(p=>p.startsWith(folder+dir+'/'));
-  });
-  $('notebook-data').hidden=!missing.length;
-  if(missing.length){
-    const dir=missing[0];
-    $('notebook-missing').textContent='Il codice fa riferimento a '+dir+'/. Seleziona questa cartella per eseguire la lezione con i suoi file.';
-    $('notebook-load-data').textContent='Carica '+dir+'/';
-    $('notebook-load-data').onclick=()=>{pendingFolder=folder+dir+'/';$('folder-picker').click();};
+  return path.slice(0,path.lastIndexOf('/')+1);
+}
+function missingCsvError(cell){
+  if(cell.type!=='r'||!cell.output)return;
+  const path=cell.output.match(/cannot open file ['‘"]([^'’"\r\n]+\.csv)['’"]:\s*No such file or directory/i)?.[1]?.replace(/^(?:\.\/)+/,'').normalize('NFC');
+  if(path&&userPath(path)&&!path.startsWith('~'))return path;
+}
+function csvPlan(){
+  const folder=notebookFolder();
+  const refs=new Set(csvReferences(ide.cells));
+  for(const cell of ide.cells){
+    const path=missingCsvError(cell);
+    if(path)refs.add(path);
   }
+  const paths=[...refs].filter(p=>userPath(folder+p));
+  return {folder,paths,missing:paths.filter(path=>!projectPaths.includes(folder+path))};
+}
+function csvDestination(name,plan,target){
+  const {folder,paths}=plan;
+  if(target&&paths.includes(target)){
+    if(leafName(target)!==name&&!confirm('Usare '+name+' come '+target+' per questa lezione?'))return null;
+    return folder+target;
+  }
+  const matches=paths.filter(path=>leafName(path).toLowerCase()===name.toLowerCase());
+  if(matches.length===1)return folder+matches[0];
+  if(matches.length>1){
+    const list=matches.map((path,i)=>(i+1)+'. '+path).join('\n');
+    const choice=prompt('Il notebook usa più file con questo nome. Seleziona il numero del percorso per '+name+'.\n'+list);
+    if(choice===null)return null;
+    const index=Number(choice)-1;
+    if(!Number.isInteger(index)||!matches[index])throw Error('Percorso non valido per '+name+'.');
+    return folder+matches[index];
+  }
+  // Browsers often append " (1)" to the filename of a second download.
+  const original=name.replace(/ \(\d+\)(?=\.csv$)/i,'');
+  const alternatives=plan.missing.filter(path=>leafName(path).toLowerCase()===original.toLowerCase());
+  if(alternatives.length===1&&confirm('Caricare '+name+' come '+alternatives[0]+'?'))return folder+alternatives[0];
+  return folder+name;
+}
+function reusableCsv(plan,path){
+  const file=leafName(path);
+  return [plan.folder+file,file].find(p=>p!==plan.folder+path&&projectPaths.includes(p));
+}
+function reportCsv(paths){
+  if(!notebookActive||!paths.length)return;
+  const message=paths.length===1?'CSV disponibile in '+paths[0]+'.':paths.length+' file CSV caricati.';
+  notebookProgress(message+' Esegui il blocco per aggiornare i risultati.');
+}
+function useExistingCsv(from,to){
+  return fileOperation('Preparazione del CSV…',async()=>{
+    if((await fileEntries()).some(([path])=>path===to))return;
+    await putLocalFile(to,await fileBytes(from));
+    await persistFiles();
+    await refreshFiles();
+    reportCsv([to]);
+  });
+}
+let csvTarget='';
+function chooseCsv(target=''){
+  csvTarget=target;
+  $('csv-picker').click();
+}
+$('notebook-csv').onclick=()=>chooseCsv();
+$('notebook-cells').addEventListener('change',event=>{
+  if(event.target.matches('[data-type=r] textarea'))checkNotebookData();
+});
+$('csv-picker').onchange=e=>{
+  const files=[...e.target.files],target=csvTarget;
+  e.target.value='';csvTarget='';
+  if(files.some(f=>!isCsv(f.name))){
+    notebookProgress('Seleziona file con estensione .csv.',true);return;
+  }
+  importFiles(files,false,files.length===1?target:'');
+};
+$('csv-picker').oncancel=()=>{csvTarget='';};
+
+// An old webR error remains as output until the student explicitly retries
+// the chunk. Offer the correction in place, including after a page reload.
+function showCsvRecovery(plan){
+  const host=$('notebook-cells');
+  for(const row of host.querySelectorAll('.csv-recovery'))row.remove();
+  for(const [index,cell] of ide.cells.entries()){
+    const path=missingCsvError(cell);
+    if(!path||!plan.paths.includes(path))continue;
+    const article=host.children[index];
+    if(!article)continue;
+    const box=document.createElement('div'),info=document.createElement('span');
+    box.className='csv-recovery';box.append(info);
+    if(plan.missing.includes(path)){
+      const from=reusableCsv(plan,path);
+      info.textContent='File mancante · '+path;
+      if(from)box.append(fileButton('Usa CSV già caricato',()=>useExistingCsv(from,plan.folder+path)));
+      box.append(fileButton('Carica CSV per questo blocco',()=>chooseCsv(path)));
+    }else{
+      info.textContent='File disponibile · '+path;
+      box.append(fileButton('▶ Riesegui blocco',()=>withNotebookR(()=>runCell(index))));
+    }
+    article.querySelector('.cell-output')?.after(box);
+  }
+}
+function checkNotebookData(){
+  const plan=csvPlan(),{folder,missing}=plan;
+  const code=ide.cells.filter(c=>c.type==='r').map(c=>c.source).join('\n');
+  const dirMissing=dir=>!projectPaths.some(path=>path.startsWith(folder+dir+'/'));
+  const needDati=missing.some(path=>path.startsWith('dati/'))||
+    (/["'](?:\.\/)?dati(?:\/|["'])/.test(code)&&dirMissing('dati'));
+  const needR=/["'](?:\.\/)?R\//.test(code)&&dirMissing('R');
+  const dir=needDati?'dati':needR?'R':'';
+  const notice=$('notebook-data'),copy=$('notebook-use-csv'),load=$('notebook-load-data');
+  notice.hidden=!missing.length&&!dir;
+  const message=missing.length
+    ?(missing.length===1?'Manca il file ':'Mancano i file ')+missing.slice(0,4).join(', ')+(missing.length>4?' e altri '+(missing.length-4):'')+'.'
+    :dir?'Il codice richiede la cartella '+dir+'/.':'';
+  $('notebook-missing').textContent=message;
+  const source=missing.find(path=>reusableCsv(plan,path));
+  copy.hidden=!source;
+  copy.onclick=null;
+  if(source){
+    const from=reusableCsv(plan,source);
+    copy.textContent='Usa CSV già caricato';
+    copy.title='Copia '+from+' in '+folder+source;
+    copy.onclick=()=>useExistingCsv(from,folder+source);
+  }
+  load.hidden=!dir;
+  if(dir){
+    load.textContent='Carica '+dir+'/';
+    load.onclick=()=>{pendingFolder=folder+dir+'/';$('folder-picker').click();};
+  }
+  showCsvRecovery(plan);
 }
 function editProse(edit){
   $('panel-notebook').dataset.edit=String(edit);
@@ -418,40 +537,61 @@ $('rmd-files').onchange=e=>{
 $('open-notebook-file').onclick=()=>$('rmd-picker').click();
 for(const id of ['import-folder','notebook-folder'])$(id).onclick=()=>{pendingFolder='';$('folder-picker').click();};
 $('notebook-start').onclick=()=>$('retry').click();
-function importFiles(files,folder=false){
+function importFiles(files,folder=false,csvTargetPath=''){
   const destination=folder?pendingFolder:'';
   pendingFolder='';
   if(!files.length)return;
   if(files.length>MAX_ENTRIES){status('Troppi file selezionati.',true);return;}
   return fileOperation('Caricamento file sul dispositivo…',async()=>{
     const existing=new Set((await fileEntries()).map(([f])=>f));
-    const documents=[],replaced=new Set(),errors=[];
+    const documents=[],replaced=new Set(),errors=[],uploaded=[],csvFiles=[];
     const report=msg=>{log(msg,'warning');errors.push(msg);};
-    for(const f of files){
-      const relative=(folder && f.webkitRelativePath || f.name).normalize('NFC');
-      const path=destination?destination+relative.split('/').slice(1).join('/'):relative;
-      if(!userPath(path)||(!folder&&!safeFilename(path))||f.size>profile().file){
-        report('File saltato (nome non valido o oltre il limite del profilo) · '+path);continue;
+    async function storeFile(f,path){
+      if(!userPath(path)||(!folder&&!safeFilename(f.name.normalize('NFC')))||f.size>profile().file){
+        report('File saltato (nome non valido o oltre il limite del profilo) · '+path);return;
       }
       if(existing.has(path)&&!confirm('Sovrascrivere '+path+'?')){
         if(RMD_EXT.test(path))documents.push(path);
-        continue;
+        return;
       }
       try{
         await putLocalFile(path,new Uint8Array(await f.arrayBuffer()));
         existing.add(path);
         if(RMD_EXT.test(path)){documents.push(path);replaced.add(path);}
+        if(isCsv(path))uploaded.push(path);
         log('Caricato: '+absPath(path),'info');
       }catch(e){report(path+' · '+errText(e));}
     }
-    await persistFiles();await refreshFiles();
+    // Preserve directory uploads verbatim. For a mixed selection, resolve
+    // individual CSVs against the newly opened notebook in either file order.
+    for(const f of files){
+      if(!folder&&isCsv(f.name)){csvFiles.push(f);continue;}
+      const relative=(folder && f.webkitRelativePath || f.name).normalize('NFC');
+      const path=destination?destination+relative.split('/').slice(1).join('/'):relative;
+      await storeFile(f,path);
+    }
     if(documents.length){
       if(folder)documents.sort((a,b)=>a.localeCompare(b));
+      await persistFiles();await refreshFiles();
       await openProjectDocument(documents[0],replaced.has(documents[0]));
-    }else if(notebookActive&&ide.doc){
-      checkNotebookData();
-    }else showTab('files');
-    if(errors.length)throw Error(errors.length+' file non caricati. '+errors[0]);
+    }
+    if(csvFiles.length){
+      const plan=notebookActive?csvPlan():null;
+      for(const f of csvFiles){
+        const name=f.name.normalize('NFC');
+        try{
+          const path=plan?csvDestination(name,plan,csvTargetPath):name;
+          if(path)await storeFile(f,path);
+        }catch(e){report(name+' · '+errText(e));}
+      }
+    }
+    if(!documents.length||csvFiles.length){await persistFiles();await refreshFiles();}
+    if(!documents.length&&!notebookActive)showTab('files');
+    if(!folder)reportCsv(uploaded);
+    if(errors.length){
+      if(notebookActive)notebookProgress(errors[0],true);
+      throw Error(errors.length+' file non caricati. '+errors[0]);
+    }
   });
 }
 for(const id of ['file-picker','rmd-picker','folder-picker']){
@@ -1123,7 +1263,6 @@ function renderDocumentTitle(){
   $('panel-notebook').dataset.bound=String(!!ide.doc);
   $('download-rmd').textContent=ide.doc?.name.toLowerCase().endsWith('.qmd')?'Scarica .qmd':'Scarica .Rmd';
   if(!ide.doc)extraTools(true);
-  checkNotebookData();
 }
 // Notebook cells are plain text and trusted explicit R execution. No arbitrary HTML or JS.
 function renderMarkup(host,source){const parsed=new DOMParser().parseFromString('<div xmlns="http://www.w3.org/1999/xhtml">'+markdownMarkup(source)+'</div>','application/xml');const tags=new Set(['p','h2','h3','h4','h5','h6','strong','em','br','hr','ul','ol','li','blockquote','pre','table','thead','tbody','tr','th','td','code','math','mrow','mi','mn','mo','mtext','mspace','mfrac','msqrt','msub','msup','msubsup','mover']);const fragment=document.createDocumentFragment();function copy(n,parent){if(n.nodeType===3){parent.append(document.createTextNode(n.textContent));return;}if(n.nodeType!==1||!tags.has(n.localName))return;const el=n.namespaceURI==='http://www.w3.org/1998/Math/MathML'?document.createElementNS(n.namespaceURI,n.localName):document.createElement(n.localName);if(n.localName==='mspace')el.setAttribute('width','0.2em');if(n.localName==='p'&&n.getAttribute('class')==='formula')el.className='formula';for(const c of n.childNodes)copy(c,el);parent.append(el);}if(parsed.querySelector('parsererror')){host.textContent=source;return;}for(const n of parsed.documentElement.childNodes)copy(n,fragment);host.replaceChildren(fragment);}
@@ -1222,6 +1361,7 @@ function renderNotebook(){
     }
     host.append(article);
   });
+  checkNotebookData();
   ui();
 }
 // Header of a notebook that becomes a document; `file` decides between R Markdown and Quarto.

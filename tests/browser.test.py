@@ -23,7 +23,7 @@ def test_html(offline=False):
  app=mod('app.mjs').replace("import(entrypoint.href)", "Promise.reject(new Error('Runtime unavailable (test)'))" if offline else '{WebR:MockWebR,ChannelType:MockChannelType}')
  # Accelerate the watchdog without altering production assets.
  app=app.replace('},WARN_MS);','},150);').replace('closeRuntime();purging=true;location.reload();','closeRuntime();purging=true;window.__projectReloadRequested=true;')
- js="window.addEventListener('lab-eval-test',()=>setTimeout(()=>{try{(0,eval)('window.__injected=3')}catch{}},0));\n"+mod('core.mjs')+'\n'+mod('security.mjs')+'\n'+scoped('workspace.mjs')+'\n'+scoped('rmd.mjs')+'\n'+mod('advanced.mjs')+'\nconst {makeZip,readZip}=(()=>{'+mod('zip.mjs')+'\nreturn {makeZip,readZip};})();\n'+storage+'\n'+mock+'\n'+app
+ js="window.addEventListener('lab-eval-test',()=>setTimeout(()=>{try{(0,eval)('window.__injected=3')}catch{}},0));\n"+mod('core.mjs')+'\n'+mod('security.mjs')+'\n'+scoped('workspace.mjs')+'\n'+scoped('rmd.mjs')+'\n'+scoped('notebook-csv.mjs')+'\n'+mod('advanced.mjs')+'\nconst {makeZip,readZip}=(()=>{'+mod('zip.mjs')+'\nreturn {makeZip,readZip};})();\n'+storage+'\n'+mock+'\n'+app
  html=html.replace("script-src 'self'", "script-src 'self' "+sha(js),1).replace("style-src 'self'", "style-src 'self' "+sha(css),1)
  html=html.replace('</body>', '<script>'+js+'</script></body>');return html
 

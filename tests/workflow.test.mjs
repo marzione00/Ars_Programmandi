@@ -54,7 +54,7 @@ function harness({write,commit,execute}={}) {
       }},
     log:(...args)=>logs.push(args),errText:e=>e.message??String(e),
     clearTimeout(){},startWatch(){},stopWatch(){},writeEmergency(){},writeTabCopy(){},dropTabCopy(){},restoreTabCopy(){},
-    renderProjectSelect(){},invalidateRepro(){},renderMarkup(){},renderDocumentTitle(){},
+    renderProjectSelect(){},invalidateRepro(){},renderMarkup(){},renderDocumentTitle(){},checkNotebookData(){},
     scheduleSave(){ctx.scheduled=(ctx.scheduled??0)+1;},
     prompt:()=> 'Renamed project',confirm:()=>true,
     setLocal:async(key,value)=>{if(write)await write(key,value);db.set(key,structuredClone(value));},

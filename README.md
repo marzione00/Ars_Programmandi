@@ -1,4 +1,4 @@
-# GeoStat Lab · R Workbench — 2.3.1
+# GeoStat Lab · R Workbench — 2.3.2
 
 Ambiente di analisi scientifica in R per computer e tablet. Importa dati, scrivi codice, esplora gli oggetti e prepara grafici e report direttamente nel browser. L’identità visiva riprende [GeoStat Lab](https://marzione00.github.io/Lab_Geo/).
 
@@ -9,6 +9,10 @@ L’applicazione è statica: il motore **webR 0.6.0**, incluso in `vendor/webr/`
 Apri il [Notebook](https://marzione00.github.io/R_Lab/aggiorna.html) nello stesso browser in cui hai salvato i file. Il collegamento aggiorna l’interfaccia e apre il documento attivo. Se il progetto contiene soltanto i file caricati e nessuna bozza, si apre il primo notebook in ordine di nome. Puoi cominciare a leggere senza avviare R.
 
 Per aprire una nuova lezione scegli **Apri .Rmd**, trascina un file R Markdown o Quarto nell’area centrale oppure selezionalo in **Esplora**. **Carica cartella** importa insieme il documento e le sottocartelle con dati e funzioni. Se hai già aperto la lezione e manca la cartella dei dati, scegli **Carica dati/** e seleziona la cartella corrispondente sul dispositivo.
+
+**Carica CSV** consente di selezionare uno o più file direttamente dal notebook. Se un blocco contiene ad esempio `read.csv("dati/censura_esempio.csv")`, seleziona `censura_esempio.csv`. Il laboratorio crea la cartella `dati/` accanto al documento e vi salva il file. Se il CSV è già nella cartella principale del progetto, scegli **Usa CSV già caricato** per copiarlo nel percorso richiesto. Dopo un errore puoi usare **Riesegui blocco** sotto il messaggio di R.
+
+Il laboratorio riconosce i percorsi relativi espliciti e alcune espressioni semplici come `file.path()`. Se lo stesso nome compare in più cartelle, puoi scegliere la destinazione. Gli altri CSV vengono salvati accanto al notebook. Per percorsi determinati da script esterni o calcolati durante l’esecuzione, usa **Carica cartella** per conservare la struttura del progetto.
 
 Ogni notebook ha una scheda accanto agli script R. Usa le schede o il selettore dei documenti per passare da una lezione all’altra. Le bozze e i risultati rimangono nel progetto locale se il salvataggio è attivo. **Salva nel progetto** scrive le modifiche nel file del progetto. **Scarica .Rmd** salva il sorgente sul dispositivo. **Allarga** nasconde temporaneamente i pannelli laterali.
 

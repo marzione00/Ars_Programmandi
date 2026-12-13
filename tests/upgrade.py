@@ -23,7 +23,7 @@ self.addEventListener('install', event => {
 });
 self.addEventListener('fetch', event => {
   const url = new URL(event.request.url);
-  if ('VERSION' === '2.3.0' && event.request.mode === 'navigate') url.search = '';
+  if ('VERSION'.startsWith('2.3.') && event.request.mode === 'navigate') url.search = '';
   if (url.href === root) event.respondWith(caches.match(root));
 });
 """
@@ -71,9 +71,10 @@ def check(playwright, folder, version):
         deploy(folder)
         current = context.new_page()
         current.goto(url + 'aggiorna.html', wait_until='commit')
-        current.wait_for_url(url + '?notebook=1&v=2.3.1', timeout=25000)
+        current.wait_for_url(url + '?notebook=1&v=2.3.2', timeout=25000)
         expect(current.locator('#open-rmd')).to_be_visible()
         expect(current.locator('#open-rmd')).to_be_enabled()
+        expect(current.locator('#notebook-csv')).to_be_visible()
         expect(current.locator('#editor')).to_have_value('massa <- 42')
         ui = current.locator
         expect(ui('.source-panel #panel-notebook')).to_be_visible()
@@ -108,6 +109,6 @@ if __name__ == '__main__':
     # Opening the Notebook must work before the separate R runtime is available.
     RUNTIME['Handler'].reject_runtime = True
     with sync_playwright() as pw:
-        for release in ('2.1.0', '2.3.0'):
+        for release in ('2.1.0', '2.3.0', '2.3.1'):
             with tempfile.TemporaryDirectory() as temp:
                 check(pw, Path(temp), release)
