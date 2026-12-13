@@ -15,6 +15,18 @@ export function cleanImages(images) {
     return image;
   });
 }
+// Name of the package an R error reports as not installed, if it is a valid package name.
+export function missingPackage(message) {
+  const m=/(?:there is no package called|non c'è alcun pacchetto chiamato) [‘'"]([A-Za-z][A-Za-z0-9.]{0,99})[’'"]/.exec(String(message));
+  return m?m[1]:'';
+}
+// A site the user may authorise for R: an origin written in full, over HTTPS. Plain HTTP counts only
+// while the laboratory itself is served that way, during development. assets/r-worker.js applies the
+// same rule to what it reports and to what it accepts.
+export function siteOrigin(value, insecure=false) {
+  if(typeof value!=='string'||value.length>300)return '';
+  try{const target=new URL(value);return target.origin===value&&(target.protocol==='https:'||(insecure&&target.protocol==='http:'))?value:'';}catch{return '';}
+}
 export function completionContext(code, position) {
   const before=code.slice(0,position), prefix=before.match(/[A-Za-z0-9._]*$/)?.[0]??'';
   const column=before.match(/([A-Za-z.][A-Za-z0-9._]*)\$[A-Za-z0-9._]*$/);

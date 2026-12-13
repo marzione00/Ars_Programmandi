@@ -39,7 +39,7 @@ def browser_environment():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--browser', action='store_true', help='Richiede anche tutte le quattro suite Chromium locali; un requisito mancante è un errore.')
+    parser.add_argument('--browser', action='store_true', help='Richiede anche tutte le sette suite Chromium locali; un requisito mancante è un errore.')
     args = parser.parse_args()
     try:
         node = shutil.which('node')
@@ -49,7 +49,7 @@ def main():
         run([sys.executable, 'tools/verify_release.py'])
         if args.browser:
             env = browser_environment()
-            for script in ('browser.test.py', 'runtime.test.py', 'project_restore.test.py', 'ui_regressions.py'):
+            for script in ('browser.test.py', 'runtime.test.py', 'project_restore.test.py', 'ui_regressions.py', 'notebook_rmd.py', 'security_runtime.py', 'https_origin.py'):
                 run([sys.executable, 'tests/' + script], env=env)
         print('PASS: verifiche richieste completate.' if args.browser else 'PASS: verifiche Node e integrità completate. Test browser non richiesti; usare --browser.', flush=True)
         return 0

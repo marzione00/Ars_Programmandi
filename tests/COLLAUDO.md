@@ -53,3 +53,31 @@ Accettazione: studente completa un'esercitazione con soli browser e tablet, e co
 8. Verificare zoom dei grafici, chiusura del dialogo e stampa del notebook con figure. Controllare il footer compatto e i link a licenze/attribuzioni.
 
 Per ripetere le regressioni R con le espressioni generate dal workbench, aprire `tests/workspace-smoke.R` nell’editor ed eseguire tutto in una sessione di prova. L’ultima riga deve stampare `PASS`.
+
+
+## Notebook R Markdown e Quarto 2.2.0
+
+1. In RStudio Desktop creare un R Notebook dal modello predefinito e un documento Quarto con un chunk `#| eval: false`. Calcolare l’hash dei due file.
+2. In «Notebook» usare «Apri .Rmd / .qmd»: nessun codice deve partire. Scaricare subito con «.Rmd ↓» e confrontare l’hash con l’originale: deve coincidere. Ripetere con un file salvato da Windows (CRLF).
+3. «Esegui tutte le celle R»: il chunk `setup` con `knitr::opts_chunk$set()` deve proporre il download di knitr; accettare e verificare che il chunk venga rieseguito e che la sequenza prosegua. Rifiutare in una seconda prova: l’errore di R resta nella cella e la sequenza si ferma.
+4. Modificare un solo chunk e l’etichetta di un altro, salvare con «Salva .Rmd nel progetto», scaricare il file e confrontarlo con l’originale (`diff`): devono cambiare soltanto quelle righe. Riaprire il file in RStudio ed eseguirlo.
+5. Verificare «Precedenti», Ctrl/⌘+Shift+Invio e Ctrl/⌘+Alt+I, anche con tastiera esterna su tablet. Un chunk con `eval=FALSE` deve restare escluso da «Esegui tutte» e partire dal proprio pulsante.
+6. Ricaricare la pagina: documento, output e figure devono tornare. Cambiare progetto e rientrare. Includere il notebook in un backup ZIP e ripristinarlo.
+7. Report HTML: il titolo viene dall’intestazione YAML, i chunk `include=FALSE` mancano, quelli `echo=FALSE` mostrano solo il risultato, tabelle ed elenchi sono resi. Stampare in PDF.
+8. Su iPad e Android scegliere un file `.Rmd` dal selettore di sistema; se il sistema non lo consente, caricarlo dal pannello File e usare «Apri notebook».
+9. Dopo alcune esecuzioni il pannello File non deve contenere `Rplots.pdf`. Un `pdf("grafico.pdf")` esplicito deve continuare a creare il proprio file.
+10. Eseguire `python3 tools/check.py --browser` e registrare browser, sistema e risultati.
+
+## Confinamento del motore R 2.3.0
+
+Da eseguire sul sito pubblicato, con gli strumenti di sviluppo aperti sulla scheda Rete, in Chrome, Safari e Firefox e su iPad e Android.
+
+1. Avvio: R deve partire e disegnare `hist(rnorm(100))`. Un errore «Lab_R: il motore R non può eseguire JavaScript» all’avvio indica un frammento del motore assente dall’elenco di `assets/r-worker.js`: annotare il testo riportato nella console del worker.
+2. Pacchetti: installare `ggplot2`, `readxl`, `dplyr`, `knitr`, `sf`, `gstat`, `terra` e `plotly` dal Package Manager e caricarli con `library()`; con `sf` trasformare un punto (`st_transform(st_sfc(st_point(c(9.19, 45.46)), crs = 4326), 32632)`), con `gstat` stimare un variogramma. Se un pacchetto non si carica con il messaggio «Lab_R: il motore R non può caricare questa libreria: contiene JavaScript che il laboratorio non ha verificato», annotare pacchetto, versione e testo riportato nella console del worker e seguire `docs/SECURITY_CONFIGURATION.md`, «Librerie dei pacchetti». Sulla 2.1.0 pubblicata sono stati provati `ggplot2`, `dplyr`, `readxl`, `knitr`, `sf`, `gstat`, `terra` e `randomForest`; per la 2.3.0 la prova con il repository reale resta da fare dopo la pubblicazione.
+3. Sito esterno: `dati <- read.csv("https://raw.githubusercontent.com/mwaskom/seaborn-data/master/iris.csv")`. R deve segnalare che la connessione non si apre e deve comparire la richiesta con il nome del sito. Rifiutare: nella scheda Rete non deve partire alcuna richiesta verso quel sito e il comando ripetuto non deve riproporre la domanda. Riavviare R, ripetere e accettare: dopo «Esegui di nuovo il codice» i dati devono arrivare. Dopo un nuovo riavvio il sito deve tornare non autorizzato.
+4. JavaScript: `webr::eval_js("1 + 1")` deve restituire l’errore R del laboratorio e la sessione deve restare utilizzabile.
+5. Persistenza: `webr::mount("/x", type = "IDBFS")` e `webr::syncfs(FALSE)` devono restituire un errore R. In Applicazione → IndexedDB devono comparire soltanto il database dei progetti e, su origine dedicata con cache attiva, quello della cache dei pacchetti.
+6. Cache dei pacchetti (solo origine dedicata): abilitare, installare un pacchetto, «Salva cache», ricaricare, ripristinare. Il percorso passa dal confinamento e non è stato provato su HTTPS.
+7. Aggiornamento: con la versione precedente già visitata, il ricaricamento non basta. Finché una scheda del laboratorio resta aperta il browser continua a servire la versione precedente; chiudere tutte le schede e riaprire il sito. Deve comparire «2.3.0» nell’intestazione e il service worker deve servire `assets/r-worker.js` dalla nuova cache `2.3.0-confinamento`; a rete assente lo shell deve aprirsi. Provato in locale da 2.1.0 a 2.3.0: script, file del progetto e notebook salvati dalla 2.1.0 restano intatti. Ripetere aprendo il laboratorio da un collegamento con frammento o parametri, per esempio `…/R_Lab/#guida` o `…/R_Lab/?utm_source=prova`, con la 2.1.0 ancora installata: la pagina può ricaricarsi da sola una volta («Aggiornamento del laboratorio in corso…») e poi R deve partire.
+8. Eseguire `python3 tools/check.py --browser` e registrare browser, sistema e risultati delle sette suite. Dove possibile eseguire anche `tests/security_webkit.py`.
+

@@ -24,6 +24,9 @@ export function checkProject(entries){const raw=entries.get(MANIFEST);if(!(raw i
  }
  return {activeScript:m.activeScript,code,packages,files,metadata,workspace:entries.get(WORKSPACE)};}
 // All previews are plain text; do not decode user-provided HTML, SVG or compressed images into DOM.
-export function textPreview(path,bytes){const ext=path.split('.').at(-1).toLowerCase();if(!['csv','tsv','txt','r','json','md','log','xml','yaml','yml','html','htm','svg','tex','sql','js','css','ini'].includes(ext))return null;return new TextDecoder().decode(bytes.subarray(0,16000))+(bytes.length>16000?'\n[Anteprima limitata ai primi 16.000 byte]':'');}
+export function textPreview(path,bytes){const ext=path.split('.').at(-1).toLowerCase();if(!['csv','tsv','txt','r','rmd','qmd','json','md','log','xml','yaml','yml','html','htm','svg','tex','sql','js','css','ini'].includes(ext))return null;return new TextDecoder().decode(bytes.subarray(0,16000))+(bytes.length>16000?'\n[Anteprima limitata ai primi 16.000 byte]':'');}
+// Bidirectional controls can make code read differently from what runs (CVE-2021-42574, "Trojan Source").
+// The R parser refuses them in strings and names but accepts them in comments.
+export function bidiControls(text){return [...new Set(String(text).match(/[\u202a-\u202e\u2066-\u2069]/g)??[])].map(c=>'U+'+c.codePointAt(0).toString(16).toUpperCase()).sort();}
 export function boundedText(s,max=MAX_OUTPUT_ITEM){s=String(s);return s.length>max?s.slice(0,max)+'\n[Output abbreviato]':s;}
 export function plotAllowed(w,h){return Number.isSafeInteger(w)&&Number.isSafeInteger(h)&&w>0&&h>0&&w*h<=MAX_PIXELS;}

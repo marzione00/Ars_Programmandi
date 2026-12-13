@@ -43,3 +43,25 @@ Documentazione ufficiale: https://docs.github.com/en/repositories/configuring-br
 ## Distribuzione 2.0.2
 
 Pubblicare anche `manifest.webmanifest`, `sw.js` e icone. Controllare che lo scope del service worker sia soltanto la directory del laboratorio. Incrementare il nome della cache dello shell per ogni release; non cacheare risposte arbitrarie o dati degli studenti. Preferire origine HTTPS dedicata; la cache libreria IDBFS è sperimentale e non si abilita su percorsi GitHub Pages condivisi. Verificarne cancellazione e compatibilità prima di proporla agli studenti.
+
+## Confinamento del motore R (2.3.0)
+
+`assets/r-worker.js` è legato al motore incluso. A ogni aggiornamento di webR o di R:
+
+- [ ] sostituire `vendor/webr/` e rieseguire `node --test tests/confinement.test.mjs`: il test «the allow-list is exactly the JavaScript text carried by the pinned engine» elenca i frammenti del nuovo motore assenti dall’elenco e quelli dell’elenco non più presenti;
+- [ ] leggere ogni frammento nuovo prima di aggiungerlo a `TRUSTED`; un frammento che monta archivi persistenti o li sincronizza va in `RESERVED`. Il testo rifiutato compare anche nella console del worker con il prefisso «Lab_R: JavaScript rifiutato al motore R»;
+- [ ] controllare che le due forme di download (`HEAD`, `READ_*`, `SAVE_*`) coincidano con quelle del nuovo motore e che la versione dello schema IDBFS (`IDBFS_SCHEMA`) sia ancora 21;
+- [ ] controllare nella patch dei download di webR (`patches/R-*/emscripten-xhr-download.diff`, funzione `xhr_open`) che la risposta attesa dallo snippet sia ancora il record «stato, lunghezza, dati»: il confinamento risponde con quel record a un download rifiutato;
+- [ ] eseguire `python3 tools/check.py --browser`: `tests/security_runtime.py` ripete gli attacchi con R reale e un sito estraneo locale, `tests/https_origin.py` prova la cache dei pacchetti su HTTPS. Dove sono disponibili WebKitGTK e Selenium, `tests/security_webkit.py` ripete gli attacchi nel motore della famiglia di Safari.
+
+L’elenco dei siti predefiniti (`NETWORK`) deve coincidere con `connect-src` in `index.html`. Non aggiungere caratteri jolly, domini di terzi o un’autorizzazione permanente: i siti ulteriori passano dalla conferma dell’utente.
+
+Librerie dei pacchetti. La libreria compilata di un pacchetto può contenere testo JavaScript (costanti `EM_ASM` o funzioni `EM_JS` di Emscripten) che il motore valuta mentre la carica. `LIBRARIES` in `assets/r-worker.js` elenca i testi ammessi; ogni altra libreria con testo proprio è rifiutata e R riporta «Lab_R: il motore R non può caricare questa libreria: contiene JavaScript che il laboratorio non ha verificato». Quando uno studente o un docente segnala quel messaggio:
+
+- [ ] ripetere `library(pacchetto)` con la console del browser aperta: il worker scrive il testo rifiutato dopo «Lab_R: JavaScript rifiutato al motore R»;
+- [ ] leggere il testo per intero. È ammissibile soltanto se non raggiunge la rete, lo storage del browser o la pagina e non costruisce codice da testo. I pacchetti che servono a eseguire JavaScript, come `V8`, non vanno ammessi;
+- [ ] copiare il testo in `LIBRARIES` con nome e versione del pacchetto in un commento e aggiungere la sua impronta SHA-256 al test «text carried by the library of a package runs only if it is one of the reviewed texts» di `tests/confinement.test.mjs`;
+- [ ] eseguire `python3 tools/check.py --browser`: lo scenario `libraries` di `tests/security_runtime.py` carica una libreria minima per ciascun testo dell’elenco.
+
+Stato al 12 dicembre 2026: su 479 pacchetti del repository per R 4.6 (le dipendenze dei pacchetti di statistica, geostatistica e grafica più comuni e un gruppo di pacchetti con molto codice compilato) hanno testo JavaScript `s2` 1.1.7, `later` 1.4.2.9000 e `sodium` 1.4.0, ammessi, e `V8` 8.2.0, escluso. Un aggiornamento che cambi il testo di uno dei tre pacchetti ammessi li rende di nuovo non caricabili, e con `s2` anche `sf`: dopo ogni aggiornamento rilevante del repository provare `library(sf)`, `library(gstat)` e `library(plotly)` sul sito pubblicato.
+
