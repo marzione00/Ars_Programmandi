@@ -104,6 +104,7 @@ def run(page, errors, dialogs):
     assert '<h1>Granulometria di un campione di sabbia</h1>' in html and 'opts_chunk' not in html
     assert 'hist(diametro_mm' not in html and 'data:image/png;base64' in html and '<table>' in html and 'Median' in html
     report('HTML report: YAML title, include=FALSE hidden, echo=FALSE code hidden, figure embedded')
+    ui('#notebook-more').click()
     script, name = download(page, '#notebook-r')
     lines = script.decode().splitlines()
     skipped = [line for line in lines if 'install.packages' in line]
@@ -146,6 +147,8 @@ def run(page, errors, dialogs):
     idle(page)
     ui('#tab-files').click()
     expect(ui('#file-list .resource-item strong').filter(has_text='.Rmd')).to_have_text(['notebook-base.Rmd'])
+    ui('#tab-console').click()
+    expect(ui('#panel-notebook')).to_be_visible()
     ui('#console-input').fill('cat("MD5", tools::md5sum("notebook-base.Rmd"), "\\n")')
     ui('#console-input').press('Enter')
     expect(ui('#console-output')).to_contain_text('MD5 ' + hashlib.md5(expected).hexdigest(), timeout=30000)

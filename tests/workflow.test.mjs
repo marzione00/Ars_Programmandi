@@ -68,7 +68,7 @@ function harness({write,commit,execute}={}) {
       try {if(execute)await execute(code,options,ctx);else options.onResult(code,true);}
       finally {ctx.busy=false;ctx.ui();}
     },
-    purging:false,initialized:true,sessionOnly:false,ready:true,busy:false,starting:false,
+    purging:false,initialized:true,sessionOnly:false,notebookActive:true,ready:true,busy:false,starting:false,
     projectChanging:false,notebookRunning:false,pendingSaves:0,filesReady:true,
     activeProject:'initial',activeScript:'analisi.R',autosaveTimer:undefined,
     saveFailures:new Map(),saveAttempts:new Map(),saveQueue:Promise.resolve(),localFiles:new Map(),restoredPackages:[],
@@ -83,7 +83,7 @@ function harness({write,commit,execute}={}) {
     section('async function fileOperation(', 'function fileButton('),
     section('function rememberTab()', 'function renderScriptTabs()'),
     section('async function projectMetadataOperation(', "window.addEventListener('storage',e=>{if(e.key==='lab-r-project-change'"),
-    section('function notebookEditButton(', "$('save-notebook').onclick="),
+    section('function notebookProgress(', "$('save-notebook').onclick="),
   ].join('\n'),ctx);
   return {ctx,$,db,logs,terminal};
 }

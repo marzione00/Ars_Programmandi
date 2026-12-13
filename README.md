@@ -1,4 +1,4 @@
-# GeoStat Lab · R Workbench — 2.3.0
+# GeoStat Lab · R Workbench — 2.3.1
 
 Ambiente di analisi scientifica in R per computer e tablet. Importa dati, scrivi codice, esplora gli oggetti e prepara grafici e report direttamente nel browser. L’identità visiva riprende [GeoStat Lab](https://marzione00.github.io/Lab_Geo/).
 
@@ -6,9 +6,13 @@ L’applicazione è statica: il motore **webR 0.6.0**, incluso in `vendor/webr/`
 
 ## Aprire una lezione
 
-Scegli **Apri .Rmd**, trascina il documento nella scheda File o Notebook oppure fai clic sul nome in Esplora. Se i file sono già stati caricati, non serve importarli di nuovo. La vista Notebook mostra il titolo e il testo impaginato. **Modifica testo** e **Modifica YAML** permettono di intervenire sul sorgente. Puoi leggere la lezione prima di avviare R.
+Apri il [Notebook](https://marzione00.github.io/R_Lab/aggiorna.html) nello stesso browser in cui hai salvato i file. Il collegamento aggiorna l’interfaccia e apre il documento attivo. Se il progetto contiene soltanto i file caricati e nessuna bozza, si apre il primo notebook in ordine di nome. Puoi cominciare a leggere senza avviare R.
 
-Per lavorare su una raccolta scegli **Carica cartella** e seleziona la cartella che contiene i documenti e le sottocartelle con i dati. Il primo documento si apre automaticamente. Usa il selettore **Documento** per cambiare lezione dopo aver salvato le modifiche. I blocchi vengono eseguiti a partire dalla cartella del documento e condividono la sessione R. La cartella iniziale viene ripristinata alla fine di ciascun blocco.
+Per aprire una nuova lezione scegli **Apri .Rmd**, trascina un file R Markdown o Quarto nell’area centrale oppure selezionalo in **Esplora**. **Carica cartella** importa insieme il documento e le sottocartelle con dati e funzioni. Se hai già aperto la lezione e manca la cartella dei dati, scegli **Carica dati/** e seleziona la cartella corrispondente sul dispositivo.
+
+Ogni notebook ha una scheda accanto agli script R. Usa le schede o il selettore dei documenti per passare da una lezione all’altra. Le bozze e i risultati rimangono nel progetto locale se il salvataggio è attivo. **Salva nel progetto** scrive le modifiche nel file del progetto. **Scarica .Rmd** salva il sorgente sul dispositivo. **Allarga** nasconde temporaneamente i pannelli laterali.
+
+Scegli **Avvia R ed esegui** per eseguire il documento o **Esegui** accanto a un singolo blocco. I risultati appaiono sotto il codice. Con il cursore in un blocco, Ctrl/⌘ + Invio invia la riga o la selezione alla console, Ctrl/⌘ + Maiusc + Invio esegue il blocco intero. I blocchi partono dalla cartella del documento e condividono la sessione R. La cartella iniziale viene ripristinata alla fine di ciascun blocco.
 
 Le anteprime si limitano alle risorse locali. Markdown e LaTeX sono interpretati in parte. Le espressioni R nel testo, i linguaggi diversi da R e i componenti specifici di knitr, Pandoc e Quarto richiedono l’ambiente di origine per la compilazione. I documenti oltre i limiti della vista a celle restano leggibili come sorgente paginato.
 
@@ -41,7 +45,7 @@ Aprire `http://localhost:8000/`. Non usare `file://`. Per PWA e hash usare HTTPS
 
 Script, file e notebook vengono salvati in IndexedDB quando disponibile. Una copia di emergenza dello script attivo è associata al progetto in localStorage; un’altra conserva lo script della scheda appena lasciata finché le schede non sono state scritte in IndexedDB. Gli errori di salvataggio restano visibili fino al successivo salvataggio riuscito della risorsa interessata. Il browser può eliminare questi dati: esportare regolarmente il progetto.
 
-Limiti: 32 MiB per file (16 MiB per import nel profilo Lite), 96 MiB complessivi, 1000 file, 200 celle notebook e 9 MiB per i metadati esportati. Un documento `.Rmd` o `.qmd` è accettato fino a 200.000 caratteri, con chunk e paragrafi fino a 50.000 caratteri ciascuno. Lo ZIP usa il formato STORE del workbench; archivi compressi generici non sono supportati. Il cambio progetto riavvia la sessione: gli oggetti R in RAM non vengono trasferiti.
+Limiti: 32 MiB per file (16 MiB per import nel profilo Lite), 96 MiB complessivi, 1000 file, 24 notebook con 200 celle ciascuno e 9 MiB complessivi per i metadati esportati. Un documento `.Rmd` o `.qmd` è accettato fino a 500.000 caratteri, con chunk e paragrafi fino a 50.000 caratteri ciascuno. Lo ZIP usa il formato STORE del workbench; archivi compressi generici non sono supportati. Il cambio progetto riavvia la sessione: gli oggetti R in RAM non vengono trasferiti.
 
 I pacchetti devono essere compilati per WebAssembly. Non sono incluse compatibilità completa con CRAN, compilazione di pacchetti nativi, debugger R, language server, editor multicursore, pannelli statistici guidati, wizard Excel avanzato o visualizzatore cartografico dedicato. L’export vettoriale usa i device R compatibili (`pdf()`, `svg()`) e il pannello File. Il notebook esporta output testuali e figure; non implementa tabelle HTML interattive né la resa di R Markdown e Quarto (Knit, Render): il report HTML usa gli output salvati. L’anteprima Markdown copre titoli, enfasi, elenchi, citazioni, tabelle, blocchi di codice e formule; link e immagini restano testo inerte. Le opzioni globali di `knitr::opts_chunk$set()` non modificano l’esecuzione, il codice in linea `` `r ...` `` è mostrato e non valutato, e la cartella di lavoro resta la radice del progetto. knitr non fa parte del motore incluso: quando un chunk richiede un pacchetto assente, il notebook propone di scaricarlo dal repository WebAssembly.
 

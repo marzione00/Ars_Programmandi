@@ -42,66 +42,119 @@ dialog h2 {font-size:1.15rem;margin:0}
 .notebook-preview hr {border:0;border-top:1px solid var(--line);margin:10px 0}
 @media print {dialog,.workspace-divider,.cell-stale,.cell-note,.chunk-options {display:none!important}.cell-figures img{max-height:700px;object-fit:contain}.cell-figures{break-inside:avoid}}
 
-/* R Markdown opens in the reading area. The student's script and console stay mounted. */
-.notebook-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+#file-list .open-file-name{padding:0;min-height:0;background:transparent;border:0;text-align:left;overflow-wrap:anywhere;font:inherit;color:var(--teal);text-decoration:underline;text-underline-offset:.2em}
+#notebook-start:not([hidden])+#run-notebook:disabled{display:none}
+/* One source area for scripts and notebooks. Keep the inspector independent. */
+#script-view{min-width:0}
+.source-actions,#script-tabs,#notebook-tabs{display:flex;align-items:center;gap:5px}
+.source-actions{margin-left:auto;flex-wrap:wrap}
+#script-tabs:empty,#notebook-tabs:empty{display:none}
+#document-tabs{scrollbar-width:thin;padding:6px 10px;gap:5px;min-height:44px}
+#document-tabs>div,#document-tabs button{flex:none}
+#document-tabs button{min-width:4rem;padding:5px 10px;font-size:.86rem}
+#notebook-tabs button{color:#b6e4f2;background:#102839;border-color:#315069}
+#notebook-tabs button[aria-current=true],#explorer-files button[aria-current=true]{
+  color:var(--gold);background:#292822;border-color:var(--gold);box-shadow:inset 0 -2px var(--gold)
+}
+#quick-open-rmd{color:var(--teal)}
+#panel-notebook{min-width:0;width:100%;margin:0 auto}
+#panel-notebook[data-drag=true],.source-panel[data-drag=true]{outline:2px dashed var(--gold);outline-offset:-3px}
+#notebook-page,#notebook-intro{max-width:980px;margin:0 auto;padding:10px clamp(14px,2vw,38px) 25px;overflow-wrap:anywhere}
+#notebook-intro{line-height:1.55;padding-bottom:0}
+#notebook-intro h2{color:var(--teal);font-size:1.25rem}
+#notebook-data,#notebook-progress{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 14px;background:#282722;border-left:3px solid var(--gold);font:.9rem/1.5 var(--sans);color:#f7d9a8;margin:0}
+#notebook-missing{flex:1 1 270px;overflow-wrap:anywhere}
+#notebook-progress{color:var(--teal);background:#122837;border-color:var(--teal)}
+#notebook-progress[data-error=true]{color:var(--alert);border-color:var(--alert)}
+.notebook-bar,.notebook-actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0;padding:7px 10px;background:#0d2031;border-bottom:1px solid var(--line)}
+.notebook-actions{background:transparent;padding-block:4px;gap:2px 6px}
+.notebook-actions button{background:transparent;border-color:transparent;font-size:.85rem;color:#c0d5e5}
+.notebook-actions button:hover,.notebook-actions button[aria-pressed=true]{border-color:#617b8a;color:var(--gold)}
 .notebook-bar>*,#rmd-choice select{min-width:0;max-width:100%}
-#rmd-choice{display:flex;align-items:center;gap:10px;flex:1 1 270px;color:var(--muted);font-size:.875rem}
-#rmd-files{flex:1 1 auto;width:8em;text-overflow:ellipsis}
-#panel-notebook{scroll-margin-top:94px}
-#panel-notebook[data-drag=true]{outline:2px dashed var(--gold);outline-offset:-3px}
-#rmd-title{font:600 clamp(1.45rem,2.4vw,2.05rem)/1.22 var(--sans);margin:10px 0;color:var(--ink);letter-spacing:-.02em}
-#notebook-cells .cell-head strong{min-width:6em;overflow-wrap:anywhere}
-#notebook-cells .cell-stale:empty{margin:0}
-#notebook-cells .cell-figures:empty{display:none}
+#rmd-choice{display:flex;align-items:center;flex:1 1 158px;color:var(--muted);font-size:.875rem}
+#notebook-start{border-color:var(--gold);color:var(--gold)}
+#rmd-files{width:100%;text-overflow:ellipsis}
+#rmd-title{font:600 clamp(1.35rem,2.1vw,1.9rem)/1.22 var(--sans);margin:.38em 0 .65em;color:var(--ink);letter-spacing:-.02em;overflow-wrap:anywhere;outline:none}
+#notebook-cells .cell-head strong{min-width:6em;overflow-wrap:anywhere;flex:1 1 auto}
+#notebook-cells .cell-stale:empty,#notebook-cells .cell-figures:empty{display:none}
 #notebook-cells .cell-figures figure{margin:0;text-align:center}
 .notebook-preview table{border-collapse:collapse;display:block;max-width:100%;overflow:auto;margin:1em 0}
 .notebook-preview th,.notebook-preview td{border:1px solid #61859b88;padding:.4em .8em;white-space:normal}
 .notebook-preview th{background:var(--raised);color:var(--teal)}
 .notebook-preview blockquote{margin:1em 0;border-left:3px solid var(--teal);padding:.25em 1em}
-.notebook-preview img{display:block;max-width:100%;height:auto;margin:12px auto}
 .notebook-preview :not(pre)>code{color:#ffda9d;background:#172b3b;padding:.08em .25em;font:.95em var(--mono);overflow-wrap:anywhere}
 .notebook-preview .formula{max-width:100%;overflow:auto;line-height:2}
-.notebook-preview .inline-r,.notebook-preview .link-ref{color:var(--teal)}
 .notebook-preview hr{border:0;border-bottom:1px solid var(--line);margin:1.25em 0}
 .notebook-preview math{max-width:100%;overflow:auto}
 @media screen {
-  body[data-rmd=true] .workbench-grid{display:block}
-  body[data-rmd=true] .source-panel,body[data-rmd=true] .workspace-divider,
-  body[data-rmd=true] #workbench .workbench-grid>#panel-console{display:none!important}
-  body[data-rmd=true] .inspection-panel #panel-notebook{max-width:1000px;padding-inline:clamp(12px,3vw,40px);margin:0 auto}
-  body[data-rmd=true] #panel-notebook>.panel-head{padding-inline:0;margin-inline:0}
-  body[data-rmd=true] #notebook-cells .notebook-preview{border:0;padding:0;margin:0;font:1.065rem/1.7 var(--sans)}
+  .source-panel{scroll-margin-top:50px}
+  body[data-rmd=true] .workbench-grid{align-items:start}
+  body[data-rmd=true] .notebook-preview{border:0;padding:0;margin:0;font:1.025rem/1.67 var(--sans)}
   body[data-rmd=true] .notebook-preview p{margin:.5em 0 .85em}
-  body[data-rmd=true] .notebook-preview h2,body[data-rmd=true] .notebook-preview h3{font-size:1.25em;font-weight:600;line-height:1.35;margin:1.15em 0 .45em}
-  body[data-rmd=true] .notebook-cell[data-type=text]{margin:20px 0 12px;border:0;background:transparent;padding:0}
+  body[data-rmd=true] .notebook-preview h2,body[data-rmd=true] .notebook-preview h3{font-size:1.2em;font-weight:600;line-height:1.35;margin:1.15em 0 .45em}
+  #panel-notebook[data-bound=true]:not([data-edit=true]) [data-type=text] .cell-head,
+  #panel-notebook[data-bound=true]:not([data-edit=true]) [data-yaml=true]{display:none}
+  body[data-rmd=true] .notebook-cell[data-type=text]{margin:12px 0;border:0;background:transparent;padding:0}
   body[data-rmd=true] .notebook-cell[data-type=text] .cell-head{margin:0;color:var(--muted);font-size:.8rem}
   body[data-rmd=true] .notebook-cell[data-type=text] .cell-head button{font-size:.8rem;background:transparent;border-color:var(--line)}
-  body[data-rmd=true] .notebook-cell[data-type=r]{scroll-margin-top:106px;padding:14px;border:1px solid #39556d;border-left:3px solid var(--teal)}
-  body[data-rmd=true] .notebook-cell[data-type=r] textarea{font-size:1rem;resize:vertical;min-height:4.5em}
+  body[data-rmd=true] .notebook-cell[data-type=r]{scroll-margin-top:106px;padding:12px;border:1px solid #39556d;border-left:3px solid var(--teal)}
+  body[data-rmd=true] .notebook-cell[data-type=r] textarea{font-size:var(--editor-font,16px);resize:vertical;min-height:4.5em}
   body[data-rmd=true] .notebook-cell .cell-output{white-space:pre;overflow:auto;max-height:420px;padding:12px}
   body[data-rmd=true] .notebook-cell pre{line-height:1.55}
+  body[data-rmd=true] .cell-head button[data-ready]:first-of-type{color:var(--gold);border-color:#b99156}
 }
 @media screen and (min-width:1180px){
   body[data-rmd=true]:not([data-layout=tablet]):not([data-focus=results]):not([data-focus=editor]) .workbench-grid{
-    display:grid;grid-template-columns:190px minmax(0,1fr);grid-template-areas:'explorer inspector'
+    grid-template-columns:175px minmax(0,var(--notebook-share,2fr)) 10px minmax(0,var(--notebook-side,1fr));
+    grid-template-areas:'explorer source divider inspector'
   }
-  body[data-rmd=true] .explorer-panel{position:sticky;top:56px;max-height:calc(100vh - 60px);overflow:auto;align-self:start}
+  body[data-rmd=true]:not([data-layout=tablet]):not([data-focus=results]) .inspection-panel,
+  body[data-rmd=true] .explorer-panel{position:sticky;top:50px;max-height:calc(100vh - 60px);overflow:auto;align-self:start;scrollbar-width:thin}
+  body[data-rmd=true] .inspection-panel .console-output{height:clamp(150px,40vh,500px)}
+  body[data-rmd=true] #panel-console{margin-top:0}
+}
+@media screen and (min-width:800px) and (max-width:1179px){
+  body[data-rmd=true]:not([data-layout=tablet]) .workbench-grid{grid-template-columns:minmax(0,1.9fr) minmax(0,1fr)}
 }
 @media screen and (pointer:fine){
-  body[data-rmd=true] .cell-head button{min-height:30px;padding:4px 9px}
+  .source-actions button,.notebook-bar button,#rmd-files,body[data-rmd=true] .cell-head button{min-height:32px;padding:5px 8px}
+  .notebook-actions button{min-height:28px;padding:4px 6px}
 }
-@media screen and (max-width:650px){
+@media screen and (max-width:799px){
+  body[data-rmd=true] .workbench-grid{grid-template-columns:minmax(0,1fr)}
+  .source-panel{scroll-margin-top:110px}
+  .source-actions button{padding:5px 8px}
+  #notebook-width{display:none}
+  #panel-notebook[data-more=false] .notebook-actions button:not(#notebook-edit):not(#notebook-more):not(#download-rmd){display:none}
+  #panel-notebook[data-more=false] .notebook-actions button{padding-inline:3px;font-size:.81rem}
+  #notebook-data{gap:4px;padding-block:6px}
+  #notebook-missing{font-size:.84rem;flex-basis:185px}
   #rmd-choice{flex-basis:100%}
-  .notebook-bar>button{flex:auto}
+  .notebook-bar button,.notebook-actions button{flex:auto}
   #notebook-cells .cell-head strong{flex-basis:100%}
   body[data-rmd=true] .notebook-cell[data-type=r]{padding:8px}
   body[data-rmd=true] .notebook-cell[data-type=r] textarea{white-space:pre-wrap;overflow-wrap:anywhere;min-height:12em}
   body[data-rmd=true] #notebook-cells .notebook-preview{font-size:1rem}
-  #panel-notebook{scroll-margin-top:108px}
 }
-#rmd-title,#notebook-doc{overflow-wrap:anywhere}
 @media print{
-  #panel-notebook .notebook-bar,#panel-notebook [data-type=text] .cell-head {display:none!important}
+  #workbench .workbench-grid>.source-panel:not(.inspection-panel){
+    display:block!important;position:static;height:auto;max-height:none;width:100%;margin:0!important;
+    padding:0;overflow:visible;background:white;border:0;color:#111
+  }
+  #workbench .source-panel>:not(#panel-notebook),#workbench .workbench-grid>.inspection-panel,
+  #panel-notebook>:not(#notebook-page),#panel-notebook [data-type=text] .cell-head{display:none!important}
+  #notebook-page{max-width:none;padding:0}
   #panel-notebook #rmd-title,#panel-notebook .notebook-preview *{color:#111;background:white}
   #panel-notebook .notebook-cell[data-type=text]{border:0;padding:0}
+}
+@media screen and (pointer:coarse) and (min-width:800px){
+  .source-panel{scroll-margin-top:60px}
+}
+@media screen and (max-width:540px){
+  body[data-rmd=true] #quick-open-rmd{display:none}
+  body[data-rmd=true] #quick-run,body[data-rmd=true] #quick-files{order:-1}
+  body[data-rmd=true] .quick-nav button,.notebook-bar button{padding-inline:6px;font-size:.81rem}
+  body[data-rmd=true] .source-panel>.panel-head{padding:5px 8px;gap:4px}
+  body[data-rmd=true] .source-actions button{font-size:.8rem;padding-inline:5px}
+  body[data-rmd=true] #notebook-missing{flex-basis:144px}
 }
