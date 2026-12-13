@@ -104,6 +104,11 @@ def run(page, errors, dialogs):
     assert '<h1>Granulometria di un campione di sabbia</h1>' in html and 'opts_chunk' not in html
     assert 'hist(diametro_mm' not in html and 'data:image/png;base64' in html and '<table>' in html and 'Median' in html
     report('HTML report: YAML title, include=FALSE hidden, echo=FALSE code hidden, figure embedded')
+    script, name = download(page, '#notebook-r')
+    lines = script.decode().splitlines()
+    skipped = [line for line in lines if 'install.packages' in line]
+    assert name == 'notebook.R' and skipped and all(line.startswith('## ') for line in skipped) and any(line.startswith('hist(diametro_mm, freq = FALSE') for line in lines), script.decode()
+    report('R script export: chunks with eval=FALSE are commented out, as knitr::purl() does')
 
     # 6. Edit one chunk and one header; only those lines change.
     area = cells.nth(3).locator('textarea')
@@ -263,7 +268,7 @@ def main():
         browser.close()
     server.shutdown()
     server.server_close()
-    print('PASS: notebook R Markdown / Quarto, 15 verifiche con R reale')
+    print('PASS: notebook R Markdown / Quarto, 16 verifiche con R reale')
 
 
 if __name__ == '__main__':

@@ -196,6 +196,12 @@ test('file names and titles', () => {
   for (const bad of ['analisi.R', 'analisi.md', 'b.Rmarkdown', 'rmd', '', null]) assert.throws(() => rmdName(bad));
   assert.equal(yamlTitle([{type: 'text', yaml: true, source: "---\ntitle: 'Uno'\n---"}]), 'Uno');
   assert.equal(yamlTitle([{type: 'text', source: 'title: no'}]), undefined);
+  const title = source => yamlTitle([{type: 'text', yaml: true, source}]);
+  assert.equal(title('---\r\ntitle: "L\'analisi: \\"più\\" città\\u0021"\r\n---'), 'L\'analisi: "più" città!');
+  assert.equal(title("---\ntitle: 'L''analisi'\n---"), "L'analisi");
+  assert.equal(title('---\ntitle: >\n  Un titolo ripiegato\n\n  su due righe\nauthor: X\n---'), 'Un titolo ripiegato su due righe');
+  assert.equal(title('---\ntitle: |-\n  Riga uno\n  Riga due\n---'), 'Riga uno Riga due');
+  for (const empty of ['---\ntitle: ""\n---', '---\ntitle: >\nauthor: X\n---', '---\nauthor: X\n---']) assert.equal(title(empty), undefined);
 });
 
 // Deterministic generator: many shapes of document, same guarantee.

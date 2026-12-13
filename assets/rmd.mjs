@@ -241,8 +241,27 @@ export function rmdName(value) {
 }
 
 // Title declared in the YAML header, if it is a plain scalar.
+// The forms a title takes in YAML: plain, quoted (with the escapes of double quotes and the doubled
+// single quote) or a block over the following indented lines (| and >), read as one line.
+const YAML_ESCAPES = {n: ' ', t: ' ', '"': '"', '\\': '\\', '/': '/'};
 export function yamlTitle(cells) {
   const header = cells.find(cell => cell.type === 'text' && cell.yaml);
-  const m = header && /^title:[ \t]*(.+?)[ \t]*$/m.exec(String(header.source));
-  return m ? unquote(m[1]).slice(0, 200) : undefined;
+  const lines = header ? String(header.source).split(/\r?\n/) : [];
+  const at = lines.findIndex(line => /^title:/.test(line));
+  if (at < 0) return undefined;
+  const value = lines[at].replace(/^title:[ \t]*/, '').replace(/[ \t]+$/, '');
+  let title = unquote(value);
+  if (/^[|>][+-]?$/.test(value)) {
+    const block = [];
+    for (const line of lines.slice(at + 1)) {
+      if (line.trim() && !/^[ \t]/.test(line)) break;
+      block.push(line.trim());
+    }
+    title = block.filter(Boolean).join(' ');
+  } else if (/^".*"$/.test(value)) {
+    title = value.slice(1, -1).replace(/\\(u[0-9a-fA-F]{4}|.)/g, (all, code) => code.length === 5 ? String.fromCharCode(parseInt(code.slice(1), 16)) : YAML_ESCAPES[code] ?? all);
+  } else if (/^'.*'$/.test(value)) {
+    title = value.slice(1, -1).replaceAll("''", "'");
+  }
+  return title ? title.slice(0, 200) : undefined;
 }

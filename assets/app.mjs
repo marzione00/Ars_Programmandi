@@ -866,7 +866,8 @@ async function runNotebook(until=ide.cells.length) {
   }
 }
 $('run-notebook').onclick=()=>runNotebook();
-$('save-notebook').onclick=()=>fileOperation('Salvataggio notebook…',async()=>{if((await fileEntries()).some(([path])=>path===IDE_FILE)&&!confirm('Sovrascrivere '+IDE_FILE+' con il notebook?'))return;await putLocalFile(IDE_FILE,enc.encode(JSON.stringify(cleanIde(ide))));await persistFiles();await refreshFiles();});$('notebook-html').onclick=()=>download(notebookHTML(ide.title,ide.cells),'notebook.html','text/html;charset=utf-8');$('notebook-r').onclick=()=>download(ide.cells.filter(c=>c.type==='r').map(c=>c.source).join('\n\n'),'notebook.R','text/plain;charset=utf-8');$('print-notebook').onclick=()=>{showTab('notebook');window.print();};
+$('save-notebook').onclick=()=>fileOperation('Salvataggio notebook…',async()=>{if((await fileEntries()).some(([path])=>path===IDE_FILE)&&!confirm('Sovrascrivere '+IDE_FILE+' con il notebook?'))return;await putLocalFile(IDE_FILE,enc.encode(JSON.stringify(cleanIde(ide))));await persistFiles();await refreshFiles();});$('notebook-html').onclick=()=>download(notebookHTML(ide.title,ide.cells),'notebook.html','text/html;charset=utf-8');// A chunk with eval=FALSE is commented out, as knitr::purl() does: the script runs what «Esegui tutte» runs.
+$('notebook-r').onclick=()=>download(ide.cells.filter(c=>c.type==='r').map(c=>chunkInfo(c).eval?c.source:c.source.replace(/^/gm,'## ')).join('\n\n'),'notebook.R','text/plain;charset=utf-8');$('print-notebook').onclick=()=>{showTab('notebook');window.print();};
 // R Markdown and Quarto documents: the text is the source, outputs stay in the project.
 function notebookName(){return ide.doc?.name??((ide.title.normalize('NFKD').replace(/[^A-Za-z0-9_-]+/g,'-').replace(/^-+|-+$/g,'')||'notebook')+'.Rmd');}
 // Cells as they are written to a file: a notebook that was never a document gets the default header,

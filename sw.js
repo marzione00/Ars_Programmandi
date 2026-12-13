@@ -5,7 +5,7 @@ const cacheName = prefix + '2.3.0-confinamento';
 const paths = [
   './', 'index.html', 'manifest.webmanifest', 'assets/app.mjs', 'assets/core.mjs',
   'assets/security.mjs', 'assets/storage.mjs', 'assets/zip.mjs', 'assets/advanced.mjs',
-  'assets/workbench.css', 'assets/workspace.css', 'assets/workspace.mjs', 'assets/rmd.mjs', 'assets/r-worker.js', 'assets/mark.svg', 'assets/icon-192.png', 'assets/icon-512.png',
+  'assets/workbench.css', 'assets/workspace.css', 'assets/workspace.mjs', 'assets/rmd.mjs', 'assets/r-worker.js', 'assets/recover.js', 'assets/mark.svg', 'assets/icon-192.png', 'assets/icon-512.png',
 ];
 const shellURLs = new Set(paths.map(path => new URL(path, scope).href));
 let loadingShell;
@@ -28,14 +28,24 @@ self.addEventListener('activate', event => {
   )));
 });
 
-async function serveShell(request) {
+// The address in the shell: without the fragment and, for the page itself, without the query. A link
+// such as R_Lab/#guida or R_Lab/?utm_source=... opens the same shell as R_Lab/, online and offline,
+// so the page and its scripts always come from the same release.
+function shellAddress(request) {
+  const address = new URL(request.url);
+  address.hash = '';
+  if (request.mode === 'navigate') address.search = '';
+  return address.href;
+}
+
+async function serveShell(request, address) {
   try {
     const cache = await caches.open(cacheName);
-    const stored = await cache.match(request);
+    const stored = await cache.match(address);
     if (stored) return stored;
     // An explicit local purge or browser eviction may remove the cache of an active worker.
     await populateShell(cache);
-    const restored = await cache.match(request);
+    const restored = await cache.match(address);
     if (restored) return restored;
   } catch {
     // Online access should still work when browser storage is unavailable.
@@ -45,7 +55,8 @@ async function serveShell(request) {
 
 self.addEventListener('fetch', event => {
   const request = event.request;
-  if (request.method === 'GET' && shellURLs.has(request.url)) {
-    event.respondWith(serveShell(request));
+  const address = request.method === 'GET' ? shellAddress(request) : '';
+  if (shellURLs.has(address)) {
+    event.respondWith(serveShell(request, address));
   }
 });

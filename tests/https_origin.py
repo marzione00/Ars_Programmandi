@@ -2,7 +2,9 @@
 
 On HTTPS the package cache becomes available: the laboratory mounts and saves it through the
 confinement of the engine, while R code still cannot make storage persistent by itself. A site outside
-the default list can be authorised only when it is served over HTTPS.
+the default list can be authorised only when it is served over HTTPS. The service worker serves the
+shell for links with a fragment or a query, and a copy of the shell that does not match the page (as
+left by an earlier release) is replaced instead of stopping the laboratory.
 
 Run from a checkout with Python Playwright, Chromium and OpenSSL installed. CHROMIUM selects the
 browser executable. LAB_R_ROOT can point to an extracted ZIP.
@@ -168,12 +170,48 @@ def main():
             assert '[1] "assente"' in out or 'not found' in out or 'non trovato' in out, out
             assert not state['errors'], state['errors']
             report('package cache cleared: its database holds no file and the package is gone after a reload')
+
+            # 5. Links with a fragment or a query open the shell offline as well.
+            page.evaluate('navigator.serviceWorker.ready')
+            page.reload()
+            ready()
+            assert page.evaluate('Boolean(navigator.serviceWorker.controller)')
+            context.set_offline(True)
+            for link in ('#guida', '?utm_source=lab_geo'):
+                page.goto('about:blank')  # a new document, not a jump inside the current one
+                page.goto(app + link, wait_until='domcontentloaded')
+                expect(page.locator('#status')).to_contain_text('Motore R non disponibile', timeout=30000)
+            context.set_offline(False)
+            report('offline, links with a fragment or a query open the shell of the laboratory')
+
+            # 6. The shell in the cache does not match the page, as after a new release seen through the
+            # worker of the previous one: the page drops that worker and loads again from the network.
+            page.goto(app)
+            ready()
+            page.locator('#editor').fill('dato_conservato <- 1')
+            expect(page.locator('#autosave')).to_have_text('Salvato nel browser', timeout=15000)
+            page.evaluate('''async () => {
+              const name = (await caches.keys()).find(key => key.startsWith('lab-r-shell-'));
+              const cache = await caches.open(name);
+              await cache.put(new URL('assets/app.mjs', location.href).href,
+                new Response('/* copia di una versione precedente */', {headers: {'Content-Type': 'text/javascript'}}));
+            }''')
+            page.goto(app + '?utm_source=lab_geo')
+            ready()
+            assert page.evaluate("sessionStorage.getItem('lab-r-recovery') !== null")
+            assert page.locator('#editor').input_value() == 'dato_conservato <- 1'
+            page.evaluate('navigator.serviceWorker.ready')
+            served = (ROOT / 'assets/app.mjs').read_text(encoding='utf-8')
+            cached = page.evaluate("caches.match(new URL('assets/app.mjs', location.href).href).then(r => r.text())")
+            assert cached == served, cached[:80]
+            assert not state['errors'], state['errors']
+            report('a copy of the shell that does not match the page is replaced: one reload from the network, project kept')
             print('Browser:', browser.version, flush=True)
             browser.close()
         for server in servers:
             server.shutdown()
             server.server_close()
-    print('PASS: origine HTTPS dedicata, 4 verifiche con R reale')
+    print('PASS: origine HTTPS dedicata, 6 verifiche con R reale')
 
 
 if __name__ == '__main__':
