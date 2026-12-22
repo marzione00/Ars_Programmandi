@@ -22,7 +22,7 @@ I quattro laboratori hanno la stessa pagina e gli stessi comandi.
 - **Errori.** Sotto il messaggio originale compare una spiegazione in italiano, con il collegamento alla riga. In C++ vengono controllati durante l’esecuzione indici, puntatori nulli, divisioni per zero e traboccamenti; in Java le eccezioni riportano classe, messaggio e riga.
 - **File.** Più file per programma, cartelle con ingresso proprio, caricamento dal dispositivo, anteprima dei file di dati, file scritti dal programma, progetto in ZIP. Si aprono anche gli archivi creati da altri programmi.
 - **Python.** Console interattiva e pannello delle variabili. NumPy è incluso; matplotlib, pandas e gli altri pacchetti di Pyodide si scaricano dopo una conferma.
-- **Assembly.** Il comando **Al rallentatore** disegna, per qualunque programma, ciò che si muove fra RAM, CPU, ALU, registri, stack e schermo, una fase alla volta (Fetch, Decode, Execute, Memory, Write back, PC); una barra del tempo riporta a ogni istruzione già eseguita. Restano l’esecuzione passo per passo, avanti e indietro, e i punti di arresto. Sintassi Intel, nella forma di NASM e in quella dell’assembler GNU.
+- **Assembly.** Il comando **Al rallentatore** disegna, per qualunque programma, ciò che si muove fra RAM, CPU, ALU, registri, stack e schermo, una fase alla volta e ciascuna con un colore proprio (Fetch, Decode, Execute, Memory, Write back, PC); una barra del tempo riporta a ogni istruzione già eseguita. Restano l’esecuzione passo per passo, avanti e indietro, e i punti di arresto. Sintassi Intel, nella forma di NASM e in quella dell’assembler GNU.
 
 Le lezioni sono file Markdown in `assets/lab/lessons/`. [LEGGIMI.md](assets/lab/lessons/LEGGIMI.md) spiega come correggerle o aggiungerne; il controllo automatico esegue ogni esempio, ogni soluzione e ogni risposta sbagliata.
 
@@ -135,7 +135,7 @@ Il controllo esegue test Node e verifica SHA-256/SRI. Per le tredici suite brows
 
 [Esiti e limiti del collaudo](tests/REPORT.md) · [Protocollo manuale](tests/COLLAUDO.md) · [Revisione correttiva 2.0.2](REVISIONE_2.0.2.md)
 
-La 3.3.0 dà al progetto un nome proprio, Ars Programmandi, un marchio e una sola licenza, CC BY-NC-SA 4.0. Il file `LICENSE` conteneva ancora la licenza MIT, in contrasto con `LICENSE.md`.
+La 3.3.0 dà al progetto un nome proprio, Ars Programmandi, un marchio e una sola licenza, CC BY-NC-SA 4.0, e assegna un colore a ogni fase del ciclo di von Neumann nel disegno della macchina. Il file `LICENSE` conteneva ancora la licenza MIT, in contrasto con `LICENSE.md`.
 
 La 3.2.0 rende visibile l’esecuzione dei programmi assembly (`assets/lab/scene.mjs`, `assets/lab/x86/story.mjs`). Le fasi sono quelle del corso di architettura dei sistemi; ogni valore proviene dal simulatore.
 

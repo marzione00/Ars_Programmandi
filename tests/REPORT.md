@@ -1,11 +1,12 @@
 # 3.3.0 · Stato delle verifiche
 
-Verifica del 22 dicembre 2026. La versione dà al progetto il nome **Ars Programmandi**, un marchio, la pagina `crediti.html` e una sola licenza, CC BY-NC-SA 4.0. Le funzioni dei laboratori sono quelle della [3.2.0](REPORT-3.2.0.md).
+Verifica del 22 dicembre 2026. La versione dà al progetto il nome **Ars Programmandi**, un marchio, la pagina `crediti.html` e una sola licenza, CC BY-NC-SA 4.0. Nel laboratorio di assembly ogni fase del ciclo di von Neumann ha un colore proprio. Le altre funzioni sono quelle della [3.2.0](REPORT-3.2.0.md).
 
 ## Che cosa cambia
 
 - Nome, titolo delle schede del browser, icone, piè di pagina, messaggi di R, archivi scaricati e documentazione usano lo stesso nome. Le attribuzioni a SistemiLab e a GeoStat Lab si trovano in `crediti.html`, `LICENSE.md` e `NOTICE.md`.
 - `LICENSE` contiene il testo di CC BY-NC-SA 4.0 al posto della licenza MIT. La cartella `LICENSES/` è stata tolta. Le licenze dei motori in `vendor/` sono invariate.
+- Le fasi Fetch, Decode, Execute, Memory, Write back e PC hanno colori distinti nei nomi, nei percorsi e nei componenti. La distanza fra i colori è stata calcolata anche simulando deuteranopia e protanopia; il nome della fase resta sempre scritto. A istruzione conclusa il disegno conserva i percorsi di tutte le fasi, e quelle non usate restano tratteggiate.
 - Restano con il nome originario i formati degli archivi (`Lab_R`), i database e le cache del browser, perché i lavori salvati con le versioni precedenti si aprano ancora.
 
 ## Verifiche automatiche

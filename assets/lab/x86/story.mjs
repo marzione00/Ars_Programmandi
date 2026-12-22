@@ -13,6 +13,8 @@ const FLAG_NAMES={cf:'CF',pf:'PF',zf:'ZF',sf:'SF',of:'OF'};
 // The flags each condition looks at.
 const TESTS={e:['zf'],ne:['zf'],l:['sf','of'],ge:['sf','of'],le:['zf','sf','of'],g:['zf','sf','of'],b:['cf'],ae:['cf'],be:['cf','zf'],a:['cf','zf'],s:['sf'],ns:['sf'],o:['of'],no:['of'],p:['pf'],np:['pf']};
 const list=items=>items.length<2?items.join(''):items.slice(0,-1).join(', ')+' e '+items.at(-1);
+// The last digits are enough to tell apart two addresses of the stack.
+const brief=value=>'…'+BigInt.asUintN(64,value).toString(16).slice(-4);
 export const hex=value=>'0x'+BigInt.asUintN(64,value).toString(16);
 
 // Where an address points: the part of the memory and the closest label of the program.
@@ -139,14 +141,14 @@ export function story(machine,describe=()=>''){
   else if(name==='push'||name==='call'){
     if(mem&&reads.length)loaded();
     const top=after[RSP],by=regs[RSP]-top;
-    compute(`${hex(regs[RSP])} − ${by} = ${hex(top)}`,[{from:reg(RSP),tag:hex(regs[RSP])}],`Lo stack cresce verso indirizzi più bassi: rsp − ${by} = ${hex(top)}.`,{withFlags:false});
+    compute(`rsp − ${by} = ${brief(top)}`,[{from:reg(RSP),tag:hex(regs[RSP])}],`Lo stack cresce verso indirizzi più bassi: rsp − ${by} = ${hex(top)}.`,{withFlags:false});
     storeData(writes.at(-1),name==='call'?'controllo':source(a),name==='call'?`Scrive in cima allo stack l’indirizzo di ritorno ${L(writes.at(-1).value)}: ret lo userà per tornare qui.`:'');
     writeBack([{r:RSP,from:'alu.r'}]);
   }
   else if(name==='pop'||name==='ret'){
     fetchData(reads[0],name==='ret'?`Legge in cima allo stack l’indirizzo di ritorno: ${L(reads[0].value)}.`:'');
     const top=regs[RSP]+BigInt(reads[0].size);
-    compute(`${hex(regs[RSP])} + ${reads[0].size} = ${hex(top)}`,[{from:reg(RSP),tag:hex(regs[RSP])}],`Il valore letto esce dallo stack: rsp + ${reads[0].size} = ${hex(top)}. I byte restano nella RAM, sotto la cima.`,{withFlags:false});
+    compute(`rsp + ${reads[0].size} = ${brief(top)}`,[{from:reg(RSP),tag:hex(regs[RSP])}],`Il valore letto esce dallo stack: rsp + ${reads[0].size} = ${hex(top)}. I byte restano nella RAM, sotto la cima.`,{withFlags:false});
     if(name==='pop'&&a.kind==='mem'){storeData(writes.at(-1),'porta');writeBack([{r:RSP,from:'alu.r'}]);}
     else writeBack([...(name==='pop'&&a.reg!==RSP?[{r:a.reg,from:'porta',tag:S(reads[0].value,a.size)}]:[]),{r:RSP,from:name==='pop'&&a.reg===RSP?'porta':'alu.r'}]);
   }

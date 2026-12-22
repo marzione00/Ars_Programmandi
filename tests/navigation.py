@@ -405,6 +405,12 @@ def machine(browser, url):
     expect(phase('Write back')).to_have_attribute('aria-pressed', 'true', timeout=8000)
     expect(words).to_contain_text('rbx passa da 0 a 0x404000 (voti)')
     assert ui('.packet').count() == 1
+    # Each phase of the cycle has its colour; those this instruction does not need stay in their place.
+    names = ui('.phases .phase').all_text_contents()
+    assert names == ['Fetch', 'Decode', 'Execute, non usata', 'Memory, non usata', 'Write back', 'PC'], names
+    colours = ui('.phases .phase').evaluate_all("all => all.map(e => getComputedStyle(e).getPropertyValue('--phase'))")
+    assert len(set(colours)) == 6, colours
+    assert ui('.packet').evaluate("e => getComputedStyle(e).getPropertyValue('--phase')") == colours[4]
     box = ui('.machine-drawing').bounding_box()
     assert box['y'] + box['height'] <= 768, box
     ui('#watch').click()
@@ -431,6 +437,9 @@ def machine(browser, url):
     assert ui('.mark.current').count() == 1
     slide(4)
     expect(words).to_contain_text('rdi: 0 → 7')
+    # At the end of an instruction the paths of its phases stay, each with its colour.
+    for name in ('fetch', 'execute', 'memory', 'write'):
+        assert ui(f'.trace.ph-{name}').count(), name
     slide(22)
     expect(status).to_contain_text('Programma terminato')
     ui('#tab-output').click()

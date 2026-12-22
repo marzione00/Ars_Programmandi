@@ -4,7 +4,7 @@ import {REGISTER_NAMES} from './x86/isa.mjs';
 import {DATA} from './x86/assembler.mjs';
 import {STACK_TOP} from './x86/machine.mjs';
 import {story,place,short} from './x86/story.mjs';
-import {Scene,bare} from './scene.mjs';
+import {Scene,PHASES,bare,colour} from './scene.mjs';
 
 export function showVariables(host,rows){
   if(!rows?.length){host.replaceChildren(el('p',{class:'empty'},'Dopo l’esecuzione qui compaiono le variabili del programma con il loro valore.'));return;}
@@ -63,8 +63,17 @@ export class MachineView{
     const flags=FLAGS.filter(([key])=>last.flags[key]!==machine[key]).map(([key,name])=>`${name} = ${machine[key]?1:0}`);
     return [...registers,...flags].join(' · ')||(machine.status==='finito'?'Il sistema operativo chiude il programma.':'Registri, flag e memoria restano come prima.');
   }
+  // The phases of the cycle, each with its colour. Those that this instruction does not need stay in their place.
   chips(index){
-    this.phases.replaceChildren(...this.scenes.map(({phase},k)=>button(phase,()=>{this.hurry();this.play(k,k+1);},{class:'phase'+(k<index?' over':'')+(phase==='Errore'?' failed-phase':''),'aria-pressed':String(k===index)})));
+    const items=[],failed=this.scenes.some(({phase})=>phase==='Errore');let next=0;
+    const skip=to=>{for(;next<to;next++)if(!failed&&!this.scenes.some(({phase})=>phase===PHASES[next]))items.push(el('span',{class:'phase unused '+colour(PHASES[next])},PHASES[next],el('span',{class:'sr-only'},', non usata')));};
+    this.scenes.forEach(({phase},k)=>{
+      skip(PHASES.indexOf(phase));
+      items.push(button(phase,()=>{this.hurry();this.play(k,k+1);},{class:`phase ${colour(phase)}${index<0||k<index?' over':''}`,'aria-pressed':String(k===index)}));
+    });
+    if(this.scenes.length)skip(PHASES.length);
+    this.phases.replaceChildren(...items);
+    this.text.className='step-text '+(this.scenes[index]?colour(this.scenes[index].phase):'');
   }
   // Plays the scenes of the last instruction, or one of them. Resolves at the end, or when hurry() cuts it.
   play(from=0,to=this.scenes.length,live=true){
