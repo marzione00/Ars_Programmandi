@@ -1,10 +1,10 @@
 # Politica di sicurezza — Lab_R
 
-Versione sottoposta a verifica locale: 2.0.2. I risultati aggiornati sono in `tests/REPORT.md`. Non è un servizio di esecuzione remota né una sandbox per contenuti non fidati. È un ambiente didattico per script e pacchetti scelti consapevolmente dagli studenti; non impiegarlo per dati sensibili o come servizio multi-tenant isolato.
+La versione verificata e i risultati sono in `tests/REPORT.md`. Non è un servizio di esecuzione remota né una sandbox per contenuti non fidati. È un ambiente didattico per script e pacchetti scelti consapevolmente dagli studenti; non impiegarlo per dati sensibili o come servizio multi-tenant isolato.
 
 ## Segnalazioni
 
-Usare, quando la repository sarà pubblicata, la funzione privata **Security → Report a vulnerability** di GitHub se abilitata dal titolare; in alternativa contattare privatamente il responsabile didattico tramite i recapiti istituzionali già disponibili. Non pubblicare credenziali, dataset, exploit funzionanti o dettagli di una vulnerabilità non corretta nelle issue pubbliche. Indicare versione/commit, browser e sistema, impatto, riproduzione minima con dati sintetici e comportamento atteso. Non effettuare test di carico o attacchi contro GitHub, CDN o dispositivi di terzi.
+Usare la funzione privata **Security → Report a vulnerability** di GitHub, se il titolare l’ha abilitata; altrimenti scrivere al responsabile didattico ai recapiti istituzionali. Non pubblicare credenziali, dataset, exploit funzionanti o dettagli di una vulnerabilità non corretta nelle issue pubbliche. Indicare versione/commit, browser e sistema, impatto, riproduzione minima con dati sintetici e comportamento atteso. Non effettuare test di carico o attacchi contro GitHub, CDN o dispositivi di terzi.
 
 ## Gestione
 

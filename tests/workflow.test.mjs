@@ -71,6 +71,7 @@ function harness({write,commit,execute}={}) {
     purging:false,initialized:true,sessionOnly:false,notebookActive:true,ready:true,busy:false,starting:false,
     projectChanging:false,notebookRunning:false,pendingSaves:0,filesReady:true,
     activeProject:'initial',activeScript:'analisi.R',autosaveTimer:undefined,
+    savedElsewhere:false,unsavedFiles:[],keepFocus:()=>()=>{},
     saveFailures:new Map(),saveAttempts:new Map(),saveQueue:Promise.resolve(),localFiles:new Map(),restoredPackages:[],
     registry:cleanRegistry(),ide:cleanIde({tabs:[{name:'analisi.R',code:'x <- 1'}],cells:[{type:'r',source:'A'},{type:'r',source:'B'}]}),
   });
