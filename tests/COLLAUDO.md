@@ -134,3 +134,11 @@ Su Chrome, Firefox e Safari per computer, su un iPhone, un iPad e un telefono An
 3. Selezionare alcune righe e ripetere: vengono eseguite soltanto quelle, con i loro numeri di riga.
 4. Alla fine usare la console: gli oggetti creati dallo script sono disponibili.
 5. Ripetere su un telefono, in verticale e in orizzontale.
+
+## Esecuzione al rallentatore di Java 3.7.0
+
+1. Aprire gli esempi della lezione sulle classi e premere **Al rallentatore**: con `b = a` due frecce arrivano allo stesso oggetto, e una modifica si vede da entrambi i nomi.
+2. Con una sottoclasse che ridefinisce un metodo, controllare che il riquadro aperto sia quello della classe dell’oggetto.
+3. Lanciare un’eccezione da un metodo chiamato da un altro: i riquadri si chiudono uno dopo l’altro finché un `catch` la raccoglie.
+4. Assegnare `null` all’unica variabile che indica un oggetto: l’oggetto sparisce dallo heap e la frase nomina il garbage collector.
+5. Usare un programma con `Scanner` e un punto di arresto dentro il ciclo di lettura.

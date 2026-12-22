@@ -409,7 +409,91 @@ def r(browser, url):
     report('r: vettori e banco, filtri, copie, funzioni, tabelle, grafici, errori, script lunghi; portatile e telefono')
 
 
-VISITS = {'python': python, 'cpp': cpp, 'r': r}
+JAVA = '''import java.util.*;
+
+public class Main {
+    static class Punto {
+        int x, y;
+        Punto(int x, int y) { this.x = x; this.y = y; }
+        void sposta(int dx) { x += dx; }
+    }
+    static class Pixel extends Punto {
+        Pixel() { super(0, 0); }
+        @Override void sposta(int dx) { x += 10 * dx; }
+    }
+    public static void main(String[] args) {
+        Punto a = new Punto(1, 2), b = a;
+        b.sposta(3);
+        Punto p = new Pixel();
+        p.sposta(1);
+        int[] voti = {24, 30};
+        voti[0]++;
+        a = null;
+        b = p;
+        for (int v : voti) System.out.println(v);
+        try { a.sposta(1); } catch (NullPointerException e) { System.out.println("preso"); }
+    }
+}
+'''
+
+
+def java(browser, url):
+    context = browser.new_context(viewport={'width': 1366, 'height': 768})
+    lab = Follower(context, url).open('java')
+    ui = lab.ui
+    lab.write(JAVA)
+    ui('#step').click()
+    expect(ui('.count')).to_contain_text('Passaggio 0 di', timeout=180000)
+
+    def at(line, text):
+        """The first step on a line whose sentences contain a text."""
+        for n in range(1, int(ui('.time').get_attribute('max')) + 1):
+            lab.slide(n)
+            if f'riga {line}' in ui('.step-code').inner_text() and text in ui('.step-words').inner_text():
+                return n
+        raise AssertionError(f'riga {line}: {text}')
+    # An object with two names: the constructor, the shared reference, a change seen from both.
+    at(6, 'Comincia il costruttore di Punto')
+    at(14, 'b riceve un riferimento all’oggetto Punto, lo stesso di a')
+    assert ui('.arrow').count() >= 2
+    at(7, 'nel campo x il valore 1 diventa 4. La modifica si vede da')
+    # The method depends on the object, not on the type of the variable.
+    at(11, 'Comincia Pixel.sposta: this porta all’oggetto Pixel')
+    at(19, 'in posizione 0 il valore 24 diventa 25')
+    at(20, 'a ora vale null')
+    at(21, 'il garbage collector può liberare la sua memoria')
+    at(23, 'Viene lanciata NullPointerException')
+    at(23, 'catch raccoglie NullPointerException')
+    ui('#resume').click()
+    lab.says('Programma terminato')
+    assert ui('#output').text_content().count('preso') == 1, ui('#output').text_content()
+    # A question, a breakpoint in the loop that reads, and a mistake of the compiler.
+    lab.write('import java.util.Scanner;\npublic class Main {\n    public static void main(String[] args) {\n        Scanner in = new Scanner(System.in);\n        System.out.print("Quanti? ");\n        int n = in.nextInt(), t = 0;\n        for (int i = 0; i < n; i++) {\n            int x = in.nextInt();\n            t += x;\n        }\n        System.out.println("totale " + t);\n    }\n}\n')
+    lab.stop_at('t += x')
+    ui('#run').click()
+    for value in ('2', '10'):
+        expect(ui('#answer')).to_be_visible(timeout=90000)
+        ui('#answer-field').fill(value)
+        ui('#answer-field').press('Enter')
+    lab.says('Fermo alla riga 9', timeout=30000)
+    expect(lab.row('x')).to_have_text('10')
+    ui('#resume').click()
+    expect(ui('#answer')).to_be_visible(timeout=30000)
+    ui('#answer-field').fill('5')
+    ui('#answer-field').press('Enter')
+    lab.says('Fermo alla riga 9', timeout=30000)
+    ui('#resume').click()
+    lab.says('Programma terminato', timeout=30000)
+    assert ui('#output').inner_text().count('Quanti?') == 1 and 'totale 15' in ui('#output').inner_text()
+    lab.write('public class Main { public static void main(String[] args) { int x = "a"; } }')
+    ui('#step').click()
+    lab.says('ci sono errori da correggere', timeout=90000)
+    assert not lab.errors, lab.errors
+    context.close()
+    report('java: oggetti e riferimenti, polimorfismo, eccezioni, garbage collector, domande e punti di arresto')
+
+
+VISITS = {'python': python, 'cpp': cpp, 'java': java, 'r': r}
 
 
 def main():

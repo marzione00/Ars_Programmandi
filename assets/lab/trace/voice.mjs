@@ -83,7 +83,7 @@ export const VOICES={
   python:{...common,
     empty:['Il disegno mostra i nomi del tuo programma, gli oggetti che indicano e le funzioni in corso, una riga alla volta.'],
     outline:'I nomi stanno a sinistra, gli oggetti a destra: una freccia unisce un nome al suo oggetto. Numeri e testi sono scritti accanto al nome; anche per loro Python tiene un oggetto in memoria.'},
-  cpp:cpp(),
+  cpp:cpp(),java:java(),
 };
 // C++: variables have a place and a type, a pointer holds an address, memory asked with new must be given back.
 function cpp(){
@@ -143,6 +143,54 @@ function cpp(){
     error:text=>`Il programma si interrompe: ${text}.`,
     plain(kind,statement,step,broken){
       return broken&&!['Return','Raise'].includes(kind)?'La riga chiama una funzione: il programma passa al suo codice.':{Break:'break interrompe il ciclo o lo switch.',Continue:'continue passa subito al giro seguente.',Return:'La funzione prepara il risultato e termina.',Except:step.caught?`L’eccezione viene raccolta qui: ${step.caught}.`:'L’eccezione viene raccolta qui e il programma prosegue da questo blocco.',Raise:'Il programma lancia un’eccezione: la funzione si interrompe e si cerca chi la raccoglie.',Switch:'Il valore decide da quale caso proseguire.',Goto:'Il programma salta all’etichetta indicata.'}[kind]??(step.event==='riga'||step.event==='giro'?'L’istruzione è stata eseguita. Variabili e oggetti restano come prima.':'Il programma riprende da qui.');
+    },
+  };
+}
+// Java: the variables of the calls hold numbers or references, the objects live in the heap until nobody
+// refers to them any more.
+function java(){
+  const thing=title=>/\[\]$/.test(title)?'array '+title:/(?:List|Map|Set|Deque|Queue|Vector|Stack|Builder|Exception|Error|Entry)$/.test(title)?title:'oggetto '+title;
+  const vowel=/^[aeiouAEIOU]/,un=title=>'un '+thing(title),il=title=>vowel.test(thing(title))?'l’'+thing(title):'il '+thing(title),del=title=>vowel.test(thing(title))?'all’'+thing(title):'al '+thing(title);
+  const size=({title,size:n,form})=>form==='campi'?un(title):`${un(title)} ${n?`con ${count(n,'elemento','elementi')}`:'senza elementi'}`;
+  const shown=({text,ref})=>(ref?'un riferimento a ':'')+cut(text,24),own=vars=>vars.filter(({label})=>label!=='this'),plain=text=>text.replace(/^(?:[\w$]+\.)+(?=\w)/,'');
+  return {...common,nothing:' ',tests:['If','While','For'],defines:[],heap:'',heading:'Oggetti nello heap',
+    empty:['Il disegno mostra la memoria del tuo programma: nello stack le variabili dei metodi in corso, nello heap gli oggetti e gli array, e i riferimenti che li uniscono.'],
+    outline:'A sinistra lo stack, con un riquadro per ogni metodo in corso; a destra lo heap con oggetti, array e raccolte. Una variabile di tipo semplice contiene il suo valore, le altre un riferimento, cioè una freccia verso l’oggetto. I testi sono scritti accanto al nome: anche loro, per Java, sono oggetti.',
+    read(items,rest){
+      const what=({text,object})=>object?`un riferimento ${del(object.title)}`:cut(text,40);
+      const said=items.map(item=>items.length===1&&rest<=0?`${item.name}, che ${item.object?'contiene':'vale'} ${what(item)}`:`${item.name} (${item.object?thing(item.object.title):what(item)})`);
+      return `Legge ${list(said)}${rest>0?`, e altri ${rest} valori`:''}.`;
+    },
+    creates:objects=>`Nello heap ${objects.length>1?'nascono':'nasce'} ${list(objects.slice(0,3).map(size))}${objects.length>3?` e altri ${objects.length-3} oggetti`:''}.`,
+    frees(objects){return objects.length>1?`Nessuna variabile porta più a ${objects.length} oggetti: il garbage collector può liberare la loro memoria.`:`Nessuna variabile porta più ${del(objects[0].title)}: il garbage collector può liberare la sua memoria.`;},
+    binds(item,past,target,others,made){
+      const {label,text}=item;
+      if(target)return `${label} riceve un riferimento ${made?`al nuovo ${thing(target.title)}`:del(target.title)}${!made&&others.length?`, lo stesso di ${list(others.slice(0,3))}: l’oggetto è uno solo`:''}.`;
+      if(text==='null')return past?.ref?`${label} ora vale null: non porta più a nessun oggetto.`:past?`${label} vale null.`:`Nasce ${label} con il valore null: non porta a nessun oggetto.`;
+      return !past?`Nasce ${label} con il valore ${cut(text,40)}.`:past.text===text?`${label} riceve di nuovo ${cut(text,40)}.`:past.ref?`${label} ora vale ${cut(text,40)}.`:`${label} passa da ${cut(past.text,30)} a ${cut(text,30)}.`;
+    },
+    alters(object,old,altered,names){
+      const where=({item:{label}})=>object.form==='sequenza'?`in posizione ${label}`:object.form==='chiavi'?`alla chiave ${label}`:object.form==='campi'?`nel campo ${label}`:'';
+      const parts=object.form==='insieme'?[`ora ha ${count(object.size,'elemento','elementi')}`]:altered.slice(0,3).map(part=>part.past&&part.past.label===part.item.label?part.past.ref&&part.item.ref?`${where(part)} il riferimento porta ora a un altro oggetto, ${cut(part.item.text,24)}`:`${where(part)} il valore ${cut(part.past.text,16)} diventa ${shown(part.item)}`:`${where(part)} entra ${shown(part.item)}`);
+      return `${cap(il(object.title))} cambia: ${object.size<old.size?`ora ha ${count(object.size,'elemento','elementi')}`:list(parts)||'ha un contenuto diverso'}.${names.length>1?` La modifica si vede da ${list(names.slice(0,4))}.`:''}`;
+    },
+    gone:labels=>`${labels.length>1?'Le variabili':'La variabile'} ${list(labels.slice(0,5))} non ${labels.length>1?'esistono':'esiste'} più: il suo blocco è finito.`,
+    outcome(kind,text,name){return /^(?:true|false)$/.test(text)?common.outcome.call(this,kind,text,''):'La condizione decide quale strada prende il programma.';},
+    builds:name=>/^new /.test(name),opaque:({kind})=>kind==='New',
+    call:(name,frame)=>`${name}(${own(frame.vars).map(({text})=>cut(text,16)).join(', ')})`,
+    entra(name,frame){
+      const values=own(frame.vars).slice(0,4).map(({label,text})=>`${label} = ${cut(text,24)}`),object=frame.vars.find(({label})=>label==='this')?.text;
+      const what=this.builds(name)?`Comincia il costruttore di ${name.slice(4)}: l’oggetto esiste già, e this porta a lui`:/^inizio di /.test(name)?`Java prepara la classe ${name.slice(10)}`:object?`Comincia ${name}: this porta ${del(object)}`:`Comincia ${name}`;
+      return `${what}. Nello stack nasce il suo riquadro${values.length?', con '+list(values):''}.`;
+    },
+    torna(name,{result}){
+      if(this.builds(name))return 'Il costruttore termina: l’oggetto è pronto e il suo riferimento torna a chi ha scritto new.';
+      return result?`${name} restituisce ${result.ref?`un riferimento a ${cut(result.text,40)}`:cut(result.text,40)}. Il suo riquadro sparisce dallo stack.`:`${name} termina. Il suo riquadro sparisce dallo stack.`;
+    },
+    esce:name=>`${name.replace(/^new /,'Il costruttore di ')} non raccoglie l’eccezione: termina, e l’eccezione passa a chi l’ha chiamato.`,
+    error:text=>`Viene lanciata ${cut(plain(text),160).replace(/\.$/,'')}. L’istruzione si interrompe.`,
+    plain(kind,statement,step,broken){
+      return broken&&!['Return','Raise'].includes(kind)?'La riga chiama un metodo o un costruttore: il programma passa al suo codice.':{Break:'break interrompe il ciclo o lo switch.',Continue:'continue passa subito al giro seguente.',Return:'Il metodo prepara il risultato e termina.',Except:`catch raccoglie ${plain(step.caught)||'l’eccezione'}: il programma prosegue da questo blocco.`,Raise:'throw lancia l’eccezione: il metodo si interrompe e Java cerca chi la raccoglie.',Switch:'Il valore decide da quale caso proseguire.'}[kind]??(step.event==='riga'||step.event==='giro'?'L’istruzione è stata eseguita. Variabili e oggetti restano come prima.':'Il programma riprende da qui.');
     },
   };
 }

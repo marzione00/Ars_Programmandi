@@ -1,7 +1,7 @@
 // Cache only the fixed shell. R, packages and user files have their own lifecycles.
 const scope = self.registration.scope;
 const prefix = 'lab-r-shell-' + new URL(scope).pathname + ':';
-const cacheName = prefix + '3.6.0';
+const cacheName = prefix + '3.7.0';
 // Keep aggiorna.html and its script outside the shell, including for future updates.
 const paths = [
   './', 'index.html', 'crediti.html', 'assets/entry.js', 'assets/entry.mjs', 'assets/entry.css', 'assets/theme.js', 'assets/theme.css', 'assets/background.js', 'assets/symbols.svg', 'assets/fonts.css',

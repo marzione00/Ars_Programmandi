@@ -143,3 +143,40 @@ test('data that is not a recording gives an empty one',()=>{
     const recording=new ScriptRecording(data,'x');for(let n=0;n<=recording.last;n++)told(recording,n);assert.equal(recording.state(0).stack.length,0);
   }
 });
+
+import {instrument,Watcher as JavaWatcher,followable} from '../assets/lab/engines/java-trace.mjs';
+const JAVA=`class Punto { int x; static int quanti = 0; Punto(int x) { this.x = x; quanti++; } int doppio() { return x * 2; } }
+public class Main {
+  public static void main(String[] args) {
+    Punto p = new Punto(3); int s = 0;
+    for (int i = 0; i < 2; i++) s += p.doppio();
+    if (s > 5) System.out.println("è " + s);
+  }
+}
+`;
+
+test('the calls that follow a Java program go between its characters, without moving its lines',()=>{
+  const program=instrument(new Map([['Main.java',JAVA]]),{main:'Main'}),text=program.files.get('Main.java');
+  assert.equal(text.split('\n').length,JAVA.split('\n').length);
+  // Without what has been added, the program is the one of before.
+  assert.match(text,/labtrace\.LabTrace\.g\(\d+\),labtrace\.LabTrace\.u\(\d+,i\+\+,i\)/);assert.match(text,/class Punto  implements labtrace\.LabShown/);assert.match(text,/super\.lab\$show|lab\$show\(\)\{labtrace\.LabTrace\.f\("x",this\.x\);\}/);
+  const plain=instrument(new Map([['Main.java',JAVA]]),{main:'Main',expressions:false}).files.get('Main.java');assert.doesNotMatch(plain,/LabTrace\.v\((?!\d+,true)/);
+  const kinds=program.statements.map(([,line,column,,,kind,[names]])=>[line,column,kind,names.join()]);
+  for(const wanted of [[4,4,'Decl','p'],[5,4,'For','i'],[5,32,'AugAssign','s'],[6,4,'If',''],[6,15,'Expr','']])assert.ok(kinds.some(item=>JSON.stringify(item)===JSON.stringify(wanted)),JSON.stringify(wanted)+JSON.stringify(kinds));
+  assert.deepEqual(program.methods.map(({name})=>name),['new Punto()','Punto.doppio()','main()']);assert.equal(program.main,2);
+  // Accented letters count as one column, and every node lies in its statement.
+  const lines=JAVA.split('\n'),said=([,line,from,,to])=>[...lines[line-1]].slice(from,to).join('');
+  assert.ok(program.nodes.some(node=>said(node)==='"è " + s'));assert.ok(program.nodes.some(node=>said(node)==='p.doppio()'));
+});
+
+test('programs with threads are not followed, and the messages of the others become a recording',()=>{
+  assert.equal(followable('new Thread(r).start();'),false);assert.equal(followable(JAVA),true);
+  const program=instrument(new Map([['Main.java',JAVA]]),{main:'Main'}),watcher=new JavaWatcher(program,{written:()=>0,empty:()=>true}),decl=program.statements.findIndex(([,line,,,,kind])=>line===4&&kind==='Decl'),p=program.methods[2].names.indexOf('p');
+  assert.equal(watcher.answer('piano').split('\n').length,9);assert.equal(watcher.answer('vuoto'),'si');
+  const state=vars=>({stack:[[1,2,vars,0]],hidden:0,heap:vars.length?[[7,'campi','Punto',1,[['x','3',0]]]]:[]});
+  watcher.receive(JSON.stringify([['F',0],['S',state([])],['B','s',decl]]));watcher.receive(JSON.stringify([['V',0,'Punto',7],['S',state([[p,'Punto',7]])],['B','s',decl+1],['E','java.lang.RuntimeException: x']]));watcher.finish('fermo');
+  const recording=new Recording(watcher.report(),new Map([['Main.java',JAVA]])),told=new Tale(recording,VOICES.java);
+  assert.equal(recording.last,2);assert.deepEqual(recording.state(1).stack[0].vars[0].label,'p');
+  assert.match(told.scenes(1).map(({text})=>text).join(' '),/Nello heap nasce un oggetto Punto\. p riceve un riferimento al nuovo oggetto Punto\./);
+  assert.match(told.scenes(2).map(({text})=>text).join(' '),/Viene lanciata RuntimeException: x/);
+});

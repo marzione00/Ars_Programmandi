@@ -20,7 +20,7 @@ La struttura del laboratorio di R deriva da **GeoStat Lab**, Marzio De Corato, 2
 | `vendor/webr/` | webR 0.6.0, R 4.6.0 | GNU GPL 3, licenze di R |
 | [`vendor/pyodide/`](vendor/pyodide/README.md) | Pyodide 314.0.8, Python 3.14.2, NumPy 2.6.0rc1 | MPL 2.0, PSF, BSD |
 | [`vendor/clang/`](vendor/clang/README.md) | Clang e LLD 22, libc++ | Apache 2.0 con eccezioni LLVM, MIT per la libreria C |
-| [`vendor/java/`](vendor/java/README.md) | javac 25, TeaVM 0.14.1 | GNU GPL 2 con Classpath Exception, Apache 2.0 |
+| [`vendor/java/`](vendor/java/README.md) | javac 25, TeaVM 0.14.1, Lezer | GNU GPL 2 con Classpath Exception, Apache 2.0, MIT |
 
 Il simulatore x86-64 in `assets/lab/x86/` è codice originale di Ars Programmandi.
 
