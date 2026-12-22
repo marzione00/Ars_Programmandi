@@ -8,9 +8,9 @@ const encoder=new TextEncoder(),TURN=12,LIMIT=1<<20;
 const pause=()=>new Promise(resolve=>{const channel=new MessageChannel();channel.port1.onmessage=()=>{channel.port1.close();resolve();};channel.port2.postMessage(0);});
 
 export class AssemblyEngine{
-  constructor(){this.version='x86-64, sintassi Intel';this.machine=null;this.breakpoints=new Set();this.#reset();}
+  constructor(){this.version='x86-64, sintassi Intel';this.machine=null;this.breakpoints=new Set();this.reached=0;this.#reset();}
   // Lines of the editor where the program must stop: on an empty line or a label, the next instruction counts.
-  #stops(){
+  stops(){
     const lines=this.machine.program.instructions.map(item=>item.line);
     return new Set([...this.breakpoints].map(line=>Math.min(...lines.filter(item=>item>=line))));
   }
@@ -21,27 +21,36 @@ export class AssemblyEngine{
   async start(){return this;}
   // Prepares the machine without executing anything. Returns the messages of the assembler, if any.
   load({files,entry,input='',closed=false,registers,call},handlers={}){
-    this.#reset();this.#handlers=handlers;this.machine=null;
+    this.#reset();this.#handlers=handlers;this.machine=null;this.reached=0;
     const source=new TextDecoder().decode(files.find(([path])=>path===entry)?.[1]??new Uint8Array(0)),program=assemble(source);
     if(program.errors.length)return {status:'compile',problems:program.errors,messages:program.errors.map(({line,message})=>`${entry}:${line}: ${message}`).join('\n')};
     try{this.machine=new Machine(program,{input:encoder.encode(input),inputClosed:closed,registers,call,output:(fd,bytes)=>this.#print(fd,bytes)});}
     catch(error){if(error instanceof Fault)return {status:'compile',problems:[{line:0,message:error.message}],messages:error.message};throw error;}
     return {status:'pronto'};
   }
+  // An instruction that runs again after the program was taken back finds its text already on the page.
   #print(fd,bytes){
+    if(this.machine.steps<this.reached)return;
     this.#written+=bytes.length;
     this.#handlers.output?.(fd===2?'err':'out',this.#decoders[fd].decode(bytes,{stream:true}));
     if(this.#written>LIMIT)this.#stopping='limit';
   }
   type(text){const machine=this.machine,line=encoder.encode(text),joined=new Uint8Array(machine.input.length+line.length);joined.set(machine.input);joined.set(line,machine.input.length);machine.input=joined;}
   closeInput(){if(this.machine)this.machine.inputClosed=true;}
-  step(){return this.machine.step(true);}
+  step(){const status=this.machine.step(true);this.reached=Math.max(this.reached,this.machine.steps);return status;}
   back(){return this.machine.back();}
+  // Brings the program to its instruction number n, among those already executed.
+  seek(n){
+    const {machine}=this;
+    while(machine.steps>n&&machine.back()){/* one instruction less */}
+    while(machine.steps<n&&machine.status==='pronto')this.step();
+    return machine.status;
+  }
   // Goes on to the end, to a breakpoint or to a request for input. record keeps the steps, to go back.
   // Without stops the breakpoints of the editor do not count, as when an exercise is checked. fresh: the
   // program has not started yet, so that a breakpoint on its first instruction counts too.
   async resume({record=false,until=null,stops=false,fresh=false}={}){
-    const {machine}=this,lines=stops?this.#stops():new Set();this.#busy=true;this.#stopping=false;
+    const {machine}=this,lines=stops?this.stops():new Set();this.#busy=true;this.#stopping=false;
     try{
       for(let first=!fresh;;){
         const end=performance.now()+TURN;
@@ -57,7 +66,7 @@ export class AssemblyEngine{
         await pause();
         if(this.#stopping)return this.#stopping==='limit'?'limite':'fermato';
       }
-    }finally{this.#busy=false;}
+    }finally{this.#busy=false;this.reached=Math.max(this.reached,machine.steps);}
   }
   stop(){if(this.#busy)this.#stopping=this.#stopping||true;else this.machine=null;}
   // The same request and answer as the other engines, for exercises and examples.

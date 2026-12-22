@@ -21,6 +21,8 @@ const CONDITIONS={
 };
 export const CONDITION=new Map();
 for(const [name,[aliases,text]] of Object.entries(CONDITIONS))for(const alias of [name,...aliases.split(' ').filter(Boolean)])CONDITION.set(alias,{test:name,text});
+// The same tests as e and ne, usually written after an operation and not after cmp.
+CONDITION.set('z',{test:'e',text:'il risultato è zero (ZF = 1)'}).set('nz',{test:'ne',text:'il risultato non è zero (ZF = 0)'});
 
 // operands: accepted shapes. r register, m memory, i immediate, x register or memory; the letters of one
 // shape have the same size unless the instruction says otherwise. group: heading in the reference.

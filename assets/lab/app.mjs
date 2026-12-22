@@ -24,7 +24,7 @@ const engine=language.engine();
 let project,saver,editor,output,study,machineView,packages={},session=null;
 // shown: the file in the editor. source: the program of the last run, to which its messages refer. stops: the
 // breakpoints of the files that are not in the editor. phase: what the engine says it is doing.
-const state={running:false,paused:false,exercises:new Map(),shown:'',source:'',stops:new Map(),phase:'',focus:null};
+const state={running:false,paused:false,watching:false,sized:false,exercises:new Map(),shown:'',source:'',stops:new Map(),phase:'',focus:null};
 const message=error=>error instanceof Error?error.message:String(error);
 const say=(text,error=false)=>{$('status').textContent=text;$('status').dataset.error=String(error);};
 
@@ -57,7 +57,7 @@ function controls(){
   $('run').disabled=state.running||!project.active||!isSource(project.active);
   for(const id of ['stop','stop-here'])$(id).hidden=!state.running&&!state.paused;
   $('check').hidden=!exerciseOf(project.active);$('check').disabled=state.running;
-  if(language.debug){$('step').disabled=state.running||!isSource(project.active);$('back').disabled=state.running||!engine.machine?.history.length;$('resume').disabled=state.running||!state.paused;for(const copy of $('near-steps').children)copy.disabled=$(copy.dataset.for).disabled;}
+  if(language.debug){$('watch').disabled=!isSource(project.active)||state.running&&!state.watching;$('watch').textContent=state.watching?'Pausa':'Al rallentatore';$('step').disabled=state.running||!isSource(project.active);$('back').disabled=state.running||!engine.machine?.history.length;$('resume').disabled=state.running||!state.paused;for(const copy of $('near-steps').children){copy.disabled=$(copy.dataset.for).disabled;copy.textContent=$(copy.dataset.for).textContent;}}
   $('console').hidden=!language.console||state.running||!$('answer').hidden;
 }
 const isSource=path=>new RegExp('\\.(?:'+language.extensions.join('|')+')$','i').test(path??'');
@@ -263,6 +263,7 @@ function offerPackage(name){
 }
 function stop(){
   if(output.answer){output.abandon();return;}
+  if(state.watching){state.watching='stop';machineView.hurry();return;}
   if(state.running){engine.stop();if(!language.debug)state.ready=false;}
   else if(state.paused){forgetRun();editor.marks.current=0;editor.drawMarks();controls();say('Esecuzione interrotta.');}
 }
@@ -272,9 +273,10 @@ function follow(){
   const {machine}=engine,active=machine&&project.active===state.source&&(machine.status==='pronto'||machine.status==='ingresso');
   editor.marks.current=active?machine.instruction?.line??0:0;editor.drawMarks();
   if(editor.marks.current)editor.reveal(editor.marks.current,false);
-  machineView.show(machine);
+  machineView.show(machine,engine.reached);
 }
 function debugLoad(program){
+  engine.ended=false;
   const loaded=engine.load(program,{output:(stream,text)=>output.write(stream,text),progress});
   if(loaded.status==='compile'){finish(loaded,unitOf(state.source));return false;}
   return true;
@@ -296,23 +298,85 @@ async function debugGo(fresh=false){
 }
 function debugFinish(status){
   state.paused=false;
+  // The same end, reached again after going back, has already been told.
+  if(engine.ended){say(status==='errore'?'Il programma si è interrotto con un errore.':'Programma terminato con codice '+engine.machine.exitCode+'.',status==='errore');return;}
+  engine.ended=true;
   const result=engine.result(status);
   if(result.status==='ok'&&!output.size)output.line('note','Il programma è terminato senza scrivere nulla: il risultato è nei registri.');
   finish({...result,output:' '},unitOf(state.source));
 }
-async function step(){
-  if(state.running||!isSource(project.active))return;
-  if(!engine.machine||!state.paused){const {path,...program}=request();state.source=path;output.clear();editor.marks.error.clear();if(!debugLoad(program))return;state.paused=true;follow();show('tab-inspector');say('Pronto. La riga evidenziata è la prossima istruzione.');controls();if(matchMedia('(max-width:900px)').matches)area('result');return;}
+// Prepares the program of the editor, stopped before its first instruction.
+function debugOpen(){
+  const {path,...program}=request();state.source=path;output.clear();editor.marks.error.clear();
+  if(!debugLoad(program))return false;
+  state.paused=true;follow();showMachine();return true;
+}
+function showMachine(){show('tab-inspector');if(matchMedia('(max-width:900px)').matches)area('result');}
+// One instruction, with the question it may ask. Returns the state of the machine, or null if it was abandoned.
+async function advance(){
   let status=engine.step();
   if(status==='ingresso'){
-    show('tab-output');state.running=true;const line=await ask();state.running=false;
-    if(line===undefined||!engine.machine){stop();controls();return;}
-    if(line===null)engine.closeInput();else engine.type(line+'\n');status=engine.step();show('tab-inspector');
+    show('tab-output');const running=state.running;state.running=true;const line=await ask();state.running=running;
+    if(line===undefined||!engine.machine)return null;
+    if(line===null)engine.closeInput();else engine.type(line+'\n');
+    status=engine.step();show('tab-inspector');
   }
+  return status;
+}
+async function step(){
+  if(state.running||!isSource(project.active))return;
+  if(!engine.machine||!state.paused){if(debugOpen())say('Pronto. La riga evidenziata è la prossima istruzione.');controls();return;}
+  machineView.hurry();
+  const status=await advance();
+  if(status===null){stop();controls();return;}
   follow();
   if(status!=='pronto')debugFinish(status);else say('Fermo alla riga '+engine.machine.instruction?.line+'.');
   controls();
+  if(engine.machine)machineView.play();
 }
+// Slow motion: the instructions follow one another, each with the drawing of its phases, up to the end, to a
+// breakpoint or to the pause.
+async function slowly(){
+  if(state.watching){state.watching=false;machineView.hurry();return;}
+  if(state.running||!isSource(project.active))return;
+  const fresh=!engine.machine||!state.paused;
+  if(fresh&&!debugOpen()){controls();return;}
+  showMachine();
+  const panel=$('panel-inspector'),narrow=matchMedia('(max-width:900px)').matches;
+  if(!narrow&&!state.sized&&(panel.clientWidth<700||panel.clientHeight<600))widen(true);
+  // Where the drawing does not fit, the text of the phases goes to the top of the panel.
+  const {bottom}=document.querySelector('.machine-scene').getBoundingClientRect(),edge=narrow?$('near-steps').getBoundingClientRect().bottom:panel.getBoundingClientRect().top;
+  if(bottom>panel.getBoundingClientRect().bottom)panel.scrollBy({top:document.querySelector('.step-text').getBoundingClientRect().top-edge-4});
+  state.watching=state.running=true;state.focus=document.activeElement;controls();say('In esecuzione al rallentatore.');
+  let status='pronto';
+  try{
+    engine.breakpoints=project.active===state.source?editor.marks.stop:state.stops.get(state.source)??new Set();
+    for(let first=!fresh;state.watching===true;first=false){
+      const line=engine.machine.instruction?.line;
+      if(!first&&engine.stops().has(line)){say('Fermo al punto di arresto della riga '+line+'.');break;}
+      if(project.active===state.source){editor.marks.current=line??0;editor.drawMarks();if(line)editor.reveal(line,false);}
+      status=await advance();
+      if(status===null){state.watching='stop';break;}
+      machineView.show(engine.machine,engine.reached);await machineView.play(0,undefined,false);
+      if(status!=='pronto')break;
+    }
+  }catch(error){failed(error);}
+  finally{
+    const stopped=state.watching==='stop',paused=!state.watching;state.watching=state.running=false;
+    if(stopped){state.paused=true;stop();}
+    else if(status!=='pronto')debugFinish(status);
+    else if(paused)say('In pausa alla riga '+engine.machine.instruction?.line+'.');
+    if(engine.machine)follow();end();
+  }
+}
+// The bar of the time: any instruction already executed, forwards or backwards.
+function seek(n){
+  if(state.running||!engine.machine)return;
+  const status=engine.seek(n);state.paused=status==='pronto';follow();controls();
+  if(state.paused)say('Riga '+engine.machine.instruction?.line+', prima dell’istruzione '+(n+1)+'.');else debugFinish(status);
+}
+// The drawing needs room: the lessons can leave theirs.
+function widen(wide){$('lab').dataset.wide=String(wide);$('widen').textContent=wide?'Mostra il percorso':'Allarga il disegno';}
 
 // ---- Exercises and examples
 const folder=(kind,lesson,name)=>`${kind}/${lesson.id}-${name}/`;
@@ -411,8 +475,8 @@ function renderGuide(){
 }
 
 // ---- Start
-$('run').onclick=run;$('stop').onclick=$('stop-here').onclick=stop;$('step').onclick=step;
-$('back').onclick=()=>{if(engine.back()){state.paused=true;follow();say('Tornato alla riga '+engine.machine.instruction?.line+'.');controls();}};
+$('run').onclick=run;$('stop').onclick=$('stop-here').onclick=stop;$('step').onclick=step;$('watch').onclick=slowly;$('widen').onclick=()=>{state.sized=true;widen($('lab').dataset.wide!=='true');};
+$('back').onclick=()=>{machineView.hurry();if(engine.back()){state.paused=true;follow();say('Tornato alla riga '+engine.machine.instruction?.line+'.');controls();}};
 $('resume').onclick=async()=>{if(!state.paused)return;state.running=true;controls();try{await debugGo();}catch(error){failed(error);}finally{end();}};
 $('clear').onclick=()=>output.clear();
 $('input-field').oninput=()=>{project.input=$('input-field').value;saver.schedule();};
@@ -442,10 +506,10 @@ editor=new Editor($('editor-host'),{language,change:()=>{if(engine.machine&&!sta
 $('symbols').append(...language.symbols.map(symbol=>button(symbol,()=>editor.type(symbol),{'aria-label':'Inserisci '+symbol,onpointerdown:event=>event.preventDefault()})));
 if(language.inspector){$('tab-inspector').hidden=false;$('tab-inspector').textContent=language.inspector==='machine'?'Processore':'Variabili';}
 if(language.debug){
-  $('debug-tools').hidden=false;$('near-steps').hidden=false;
+  $('debug-tools').hidden=$('near-steps').hidden=$('widen').hidden=false;
   // On a phone the editor and the processor are not visible together: the commands are in both places.
-  $('near-steps').append(...['step','back','resume'].map(id=>button($(id).textContent,()=>$(id).click(),{data:{for:id}})));
-  machineView=new MachineView($('inspector'),language.describe);machineView.show(null);}else if(language.inspector)showVariables($('inspector'),[]);
+  $('near-steps').append(...['watch','step','back','resume'].map(id=>button($(id).textContent,()=>$(id).click(),{data:{for:id}})));
+  machineView=new MachineView($('inspector'),{describe:language.describe,seek});machineView.show(null);}else if(language.inspector)showVariables($('inspector'),[]);
 if(language.console)$('console-field').placeholder=language.console;
 
 saver=new Saver(info.id,{state:()=>{keep();return project.saved();},draft:()=>({path:state.binary?'':state.shown,text:editor.value}),changed:event=>{

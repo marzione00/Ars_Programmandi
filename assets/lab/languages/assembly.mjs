@@ -21,6 +21,7 @@ export default {
   describe:name=>instruction(name)?.text??'',
   reference,
   guide:[
+    ['Vedere l’esecuzione','Fetch · Decode · Execute · Memory · Write back · PC','Al rallentatore mostra, per qualunque programma, che cosa si muove fra RAM, CPU e schermo. Le fasi di un’istruzione si riaprono premendone il nome; la barra del tempo riporta a un’istruzione già eseguita. In ambra ciò che viene letto, in azzurro ciò che cambia. Un processore reale sovrappone le fasi di molte istruzioni e tiene copie della RAM nelle cache: qui si seguono una alla volta.'],
     ['Un’istruzione','mov rax, 5\nadd rax, rbx','Prima la destinazione, poi l’origine. Il testo dopo ; è un commento.'],
     ['Registri','rax  eax  ax  al','Lo stesso registro visto a 64, 32, 16 e 8 bit. Scrivere eax azzera la metà alta di rax.'],
     ['Memoria','mov rax, [rbx]\nmov byte [rdi + rcx], 0\nlea rsi, [tabella + rax*8]','Le parentesi quadre indicano il contenuto della memoria a quell’indirizzo.'],
