@@ -31,6 +31,9 @@ final class LabRuntime {
   static void cast(Object value, boolean matches, String type) {
     if (value != null && !matches) throw new ClassCastException("class " + value.getClass().getName() + " cannot be cast to class " + type);
   }
+  static boolean never;
+  static boolean never() { return never; }
+  static void raise(Throwable error) throws Throwable { notNull(error, "Cannot throw exception"); throw error; }
   static void noArray(String action) { throw new NullPointerException(action + " because the reference is null"); }
   static Object none() { return null; }
   // A divisor that javac does not know in advance: compiled to WebAssembly, it stops at a division by zero

@@ -293,6 +293,20 @@ def cpp(context, url):
     report('C++: nothing runs after the stop, questions seen in time, explanations and lines agree')
 
 
+RETHROWN = '''public class Main {
+    static int uno(String s) { int x; try { try { x = Integer.parseInt(s); } catch (NumberFormatException e) { System.out.println("u"); throw new RuntimeException("d", e); } } catch (IllegalStateException e) { x = -1; } return x; }
+    static void due() { try { try { try { throw new RuntimeException("1"); } catch (RuntimeException e) { throw new RuntimeException(e.getMessage() + "2"); } } catch (RuntimeException e) { throw new RuntimeException(e.getMessage() + "3"); } } catch (RuntimeException e) { System.out.println(e.getMessage()); } }
+    static long tre(int k) { long t = 0; for (int i = 0; i < 3; i++) try { try { if (i == k) throw new Error("e"); t += i; } finally { t += 10; } } catch (Error e) { t += 100; } return t; }
+    static int quattro(boolean x) { if (x) while (true) { } return 1; }
+    public static void main(String[] args) {
+        try { try { Integer.parseInt("x"); } catch (NumberFormatException e) { System.out.println("dentro"); throw new RuntimeException("d", e); } } catch (RuntimeException e) { System.out.println("fuori " + e.getMessage()); }
+        System.out.println(uno("4")); try { uno("x"); } catch (RuntimeException e) { System.out.println("ancora " + e.getMessage()); }
+        due(); System.out.println(tre(1)); System.out.println(quattro(false));
+    }
+}
+'''
+
+
 def java(context, url):
     lab = Student(context, url).open('java')
 
@@ -314,6 +328,10 @@ def java(context, url):
     ):
         text = lab.run(main(body)).split('\n\nFile scritti')[0].strip()
         assert text == wanted, (body, text)
+    # An exception thrown again from a catch block reaches the try that encloses it, and a loop without an end
+    # compiles in a method that returns a value. The lines are those of an ordinary Java.
+    text = lab.run(RETHROWN)
+    assert 'dentro\nfuori d\n4\nu\nancora d\n123\n132\n1' in text, text
     text, _ = lab.answers(main('Scanner in = new Scanner(System.in); int g = new Random().nextInt(1000000); System.out.println(g); in.nextInt(); System.out.println(g);'), '1')
     assert len(set(re.findall(r'^\d+$', text.replace('\n1\n', '\n'), re.M))) == 1, text
     text, _ = lab.answers(main('Scanner in = new Scanner(System.in); System.out.print("nome? "); String n = in.nextLine(); Thread.sleep(200); new BufferedReader(new FileReader("Main.java")).readLine(); try { System.out.print("anni? "); System.out.println(n + in.nextInt()); } finally { System.out.println("fine"); }'), 'Ada', '20')

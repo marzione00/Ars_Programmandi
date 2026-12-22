@@ -32,9 +32,8 @@ export async function prepare({files,sources,compile,known,header,memory}){
   // If a value that passes through a function changes the program, only the statements are followed.
   for(const expressions of [true,false]){
     const program=instrument(texts,trees,{expressions}),prepared=[...program.files].map(([path,bytes])=>[path,path===main?encoder.encode(decoder.decode(bytes)+'\n'+memory):bytes]);
-    const {built,messages}=await compile(sources,[...prepared,['lab_observe/observe.h',encoder.encode(header)]],['-w','-Wno-c++11-narrowing','-include','lab_observe/observe.h'],'programma.wasm');
+    const {built}=await compile(sources,[...prepared,['lab_observe/observe.h',encoder.encode(header)]],['-w','-Wno-c++11-narrowing','-include','lab_observe/observe.h'],'programma.wasm');
     if(built)return {wasm:built,program};
-    globalThis.process?.env.V&&console.log(expressions,messages.slice(0,1500));
   }
   return null;
 }

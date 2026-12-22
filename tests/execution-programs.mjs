@@ -683,6 +683,264 @@ int& primo(std::vector<int>& v) { return v[0]; }
 int main() { auto v = pari(5); primo(v) = 9; niente(1); std::cout << saluta("Ada") << v.size() << v[0] << brevi() << coppia().second << "\\n"; }
 `},
   ],
+  java:[
+    {name:"oggetti e metodi",code:`import java.util.*;
+public class Main {
+    static class Conto {
+        private double saldo; private final String nome; static int quanti = 0;
+        Conto(String nome, double saldo) { this.nome = nome; this.saldo = saldo; quanti++; }
+        Conto(String nome) { this(nome, 0); }
+        void versa(double q) { if (q <= 0) throw new IllegalArgumentException("importo non valido: " + q); saldo += q; }
+        double saldo() { return saldo; }
+        @Override public String toString() { return nome + ": " + saldo; }
+    }
+    static class ContoPremio extends Conto {
+        int punti;
+        ContoPremio(String n) { super(n, 10); punti = 1; }
+        @Override void versa(double q) { super.versa(q); punti += (int) q / 10; }
+    }
+    public static void main(String[] args) {
+        Conto a = new Conto("Ada", 5), b = a;
+        b.versa(20);
+        Conto c = new ContoPremio("Ugo");
+        c.versa(35);
+        System.out.println(a + " " + c + " " + Conto.quanti);
+        try { a.versa(-1); } catch (IllegalArgumentException e) { System.out.println("preso " + e.getMessage()); } finally { System.out.println("fine"); }
+        System.out.println(c instanceof ContoPremio p ? p.punti : -1);
+        if (c instanceof ContoPremio q && q.punti > 2) System.out.println(q.punti);
+        if (!(a instanceof ContoPremio r)) System.out.println("no"); else System.out.println(r.punti);
+        a = null;
+        a.versa(1);
+    }
+}
+`},
+    {name:"cicli strani",code:`public class Main {
+    public static void main(String[] args) {
+        esterno:
+        for (int i = 0, j = 10; i < j; i++, j--) {
+            for (int k = 0; ; k++) {
+                if (k == 3) break;
+                if (i == 2) continue esterno;
+                if (i == 4) break esterno;
+                System.out.print(i * k + " ");
+            }
+        }
+        System.out.println();
+        int n = 5;
+        while (n-- > 0) if (n % 2 == 0) System.out.print(n);
+        do n++; while (n < 3);
+        System.out.println(" " + n);
+        for (;;) { n *= 2; if (n > 50) break; }
+        int[] v = new int[3]; int p = 0;
+        v[p++] = 7; v[p++] += 2; v[--p]--; v[2] = v[0] = 9;
+        for (int x : v) System.out.print(x + ",");
+        for (char ch = 'a'; ch <= 'e'; ch += 2) System.out.print(ch);
+        byte b = 5; b += 3; b++; short s = b; long l = 1L << 35; l >>>= 3; int q = (int) l; float f = 1 / 3f; double d = 1e-7;
+        System.out.println(b + " " + s + " " + l + " " + q + " " + f + " " + d + " " + (char) (ch(3)) + (5 & 3 | 8 ^ 2) + ~7 + (-n) + (true ^ false));
+        while (true) { if (n > 0) { n = 0; continue; } break; }
+        int a = 3, z = a = 4; a = z == 4 ? a > 3 ? 1 : 2 : 3; System.out.println(a + z);
+        final int K = 2; switch (a + 1) { case K: System.out.println("due"); case 3: System.out.println("tre"); break; default: System.out.println("altro"); }
+    }
+    static int ch(int x) { return 'a' + x; }
+}
+`},
+    {name:"switch",code:`import java.util.*;
+public class Main {
+    enum Giorno { LUN, MAR, DOM; boolean festa() { return this == DOM; } }
+    sealed interface Forma permits Cerchio, Quadrato {}
+    record Cerchio(double r) implements Forma {}
+    record Quadrato(double lato) implements Forma { Quadrato { if (lato < 0) throw new IllegalArgumentException("lato"); } double area() { return lato * lato; } }
+    static double area(Forma f) {
+        return switch (f) {
+            case Cerchio c when c.r() > 100 -> -1;
+            case Cerchio(double r) -> Math.PI * r * r;
+            case Quadrato q -> { double l = q.lato(); yield l * l; }
+        };
+    }
+    public static void main(String[] args) {
+        for (Giorno g : Giorno.values()) {
+            String t = switch (g) { case LUN, MAR -> "lavoro"; case DOM -> { String x = "ri"; yield x + "poso"; } };
+            switch (g) { case LUN -> System.out.println("inizio"); case DOM -> { System.out.println("fine"); } default -> {} }
+            System.out.println(g + " " + t + " " + g.festa() + g.ordinal());
+        }
+        String s = "b";
+        switch (s) { case "a": System.out.println(1); break; case "b": int y = 2; System.out.println(y); default: System.out.println(3); }
+        System.out.printf("%.2f %.1f%n", area(new Cerchio(1)), area(new Quadrato(2)));
+        System.out.println(new Quadrato(3) + " " + new Quadrato(3).equals(new Quadrato(3)));
+        new Quadrato(-1);
+    }
+}
+`},
+    {name:"raccolte",code:`import java.util.*;
+import java.util.function.*;
+import java.util.stream.*;
+public class Main {
+    static <T extends Comparable<T>> T massimo(List<T> l) { T m = l.get(0); for (T x : l) if (x.compareTo(m) > 0) m = x; return m; }
+    public static void main(String[] args) {
+        List<Integer> l = new ArrayList<>(List.of(5, 3, 8));
+        l.add(1, 7); l.remove(0); l.remove(Integer.valueOf(8));
+        Map<String, Integer> m = new HashMap<>();
+        for (String p : "a b a c b a".split(" ")) m.put(p, m.getOrDefault(p, 0) + 1);
+        m.merge("a", 10, Integer::sum);
+        System.out.println(l + " " + m + " " + massimo(l));
+        Set<String> s = new TreeSet<>(m.keySet()); s.add("z");
+        Deque<Integer> d = new ArrayDeque<>(); d.push(1); d.addLast(2); System.out.println(d.pop() + " " + d);
+        l.sort((a, b) -> b - a);
+        l.forEach(x -> { int q = x * x; System.out.print(q + ";"); });
+        System.out.println(l.stream().filter(x -> x > 3).map(x -> "n" + x).collect(Collectors.joining(",")));
+        Function<Integer, Integer> raddoppia = x -> { return x * 2; }; Supplier<List<String>> crea = ArrayList::new;
+        System.out.println(raddoppia.apply(4) + raddoppia.andThen(x -> x + 1).apply(5) + crea.get().size());
+        int[][] t = {{1, 2}, {3, 4, 5}}; int tot = 0; for (int[] r : t) for (int x : r) tot += x; t[1][2]++; System.out.println(tot + Arrays.toString(t[1]) + t.length + t[1].length);
+        for (Map.Entry<String, Integer> e : m.entrySet()) System.out.print(e.getKey() + e.getValue());
+        Iterator<Integer> it = l.iterator(); while (it.hasNext()) if (it.next() > 3) it.remove(); System.out.println(l);
+        var copia = new ArrayList<>(l); copia.add(99); System.out.println(l.size() + " " + copia.size());
+        for (Integer x : l) l.add(x);
+    }
+}
+`},
+    {name:"eccezioni",code:`import java.util.*;
+public class Main {
+    static class Fondi extends Exception { final int manca; Fondi(int m) { super("mancano " + m); manca = m; } }
+    static class Risorsa implements AutoCloseable { String n; Risorsa(String n) { this.n = n; System.out.println("apre " + n); } public void close() { System.out.println("chiude " + n); } }
+    static int prova(int x) throws Fondi { try { if (x > 2) throw new Fondi(x); return x; } finally { System.out.println("finally " + x); } }
+    static int tutto() { try { return 1; } finally { System.out.println("f"); } }
+    public static void main(String[] args) throws Exception {
+        for (int i = 1; i < 4; i += 2) try { System.out.println(prova(i)); } catch (Fondi e) { System.out.println(e.getMessage() + e.manca); }
+        try (Risorsa a = new Risorsa("a"); Risorsa b = new Risorsa("b")) { System.out.println(a.n + b.n); throw new IllegalStateException("dentro"); } catch (IllegalStateException | NullPointerException e) { System.out.println(e); }
+        System.out.println(tutto());
+        try { Object o = "x"; Integer i = (Integer) o; } catch (ClassCastException e) { System.out.println("cast"); }
+        try { Integer.parseInt("due"); } catch (NumberFormatException e) { System.out.println(e.getMessage()); }
+        try { try { int z = 0; System.out.println(1 / z); } catch (ArithmeticException e) { throw new RuntimeException("sopra", e); } } catch (RuntimeException e) { System.out.println(e.getMessage() + " " + e.getCause().getMessage()); }
+        prova(9);
+    }
+}
+`},
+    {name:"ricorsione",code:`public class Main {
+    static long fatt(int n) { return n <= 1 ? 1 : n * fatt(n - 1); }
+    static int fib(int n) { if (n < 2) return n; return fib(n - 1) + fib(n - 2); }
+    static void hanoi(int n, char a, char b, char c) { if (n == 0) return; hanoi(n - 1, a, c, b); System.out.print(a + "" + c + " "); hanoi(n - 1, b, a, c); }
+    public static void main(String[] args) { System.out.println(fatt(10) + " " + fib(6)); hanoi(3, 'A', 'B', 'C'); System.out.println(); System.out.println(fatt(300)); }
+}
+`},
+    {name:"ricorsione senza fine",code:`public class Main { static int giu(int n) { return giu(n + 1) + 1; } public static void main(String[] args) { System.out.println("via"); giu(0); } }
+`},
+    {name:"lungo",code:`public class Main { public static void main(String[] args) { long s = 0; for (int i = 0; i < 200000; i++) { s += i % 7; } System.out.println(s); } }
+`},
+    {name:"interfacce e anonime",code:`import java.util.*;
+public class Main {
+    interface Saluto { String di(String n); default String forte(String n) { return di(n).toUpperCase(); } static Saluto base() { return n -> "ciao " + n; } }
+    static abstract class Animale { String nome; Animale(String n) { nome = n; } abstract String verso(); public String toString() { return nome + " fa " + verso(); } }
+    static class Cane extends Animale { Cane() { super("cane"); } String verso() { return "bau"; } }
+    class Interna { int k = valore * 2; int dammi() { return k + valore; } }
+    int valore = 4;
+    static int contatore; static final int MAX = 3; static List<String> registro = new ArrayList<>();
+    static { contatore = 10; registro.add("pronto"); }
+    { valore++; }
+    public static void main(String[] args) {
+        Saluto s = new Saluto() { int volte = 0; public String di(String n) { volte++; return "salve " + n + volte; } };
+        System.out.println(s.di("Ada") + s.forte("Ugo") + Saluto.base().forte("Lia"));
+        List<Animale> zoo = List.of(new Cane(), new Animale("gatto") { String verso() { return "miao"; } });
+        for (Animale a : zoo) System.out.println(a);
+        Main m = new Main(); Main.Interna i = m.new Interna(); System.out.println(i.dammi() + contatore++ + MAX + registro.get(0));
+        contatore += 5; System.out.println(contatore); registro.add("x"); m.valore--; System.out.println(m.valore);
+        class Locale { int doppio(int x) { return x * 2 + contatore; } } System.out.println(new Locale().doppio(3));
+        Comparator<String> c = Comparator.comparing(String::length); System.out.println(c.compare("a", "bb"));
+    }
+}
+`},
+    {name:"tipi e stringhe",code:`public class Main {
+    static void f(int x) { System.out.print("int "); } static void f(long x) { System.out.print("long "); } static void f(double x) { System.out.print("double "); } static void f(Object x) { System.out.print("Object "); } static void f(char x) { System.out.print("char "); } static void f(Integer x) { System.out.print("Integer "); }
+    static double media(int... v) { double s = 0; for (int x : v) s += x; return v.length == 0 ? 0 : s / v.length; }
+    static Integer forse(boolean b) { return b ? null : 5; }
+    static int unisci(Integer a) { return a; }
+    public static void main(String[] args) {
+        int i = 1; long l = 2; double d = 3; char c = 'x'; Integer w = 7; short s = 4; Object o = i; float g = 2.5f; byte b = 1;
+        f(i); f(l); f(d); f(c); f(w); f(s); f(o); f(g); f(b); f("a"); f(i + l); f(c + 1); f((char) (c + 1)); System.out.println();
+        System.out.println(media() + media(1, 2) + 7 / 2 + 7 / 2.0 + 7 % 3 + "" + c + 1 + (c + 1));
+        String t = "Ciao"; t += 1; t += 'c'; t = t.toUpperCase() + t.charAt(0) + t.length() + t.substring(1, 3) + t.equals("x") + (t == t);
+        System.out.println(t + " perché " + null + " €" + "\\"q\\"\\n\\ttab");
+        StringBuilder sb = new StringBuilder(); for (int k = 0; k < 3; k++) sb.append(k).append(','); sb.setLength(sb.length() - 1); System.out.println(sb.reverse());
+        System.out.println(forse(false) + " " + forse(true)); System.out.println(Integer.MAX_VALUE + 1); System.out.println(0.1 + 0.2); System.out.println((int) 3.99 + (long) -2.5);
+        String testo = """
+            riga "uno"
+            due""";
+        System.out.println(testo.lines().count());
+        final int K = 3; byte q = K; q = (byte) 300; System.out.println(q); boolean x = i > 0 || 1 / (i - 1) > 0; x &= true; System.out.println(x ? "si" : "no");
+        System.err.println("avviso");
+    }
+}
+`},
+    {name:"senza classe",code:`int doppio(int x) { return x * 2; }
+void main() {
+    int a = doppio(4);
+    System.out.println("a = " + a);
+    var nomi = new ArrayList<String>();
+    nomi.add("Ada");
+    for (String n : nomi) System.out.println(n);
+}
+`},
+    {name:"uscita",code:`public class Main { public static void main(String[] args) { for (int i = 0; ; i++) { System.out.println(i); if (i == 3) System.exit(4); } } }
+`},
+    {name:"ingresso",code:`import java.util.Scanner;
+public class Main { public static void main(String[] args) { Scanner in = new Scanner(System.in); System.out.print("Quanti? "); int n = in.nextInt(), t = 0; for (int i = 0; i < n; i++) { System.out.print("v" + i + "? "); t += in.nextInt(); } System.out.println("totale " + t); String r = in.nextLine(); System.out.println("[" + r + "]" + in.hasNextLine()); } }
+`,input:"2\n10\n5\n6\n7\n"},
+    {name:"generici",code:`import java.util.*;
+public class Main {
+    static class Nodo<T> { T valore; Nodo<T> dopo; Nodo(T v, Nodo<T> d) { valore = v; dopo = d; } }
+    static class Pila<T> implements Iterable<T> {
+        private Nodo<T> cima; private int n;
+        void metti(T v) { cima = new Nodo<>(v, cima); n++; }
+        T togli() { if (cima == null) throw new RuntimeException("vuota"); T v = cima.valore; cima = cima.dopo; n--; return v; }
+        public Iterator<T> iterator() { return new Iterator<T>() { Nodo<T> qui = cima; public boolean hasNext() { return qui != null; } public T next() { T v = qui.valore; qui = qui.dopo; return v; } }; }
+    }
+    static <A, B extends A> void copia(List<? super A> a, List<B> b) { for (B x : b) a.add(x); }
+    public static void main(String[] args) {
+        Pila<String> p = new Pila<>(); p.metti("a"); p.metti("b"); p.metti("c"); System.out.println(p.togli() + p.n);
+        for (String s : p) System.out.print(s); System.out.println();
+        List<Object> o = new ArrayList<>(); copia(o, List.of(1, 2)); System.out.println(o);
+        Nodo<Integer> giro = new Nodo<>(1, null); giro.dopo = giro; System.out.println(giro.dopo.dopo.valore);
+        p.togli(); p.togli(); p.togli();
+    }
+}
+`},
+    {name:"array nullo",code:`public class Main { int[] dati; String nome; public static void main(String[] args) { Main m = new Main(); int[][] g = new int[2][]; g[0] = new int[]{1, 2}; System.out.println(g[0][1]); System.out.println(m.nome); int[] vuoto = null; try { System.out.println(vuoto.length); } catch (NullPointerException e) { System.out.println("null"); } System.out.println(m.dati[0]); } }
+`},
+    {name:"toString chiamati",code:`public class Main { static int c = 0; static class P { int x = ++c; public String toString() { c += 10; return "P" + x; } public boolean equals(Object o) { return o instanceof P p && p.x == x; } public int hashCode() { System.out.print("h"); return x; } } public static void main(String[] a) { P p = new P(), q = new P(); System.out.println(p + "" + q + p.equals(q)); var s = new java.util.HashSet<P>(); s.add(p); s.add(p); s.add(q); System.out.println(s.size() + " " + c); } }
+`},
+    {name:"errore di compilazione",code:`public class Main { public static void main(String[] args) { int x = "a"; } }
+`},
+    {name:"due file",code:`public class Main { public static void main(String[] args) { Punto p = new Punto(1, 2); p.sposta(3, 4); System.out.println(p.x + "," + p.y + " " + Punto.fatti); } }
+`,files:{"Punto.java":`public class Punto { int x, y; static int fatti; public Punto(int x, int y) { this.x = x; this.y = y; fatti++; } public void sposta(int dx, int dy) { x += dx; y += dy; } }
+`}},
+    {name:"caso",code:`import java.util.*;
+public class Main { public static void main(String[] a) { Random r = new Random(7); int s = 0; for (int i = 0; i < 5; i++) { int d = 1 + r.nextInt(6); s += d; } System.out.println(s); long t = System.currentTimeMillis(); System.out.println(t > 0); int m = (int) (Math.random() * 3); System.out.println(m < 3); } }
+`},
+    {name:"tris",code:`import java.util.*;
+public class Main {
+    static char[][] g = new char[3][3];
+    static boolean vince(char c) { for (int i = 0; i < 3; i++) { if (g[i][0] == c && g[i][1] == c && g[i][2] == c) return true; if (g[0][i] == c && g[1][i] == c && g[2][i] == c) return true; } return g[0][0] == c && g[1][1] == c && g[2][2] == c || g[0][2] == c && g[1][1] == c && g[2][0] == c; }
+    public static void main(String[] args) { for (char[] r : g) Arrays.fill(r, '.'); int[] m = {4, 0, 2, 6, 3, 5, 1, 7, 8}; char t = 'X'; for (int k : m) { g[k / 3][k % 3] = t; if (vince(t)) { System.out.println("vince " + t); break; } t = t == 'X' ? 'O' : 'X'; } for (char[] r : g) System.out.println(new String(r)); }
+}
+`},
+    {name:"eccezioni rilanciate",code:`public class Main {
+    static int a(String s) { try { try { return Integer.parseInt(s); } catch (IllegalArgumentException e) { System.out.println("dentro"); throw new RuntimeException("d", e); } } catch (RuntimeException e) { System.out.println("ok " + e.getMessage()); } return 0; }
+    static int b(String s) { try { return Integer.parseInt(s); } catch (Throwable e) { System.out.println("dentro"); throw e; } finally { System.out.println("fin"); } }
+    static String c(String s) { try { try { return "" + Integer.parseInt(s); } finally { System.out.println("f1"); } } catch (RuntimeException e) { return "r"; } finally { System.out.println("f2"); } }
+    static int gira(boolean x) { return 1; }
+    static int d(int k) throws Exception { try { if (k > 1) throw new Exception("k"); return k; } catch (RuntimeException e) { return -1; } }
+    static void e(int k) { for (int i = 0; i < 2; i++) { try { try { if (i == k) throw new IllegalStateException("i" + i); System.out.println("va " + i); } catch (IllegalStateException x) { throw new RuntimeException("da " + x.getMessage()); } } catch (RuntimeException x) { System.out.println("ok " + x.getMessage()); } } }
+    public static void main(String[] args) { System.out.println(a("1") + a("x")); try { b("x"); } catch (RuntimeException e) { System.out.println("ok b"); } System.out.println(c("2") + c("x") + gira(false)); try { d(2); } catch (Exception e) { System.out.println("ok " + e.getMessage()); } e(1); Altri.prove(); }
+}
+class Altri {
+    static int uno(String s) { int x; try { try { x = Integer.parseInt(s); } catch (NumberFormatException e) { System.out.println("u"); throw new RuntimeException("d", e); } } catch (IllegalStateException e) { x = -1; } return x; }
+    static String due(String s) { String x; try { try { x = s.trim(); if (x.isEmpty()) throw new IllegalStateException("vuoto"); } catch (NullPointerException e) { System.out.println("n"); throw new IllegalStateException("nullo"); } } catch (IllegalStateException e) { x = e.getMessage(); } return x; }
+    static void tre() { try { try { try { throw new RuntimeException("1"); } catch (RuntimeException e) { throw new RuntimeException(e.getMessage() + "2"); } } catch (RuntimeException e) { throw new RuntimeException(e.getMessage() + "3"); } } catch (RuntimeException e) { System.out.println(e.getMessage()); } }
+    static long quattro(int k) { long t = 0; for (int i = 0; i < 3; i++) try { try { if (i == k) throw new Error("e"); t += i; } finally { t += 10; } } catch (Error e) { t += 100; } return t; }
+    static void cinque() { try { try { throw new Exception("a"); } catch (Exception e) { System.out.println("c"); throw new IllegalStateException("b"); } } catch (NullPointerException e) { System.out.println("mai"); } }
+    static void prove() { System.out.println(uno("4")); try { uno("x"); } catch (RuntimeException e) { System.out.println("fuori " + e.getMessage()); } System.out.println(due(" a ") + due(" ")); tre(); System.out.println(quattro(1)); try { cinque(); } catch (IllegalStateException e) { System.out.println("fuori " + e.getMessage()); } }
+}
+`},
+  ],
   r:[
     {name:"riciclo",code:`x <- c(1, 2, 3, 4, 5, 6)
 x + 10

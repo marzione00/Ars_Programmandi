@@ -125,8 +125,24 @@ function parameterNames(type){
 const NEVER_NULL=new Set(['java/io/PrintStream',SUPPORT,...Object.values(EXTENDED)]);
 const OBJECT_METHODS=new Set(['equals(Ljava/lang/Object;)Z','hashCode()I','toString()Ljava/lang/String;','getClass()Ljava/lang/Class;']);
 
-function rewrite(pool,code,locals,isConstructor){
-  const list=decode(code);
+// The instructions that end a method with a value without meaning, by the letter of its type.
+const ENDINGS={V:[177],J:[9,173],F:[11,174],D:[14,175],L:[1,176],'[':[1,176]};
+
+// handlers: the table of the exceptions, [start, end, handler] in the positions of the original code.
+function rewrite(pool,code,locals,isConstructor,handlers,type){
+  const list=decode(code),ending=ENDINGS[type[type.indexOf(')')+1]]??[3,172];
+  // A loop that never ends makes TeaVM write a function without an end: it gets a way out that is never taken.
+  const endless=({at,op,target})=>op===167&&target<=at&&!list.some(item=>item.at>=target&&item.at<=at&&(item.op>=172&&item.op<=177||item.op===191||[item.target,item.fallback,...item.targets??[],...item.pairs?.map(([,to])=>to)??[]].some(to=>to!==undefined&&(to<target||to>at))));
+  // An exception thrown inside a catch block does not reach the try that encloses both in the same method:
+  // TeaVM finds the way only when a method throws it and the code goes on. Here is where it would go on, after
+  // the enclosing try, for a throw in that position; undefined for every other throw.
+  const rethrown=at=>{
+    const outer=handlers.find(([start,end])=>at>=start&&at<end);if(!outer)return undefined;
+    const inner=handlers.filter(([start,end,handler])=>handler<=at&&start>=outer[0]&&end<=outer[1]&&handler>=outer[0]&&handler<outer[1]);if(!inner.length)return undefined;
+    // The block of a try ends with a jump over its handlers, unless it never ends.
+    for(const [,,handler] of [...inner,outer]){const last=list[list.findIndex(item=>item.at===handler)-1];if(last?.op===167&&last.target>handler)return last.target;}
+    return undefined;
+  };
   let extra=0;const made={};
   const u2=i=>[i>>8,i&255],call=(name,type)=>[184,...u2(pool.method(SUPPORT,name,type))];
   const text=value=>[19,...u2(pool.string(value))]; // ldc_w
@@ -155,7 +171,7 @@ function rewrite(pool,code,locals,isConstructor){
     if(op>=46&&op<=53)before=[...under(['i'],array(`Cannot load from ${ELEMENTS[op-46]} array`)),...index];
     else if(op>=79&&op<=86)before=under(['i',{79:'i',80:'l',81:'f',82:'d',83:'a',84:'i',85:'i',86:'i'}[op]],array(`Cannot store to ${ELEMENTS[op-79]} array`),['i'],index);
     else if(op===190)before=array('Cannot read the array length');
-    else if(op===191)before=notNull('Cannot throw exception');
+    else if(op===191){const after=rethrown(item.at);if(after===undefined)before=notNull('Cannot throw exception');else{before=call('raise','(Ljava/lang/Throwable;)V');item.op=167;item.target=after;}}
     else if(op===194)before=notNull('Cannot enter synchronized block');
     else if(op===188||op===189)before=[89,...call('size','(I)V')];
     else if(op===180||op===181){
@@ -186,6 +202,8 @@ function rewrite(pool,code,locals,isConstructor){
     }else if(op===114||op===115){
       const kind=op===114?'F':'D';
       item.op=184;item.raw=Uint8Array.from(u2(pool.method(SUPPORT,'remainder',`(${kind}${kind})${kind}`)));
+    }else if(endless(item)){
+      before=[...call('never','()Z'),153,0,3+ending.length,...ending];
     }else if(op===192){
       // instanceof on an array type fails on null in TeaVM: there null is replaced before the question.
       const type=pool.className(raw[0]<<8|raw[1]);
@@ -226,12 +244,11 @@ function rewrite(pool,code,locals,isConstructor){
   return {code:writer.done(),place,extra};
 }
 
-function codeAttribute(pool,bytes,isConstructor){
-  const reader=new Reader(bytes),stack=reader.u2(),locals=reader.u2(),code=reader.take(reader.u4());
-  const {code:changed,place,extra}=rewrite(pool,code,locals,isConstructor);
+function codeAttribute(pool,bytes,isConstructor,type){
+  const reader=new Reader(bytes),stack=reader.u2(),locals=reader.u2(),code=reader.take(reader.u4()),table=Array.from({length:reader.u2()},()=>[reader.u2(),reader.u2(),reader.u2(),reader.u2()]);
+  const {code:changed,place,extra}=rewrite(pool,code,locals,isConstructor,table,type);
   const writer=new Writer().u2(Math.min(65535,stack+6),locals+extra).u4(changed.length).bytes(changed);
-  const handlers=reader.u2();writer.u2(handlers);
-  for(let i=0;i<handlers;i++){writer.u2(place.get(reader.u2()),place.get(reader.u2()),place.get(reader.u2()),reader.u2());}
+  writer.u2(table.length);for(const [start,end,handler,type] of table)writer.u2(place.get(start),place.get(end),place.get(handler),type);
   // Line numbers and names of the variables follow the code; the other tables describe the old positions
   // and TeaVM does not read them.
   const kept=[];
@@ -265,17 +282,17 @@ export function transformClass(bytes,{instrument=true,addMethods=[]}={}){
   if(instrument)for(const [from,to] of Object.entries(REPLACED))pool.rename(from,to);
   body.u2(reader.u2(),reader.u2(),reader.u2());
   const interfaces=reader.u2();body.u2(interfaces);for(let i=0;i<interfaces;i++)body.u2(reader.u2());
-  function attributes(isMethod,name){
+  function attributes(isMethod,name,type){
     const count=reader.u2();body.u2(count);
     for(let i=0;i<count;i++){
       const label=reader.u2(),data=reader.take(reader.u4());
-      const next=isMethod&&instrument&&pool.text(label)==='Code'?codeAttribute(pool,data,name==='<init>'):data;
+      const next=isMethod&&instrument&&pool.text(label)==='Code'?codeAttribute(pool,data,name==='<init>',type):data;
       body.u2(label).u4(next.length).bytes(next);
     }
   }
   for(const isMethod of [false,true]){
     const count=reader.u2();body.u2(count+(isMethod?addMethods.length:0));
-    for(let i=0;i<count;i++){const access=reader.u2(),name=reader.u2(),type=reader.u2();body.u2(access,name,type);attributes(isMethod,pool.text(name));}
+    for(let i=0;i<count;i++){const access=reader.u2(),name=reader.u2(),type=reader.u2();body.u2(access,name,type);attributes(isMethod,pool.text(name),pool.text(type));}
     if(isMethod)for(const {access,name,type} of addMethods)body.u2(access,pool.utf8(name),pool.utf8(type),0);
   }
   attributes(false,'');

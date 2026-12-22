@@ -66,7 +66,7 @@ export class Tale{
     const fresh=[...after.heap.values()].filter(({id})=>!before.heap.has(id)),middle={...before,heap:new Map([...before.heap,...fresh.map(item=>[item.id,item])])};
     if(fresh.length)this.add('Crea',voice.creates(fresh),{to:middle,lit:fresh.map(({id})=>'oggetto:'+id),moves:fresh.slice(0,3).map(({id},i)=>this.move('conto','oggetto:'+id,'',[.05+.1*i,.7+.08*i]))});
     // Memory asked by the program and given back: the objects of the other languages go away by themselves.
-    const freed=voice.frees?[...before.heap.values()].filter(({id,where})=>where===voice.heap&&!after.heap.has(id)):[];
+    const freed=voice.frees&&before.heap.size<60?[...before.heap.values()].filter(({id,where})=>where===voice.heap&&!after.heap.has(id)):[];
     if(voice.defines.includes(kind)&&statement.names.length)this.add('Crea',voice.define(kind,statement.names[0]),{to:{...after,out:before.out},lit:statement.names.map(name=>this.place(after,name)).filter(Boolean)});
     const lost=voice.defines.includes(kind)?'':this.assigns(kind,middle,fresh);
     if(after.out>before.out)this.add('Stampa',voice.prints(recording,before.out,after.out),{from:{...after,out:before.out},to:after,lit:['schermo'],moves:[this.move('conto','schermo',cut(this.printed(before.out,after.out).trim().split('\n')[0]||'↵',14))]});
@@ -152,7 +152,7 @@ export class Tale{
       if(index>=0)return `parte:${object.id}:${index}`;
       if(object)return 'oggetto:'+object.id;
     }
-    return this.place(this.before,flat(this.text(item)))??'conto';
+    return this.place(this.before,kind==='Name'&&typeof detail[0]==='string'?detail[0]:flat(this.text(item)))??'conto';
   }
   valueOf(number){const node=this.recording.nodes[number];return node&&this.taken.values.find(item=>item.line===node.line&&item.column===node.column&&item.endLine===node.endLine&&item.endColumn===node.endColumn&&item.kind===node.kind);}
   place(state,name){

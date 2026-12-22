@@ -66,6 +66,7 @@ export default {
   opens:/[{(]\s*(?:\/\/.*)?$/,braces:true,
   symbols:['{','}','(',')','[',']',';','.','"','<','>','=','==','!=','+','-','*','/','%','@'],
   engine:()=>new WorkerEngine('./java.worker.mjs'),
+  inspector:'Memoria',trace:'java',
   start:'Preparazione del compilatore Java',
   template:'import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner tastiera = new Scanner(System.in);\n        System.out.print("Come ti chiami? ");\n        String nome = tastiera.nextLine();\n        System.out.println("Ciao, " + nome + "!");\n    }\n}\n',
   errors:ERRORS,
@@ -79,6 +80,7 @@ export default {
   },
   summary(text){return text.split('\n').find(line=>/error:|Exception in thread/.test(line))??text;},
   guide:[
+    ['Vedere la memoria','Punto a = new Punto(1, 2);\nPunto b = a;\nb.sposta(3, 0);\na = null;','Al rallentatore percorre il programma una fase alla volta: Legge, Valuta, Chiama, Crea, Assegna, Stampa. A sinistra c’è lo stack, con un riquadro per ogni metodo in corso; a destra lo heap con oggetti, array e raccolte. Una variabile di tipo semplice contiene il suo valore, le altre un riferimento: con b = a le frecce arrivano allo stesso oggetto, e una modifica si vede da entrambe. Un’eccezione risale da un metodo a chi l’ha chiamato finché un catch la raccoglie; un oggetto che nessuno indica più può essere liberato dal garbage collector. Passo esegue un’istruzione; la barra del tempo riporta a qualunque passaggio; F9 mette un punto di arresto.'],
     ['Struttura','public class Main {\n    public static void main(String[] args) {\n        System.out.println("Ciao");\n    }\n}','Il file ha lo stesso nome della classe pubblica: Main.java.'],
     ['Tipi','int n = 5;\ndouble x = 2.5;\nchar c = \'a\';\nboolean ok = n > 3;\nString s = "testo";','I tipi con la minuscola contengono il valore, quelli con la maiuscola sono oggetti.'],
     ['Leggere','Scanner t = new Scanner(System.in);\nint n = t.nextInt();\nString riga = t.nextLine();','Serve import java.util.Scanner;.'],

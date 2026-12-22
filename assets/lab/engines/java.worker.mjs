@@ -3,16 +3,17 @@ import {serve,asset,progress,Output,Tape,NeedInput,OutputLimit} from './worker-h
 import {loadJava,loadDeobfuscator} from './java-runtime.mjs';
 import {transformArchive,transformClass,declareClass} from './java-classfile.mjs';
 import {SUPPORT_FILES,ON_REQUEST,ADDED,launcher} from './java-support.mjs';
+import {followable,instrument,Watcher,Enough} from './java-trace.mjs';
 import {trap} from './trap.mjs';
 
 // The program has reached its end, or System.exit.
 class Finished extends Error{}
 const decoder=new TextDecoder(),encoder=new TextEncoder();
 const signed=bytes=>new Int8Array(bytes.buffer,bytes.byteOffset,bytes.byteLength);
-const OWN=/^Lab(?:Runtime|Random|Input|Scanner|Files?|Main|Math|Format|Console|OutputStreamWriter|PrintWriter|StringJoiner|\w+Exception)\b/;
-const HIDDEN=/^\s*at (?:Lab(?:Runtime|Random|Input|Scanner|Files?|Main|Math|Format|Console|OutputStreamWriter|PrintWriter)\b|org\.teavm\.)/;
+const OWN=/^Lab(?:Runtime|Random|Input|Scanner|Files?|Main|Math|Format|Console|OutputStreamWriter|PrintWriter|StringJoiner|Trace|Shown|\w+Exception)\b|^labtrace\//;
+const HIDDEN=/^\s*at (?:Lab(?:Runtime|Random|Input|Scanner|Files?|Main|Math|Format|Console|OutputStreamWriter|PrintWriter)\b|labtrace\.|org\.teavm\.)/;
 Error.stackTraceLimit=60; // the frames of the library come before the line of the student
-let compiler,deobfuscate,module,sdk,library,diagnostics=[];
+let compiler,deobfuscate,module,sdk,library,diagnostics=[],observer,followed=null;
 // Declarations that javac needs for methods of Java that TeaVM does not have: the calls go to the classes
 // of java-support.mjs. 0x0109: public static native; 0x0101: public native.
 const DECLARED={
@@ -48,7 +49,7 @@ function entryPoint(sources,entry){
   if(!main)return null;
   const name=main.owner??main.path.split('/').at(-1).replace(/\.java$/i,''),full=[main.pack,name].filter(Boolean).join('.');
   const wrap=main.owner?null:{path:main.path,name,at:[...main.code.matchAll(/^[ \t]*import\s[^;]*;/gm)].reduce((end,item)=>Math.max(end,item.index+item[0].length),0)};
-  return {call:(main.isStatic?full:`new ${full}()`)+`.main(${main.given?'args':''})`,wrap};
+  return {name,call:(main.isStatic?full:`new ${full}()`)+`.main(${main.given?'args':''})`,wrap};
 }
 // Without a class around them, methods and variables belong to a class with the name of the file, and the
 // most common packages are already imported. The added text stays on one line, so the lines do not move.
@@ -118,18 +119,21 @@ async function prepareCompiler(){
     if(diagnostics.length<100)diagnostics.push({severity:String(read('severity')??'error'),file:String(read('fileName')??''),line:Number(read('lineNumber'))||0,column:Number(read('columnNumber'))||0,message:String(read('message')??'')});
   });
 }
-function build(sources,entry,change=text=>text){
+// observed: the prepared texts, to be followed. check: only the messages of the compiler.
+function build(sources,entry,{change=text=>text,observed=null,check=false}={}){
   diagnostics=[];shift=null;
   const main=entryPoint(sources,entry),all=[...sources.values()].join('\n');
   compiler.clearSourceFiles();compiler.clearOutputFiles();
   // The compiler compares the name of a public class with the whole path: it gets the last part only.
-  for(const [path,text] of sources)compiler.addSourceFile(path.split('/').at(-1),wrapped(path,change(typedNulls(text)),main?.wrap));
-  for(const [path,text] of Object.entries(SUPPORT_FILES))compiler.addSourceFile(path,text);
+  for(const [path,text] of sources)compiler.addSourceFile(path.split('/').at(-1),observed?change(typedNulls(observed.get(path))):wrapped(path,change(typedNulls(text)),main?.wrap));
+  if(observed)for(const [path,text] of observer)compiler.addSourceFile(path,text);
+  for(const [path,text] of Object.entries(SUPPORT_FILES))compiler.addSourceFile(path,observed&&path==='LabInput.java'?text.replace('System.in.read()','labtrace.LabTrace.read()'):text);
   for(const [path,[mention,text]] of Object.entries(ON_REQUEST))if(mention.test(all)&&!sources.has(path))compiler.addSourceFile(path,text);
   if(main)compiler.addSourceFile('LabMain.java',launcher(main.call));
   if(!compiler.compile())return {messages:report(sources)||'La compilazione non è riuscita.\n'+diagnostics.map(d=>d.file+':'+d.line+': '+d.message).join('\n')};
   if(!main)return {messages:'Manca il metodo da cui comincia il programma: public static void main(String[] args).'};
   const messages=report(sources);
+  if(check)return {main,messages};
   for(const name of Array.from(compiler.listOutputFiles())){
     if(!name.endsWith('.class')||OWN.test(name))continue;
     compiler.addOutputClassFile(name,signed(transformClass(new Uint8Array(compiler.getOutputFile(name)))));
@@ -139,6 +143,102 @@ function build(sources,entry,change=text=>text){
   const wasm=new Uint8Array(compiler.getWebAssemblyOutputFile('app.wasm'));
   if(!WebAssembly.validate(wasm,{builtins:['js-string']}))throw Error('Il modulo generato non è valido.');
   return {wasm,messages};
+}
+
+// The compiled program, or only the messages of the compiler. ask(): one of the ways to call build.
+async function compile(sources,entry,options={}){
+  if(!compiler)await prepareCompiler();
+  try{
+    try{return build(sources,entry,options);}
+    catch(e){
+      if(!/divide|unrepresentable|integer overflow/.test(String(e?.message)))throw e;
+      await prepareCompiler();return build(sources,entry,{...options,change:withoutConstants});
+    }
+  }
+  // A compiler stopped halfway keeps traces of the program: the next one gets a new compiler.
+  catch(e){compiler=null;return {messages:'Il compilatore del laboratorio non riesce a tradurre questo programma, che in un ambiente Java completo potrebbe essere corretto. Prova a semplificare l’ultima parte modificata.\n'+String(e?.message??e).slice(0,400)};}
+}
+const javaSources=files=>new Map(files.filter(([path])=>/\.java$/i.test(path)).map(([path,bytes])=>[path,decoder.decode(bytes)]));
+const same=(a,b)=>a.length===b.length&&a.every(([path,bytes],i)=>b[i][0]===path&&bytes.length===b[i][1].length&&bytes.every((value,k)=>value===b[i][1][k]));
+// The positions in the text of the user, where the class added around a program without one is not there.
+function unshifted(program,path,shift){
+  const back=(line,column)=>line===shift.line&&column+1>=shift.from+shift.by?column-shift.by:column;
+  const place=(item,own)=>own===path?[item[0],item[1],back(item[1],item[2]),item[3],back(item[3],item[4]),...item.slice(5)]:item;
+  return {...program,statements:program.statements.map(item=>place(item,item[0])),nodes:program.nodes.map(item=>place(item,program.statements[item[0]][0]))};
+}
+// The program with the calls that tell its steps, or null when it cannot be followed.
+async function prepare(sources,entry,{main,shift}){
+  if([...sources.values()].some(text=>!followable(onlyCode(text))))return null;
+  observer??=await Promise.all([['LabTrace.java','observe.java'],['LabShown.java','']].map(async([path,name])=>{
+    if(!name)return [path,'package labtrace; public interface LabShown { void lab$show(); }'];
+    const answer=await fetch(new URL(name,import.meta.url).href);if(!answer.ok)throw Error('File del motore non raggiungibile: '+name);return [path,await answer.text()];
+  }));
+  const texts=new Map([...sources].map(([path,text])=>[path,wrapped(path,text,main.wrap)]));
+  // If a value that passes through a function changes the program, only the statements are followed.
+  for(const expressions of [true,false]){
+    const program=instrument(texts,{main:main.name,expressions}),{wasm}=await compile(sources,entry,{observed:program.files});
+    if(wasm)return {wasm,program:shift?unshifted(program,main.wrap.path,shift):program};
+  }
+  return null;
+}
+// follow({written, empty}): gives the watcher of a program that is followed.
+async function execute(wasm,{files,input='',closed=false,tape:recorded},follow){
+  progress('In esecuzione');
+  let broken=null;const began=performance.now(),tape=new Tape(recorded),bytes=encoder.encode(input),output=new Output(),project=new Map(files),before=new Map(project);
+  let at=0,status='ok',error='',exit=0,stopped=null,uncaught=false,failure=null,message=null,answer=[];
+  const pieces={out:'',err:''},watcher=follow?.({written:()=>output.written+pieces.out.length+pieces.err.length,empty:()=>at>=bytes.length&&!closed})??null;
+  // Characters come one at a time; lines of the stack trace that belong to the laboratory are dropped.
+  // A line without its end goes out before the other stream writes, so that the order is the one seen.
+  const put=(stream,c)=>{
+    if(stopped)trap();
+    // What the followed program tells about itself, between two characters 4.
+    if(watcher&&(c===4||message)){
+      if(c!==4){message.push(c);return;}
+      if(!message){message=[];return;}
+      const text=message;message=null;
+      try{let said='';for(let i=0;i<text.length;i+=8192)said+=String.fromCharCode(...text.slice(i,i+8192));if(said[0]==='?')answer=[...encoder.encode(watcher.answer(said.slice(1))),4];else watcher.receive(said);if(watcher.enough)stopped=new Enough();}catch(e){stopped=broken=e;}
+      if(stopped)trap();
+      return;
+    }
+    const other=stream==='out'?'err':'out';if(pieces[other])release(other);
+    pieces[stream]+=String.fromCharCode(c);
+    if(c===10||pieces[stream].length>=2048)release(stream);
+    if(stopped)trap();
+  };
+  function release(stream){
+    let text=pieces[stream];pieces[stream]='';
+    if(stream==='err'){
+      text=text.replace(/\u0003(\d+|!)\u0003\n?/,(all,code)=>{uncaught=code==='!';exit=uncaught?1:Number(code)&255;stopped??=new Finished();return '';});
+      if(HIDDEN.test(text))return;
+      text=text.replace(/\bLab(StringJoiner|\w+Exception)\b/g,'java.util.$1');
+    }
+    try{output.text(stream,text);}catch(e){stopped=e;}
+  }
+  const flush=()=>{for(const stream of ['out','err'])if(pieces[stream]&&!(stopped instanceof OutputLimit))release(stream);output.flush();};
+  const program=await loadJava(wasm,{deobfuscate,files:fileImports(project),clock:()=>tape.now(),
+    replaying:()=>tape.replaying,resume:action=>{try{action();}catch(e){failure??=e;}},random:()=>{const b=tape.fill(new Uint8Array(7));return ((b[0]&31)*2**48+b[1]*2**40+b[2]*2**32+b[3]*2**24+b[4]*2**16+b[5]*2**8+b[6])/2**53;},
+    console:{
+      read:()=>{if(stopped)trap();if(answer.length)return answer.shift();if(at<bytes.length)return bytes[at++];if(closed)return -1;stopped=new NeedInput();return trap();},
+      out:c=>put('out',c),err:c=>put('err',c),
+    }});
+  fileImports.complete=(id,handle)=>queueMicrotask(()=>{try{program.instance.exports.teavm_file_open_complete?.(id,handle);}catch(e){failure??=e;}});
+  try{
+    let done=false;
+    program.exports.main([],failure=>{done=true;if(failure)error=String(failure.message??failure);});
+    while(!done&&!stopped&&!failure&&!program.instance.exports.teavm_stopped?.())await new Promise(resolve=>setTimeout(resolve,0));
+    if(failure)throw failure;
+  }catch(e){if(!stopped)error=String(e?.message??e)||'errore';}
+  if(broken)throw broken;
+  // A stop of WebAssembly itself is told in the words of Java.
+  const known=[[/null pointer/,'NullPointerException'],[/stack size|recursion/i,'StackOverflowError'],[/out of bounds/,'ArrayIndexOutOfBoundsException'],[/requested new array/,'OutOfMemoryError'],[/illegal cast/,'ClassCastException'],[/divide by zero/,'ArithmeticException: / by zero']].find(([pattern])=>pattern.test(error));
+  if(known&&!stopped){pieces.err+='Exception in thread "main" java.lang.'+known[1]+'\n';error='';exit=1;uncaught=true;}
+  flush();
+  if(stopped instanceof NeedInput)return {status:'input',exit:0,error:'',tape:tape.saved(),changed:[],removed:[],watcher};
+  if(stopped instanceof Enough)return {status:'oltre',exit:0,error:'',tape:tape.saved(),changed:[],removed:[],watcher};
+  if(stopped instanceof OutputLimit){status='limit';error=stopped.message;}
+  else if(error){status='error';exit=1;}
+  else if(uncaught)status='error';
+  return {status,exit,error,watcher,changed:[...project].filter(([path,data])=>before.get(path)!==data),removed:[...before.keys()].filter(path=>!project.has(path)),milliseconds:performance.now()-began};
 }
 
 serve({
@@ -152,71 +252,31 @@ serve({
     deobfuscate=await loadDeobfuscator(tool);
     return {version:'Java 25 · TeaVM 0.14.1'};
   },
-  async run({files,entry,input='',closed=false,tape:recorded,build:ready,keep=false}){
-    const tape=new Tape(recorded),started=performance.now();
-    let wasm=ready,messages='';
+  async run(request){
+    const {files,entry,build:ready,keep=false}=request,started=performance.now();let wasm=ready,messages='';
     if(!wasm){
-      progress('Compilazione');
-      let built;
-      if(!compiler)await prepareCompiler();
-      const sources=new Map(files.filter(([path])=>/\.java$/i.test(path)).map(([path,bytes])=>[path,decoder.decode(bytes)]));
-      try{
-        try{built=build(sources,entry);}
-        catch(e){
-          if(!/divide|unrepresentable|integer overflow/.test(String(e?.message)))throw e;
-          await prepareCompiler();built=build(sources,entry,withoutConstants);
-        }
-      }
-      // A compiler stopped halfway keeps traces of the program: the next one gets a new compiler.
-      catch(e){compiler=null;built={messages:'Il compilatore del laboratorio non riesce a tradurre questo programma, che in un ambiente Java completo potrebbe essere corretto. Prova a semplificare l’ultima parte modificata.\n'+String(e?.message??e).slice(0,400)};}
-      messages=built.messages;
-      if(!built.wasm)return {status:'compile',messages,milliseconds:performance.now()-started};
-      wasm=built.wasm;
+      progress('Compilazione');({wasm,messages}=await compile(javaSources(files),entry));
+      if(!wasm)return {status:'compile',messages,milliseconds:performance.now()-started};
     }
-    progress('In esecuzione');
-    const compiled=performance.now(),bytes=encoder.encode(input),output=new Output(),project=new Map(files),before=new Map(project);
-    let at=0,status='ok',error='',exit=0,stopped=null,uncaught=false,failure=null;
-    const pieces={out:'',err:''};
-    // Characters come one at a time; lines of the stack trace that belong to the laboratory are dropped.
-    // A line without its end goes out before the other stream writes, so that the order is the one seen.
-    const put=(stream,c)=>{
-      if(stopped)trap();
-      const other=stream==='out'?'err':'out';if(pieces[other])release(other);
-      pieces[stream]+=String.fromCharCode(c);
-      if(c===10||pieces[stream].length>=2048)release(stream);
-      if(stopped)trap();
-    };
-    function release(stream){
-      let text=pieces[stream];pieces[stream]='';
-      if(stream==='err'){
-        text=text.replace(/\u0003(\d+|!)\u0003\n?/,(all,code)=>{uncaught=code==='!';exit=uncaught?1:Number(code)&255;stopped??=new Finished();return '';});
-        if(HIDDEN.test(text))return;
-        text=text.replace(/\bLab(StringJoiner|\w+Exception)\b/g,'java.util.$1');
-      }
-      try{output.text(stream,text);}catch(e){stopped=e;}
+    const compiled=performance.now(),{watcher,...result}=await execute(wasm,request);void watcher;
+    return {...result,messages,build:result.status==='input'||keep?wasm:undefined,compileMilliseconds:compiled-started};
+  },
+  // The same run, with the state after every step from the number `first` on, or from the first breakpoint.
+  async trace(request){
+    const {files,entry,first=0,stops=[]}=request;
+    if(!followed||followed.entry!==entry||!same(followed.files,files)){
+      followed=null;progress('Compilazione');const sources=javaSources(files),made=await compile(sources,entry,{check:true});
+      if(!made.main)return {status:'compile',messages:made.messages};
+      progress('Preparazione del rallentatore');const ready=await prepare(sources,entry,{main:made.main,shift});
+      followed={files,entry,messages:made.messages,ready,plain:ready?null:await compile(sources,entry)};
     }
-    const flush=()=>{for(const stream of ['out','err'])if(pieces[stream]&&!(stopped instanceof OutputLimit))release(stream);output.flush();};
-    const program=await loadJava(wasm,{deobfuscate,files:fileImports(project),clock:()=>tape.now(),
-      replaying:()=>tape.replaying,resume:action=>{try{action();}catch(e){failure??=e;}},random:()=>{const b=tape.fill(new Uint8Array(7));return ((b[0]&31)*2**48+b[1]*2**40+b[2]*2**32+b[3]*2**24+b[4]*2**16+b[5]*2**8+b[6])/2**53;},
-      console:{
-        read:()=>{if(stopped)trap();if(at<bytes.length)return bytes[at++];if(closed)return -1;stopped=new NeedInput();return trap();},
-        out:c=>put('out',c),err:c=>put('err',c),
-      }});
-    fileImports.complete=(id,handle)=>queueMicrotask(()=>{try{program.instance.exports.teavm_file_open_complete?.(id,handle);}catch(e){failure??=e;}});
-    try{
-      let done=false;
-      program.exports.main([],failure=>{done=true;if(failure)error=String(failure.message??failure);});
-      while(!done&&!stopped&&!failure&&!program.instance.exports.teavm_stopped?.())await new Promise(resolve=>setTimeout(resolve,0));
-      if(failure)throw failure;
-    }catch(e){if(!stopped)error=String(e?.message??e)||'errore';}
-    // A stop of WebAssembly itself is told in the words of Java.
-    const known=[[/null pointer/,'NullPointerException'],[/stack size|recursion/i,'StackOverflowError'],[/out of bounds/,'ArrayIndexOutOfBoundsException'],[/requested new array/,'OutOfMemoryError'],[/illegal cast/,'ClassCastException'],[/divide by zero/,'ArithmeticException: / by zero']].find(([pattern])=>pattern.test(error));
-    if(known&&!stopped){pieces.err+='Exception in thread "main" java.lang.'+known[1]+'\n';error='';exit=1;uncaught=true;}
-    flush();
-    if(stopped instanceof NeedInput)return {status:'input',exit:0,error:'',messages,tape:tape.saved(),build:wasm,changed:[],removed:[]};
-    if(stopped instanceof OutputLimit){status='limit';error=stopped.message;}
-    else if(error){status='error';exit=1;}
-    else if(uncaught)status='error';
-    return {status,exit,error,messages,build:keep?wasm:undefined,changed:[...project].filter(([path,data])=>before.get(path)!==data),removed:[...before.keys()].filter(path=>!project.has(path)),compileMilliseconds:compiled-started,milliseconds:performance.now()-compiled};
+    const {ready,plain,messages}=followed;
+    if(!ready){
+      if(!plain.wasm)return {status:'compile',messages:plain.messages};
+      const {watcher,...result}=await execute(plain.wasm,request);void watcher;return {...result,messages,recording:null,note:'Il laboratorio non riesce a seguire questo programma un passaggio alla volta: è stato eseguito in modo ordinario.'};
+    }
+    const {watcher,...result}=await execute(ready.wasm,request,io=>new Watcher(ready.program,{first,stops,...io}));
+    if(result.status!=='oltre'&&result.status!=='input')watcher.finish(result.status==='error'?result.error||'il programma si è interrotto':'');
+    return {...result,messages,recording:watcher.report()};
   },
 });
