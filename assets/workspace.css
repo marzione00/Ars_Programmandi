@@ -163,3 +163,14 @@ dialog h2 {font-size:1.15rem;margin:0}
   body[data-rmd=true] .source-actions button{font-size:.8rem;padding-inline:5px}
   body[data-rmd=true] #notebook-missing{flex-basis:144px}
 }
+/* The Notebook button opens another area of the page: it stands beside the tabs, not among them. */
+.tabs-row {display:flex;align-items:flex-start;background:#0e2132;border-bottom:1px solid #7096ad44}
+.tabs-row .tabs {flex:1 1 auto;min-width:0;border-bottom:0}
+.tabs-row>button {flex:0 0 auto;margin:8px 10px 8px 0}
+@media(max-width:900px) {
+  .tabs-row {display:block}
+  .tabs-row>button {display:block;width:calc(100% - 12px);margin:0 6px 6px}
+}
+/* The keys matter only where there is a keyboard; the editor describes them to screen readers anyway. */
+@media(max-width:900px),(hover:none) {#editor-keys {display:none}}
+#save-elsewhere button {margin-left:8px}

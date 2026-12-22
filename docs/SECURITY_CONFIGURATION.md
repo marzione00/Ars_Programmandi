@@ -15,7 +15,7 @@ Per la classe, raccomandazione: creare un'organizzazione GitHub Free dedicata al
 
 ## 3. Regole dei branch e analisi
 
-Dopo il primo commit, Settings → Rules → Rulesets / Branches: creare una regola attiva per `main`. Bloccare force push e cancellazione del branch; richiedere PR prima del merge quando il gruppo ha almeno un revisore indipendente. Limitare i bypass; non configurare requisiti che blocchino l'unico titolare senza un percorso di recupero. Valutare commit firmati e regole sui tag di release. Testare la regola con un branch innocuo prima di procedere. Non accettare o eseguire automaticamente codice proposto da terzi.
+Dopo il primo commit, Settings → Rules → Rulesets / Branches: creare una regola attiva per `main`. Bloccare force push e cancellazione del branch; richiedere PR prima del merge quando il gruppo ha almeno un revisore indipendente. Limitare i bypass; non configurare requisiti che blocchino l'unico titolare senza un percorso di recupero. Valutare commit firmati e regole sui tag di release. Richiedere il controllo `verifica` prima del merge. Testare la regola con un branch innocuo prima di procedere. Non accettare o eseguire automaticamente codice proposto da terzi.
 
 - [ ] Settings → Security and quality: abilitare secret scanning/push protection e gli avvisi di dipendenza disponibili per repository pubbliche; private vulnerability reporting se disponibile.
 - [ ] Valutare CodeQL/code scanning per JS (workflow opzionale: non presente nella release), senza workflow che eseguano il codice R degli studenti. Se si abilitano scansioni, controllare le policy di utilizzo/costi GitHub.
@@ -36,7 +36,7 @@ In caso di compromissione, sospendere Pages e seguire `SECURITY.md`. Non fare te
 
 ## 6. Costi e limiti
 
-Nessun workflow personalizzato è incluso. Le attività R degli studenti non attivano Actions. Il deploy Pages può utilizzare il workflow gestito da GitHub; per repository pubblica e runner standard non si prevedono costi di elaborazione ordinaria, ferme restando policy e quote. Non abilitare runner a pagamento o servizi proxy. GitHub Pages può limitare il traffico e la disponibilità; la sicurezza non è un SLA.
+Il solo workflow incluso, `.github/workflows/verifica.yml`, esegue i test Node e il controllo dell’integrità con permessi di sola lettura; non esegue codice R. Le attività R degli studenti non attivano Actions. Il deploy Pages può utilizzare il workflow gestito da GitHub; per repository pubblica e runner standard non si prevedono costi di elaborazione ordinaria, ferme restando policy e quote. Non abilitare runner a pagamento o servizi proxy. GitHub Pages può limitare il traffico e la disponibilità; la sicurezza non è un SLA.
 
 Documentazione ufficiale: https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches ; https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-security-and-analysis-settings-for-your-repository ; https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits ; https://docs.github.com/en/billing/concepts/product-billing/github-actions .
 
