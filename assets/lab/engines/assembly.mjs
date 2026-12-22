@@ -14,6 +14,7 @@ export class AssemblyEngine{
     const lines=this.machine.program.instructions.map(item=>item.line);
     return new Set([...this.breakpoints].map(line=>Math.min(...lines.filter(item=>item>=line))));
   }
+  stopped(){return this.stops().has(this.machine.instruction?.line);}
   #stopping=false;#busy=false;#written=0;#handlers={};#decoders;
   #reset(){this.#stopping=false;this.#written=0;this.#decoders={1:new TextDecoder(),2:new TextDecoder()};}
   get started(){return true;}

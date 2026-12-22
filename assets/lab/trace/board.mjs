@@ -1,0 +1,238 @@
+// The drawing of a recorded program: on the left the calls in progress with their names, the expression that
+// is being computed and the screen; on the right the objects in memory, in the middle on a phone. An arrow joins a name to its object.
+// Every object keeps its place for as long as it lives.
+import {s,line,plane,prism,cut,plate,colour,COLOURS,Packet,COS} from '../draw.mjs';
+
+const ROW=18,TITLE=22,GAP=14;
+// Side by side, and one above the other for a phone or a narrow panel. trunk: the ways of the values, first
+// those of the names and then those of the objects. near and far: the ways of the arrows, on the two sides.
+const WIDE={width:880,frames:{x:12,w:304,rows:9,most:400},trunk:[326,334],near:[364,344],heap:{x:378,w:462,most:600,rows:7},far:[850,874],lines:4};
+const TALL={width:400,frames:{x:46,w:348,rows:6,most:260},trunk:[36,42],near:[30,8],heap:{x:62,w:304,most:480,rows:6},far:[374,396],lines:3,tall:true};
+const PLATE=300,SUM=36,LOW=GAP+SUM+GAP;
+
+// Decided once for the whole recording: how each object is drawn and where it stands at every step.
+class Plan{
+  constructor(recording,layout){
+    this.shapes=new Map();this.places=[];this.heap=0;this.right=layout.heap.x;
+    const {frames,heap}=layout,{states,steps}=recording,known=new Map();
+    for(const {heap:objects} of states)
+      for(const [id,object] of objects){const seen=known.get(id)??{size:0,width:0,form:object.form,rows:0};if(object.items!==seen.last){seen.last=object.items;seen.size=Math.max(seen.size,object.size);seen.rows=Math.max(seen.rows,object.items.length);for(const {text,ref} of object.items)seen.width=Math.max(seen.width,ref?1:text.length);}known.set(id,seen);}
+    for(const [id,{size,width,form,rows}] of known)this.shapes.set(id,shapeOf(form,size,width,rows,heap));
+    // An object takes the first free room, from the top, and keeps it. When there is none, the objects that
+    // the program has not used for the longest time leave theirs to those of the current step.
+    const taken=new Map(),used=new Map();let shared=new Map();
+    states.forEach(({heap:objects},k)=>{
+      const past=k?states[k-1].heap:objects,step=steps[k-1],now=new Set(step?step.values.map(({ref})=>ref).filter(ref=>objects.has(ref)):[]);let moved=false;
+      for(const [id,object] of objects)if(past.get(id)?.items!==object.items)now.add(id);
+      for(const id of [...taken.keys()])if(!objects.has(id)&&!past.has(id)){taken.delete(id);moved=true;}
+      for(const id of now)used.set(id,k);
+      for(const id of [...now,...objects.keys()]){
+        if(taken.has(id))continue;
+        const y=this.room(taken,id,heap.most,now.has(id)?[...taken.keys()].filter(other=>!now.has(other)).sort((a,b)=>(used.get(a)??0)-(used.get(b)??0)):[]);
+        if(y===null)continue;
+        taken.set(id,y);moved=true;this.heap=Math.max(this.heap,y+this.shapes.get(id).height);this.right=Math.max(this.right,heap.x+this.shapes.get(id).wide);
+      }
+      if(moved||!k)shared=new Map(taken);
+      this.places.push(shared);
+    });
+    this.stack=Math.max(0,...states.map(({stack,hidden})=>Math.min(frames.most,stack.reduce((sum,frame)=>sum+tallness(frame,frames.rows)+GAP,hidden?16:0))));
+  }
+  room(taken,id,most,leaving){
+    const {height}=this.shapes.get(id);
+    for(;;){
+      const busy=[...taken].map(([other,y])=>[y,y+this.shapes.get(other).height]).sort((a,b)=>a[0]-b[0]);let y=0;
+      for(const [from,to] of busy)if(y+height>from&&y<to)y=to;
+      if(y+height<=most)return y;
+      if(!leaving.length)return null;
+      taken.delete(leaving.shift());
+    }
+  }
+}
+// The height of a call with its names.
+const rowsOf=({vars,rest},most)=>Math.max(1,Math.min(most,vars.length+rest)),tallness=(frame,most)=>TITLE+rowsOf(frame,most)*ROW+4;
+// Short values stand on cubes, one beside the other; longer ones, attributes and keys go on the rows of a plate.
+function shapeOf(form,size,width,rows,{w,rows:most}){
+  if((form==='sequenza'||form==='insieme')&&width<=9){
+    const side=width<=5?30:44,pitch=side*COS*2+4,across=Math.floor(w/pitch),down=Math.max(1,Math.min(3,Math.ceil(Math.min(size,across*3)/across))),rise=side+12+(form==='sequenza'?21:9),columns=Math.min(across,Math.max(1,size));
+    return {cubes:true,side,pitch,across,down,rise,wide:columns*pitch,height:32+down*rise+GAP-6};
+  }
+  const shown=Math.max(1,Math.min(most,rows));
+  return {cubes:false,rows:shown,wide:PLATE,height:TITLE+shown*ROW+4+GAP};
+}
+
+// A part of a sequence is reached from above, so that the way does not cross the values before it.
+const entry=([x,y,above],lane)=>above===undefined?[[x,y],[lane,y]]:[[x,y],[x,above],[lane,above]];
+
+export class Board{
+  constructor(host){
+    this.host=host;this.view=null;this.layout=null;this.plans=new Map();this.moving=[];
+    this.svg=s('svg',{class:'machine-drawing board','aria-hidden':'true',focusable:'false'});host.append(this.svg);
+    new ResizeObserver(()=>this.fit()).observe(host);
+  }
+  fit(){
+    const {width}=this.host.getBoundingClientRect();if(!width)return;
+    const layout=width<640?TALL:WIDE;
+    if(layout!==this.layout){this.layout=layout;this.plans.clear();if(this.view)this.show(this.view);}
+  }
+  plan(recording){
+    if(this.recording!==recording){this.plans.clear();this.recording=recording;}
+    if(!this.plans.has(this.layout))this.plans.set(this.layout,new Plan(recording,this.layout));
+    return this.plans.get(this.layout);
+  }
+
+  // view: {recording, n, state, scenes, index, whole}. With whole, the state after the step with the paths
+  // of all its scenes; otherwise the scene number index, whose state changes when the movement ends.
+  show(view){
+    this.view=view;if(!this.layout){this.fit();if(!this.layout)return;}
+    const {scenes=[],index,whole,still}=view,scene=whole?null:scenes[index];
+    this.revealed=!scene;this.draw(scene?scene.from:view.state,scene?.to);
+    if(scene){
+      this.light(scene.lit,scene.phase);this.compute(scene.formula,scene.phase);
+      for(const move of scene.moves){
+        const points=this.route(move.from,move.to);if(!points)continue;
+        const packet=new Packet({...move,points,phase:scene.phase,below:this.moving.length%2===1});this.flows.append(packet.flow);this.packets.append(packet.node);this.moving.push(packet);
+      }
+      this.pass(still?1:0);
+    }else{
+      for(const item of scenes)this.light(item.lit.filter(name=>name!=='conto'),item.phase);
+      const last=scenes.findLast(({formula})=>formula);this.compute(last?.formula??'',last?.phase);
+      for(const {phase,moves} of scenes)for(const {from,to} of moves){const points=this.route(from,to);if(points)this.flows.append(s('path',{class:'trace '+colour(phase),d:line(points)}));}
+    }
+  }
+  pass(time){
+    for(const packet of this.moving)packet.pass(time,this.layout.width);
+    if(time<.9||this.revealed)return;
+    this.revealed=true;const {scenes,index}=this.view,scene=scenes[index];
+    if(scene.to===scene.from)return;
+    const {flows,packets}=this;this.draw(scene.to,null,[flows,packets]);this.light(scene.lit,scene.phase);this.compute(scene.formula,scene.phase);
+  }
+
+  // ---- A state: calls, objects, arrows, expression and screen
+  draw(state,next,[flows,packets]=[]){
+    const {layout}=this,{recording}=this.view,plan=this.plan(recording),{width,frames,heap,lines,tall}=layout,screen=TITLE+lines*ROW+4,low=LOW+screen+8,height=tall?plan.stack+38+Math.max(plan.heap,24)+low:Math.max(plan.stack+low,plan.heap+30);
+    this.state=state;this.where=plan.places[this.view.n-recording.first];this.places=new Map();this.parts=new Map();
+    if(!flows)this.moving=[];
+    this.flows=flows??s('g',{class:'flows'});this.packets=packets??s('g',{class:'packets'});
+    this.top=tall?plan.stack+38:28;
+    this.svg.setAttribute('viewBox',`0 0 ${width} ${height}`);this.svg.classList.toggle('tall',Boolean(tall));
+    const stack=this.stack(state),objects=[...state.heap.values()].map(object=>this.object(object,plan)).filter(Boolean),hidden=state.heap.size-objects.length,arrows=this.arrows(state);
+    // The expression and the screen stay at the bottom, whatever is above them.
+    const floor=height-8-screen,sum=floor-GAP-SUM,side=tall?frames.x:frames.x+frames.w;
+    this.formula=s('g',{class:'formula-plate'},s('rect',{x:frames.x,y:sum,width:frames.w,height:SUM}),s('text',{x:frames.x+frames.w/2,y:sum+23,'text-anchor':'middle'}));
+    this.places.set('conto',[side,sum+SUM/2]);
+    this.svg.replaceChildren(s('g',{class:'names'},s('text',{x:heap.x,y:this.top-12},'Oggetti in memoria'),
+      state.heap.size?null:s('text',{x:heap.x,y:this.top+14,class:'small'},'nessuno, per ora'),
+      hidden>0?s('text',{x:heap.x+heap.w,y:this.top-12,class:'small','text-anchor':'end'},hidden===1?'e un altro':`e altri ${hidden}`):null),
+      arrows,...stack,...objects,this.formula,this.screen(state,floor,screen,side),this.flows,this.packets);
+  }
+  stack({stack,hidden}){
+    const {frames,tall}=this.layout,total=stack.reduce((sum,frame)=>sum+tallness(frame,frames.rows)+GAP,hidden?16:0),open=new Set();
+    // Without room for everything, the call in progress and the file keep theirs; the others show only their name.
+    let room=frames.most-stack.length*(TITLE+6);
+    for(const frame of total<=frames.most?stack:[stack.at(-1),stack[0],...stack.slice(1,-1).toReversed()]){const need=tallness(frame,frames.rows)+GAP-TITLE-6;if(total<=frames.most||need<=room){open.add(frame.id);room-=need;}}
+    let y=4;const out=[];
+    stack.forEach((frame,k)=>{
+      const {id,name,vars,rest}=frame,current=k===stack.length-1,whole=open.has(id),rows=whole?rowsOf(frame,frames.rows):0,height=TITLE+rows*ROW+(whole?4:-2),{x,w}=frames;
+      const sheet=plate(x,y,w,height),group=s('g',{class:'call'+(current?' current':'')},sheet,s('text',{x:x+11,y:y+15,class:'plate-title'},cut(name,Math.floor((w-24)/7.4))));
+      this.parts.set('riquadro:'+id,[sheet]);this.places.set('riquadro:'+id,[tall?x:x+w,y+11]);
+      const shown=this.window(vars,rows,rest,item=>`nome:${id}:${item.label}`);
+      shown.items.forEach((item,r)=>this.row(group,`nome:${id}:${item.label}`,item,x,y+TITLE+r*ROW,w,tall?'left':'right'));
+      if(shown.rest)group.append(s('text',{x:x+11,y:y+TITLE+(rows-1)*ROW+13,class:'row-text more'},`… altri ${shown.rest} nomi`));
+      if(whole&&!vars.length)group.append(s('text',{x:x+11,y:y+TITLE+13,class:'row-text more'},'ancora nessun nome'));
+      if(!whole)for(const {label} of vars)this.places.set(`nome:${id}:${label}`,[tall?x:x+w,y+11]);
+      out.push(group);y+=height+(whole?GAP:8);
+      if(!k&&hidden){out.push(s('text',{x:x+11,y:y+4,class:'row-text more'},`… altre ${hidden} chiamate in attesa`));y+=16;}
+    });
+    return out;
+  }
+  // The rows that fit, among which there is always the one used by the scene.
+  window(items,rows,rest,name){
+    const total=items.length+rest;if(total<=rows)return {items,rest:0};
+    const wanted=new Set((this.view.whole?this.view.scenes??[]:[this.view.scenes?.[this.view.index]]).flatMap(scene=>scene?[...scene.lit,...scene.moves.flatMap(({from,to})=>[from,to])]:[])),kept=items.slice(0,rows-1);
+    for(const item of items.slice(rows-1))if(wanted.has(name(item))){const free=kept.findLastIndex(other=>!wanted.has(name(other)));if(free>=0)kept.splice(free,1,item);}
+    return {items:items.filter(item=>kept.includes(item)),rest:total-kept.length};
+  }
+  row(group,place,{label,text,ref},x,y,w,side){
+    const back=s('rect',{class:'row',x:x+3,y,width:w-6,height:ROW}),room=Math.floor((w-26)/7.9),name=cut(label,Math.max(6,room-7)),arrow=ref&&this.state.heap.has(ref);
+    group.append(back,s('text',{x:x+(side==='left'&&arrow?20:11),y:y+13.5,class:'row-text'},name));
+    if(!arrow)group.append(s('text',{x:x+w-9,y:y+13.5,'text-anchor':'end',class:'row-value'},cut(text,Math.max(3,room-name.length-1))));
+    else{
+      const px=side==='left'?x+10:x+w-11;group.append(s('circle',{class:'port',cx:px,cy:y+9,r:3.6}));
+      if(side==='left')group.append(s('text',{x:x+w-9,y:y+13.5,'text-anchor':'end',class:'row-value quiet'},cut(this.state.heap.get(ref).title,Math.max(3,room-name.length-3))));
+    }
+    this.parts.set(place,[back]);this.places.set(place,[side==='left'?x:x+w,y+9]);
+  }
+  object(object,plan){
+    const place=this.where.get(object.id),shape=plan.shapes.get(object.id);if(place===undefined)return null;
+    const {heap}=this.layout,x=heap.x,y=this.top+place,group=s('g',{class:'object'}),key='oggetto:'+object.id,said=`${object.title}${object.form==='campi'?'':object.size===1?', 1 elemento':`, ${object.size} elementi`}`;
+    if(shape.cubes){
+      const {side,pitch,across,down,rise}=shape,most=across*down,wanted=this.touched(object),from=Math.max(0,Math.min(object.items.length-most,Math.max(0,wanted-most+2))),shown=object.items.slice(from,from+most),solids=[];
+      group.append(s('text',{x,y:y+12,class:'plate-title'},said+(object.size>shown.length?`, qui da ${from} a ${from+shown.length-1}`:'')));
+      if(!shown.length){const tray=s('g',{class:'solid hollow'},...prism(plane(x+side*COS,y+34),0,0,0,side,side,6));group.append(tray);solids.push(tray);}
+      shown.forEach((item,i)=>{
+        const cx=x+side*COS+i%across*pitch,cy=y+34+Math.floor(i/across)*rise,at=plane(cx,cy),cube=s('g',{class:'solid'},...prism(at,0,0,0,side,side,12)),arrow=item.ref&&this.state.heap.has(item.ref);
+        cube.append(arrow?s('circle',{class:'port',cx,cy:cy+side/2-12,r:3.6}):s('text',{x:cx,y:cy+side/2-8,class:'on-top','text-anchor':'middle'},cut(item.text,side<40?5:9)));
+        if(item.label)group.append(s('text',{x:cx,y:cy+side+12,class:'index','text-anchor':'middle'},item.label));
+        group.append(cube);solids.push(cube);const name=`parte:${object.id}:${from+i}`;
+        this.parts.set(name,[cube]);this.places.set(name,[cx,cy+side/2-6,cy-17]);this.places.set('uscita:'+name,[[cx,cy+side/2-12],[cx,cy+side+3]]);
+      });
+      const count=Math.min(across,Math.max(1,shown.length)),middle=y+34+side/2-4;
+      this.parts.set(key,solids);this.places.set(key,[x,middle]);this.places.set('retro:'+key,[x+count*pitch-4,middle]);
+      return group;
+    }
+    const w=PLATE,block=s('g',{class:'solid'},...prism(plane(x+22,y+6),0,0,0,25,25,9)),left=x+56,height=TITLE+shape.rows*ROW+4,sheet=plate(left,y,w-56,height);
+    group.append(s('path',{class:'leader',d:line([[x+44,y+14],[left,y+14]])}),block,sheet,s('text',{x:left+11,y:y+15,class:'plate-title'},cut(said,30)));
+    const shown=this.window(object.items,shape.rows,object.size-object.items.length,item=>`parte:${object.id}:${object.items.indexOf(item)}`);
+    shown.items.forEach((item,r)=>{const name=`parte:${object.id}:${object.items.indexOf(item)}`,at=y+TITLE+r*ROW;this.row(group,name,item,left,at,w-56,'right');this.places.set('uscita:'+name,[[left+w-56,at+9]]);this.places.set(name,[left,at+9]);});
+    if(shown.rest)group.append(s('text',{x:left+11,y:y+TITLE+(shape.rows-1)*ROW+13,class:'row-text more'},`… altri ${shown.rest}`));
+    if(!object.items.length)group.append(s('text',{x:left+11,y:y+TITLE+13,class:'row-text more'},'vuoto'));
+    this.parts.set(key,[block]);this.places.set(key,[x,y+18]);this.places.set('retro:'+key,[left+w-56,y+12]);
+    return group;
+  }
+  // The last part of an object that the scene uses, to keep it in sight in a long sequence.
+  touched(object){
+    const scenes=this.view.whole?this.view.scenes??[]:[this.view.scenes?.[this.view.index]],prefix=`parte:${object.id}:`;
+    return Math.max(0,...scenes.flatMap(scene=>scene?.lit??[]).filter(name=>name.startsWith(prefix)).map(name=>Number(name.slice(prefix.length))));
+  }
+  // One path for each object: the names of the same object meet on it.
+  arrows(state){
+    const {near:[near,wide],far:[,outer]}=this.layout,inner=Math.min(outer-20,this.plan(this.view.recording).right+14),group=s('g',{class:'arrows'}),into=(from,key)=>{const list=from.get(key)??[];from.set(key,list);return list;};
+    const front=new Map(),back=new Map();
+    for(const {id,vars} of state.stack)for(const {label,ref} of vars){const at=this.places.get(`nome:${id}:${label}`);if(ref&&at&&this.places.has('oggetto:'+ref))into(front,ref).push([[at],`nome:${id}:${label}`]);}
+    for(const object of state.heap.values())object.items.forEach(({ref},i)=>{const name=`parte:${object.id}:${i}`,at=this.places.get('uscita:'+name);if(ref&&at&&this.places.has('oggetto:'+ref))into(back,ref).push([at,name]);});
+    this.lanes=new Map();
+    const draw=(targets,side)=>[...targets].sort(([a],[b])=>this.places.get('oggetto:'+a)[1]-this.places.get('oggetto:'+b)[1]).forEach(([ref,sources],k,all)=>{
+      const place=this.places.get((side?'retro:':'')+'oggetto:'+ref),step=Math.min(6,Math.abs((side?outer-inner:near-wide))/Math.max(1,all.length)),lane=side?inner+step*k:near-step*k,[tx,ty]=place;
+      this.lanes.set((side?'retro:':'')+ref,lane);
+      for(const [from,name] of sources){
+        const start=from.at(-1),points=[...from,[lane,start[1]],[lane,ty],[tx+(side?7:-7),ty]];
+        const path=s('path',{class:'arrow',d:line(points)});group.append(path);this.parts.set('freccia:'+name,[path]);
+      }
+      const d=side?-1:1;group.append(s('path',{class:'arrow-head',d:line([[tx-8*d,ty-5],[tx,ty],[tx-8*d,ty+5]])+'Z'}));
+    });
+    draw(front,false);draw(back,true);
+    return group;
+  }
+  screen(state,y,height,side){
+    const {frames:{x,w},lines}=this.layout,text=this.view.recording.printed(0,state.out),room=Math.floor((w-22)/7.9),rows=text.split('\n').flatMap(row=>row.length?row.match(new RegExp(`.{1,${room}}`,'gu')):['']);
+    if(rows.length>1&&rows.at(-1)==='')rows.pop();
+    const sheet=plate(x,y,w,height);this.parts.set('schermo',[sheet]);this.places.set('schermo',[side,y+height/2]);
+    return s('g',{class:'screen'},sheet,s('text',{x:x+11,y:y+15,class:'plate-title'},'Schermo'),...rows.slice(-lines).map((row,i)=>s('text',{x:x+11,y:y+TITLE+13+i*ROW,class:'row-text shown'},row)));
+  }
+
+  // ---- Movements
+  route(from,to){
+    const {trunk:[first,second]}=this.layout,a=this.places.get(from),b=this.places.get(to),middle=this.places.get('conto');
+    if(!a||!b)return null;
+    if(from!=='conto'&&to!=='conto')return this.route(from,'conto').concat(this.route('conto',to));
+    const other=from==='conto'?b:a,lane=/^(?:parte|oggetto)/.test(from==='conto'?to:from)?second:first,points=[...entry(other,lane),[lane,middle[1]],middle];
+    return from==='conto'?points.toReversed():points;
+  }
+  light(places,phase){
+    for(const name of places)for(const key of [name,'freccia:'+name])for(const node of this.parts.get(key)??[]){node.classList.remove(...COLOURS);node.classList.add('lit',colour(phase));}
+  }
+  compute(text,phase){
+    const {frames}=this.layout,node=this.formula;node.lastChild.textContent=cut(text||'nessun calcolo',Math.floor((frames.w-14)/7.9));
+    node.classList.remove(...COLOURS);node.classList.toggle('on',Boolean(text));if(text&&phase)node.classList.add(colour(phase));
+  }
+}

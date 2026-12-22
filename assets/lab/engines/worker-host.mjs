@@ -53,6 +53,7 @@ export class NeedInput extends Error{}
 export class Output{
   #parts=[];#size=0;#last=0;#stream='out';#total=0;
   constructor(limit=1<<20){this.limit=limit;this.decoders={out:new TextDecoder(),err:new TextDecoder()};}
+  get written(){return this.#total;}
   bytes(stream,bytes){this.text(stream,this.decoders[stream].decode(bytes,{stream:true}));}
   text(stream,text){
     if(!text)return;
