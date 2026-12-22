@@ -15,6 +15,7 @@ export const truth=text=>!FALSE.has(text);
 export const common={
   reads:['Name','Attribute','Subscript'],tests:['If','While'],defines:['FunctionDef','AsyncFunctionDef','ClassDef'],nothing:'None',
   // What the drawing shows before the first step, and what it leaves out.
+  // preface: what happens before that.
   start:'Il programma è pronto. Nessuna riga è stata ancora eseguita.',
   value:text=>text,
   read(items,rest){
@@ -80,7 +81,9 @@ export const common={
 };
 const cap=text=>text[0].toUpperCase()+text.slice(1);
 export const VOICES={
-  python:{...common,
+  python:{...common,program:'Script',
+    preface:'L’interprete legge lo script e ne controlla la forma. Il significato di ogni riga, con i suoi nomi e i suoi tipi, lo scoprirà soltanto quando la riga verrà eseguita.',
+    start:'Lo script è pronto e nessuna riga è stata ancora eseguita. L’interprete le prenderà una alla volta, dalla prima: un nome sbagliato più in basso si scoprirà soltanto arrivandoci.',
     empty:['Il disegno mostra i nomi del tuo programma, gli oggetti che indicano e le funzioni in corso, una riga alla volta.'],
     outline:'I nomi stanno a sinistra, gli oggetti a destra: una freccia unisce un nome al suo oggetto. Numeri e testi sono scritti accanto al nome; anche per loro Python tiene un oggetto in memoria.'},
   cpp:cpp(),java:java(),
@@ -98,7 +101,9 @@ function cpp(){
   const address=(state,item)=>item.text==='nullptr'?'nullptr, cioè nessun indirizzo':/^0x/.test(item.text)?place(state,item)?`l’indirizzo ${of(place(state,item))}`:`l’indirizzo ${item.text}`:cut(item.text,40);
   const of=text=>text.startsWith('l’')?'del'+text:text.startsWith('un ')?'di '+text:'di '+text;
   const size=({title,size:n,form})=>form==='campi'||/\[\d+\]$/.test(title)||n===1&&!/[<[]/.test(title)?title:`${title} con ${plural(n,'elemento','elementi')}`;
-  return {...common,nothing:' ',reads:['Name','Attribute','Subscript','Deref'],tests:['If','While','For'],defines:[],heap:HEAP,heading:'Array, contenitori e heap',
+  return {...common,preface:'Prima dell’esecuzione il compilatore legge tutto il testo, controlla nomi e tipi in ogni riga e scrive le istruzioni in un file eseguibile. Il processore vedrà soltanto quelle.',
+    start:'Il compilatore ha tradotto tutto il programma e non ha trovato errori. L’esecuzione comincia da main, in qualunque punto del testo si trovi.',
+    nothing:' ',reads:['Name','Attribute','Subscript','Deref'],tests:['If','While','For'],defines:[],heap:HEAP,heading:'Array, contenitori e heap',
     empty:['Il disegno mostra la memoria del tuo programma: le variabili delle funzioni in corso con il loro indirizzo, gli array e i contenitori, i blocchi chiesti con new, i puntatori e i riferimenti.'],
     outline:'A sinistra lo stack, con le ultime cifre dell’indirizzo di ogni variabile; a destra array, contenitori e blocchi dello heap. Una freccia continua è un puntatore, una tratteggiata un riferimento, cioè un altro nome della stessa variabile. Gli indirizzi sono quelli di WebAssembly, il processore simulato dal browser; un «?» segna una variabile che non ha ancora ricevuto un valore.',
     read(items,rest){
@@ -153,7 +158,9 @@ function java(){
   const vowel=/^[aeiouAEIOU]/,un=title=>'un '+thing(title),il=title=>vowel.test(thing(title))?'l’'+thing(title):'il '+thing(title),del=title=>vowel.test(thing(title))?'all’'+thing(title):'al '+thing(title);
   const size=({title,size:n,form})=>form==='campi'?un(title):`${un(title)} ${n?`con ${count(n,'elemento','elementi')}`:'senza elementi'}`;
   const shown=({text,ref})=>(ref?'un riferimento a ':'')+cut(text,24),own=vars=>vars.filter(({label})=>label!=='this'),plain=text=>text.replace(/^(?:[\w$]+\.)+(?=\w)/,'');
-  return {...common,nothing:' ',tests:['If','While','For'],defines:[],heap:'',heading:'Oggetti nello heap',
+  return {...common,preface:'Prima dell’esecuzione il compilatore legge tutto il testo, controlla nomi e tipi in ogni riga e scrive il bytecode. La macchina virtuale vedrà soltanto quello.',
+    start:'Il compilatore ha tradotto tutto il programma in bytecode e non ha trovato errori. La macchina virtuale comincia da main, in qualunque punto del testo si trovi.',
+    nothing:' ',tests:['If','While','For'],defines:[],heap:'',heading:'Oggetti nello heap',
     empty:['Il disegno mostra la memoria del tuo programma: nello stack le variabili dei metodi in corso, nello heap gli oggetti e gli array, e i riferimenti che li uniscono.'],
     outline:'A sinistra lo stack, con un riquadro per ogni metodo in corso; a destra lo heap con oggetti, array e raccolte. Una variabile di tipo semplice contiene il suo valore, le altre un riferimento, cioè una freccia verso l’oggetto. I testi sono scritti accanto al nome: anche loro, per Java, sono oggetti.',
     read(items,rest){

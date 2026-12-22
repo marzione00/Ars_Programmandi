@@ -6,6 +6,7 @@ import {STACK_TOP} from './x86/machine.mjs';
 import {story,place,short} from './x86/story.mjs';
 import {Scene,PHASES,bare} from './scene.mjs';
 import {Player} from './player.mjs';
+import {Lens} from './lens/lens.mjs';
 
 // The variables at the end of an ordinary run.
 export function variables(rows){
@@ -19,9 +20,10 @@ const printable=byte=>byte>=32&&byte<127?String.fromCharCode(byte):'·';
 
 // The processor: the drawing of what the last instruction did, its phases in words, and below registers,
 // flags, stack and data in full. seek(n) brings the program to its instruction number n.
+const PREFACE='Prima dell’esecuzione l’assemblatore legge tutto il testo e scrive il codice macchina, un’istruzione dopo l’altra. Il processore vedrà soltanto quello.';
 export class MachineView extends Player{
-  constructor(host,{describe,seek}){
-    super(host,{unit:'Istruzione',phases:PHASES,seek,drawing:stage=>new Scene(stage),empty:[
+  constructor(host,{describe,seek,lesson}){
+    super(host,{unit:'Istruzione',preface:PREFACE,lens:new Lens({language:'assembly',lesson}),phases:PHASES,seek,drawing:stage=>new Scene(stage),empty:[
       el('p',{},'Il disegno mostra che cosa succede nella RAM, nella CPU e sullo schermo mentre il tuo programma viene eseguito.'),
       el('p',{},el('strong',{},'Al rallentatore'),' percorre il programma una fase alla volta. ',el('strong',{},'Passo'),' esegue un’istruzione e si ferma. Dopo ',el('strong',{},'Esegui'),' la barra del tempo riporta a qualunque istruzione.')]});
     this.describe=describe;this.base='dec';this.machine=null;
@@ -32,7 +34,9 @@ export class MachineView extends Player{
     if(!machine)return;
     this.scenes=story(machine,this.describe);
     this.clock(machine.steps,machine.steps-machine.history.length,Math.max(reached,machine.steps));
-    this.whole();this.fill();
+    this.whole();this.lens.show({machine,scenes:this.scenes});this.fill();
+    const {program,steps,status,last}=machine,done=status==='errore'?machine.instruction:last?.instruction;
+    this.road.show({key:program,n:steps,first:steps,file:'',line:done?.line??0,text:program.text,made:done?done.fields.flatMap(([,bytes])=>bytes).map(byte=>byte.toString(16).padStart(2,'0').toUpperCase()).join(' '):''});
   }
   scene(index,still){this.drawing.show({machine:this.machine,scenes:this.scenes,index,still});}
   // The instruction shown: the last one, or the one that has failed.
@@ -40,7 +44,7 @@ export class MachineView extends Player{
   whole(){
     const {machine}=this,{last}=machine,failed=machine.status==='errore',next=machine.status==='pronto'||machine.status==='ingresso'?machine.instruction:null;
     this.drawing.show({machine,scenes:this.scenes,index:this.scenes.length,whole:true});this.title();this.chips(-1);
-    this.say(failed?machine.fault.message:!last?'Il programma è nella RAM e la prima istruzione è indicata da rip.':this.changes(machine,last),failed);
+    this.say(failed?machine.fault.message:!last?'L’assemblatore ha tradotto tutto il testo e il codice macchina è nella RAM. Il registro rip indica la prima istruzione, quella di _start.':this.changes(machine,last),failed);
     this.next.hidden=false;this.next.replaceChildren(...(next?[el('strong',{},'Prossima: '),`riga ${next.line}, `,el('code',{},bare(next.source))]:machine.status==='finito'?[el('strong',{},'Programma terminato'),` con codice ${machine.exitCode}.`]:[]));
   }
   changes(machine,last){

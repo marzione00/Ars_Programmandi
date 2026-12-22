@@ -34,7 +34,7 @@ export class Watcher{
     if(kind==='x')more.caught=method;
     steps.begins(EVENTS[kind],statement,more);
   }
-  V(node,text,reference){this.steps.value(node,text,reference);}
+  V(node,text,reference,...more){this.steps.value(node,text,reference,...more);}
   E(text){const {step}=this.steps;if(step&&step.event!=='esce')step.error=text;}
   // A test told only by the branch it opens: without the branch, it was false.
   #answered(){const {step}=this.steps,node=step?this.program.tests[step.at]:undefined;if(node!==undefined&&step.event!=='torna'&&step.values.every(([n])=>n!==node)&&!step.error)step.values.push([node,'false',0]);}

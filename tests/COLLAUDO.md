@@ -142,3 +142,12 @@ Su Chrome, Firefox e Safari per computer, su un iPhone, un iPad e un telefono An
 3. Lanciare un’eccezione da un metodo chiamato da un altro: i riquadri si chiudono uno dopo l’altro finché un `catch` la raccoglie.
 4. Assegnare `null` all’unica variabile che indica un oggetto: l’oggetto sparisce dallo heap e la frase nomina il garbage collector.
 5. Usare un programma con `Scanner` e un punto di arresto dentro il ciclo di lettura.
+
+## Sotto il programma 3.8.0
+
+1. In Python e in C++ premere **Al rallentatore** sullo stesso calcolo. In Python la fascia accende le righe dello script una alla volta; in C++ il compilatore ha già finito e lavora soltanto l’eseguibile. Un nome sbagliato nell’ultima riga ferma lo script dopo le righe precedenti e impedisce la compilazione del programma.
+2. Aprire **Sistema operativo** e seguire un programma che stampa, legge dalla tastiera, apre un file e termina: ogni richiesta attraversa il confine e la risposta torna indietro. In Python e in C++ un testo senza a capo resta nel buffer.
+3. Lanciare un’eccezione in una funzione chiamata da un’altra: nella stessa vista risale le funzioni in corso e il kernel non interviene. In assembly `idiv` con divisore zero passa invece dal kernel, con il segnale SIGFPE.
+4. Aprire **Cache** su un ciclo che percorre un array: il primo elemento arriva dalla RAM, i seguenti si trovano in L1. Nella lezione «I livelli della memoria» scambiare righe e colonne e confrontare i conti finali.
+5. Ripetere con «riduci movimento» attivo: ogni vista mostra subito lo stato finale del passaggio.
+6. Ripetere su un telefono, in verticale e in orizzontale, e nella scheda **Passo passo** di R.

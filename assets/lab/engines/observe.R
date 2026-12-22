@@ -241,6 +241,13 @@ base::options(lab.passi = base::local({
   sorvegliata <- function(protetta) withCallingHandlers(protetta, error = ripulita, warning = ripulita)
 
   # ---- The variables
+  # How each number stands in memory and, when its text has fewer digits, its whole value.
+  numero_vero <- function(v) {
+    genere <- paste0('"type":"', switch(typeof(v), double = 'f64', integer = 'i32', logical = 'lgl', 'altro'), '"')
+    if (!is.double(v)) return(rep(paste0('{', genere, '}'), length(v)))
+    corto <- suppressWarnings(as.numeric(as.character(signif(v, 5L)))) == v
+    paste0('{', genere, ifelse(is.na(corto) | corto, '', paste0(',"exact":"', sprintf('%.17g', v), '"')), '}')
+  }
   stato <- function() {
     adesso <- new.env(); oggetti <- character(); coda <- list()
     registra <- function(v, vecchio) {
@@ -254,7 +261,8 @@ base::options(lab.passi = base::local({
     }
     valore <- function(nome, v, vecchio = 0L) {
       dentro <- is.null(v) || !is.atomic(v) && !is.list(v) || !semplice(v) || is.atomic(v) && length(v) == 1L && is.null(dim(v))
-      paste0('[', js(nome), ',', js(breve(v)), ',', if (dentro || length(coda) > 40L) 0L else registra(v, vecchio), ']')
+      if (dentro) return(paste0('[', js(nome), ',', js(breve(v)), ',0', if (length(v) == 1L && is.atomic(v) && !is.object(v) && !is.character(v)) paste0(',', numero_vero(v)), ']'))
+      paste0('[', js(nome), ',', js(breve(v)), ',', if (length(coda) > 40L) 0L else registra(v, vecchio), ']')
     }
     quadri <- vapply(seq_along(pila), function(i) {
       q <- pila[[i]]; globale <- i == 1L; sopra <- i == length(pila)
@@ -315,7 +323,7 @@ base::options(lab.passi = base::local({
       etichette <- paste0('[[', qui, ']]'); if (!is.null(nomi)) etichette[nzchar(nomi)] <- nomi[nzchar(nomi)]
       return(fuori('campi', 'lista', length(v), vapply(qui, function(i) valore(etichette[i], v[[i]]), '')))
     }
-    fuori('sequenza', tipo(v), length(v), if (length(qui)) paste0('[', js(if (is.null(nomi)) qui else nomi), ',', js(testi(v[qui])), ',0]') else character())
+    fuori('sequenza', tipo(v), length(v), if (length(qui)) paste0('[', js(if (is.null(nomi)) qui else nomi), ',', js(testi(v[qui])), ',0', if (is.object(v) || is.character(v)) '' else paste0(',', numero_vero(unclass(as.vector(v[qui])))), ']') else character())
   }
 
   # ---- The parts of a statement

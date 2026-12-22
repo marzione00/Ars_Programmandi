@@ -175,12 +175,17 @@ public final class LabTrace {
     if (met.size() < OBJECTS && met.add(id)) queue.add(value);
     return id;
   }
+  // How a number stands in memory, when its text does not say it: usually it is an int or a double.
+  private static String typed(Object value) {
+    String type = value instanceof Long ? "i64" : value instanceof Float ? "f32" : value instanceof Short ? "i16" : value instanceof Byte ? "i8" : "";
+    return type.isEmpty() ? "" : ",{\"type\":\"" + type + "\"}";
+  }
   private static void row(String label, Object value) {
     rows.append(rows.length() == 0 ? "[" : ",[");
     quote(rows, label);
     rows.append(',');
     quote(rows, brief(value));
-    rows.append(',').append(reference(value)).append(']');
+    rows.append(',').append(reference(value)).append(typed(value)).append(']');
   }
   private static String component(Object array) {
     String name = array.getClass().getName(), depth = "";
@@ -349,7 +354,7 @@ public final class LabTrace {
     if (!open || busy || values++ >= VALUES) return;
     message('V').append(',').append(node).append(',');
     quote(out, brief(value));
-    out.append(',').append(plain(value) ? 0 : number(value)).append(']');
+    out.append(',').append(plain(value) ? 0 : number(value)).append(typed(value)).append(']');
   }
   private static void result(Object value) { if (!busy && top != null) top.result = value; }
   public static int l(int index, int value) { put(index, value); return value; }

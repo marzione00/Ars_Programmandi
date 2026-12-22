@@ -4,6 +4,7 @@ import {loadJava,loadDeobfuscator} from './java-runtime.mjs';
 import {transformArchive,transformClass,declareClass} from './java-classfile.mjs';
 import {SUPPORT_FILES,ON_REQUEST,ADDED,launcher} from './java-support.mjs';
 import {followable,instrument,Watcher,Enough} from './java-trace.mjs';
+import {instructions} from './java-code.mjs';
 import {trap} from './trap.mjs';
 
 // The program has reached its end, or System.exit.
@@ -260,6 +261,16 @@ serve({
     }
     const compiled=performance.now(),{watcher,...result}=await execute(wasm,request);void watcher;
     return {...result,messages,build:result.status==='input'||keep?wasm:undefined,compileMilliseconds:compiled-started};
+  },
+  // What the virtual machine executes for each line, without running anything.
+  async translate({files,entry}){
+    const sources=javaSources(files),made=await compile(sources,entry,{check:true});if(!made.main)return {code:[]};
+    const code=[],find=name=>{const path=[...sources.keys()].find(item=>item.split('/').at(-1)===name);return path===undefined?null:{path,text:wrapped(path,sources.get(path),made.main.wrap)};};
+    for(const name of Array.from(compiler.listOutputFiles())){
+      const known=name.endsWith('.class')&&!OWN.test(name)&&instructions(new Uint8Array(compiler.getOutputFile(name)),find);
+      if(known)for(const [title,rows] of known.methods)code.push([known.path,made.main.wrap?title.replace(`${made.main.name}.`,''):title,rows]);
+    }
+    return {code};
   },
   // The same run, with the state after every step from the number `first` on, or from the first breakpoint.
   async trace(request){

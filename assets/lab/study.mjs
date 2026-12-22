@@ -6,43 +6,58 @@ import {highlight} from './highlight.mjs';
 const BASE=new URL('./lessons/',import.meta.url).href;
 async function text(path){const answer=await fetch(BASE+path);if(!answer.ok)throw Error('Lezione non raggiungibile. Controlla la connessione e riprova.');return answer.text();}
 
+// The path on how a computer works is the same for every language, with the examples of the one in use. Its
+// files are named with their folder.
+const COMMON='calcolatore',COMMON_TITLE='Come funziona un calcolatore';
+const split=path=>path.includes('/')?path.split('/'):['',path];
+
 export class Study{
-  // options: host, language, openExample(lesson,number,example), openExercise(lesson,exercise,restart),
-  // check(lesson,exercise), stop(), solved: Set of the exercises solved since the page was opened
+  // options: host, language, openExample(lesson,number,example), follow(lesson,number,example) for the
+  // languages whose programs can be watched, openExercise(lesson,exercise,restart), check(lesson,exercise),
+  // stop(). alone: only the path on how a computer works.
   constructor(options){Object.assign(this,options);
     scrollable(this.host);
-    this.lessons=null;this.cache=new Map();this.solved=new Set();this.current=null;}
+    this.lists=new Map();this.cache=new Map();this.solved=new Set();this.current=null;}
+  async list(folder){
+    if(!this.lists.has(folder))this.lists.set(folder,JSON.parse(await text((folder||this.language.id)+'/indice.json')));
+    return this.lists.get(folder);
+  }
   async index(){
-    try{this.lessons??=JSON.parse(await text(this.language.id+'/indice.json'));}
+    let own,common;
+    try{[own,common]=await Promise.all([this.alone?null:this.list(''),this.list(COMMON)]);}
     catch(error){this.host.replaceChildren(el('p',{class:'empty'},error.message),button('Riprova',()=>this.index()));return;}
     this.current=null;
-    this.host.replaceChildren(
-      el('p',{class:'eyebrow'},'Percorso di studio'),el('h2',{tabIndex:-1},this.language.name),
-      el('p',{},'Puoi cominciare da qualunque lezione. Gli esempi si aprono nell’editor e gli esercizi vengono controllati eseguendo il tuo programma.'),
-      el('ol',{class:'lesson-list'},...this.lessons.map((item,i)=>el('li',{},this.card(item,i+1)))));
+    const list=(items,folder)=>el('ol',{class:'lesson-list'},...items.map((item,i)=>el('li',{},this.card(item,i+1,folder))));
+    const about=[el(own?'h3':'h2',own?{class:'second-path',tabIndex:-1}:{tabIndex:-1},COMMON_TITLE),el('p',{},'Sei lezioni comuni a tutti i linguaggi: che cosa accade nella macchina mentre un programma lavora. Gli esempi sono in '+this.language.name+'.'),list(common,COMMON+'/')];
+    this.host.replaceChildren(el('p',{class:'eyebrow'},'Percorso di studio'),...(own?[el('h2',{tabIndex:-1},this.language.name),
+      el('p',{},'Puoi cominciare da qualunque lezione. Gli esempi si aprono nell’editor e gli esercizi vengono controllati eseguendo il tuo programma.'),button(COMMON_TITLE+' ↓',()=>{const title=this.host.querySelector('.second-path');title.scrollIntoView({block:'start'});title.focus({preventScroll:true});},{class:'quiet to-second'}),list(own,'')]:[]),...about);
   }
-  card({file,titolo,obiettivo,simbolo},number){
-    const id=file.replace(/\.md$/,''),solved=[...this.solved].filter(key=>key.startsWith(id+'/')).length;
-    return el('button',{type:'button',class:solved?'card done':'card',onclick:()=>this.open(file)},symbol(simbolo),
+  card({file,titolo,obiettivo,simbolo},number,folder){
+    const id=file.replace(/\.md$/,''),solved=folder?0:[...this.solved].filter(key=>key.startsWith(id+'/')).length;
+    return el('button',{type:'button',class:solved?'card done':'card',onclick:()=>this.open(folder+file)},symbol(simbolo),
       el('span',{},el('span',{class:'k'},`LEZIONE ${number}`+(solved?` · ${solved===1?'UN ESERCIZIO RISOLTO':solved+' ESERCIZI RISOLTI'}`:'')),el('span',{class:'v'},titolo),el('span',{class:'w'},obiettivo)));
   }
-  async lesson(file){
-    if(!this.cache.has(file))this.cache.set(file,readLesson(await text(this.language.id+'/'+file),this.language,file.replace(/\.md$/,'')));
-    return this.cache.get(file);
+  async lesson(path){
+    const [folder,file]=split(path);
+    if(!this.cache.has(path))this.cache.set(path,readLesson(await text((folder||this.language.id)+'/'+file),this.language,(folder?'pc-':'')+file.replace(/\.md$/,'')));
+    return this.cache.get(path);
   }
-  async open(file,focus=true){
-    let lesson;
-    try{this.lessons??=JSON.parse(await text(this.language.id+'/indice.json'));lesson=await this.lesson(file);}
+  async open(path,focus=true){
+    const [folder,file]=split(path),prefix=folder&&folder+'/';let lesson,lessons;
+    try{lessons=await this.list(folder);lesson=await this.lesson(path);}
     catch(error){this.host.replaceChildren(el('p',{class:'empty'},error.message),button('Torna al percorso',()=>this.index()));return;}
     this.current=lesson;
-    const at=this.lessons.findIndex(item=>item.file===file),list=examples(lesson);let number=0;
+    const at=lessons.findIndex(item=>item.file===file),list=examples(lesson);let number=0;
     const title=el('h2',{tabIndex:-1},lesson.title);
     this.host.replaceChildren(
-      el('nav',{class:'lesson-nav','aria-label':'Lezioni'},button('← Percorso',()=>this.index()),at>0&&button('Precedente',()=>this.open(this.lessons[at-1].file)),at<this.lessons.length-1&&button('Successiva',()=>this.open(this.lessons[at+1].file))),
-      el('div',{class:'lesson-head'},el('span',{class:'stand'},symbol(this.lessons[at]?.simbolo??'terminale',58)),el('div',{},el('p',{class:'eyebrow'},`Lezione ${at+1} di ${this.lessons.length}`),title,el('p',{},lesson.goal))),
+      el('nav',{class:'lesson-nav','aria-label':'Lezioni'},button('← Percorso',()=>this.index()),at>0&&button('Precedente',()=>this.open(prefix+lessons[at-1].file)),at<lessons.length-1&&button('Successiva',()=>this.open(prefix+lessons[at+1].file))),
+      el('div',{class:'lesson-head'},el('span',{class:'stand'},symbol(lessons[at]?.simbolo??'terminale',58)),el('div',{},el('p',{class:'eyebrow'},(folder?'Il calcolatore, lezione ':'Lezione ')+`${at+1} di ${lessons.length}`),title,el('p',{},lesson.goal))),
       el('div',{class:'prose'},...lesson.body.flatMap(part=>{
         if(part.kind==='testo')return [markup(part.text)];
-        if(part.kind==='esempio'){const example=list[number++],index=number;return [el('div',{class:'example'},this.code(part.text),button('Prova nell’editor',()=>this.openExample(lesson,index,example),{'aria-label':`Prova nell’editor l’esempio ${index}`}))];}
+        if(part.kind==='esempio'){
+          const example=list[number++],index=number,slow=this.follow&&(!('errore' in part.attributes)||'vista' in part.attributes);
+          return [el('div',{class:'example'},this.code(part.text),el('div',{class:'example-tools'},button('Prova nell’editor',()=>this.openExample(lesson,index,example),{'aria-label':`Prova nell’editor l’esempio ${index}`}),slow&&button('Al rallentatore',()=>this.follow(lesson,index,example),{'aria-label':`Segui al rallentatore l’esempio ${index}`})))];
+        }
         if(part.kind==='file')return [el('div',{class:'example'},el('p',{class:'caption'},'File '+part.attributes.nome),this.code(part.text,''))];
         return [this.block(part)];
       })),
@@ -50,7 +65,7 @@ export class Study{
     this.host.closest('.panel')?.scrollTo?.(0,0);
     if(focus)title.focus({preventScroll:true});
   }
-  code(text,grammar=this.language.grammar){return el('pre',{class:'sample'},el('code',{},...(grammar?highlight(text,grammar):[['',text]]).map(([kind,piece])=>kind?el('span',{class:'k-'+kind},piece):piece)));}
+  code(text,grammar=this.language.grammar){return el('pre',{class:'sample'},el('code',{},...(grammar&&this.language.paint?this.language.paint(text):grammar?highlight(text,grammar):[['',text]]).map(([kind,piece])=>kind?el('span',{class:'k-'+kind},piece):piece)));}
   block(part){
     if(part.kind==='codice')return this.code(part.text);
     return el('div',{class:'sample-output'},el('p',{class:'caption'},{uscita:'Uscita',ingresso:'Ingresso',registri:'Registri alla fine'}[part.kind]),el('pre',{class:'sample'},part.text));

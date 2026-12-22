@@ -26,9 +26,9 @@ export function place(program,address){
     for(const [label,where] of program.symbols)if(where>=DATA&&where<=address&&where>at){name=label.replace(/^.+(?=\.)/,'');at=where;}
     return {area:'dati',name:at<0n?'dati':at===address?name:`${name} + ${address-at}`};
   }
-  const step=address-TEXT;
-  if(step>=0n&&step%4n===0n&&step/4n<BigInt(program.instructions.length)){
-    const label=[...program.symbols].find(([,where])=>where===address)?.[0].replace(/^.+(?=\.)/,''),{line}=program.instructions[Number(step/4n)];
+  const instruction=program.at.get(address);
+  if(instruction){
+    const label=[...program.symbols].find(([,where])=>where===address)?.[0].replace(/^.+(?=\.)/,''),{line}=instruction;
     return {area:'istruzioni',name:label?`${label}, riga ${line}`:`riga ${line}`};
   }
   return null;
@@ -214,7 +214,7 @@ export function story(machine,describe=()=>''){
 
   // The next instruction.
   if(machine.status!=='finito'||before.next===EXIT){
-    const next=before.next,to=place(program,next),straight=next===i.address+4n,back=!straight&&next<i.address,jumps=i.family==='j'||['jmp','call','ret','loop','jrcxz'].includes(name);
+    const next=before.next,to=place(program,next),straight=next===i.next,back=!straight&&next<i.address,jumps=i.family==='j'||['jmp','call','ret','loop','jrcxz'].includes(name);
     scene('PC',next===EXIT?'L’indirizzo di ritorno conduce alla fine del programma.'
       :straight?`${i.family==='j'||name==='jrcxz'||name==='loop'?'Il salto non avviene: ':''}rip avanza a ${hex(next)}, l’istruzione che segue${to?`, ${to.name.replace(/^.*, /,'')}`:''}.`
       :`${jumps?'Il salto avviene: ':''}rip prende l’indirizzo ${hex(next)}${to?` e l’esecuzione ${back?'torna':'passa'} a ${to.name}`:''}.`,{lit:['controllo'],done:['rip'],tags:[{at:'controllo',text:'rip '+hex(next),done:true}]});

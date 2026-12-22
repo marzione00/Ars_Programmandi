@@ -158,7 +158,7 @@ export class Scene{
       const wrong=name.startsWith('errore:'),written=name.startsWith('scritto:'),key=name.replace(/^(?:errore|scritto):/,''),mark=wrong?'wrong':written?'written':'lit',[area,address]=key.split(':');
       if(key==='ram'){for(const part of ['istruzioni','dati','stack'])paint(this.parts.get('ram:'+part),'wrong');continue;}
       if(area==='istruzioni'||area==='dati'||area==='stack'){
-        const offset=area==='istruzioni'?this.fetched-TEXT:address===undefined?null:BigInt(address)-DATA,cell=offset===null?null:area==='istruzioni'?Number(offset/4n)%8:area==='dati'?Number(offset/8n)%8:null;
+        const offset=area==='istruzioni'?this.fetched-TEXT:address===undefined?null:BigInt(address)-DATA,cell=offset===null?null:area==='istruzioni'?Number(offset/8n)%8:area==='dati'?Number(offset/8n)%8:null;
         paint(cell===null?area==='stack'?this.parts.get('stack-top'):null:this.parts.get(`cell:${area}:${cell}`),mark);
         const row=area==='istruzioni'?this.fetchRow:address===undefined?null:this.rowOf(area,BigInt(address));if(row)paint(this.rows[area][row-1].back,mark);
         continue;
@@ -184,9 +184,9 @@ export class Scene{
     const running=past('rip')?machine.status==='pronto'||machine.status==='ingresso'||machine.status==='errore'?machine.instruction:null:before.instruction,shown=running??machine.last?.instruction??program.instructions[0];
     this.instruction.textContent=cut((machine.status==='errore'?shown:before?.instruction??shown).name,9);
     // Instructions around the current one.
-    const {instructions}=program,at=Number((shown.address-TEXT)/4n),count=this.rows.istruzioni.length,from=Math.max(0,Math.min(at-Math.floor((count-1)/2),instructions.length-count));
+    const {instructions}=program,at=shown.index,count=this.rows.istruzioni.length,from=Math.max(0,Math.min(at-Math.floor((count-1)/2),instructions.length-count));
     // The path of the fetch ends at the instruction that was read, also when rip already points to the next.
-    this.fetched=(before?.instruction&&machine.status!=='errore'?before.instruction:shown).address;const read=Number((this.fetched-TEXT)/4n)-from+1;this.fetchRow=read>0&&read<=count?read:null;
+    this.fetched=(before?.instruction&&machine.status!=='errore'?before.instruction:shown).address;const read=(program.at.get(this.fetched)?.index??-1)-from+1;this.fetchRow=read>0&&read<=count?read:null;
     this.rows.istruzioni.forEach((row,r)=>{const item=instructions[from+r];this.row(row,item?String(item.line).padStart(3)+' '+bare(item.source):'',item===running?'rip':'',item===running?'now':item===before?.instruction?'past':'');});
     // Memory before the instruction has written: the old bytes take the place of the new ones.
     const byte=(view,offset)=>{let value=view.getUint8(offset);for(let w=old.length-1;w>=0;w--){const [where,start,bytes]=old[w];if(where===view&&offset>=start&&offset<start+bytes.length)value=bytes[offset-start];}return value;};

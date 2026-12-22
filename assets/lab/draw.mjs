@@ -44,7 +44,7 @@ export class Packet{
     let left=eased*total,i=0;while(i<lengths.length-1&&left>lengths[i])left-=lengths[i++];
     const share=lengths[i]?Math.min(1,left/lengths[i]):1,x=points[i][0]+(points[i+1][0]-points[i][0])*share,y=points[i][1]+(points[i+1][1]-points[i][1])*share;
     const shift=Math.max(label/2+2-x,0)+Math.min(width-2-label/2-x,0),drop=y<42&&!this.below?58:0,arrived=time>end+.04&&end<.6;
-    node.setAttribute('transform',`translate(${round(x)} ${round(y)})`);node.setAttribute('opacity',time<start||arrived?0:1);flow.classList.toggle('over',arrived);
+    node.setAttribute('transform',`translate(${round(x)} ${round(y)})`);node.setAttribute('opacity',time<start||arrived?0:1);flow.classList.toggle('over',arrived);flow.classList.toggle('waiting',time<=start);
     for(const child of [...node.children].slice(3))child.setAttribute('transform',`translate(${round(shift)} ${drop})`);
     flow.setAttribute('stroke-dasharray',`${round(eased*100)} 200`);
   }

@@ -1,38 +1,37 @@
-# 3.7.0 · Stato delle verifiche
+# 3.8.0 · Stato delle verifiche
 
-Verifica del 22 dicembre 2026. La versione rende visibile l’esecuzione dei programmi Java: ora tutti e cinque i linguaggi del laboratorio si possono seguire un passaggio alla volta. Le altre funzioni sono quelle della [3.6.0](REPORT-3.6.0.md).
+Verifica del 22 dicembre 2026. La versione mostra, per qualunque programma e in tutti e cinque i linguaggi, che cosa accade sotto le righe: traduzione, istruzioni, bit, cache, sistema operativo. Aggiunge un percorso di sette lezioni sul funzionamento di un calcolatore. Le altre funzioni sono quelle della [3.7.0](REPORT-3.7.0.md).
 
 ## Che cosa cambia
 
-- **Al rallentatore**, **Passo**, **Indietro**, **Riprendi**, barra del tempo e punti di arresto sono disponibili in Java. Il disegno mostra lo stack dei metodi e lo heap con oggetti, array e raccolte; una freccia è un riferimento. Le frasi raccontano riferimenti condivisi, costruttori, metodi scelti dalla classe dell’oggetto, eccezioni che risalgono da un metodo all’altro, oggetti che nessuna variabile raggiunge più.
-- Un analizzatore sintattico (Lezer, licenza MIT, aggiunto in `vendor/java/`) dà la posizione di istruzioni ed espressioni. Le chiamate di osservazione entrano fra i caratteri del sorgente senza aggiungere righe; messaggi ed errori di compilazione sono quelli del programma originale.
-- Un programma con più thread, o che non può essere preparato, viene eseguito in modo ordinario con un avviso.
-
-## Difetti corretti
-
-- **Eccezioni rilanciate.** Con il generatore TeaVM 0.14.1 un’eccezione lanciata dentro un blocco `catch` non raggiungeva il `try` che lo racchiude nello stesso metodo, e il programma si interrompeva. Ora viene raccolta come in un Java ordinario.
-- **Cicli senza fine.** Un ciclo `while (true)` senza uscita, dentro un metodo che restituisce un valore, impediva la compilazione dell’intero programma.
-- Il riquadro ridotto di una chiamata in attesa mostrava una riga sovrapposta al nome.
+- **Script e programmi.** Una fascia sopra il disegno segue la strada di ogni riga. In Python e in R l’interprete la prende, la interpreta e la esegue; in C++, Java e assembly il compilatore ha già finito prima della partenza e lavorano soltanto le istruzioni prodotte.
+- **Guarda anche.** Sei viste ricavate dal passaggio in corso: il motivo di ogni fase; le istruzioni prodotte dalla riga (bytecode di Python, Java e R, WebAssembly per C++, byte x86-64); un valore bit per bit; il percorso dei dati fra L1, L2, L3 e RAM; le chiamate di sistema e le eccezioni; il conto del lavoro.
+- **Come funziona un calcolatore.** Sette lezioni comuni, con esempi in ciascun linguaggio, che si aprono al rallentatore con la vista adatta. Nella pagina di R si trovano nella scheda **Lezioni**.
+- In assembly gli indirizzi delle istruzioni e le distanze dei salti dipendono dalla lunghezza reale del codice macchina.
+- In C++ il disegno mostra da quale elemento di un array o di un contenitore arriva un valore, anche nei cicli sugli elementi.
 
 ## Verifiche automatiche
 
 | Verifica | Esito e perimetro |
 |---|---|
-| JavaScript | 183 test Node superati. |
-| Confronto con l’esecuzione ordinaria | `tests/execution.py`: Java 67 programmi e 7.236 passaggi; R 69 script e 2.809 passaggi; C++ 77 programmi e 6.076 passaggi; Python 91 programmi e 5.409 passaggi. Stesso esito e stesso testo con e senza osservazione. Fra i programmi Java: classi interne e anonime, record, interfacce sigillate, modelli nelle condizioni, generici, lambda, eccezioni, risorse chiuse da `try`, più file, ingresso dalla tastiera, `main` senza classe. |
-| Eccezioni rilanciate | `tests/navigation.py`: stesse righe di OpenJDK. |
+| JavaScript | 196 test Node superati. Fra i nuovi: codice macchina di 65 istruzioni confrontato con quello di NASM, bit dei numeri, espulsione dai livelli della cache, chiamate di sistema, percorso delle eccezioni. |
+| Codice macchina | Confronto con NASM fuori dal repository: 580 istruzioni delle lezioni, 19.147 casuali, 2.820 della prova sul processore reale, 2.217 salti. Nessuna differenza. |
+| Confronto con l’esecuzione ordinaria | `tests/execution.py`: Python 107 programmi e 5.560 passaggi; C++ 92 programmi e 7.078 passaggi; Java 82 programmi e 8.201 passaggi; R 84 script e 2.928 passaggi; assembly 52 programmi e 5.443 istruzioni. Stesso esito e stesso testo con e senza osservazione. A ogni programma vengono aperte tutte le viste, con il loro movimento. |
+| Lezioni | `tests/lessons.py`: tutti gli esempi, le soluzioni e le risposte da respingere dei quattro linguaggi; gli esempi di R sono in `tests/execution.py`. |
+| Accessibilità | axe-core sulle viste nuove, sulle lezioni e sull’ingresso, tema scuro e chiaro, computer e telefono emulato: nessuna violazione WCAG 2.1 A e AA. |
 | Chromium, motori reali | Le quattordici suite di `python3 tools/check.py --browser` superate. |
-| Integrità | SHA-256 di tutti i file e SRI delle risorse locali rigenerati e verificati. In `vendor/` si aggiunge `java/lezer-java.mjs`; i file già presenti sono invariati. |
+| Integrità | SHA-256 di tutti i file e SRI delle risorse locali rigenerati e verificati. `vendor/` è invariata. |
 
 ## Limiti noti
 
-- Il primo **Passo** richiede una seconda compilazione: nelle prove in Node, circa tre secondi in tutto.
-- Le lambda formate da una sola espressione e i metodi della libreria vengono eseguiti in un passaggio solo; le lambda con un blocco vengono seguite.
-- I testi sono scritti accanto al nome, senza una freccia verso il loro oggetto.
-- Un metodo che riceve sempre e soltanto `null` interrompe il programma con `NullPointerException` anche quando un `catch` dovrebbe raccoglierla: è un limite del generatore, presente anche nell’esecuzione ordinaria.
+- Le cache sono in miniatura (8, 32 e 96 blocchi) perché anche un programma breve le riempia. In Python, Java e R, che non mostrano gli indirizzi, la posizione degli oggetti è ricostruita con le dimensioni usate da CPython, HotSpot e GNU R. Gli accessi compiuti dentro le funzioni di libreria non si vedono.
+- Le chiamate di sistema sono quelle che lo stesso programma compirebbe su Linux; nel laboratorio il browser svolge il ruolo del kernel. L’apertura di un file si riconosce dalla riga che la chiede.
+- Le istruzioni del C++ sono WebAssembly, il codice che il browser esegue; il compilatore incluso non produce x86-64.
+- Il compilatore Java incluso non scrive i nomi delle variabili nel bytecode: la vista **Istruzioni** li ricava dal testo. Su 79 programmi, 1.299 nomi coincidono con quelli di `javac -g` e 8 no, in programmi con molte istruzioni sulla stessa riga; le variabili ausiliarie del compilatore e i casi dubbi restano indicati con il numero.
+- Restano i limiti della registrazione descritti nella 3.7.0.
 
 ## Non verificati
 
 - Telefoni e tablet reali, Safari di Apple, Firefox, lettori di schermo.
 
-Il protocollo per le prove manuali è in [COLLAUDO.md](COLLAUDO.md). Risultati storici: [3.6.0](REPORT-3.6.0.md), [3.5.0](REPORT-3.5.0.md), [3.4.0](REPORT-3.4.0.md), [3.3.0](REPORT-3.3.0.md), [3.2.0](REPORT-3.2.0.md), [3.1.0](REPORT-3.1.0.md), [3.0.0](REPORT-3.0.0.md), [2.3.3](REPORT-2.3.3.md), [2.3.0](REPORT-2.3.0.md), [2.2.0](REPORT-2.2.0.md), [2.1.0](REPORT-2.1.0.md), [2.0.2](REPORT-2.0.2.md), [2.0.1](REPORT-2.0.1.md).
+Il protocollo per le prove manuali è in [COLLAUDO.md](COLLAUDO.md). Risultati storici: [3.7.0](REPORT-3.7.0.md), [3.6.0](REPORT-3.6.0.md), [3.5.0](REPORT-3.5.0.md), [3.4.0](REPORT-3.4.0.md), [3.3.0](REPORT-3.3.0.md), [3.2.0](REPORT-3.2.0.md), [3.1.0](REPORT-3.1.0.md), [3.0.0](REPORT-3.0.0.md), [2.3.3](REPORT-2.3.3.md), [2.3.0](REPORT-2.3.0.md), [2.2.0](REPORT-2.2.0.md), [2.1.0](REPORT-2.1.0.md), [2.0.2](REPORT-2.0.2.md), [2.0.1](REPORT-2.0.1.md).

@@ -69,13 +69,16 @@ export class Tale{
     const freed=voice.frees&&before.heap.size<60?[...before.heap.values()].filter(({id,where})=>where===voice.heap&&!after.heap.has(id)):[];
     if(voice.defines.includes(kind)&&statement.names.length)this.add('Crea',voice.define(kind,statement.names[0]),{to:{...after,out:before.out},lit:statement.names.map(name=>this.place(after,name)).filter(Boolean)});
     const lost=voice.defines.includes(kind)?'':this.assigns(kind,middle,fresh);
-    if(after.out>before.out)this.add('Stampa',voice.prints(recording,before.out,after.out),{from:{...after,out:before.out},to:after,lit:['schermo'],moves:[this.move('conto','schermo',cut(this.printed(before.out,after.out).trim().split('\n')[0]||'↵',14))]});
+    // The message of an error that stops the program comes after the error itself.
+    const ends=n===recording.last&&Boolean(step.error||step.event==='esce'),quiet={...after,out:before.out},prints=said=>this.add('Stampa',said,{from:quiet,to:after,lit:['schermo'],moves:[this.move('conto','schermo',cut(this.printed(before.out,after.out).trim().split('\n')[0]||'↵',14))]});
+    if(after.out>before.out&&!ends)prints(voice.prints(recording,before.out,after.out));
     if(freed.length)this.add('Libera',voice.frees(freed,after),{from:{...after,heap:new Map([...after.heap,...freed.map(item=>[item.id,item])])},to:after,lit:freed.map(({id})=>'oggetto:'+id)});
     if(lost)this.add('Assegna',lost,{from:{...after,stack:middle.stack},to:after});
     // Where the header of a loop changes its variable first and tests it afterwards.
     if(kind==='For'&&voice.tests.includes('For')){const [first,rest]=[true,false].map(wanted=>this.made.filter(({phase})=>(phase==='Assegna'||phase==='Crea')===wanted));for(const scene of rest)if(['Legge','Valuta'].includes(scene.phase))scene.from=scene.to=after;this.made.splice(0,this.made.length,...this.made.filter(({phase})=>phase==='Ritorna'),...first,...rest.filter(({phase})=>phase!=='Ritorna'));}
     if(step.middle){this.after=last;const gone=after.stack.at(-1)?.vars.filter(({label})=>!last.stack.at(-1)?.vars.some(item=>item.label===label)).map(({label})=>label)??[];if(gone.length)this.add('Assegna',voice.gone(gone),{from:after,to:last});}
-    if(step.error&&step.event!=='esce')this.add('Errore',voice.error(step.error),{from:after,to:after,lit:['conto'],formula:cut(step.error,60)});
+    if(step.error&&step.event!=='esce')this.add('Errore',voice.error(step.error),{from:ends?quiet:after,to:ends?quiet:after,lit:['conto'],formula:cut(step.error,60)});
+    if(after.out>before.out&&ends)prints('Il programma si ferma qui e sullo schermo compare il messaggio dell’errore.');
     if(!this.made.length||kind==='Except')this.add('Valuta',voice.plain(kind,statement,step,this.broken),{from:after,to:after});
   }
   // The values that a statement had already computed when a call stopped it.
@@ -142,6 +145,7 @@ export class Tale{
   // Where a value that is read comes from: a name of the function or of the file, or a part of an object.
   origin(item){
     const {detail,kind}=item,find=number=>this.valueOf(number);
+    if(kind==='Subscript'&&detail[0]===-1){const found=this.along(flat(this.text(item)),find(detail[1])?.text);if(found)return found;}
     if(kind!=='Name'&&detail.length){
       if(detail[0]===-1&&kind==='Attribute')return this.place(this.before,detail[1])??'conto';
       const base=find(detail[0]),object=this.before.heap.get(base?.ref);
@@ -153,6 +157,18 @@ export class Tale{
       if(object)return 'oggetto:'+object.id;
     }
     return this.place(this.before,kind==='Name'&&typeof detail[0]==='string'?detail[0]:flat(this.text(item)))??'conto';
+  }
+  // C++ does not record the array itself: the element that v[i][j].x means is reached one piece at a time from
+  // the name. last: the value of the last index.
+  along(text,last){
+    const pieces=/^\w+(?:\[[^\][]+\]|(?:\.|->)\w+)*$/.test(text)?text.match(/^\w+|\[[^\][]+\]|(?:\.|->)\w+/g):null;if(!pieces)return null;
+    const {before,taken}=this,frame=[before.stack.at(-1),before.stack[0]].find(frame=>frame?.vars.some(({label})=>label===pieces[0]));let item=frame?.vars.find(({label})=>label===pieces[0]),place=null;
+    for(const [k,piece] of pieces.slice(1).entries()){
+      const object=before.heap.get(item?.ref);if(!object)return null;
+      const key=piece.startsWith('[')?piece.slice(1,-1).trim():piece.replace(/^\W+/,''),value=!piece.startsWith('[')||/^\d+$/.test(key)?key:k===pieces.length-2&&last!==undefined?last:taken.values.find(other=>flat(this.text(other))===key)?.text,index=partOf(object,value);
+      if(index<0)return null;item=object.items[index];place=`parte:${object.id}:${index}`;
+    }
+    return place;
   }
   valueOf(number){const node=this.recording.nodes[number];return node&&this.taken.values.find(item=>item.line===node.line&&item.column===node.column&&item.endLine===node.endLine&&item.endColumn===node.endColumn&&item.kind===node.kind);}
   place(state,name){
@@ -174,9 +190,11 @@ export class Tale{
     const row=this.after.stack.at(-1),source=[...this.before.heap.values()].find(object=>object.form==='sequenza'&&object.items[loop.round-1]?.text===loop.text&&this.iterated(object.id));
     this.add('Legge',voice.loopTakes(loop.round,loop.text,names),{lit:source?[`parte:${source.id}:${loop.round-1}`]:['conto'],moves:source&&row?[this.move(`parte:${source.id}:${loop.round-1}`,'conto',cut(loop.text,14))]:[],formula:names.length===1?`${names[0]} = ${loop.text}`:loop.text,told:true});
   }
-  // Whether the for goes along this object: the expression after `in` gave it when the loop was prepared.
+  // Whether the for goes along this object: the expression after `in` gave it when the loop was prepared, or
+  // the name after the colon leads to it.
   iterated(id){
-    const {recording,taken}=this;
+    const {recording,taken,statement}=this,named=statement.kind==='ForRange'&&/:\s*(\w+)\s*\)/.exec(recording.source(statement))?.[1];
+    if(named&&this.before.stack.some(({vars})=>vars.some(({label,ref})=>label===named&&ref===id)))return true;
     for(let n=recording.steps.indexOf(taken);n>=0;n--){const step=recording.steps[n];if(step.at===taken.at&&step.event==='riga')return step.values.some(value=>value.ref===id);}
     return false;
   }

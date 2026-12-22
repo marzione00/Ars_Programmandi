@@ -21,11 +21,11 @@ Student, serve, report = (common[name] for name in ('Student', 'serve', 'report'
 def follow(browser, url, language, only):
     page = browser.new_page()
     page.goto(url + ('r.html' if language == 'r' else f'lab.html?linguaggio={language}'))
-    result = page.evaluate("async ([id, only]) => { const runs = await import(new URL('tests/lessons-run.mjs', location.href).href); return id === 'r' ? runs.followScripts(only) : runs.follow(id, only); }", [language, only])
+    result = page.evaluate("async ([id, only]) => { const runs = await import(new URL('tests/lessons-run.mjs', location.href).href); return id === 'r' ? runs.followScripts(only) : id === 'assembly' ? runs.followProcessor(only) : runs.follow(id, only); }", [language, only])
     page.close()
     assert not result['problems'], '\n'.join(result['problems'])
     count = result['count']
-    report(f"{language}: {count['programs']} programmi, {count['steps']} passaggi come in un’esecuzione ordinaria")
+    report(f"{language}: {count['programs']} programmi, {count['steps']} passaggi come in un’esecuzione ordinaria, con tutte le viste")
 
 
 class Follower(Student):
@@ -64,6 +64,66 @@ b = a
 b.append(8)
 print("media", media(a))
 '''
+
+
+def beside(page, name):
+    """Opens one of the views that go with the drawing, and gives its text."""
+    page.locator('.lens-bar').get_by_role('button', name=name, exact=True).click()
+    return page.locator('.lens')
+
+
+def road(page, text):
+    """What the strip says of the way of a line."""
+    expect(page.locator('.road-scene svg')).to_contain_text(text, timeout=9000)
+
+
+LANGUAGE_ERROR = '''def media(v):
+    return sum(v) / len(v)
+
+print("inizio", end="")
+print(".")
+try:
+    media([])
+except ZeroDivisionError:
+    print("vuota")
+print(somma)
+'''
+
+
+def below_python(lab):
+    """A script, its interpreter, its requests to the kernel and its exceptions."""
+    page, ui = lab.page, lab.ui
+    lab.write(LANGUAGE_ERROR)
+    ui('#step').click()
+    lab.words('Lo script è pronto', timeout=60000)
+    road(page, 'Interprete Python')
+    road(page, '10 righe')
+    view = beside(page, 'Sistema operativo')
+    expect(view).to_contain_text('execve("python3"')
+    lab.slide(2)
+    expect(view).to_contain_text('Il testo resta nel buffer')
+    lab.slide(3)
+    expect(view).to_contain_text('write(1, "inizio.\\n", 8) = 8')
+    road(page, 'riga 5 di 10')
+    road(page, 'scrive .')
+    expect(ui('.lens-bar .busy')).to_have_count(1)
+    lab.slide(6)
+    expect(view).to_contain_text('ZeroDivisionError nasce in media()')
+    lab.slide(7)
+    expect(view).to_contain_text('media() non gestisce ZeroDivisionError')
+    lab.slide(8)
+    expect(view).to_contain_text('Lo script raccoglie ZeroDivisionError')
+    lab.slide(10)
+    expect(view).to_contain_text('NameError nasce nello script')
+    expect(view).to_contain_text('exit_group(1)')
+    # The levels of the memory: a number of Python is an object apart from its name.
+    view = beside(page, 'Cache')
+    lab.slide(5)
+    expect(view).to_contain_text('il nuovo oggetto')
+    expect(view.locator('.found tr')).to_have_count(4)
+    expect(view).to_contain_text('Python non mostra gli indirizzi')
+    beside(page, 'Cache')
+    expect(ui('.lens')).to_be_hidden()
 
 
 def python(browser, url):
@@ -106,7 +166,7 @@ def python(browser, url):
     lab.run()
     ui('#tab-inspector').click()
     expect(ui('#inspector')).to_contain_text('Elementi')
-    expect(ui('.machine-drawing')).to_be_hidden()
+    expect(ui('.sight > .machine-scene')).to_be_hidden()
     ui('#tab-output').click()
     ui('#console-field').fill('media([1, 2])')
     ui('#console-field').press('Enter')
@@ -152,6 +212,7 @@ def python(browser, url):
     lab.says('Programma fermato')
     lab.run('print("di nuovo")')
     assert 'di nuovo' in ui('#output').inner_text()
+    below_python(lab)
     # An error: where it starts, how it goes through the calls, and its explanation as in an ordinary run.
     lab.write('def f(x):\n    return 10 / x\n\ntry:\n    f(0)\nexcept ZeroDivisionError:\n    print("zero")\nf("a")\n')
     ui('#step').click()
@@ -183,7 +244,7 @@ def python(browser, url):
     lab.page.locator('.areas-bar').get_by_role('button', name='Codice').tap()
     lab.write(PYTHON)
     lab.ui('#watch').tap()
-    expect(lab.ui('.machine-drawing.tall')).to_be_visible(timeout=90000)
+    expect(lab.ui('.machine-drawing.board.tall')).to_be_visible(timeout=90000)
     lab.ui('#near-steps').get_by_role('button', name='Pausa').tap()
     lab.says('In pausa')
     assert lab.page.evaluate('document.documentElement.scrollWidth <= innerWidth')
@@ -222,6 +283,9 @@ def cpp(browser, url):
     lab.write(CPP)
     ui('#step').click()
     expect(ui('.count')).to_have_text('Passaggio 0 di 16', timeout=120000)
+    road(lab.page, 'lavoro finito')
+    road(lab.page, 'si parte da main')
+    lab.words('Il compilatore ha tradotto tutto il programma')
     # A pointer and a reference reach the variables of the caller, each with its own line.
     lab.slide(4)
     lab.words('a = l’indirizzo di x e b, altro nome di y')
@@ -500,11 +564,12 @@ def main():
     with serve(ROOT) as (url, pin), sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path=os.environ.get('CHROMIUM') or shutil.which('chromium'),
                                              args=['--disable-dev-shm-usage', '--ignore-certificate-errors-spki-list=' + pin])
-        for choice in sys.argv[1:] or VISITS:
+        for choice in sys.argv[1:] or [*VISITS, 'assembly']:
             language, _, only = choice.partition(':')
             if only != 'visita':
                 follow(browser, url, language, only)
-            if not only or only == 'visita':
+            # The visit to the simulator of the processor is in navigation.py.
+            if language in VISITS and (not only or only == 'visita'):
                 VISITS[language](browser, url)
         browser.close()
     print('PASS: esecuzione passo per passo')

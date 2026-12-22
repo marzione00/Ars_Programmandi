@@ -3,7 +3,7 @@ import {serve,asset,route,vendor,permit,progress,image,Output,Tape,OutputLimit} 
 
 const NUMPY='pyodide/numpy-2.6.0rc1-cp314-cp314-pyemscripten_2026_0_wasm32.whl';
 export const REPOSITORY='https://cdn.jsdelivr.net/pyodide/v314.0.8/full/';
-let python,session,scope,output=new Output(),tape=new Tape(),packages,interrupt=new Uint8Array(1),observe;
+let python,session,scope,output=new Output(),tape=new Tape(),packages,interrupt=new Uint8Array(1),observe,bytecode;
 
 route('pyodide/pyodide.asm.wasm',async()=>new Response(await asset('pyodide/pyodide.asm.wasm','l’interprete'),{headers:{'content-type':'application/wasm'}}));
 route('pyodide/python_stdlib.zip',async()=>new Response(await asset('pyodide/python_stdlib.zip','la libreria standard')));
@@ -84,6 +84,11 @@ serve({
       try{const outcome=observe(request.entry,text,first,places),[status,exit,missing]=outcome;recording=outcome.get(3);outcome.destroy();return python.toPy([status,exit,missing]);}finally{places.destroy();}
     });
     return {...result,recording:recording?JSON.parse(recording):null};
+  },
+  async translate({files}){
+    if(!bytecode){python.runPython(new TextDecoder().decode(new Uint8Array(await (await fetchOwn('bytecode.py')).arrayBuffer())),{globals:scope,filename:'<laboratorio>'});bytecode=scope.get('bytecode');}
+    const decoder=new TextDecoder(),sources=python.toPy(files.filter(([path])=>/\.py$/.test(path)).map(([path,data])=>[path,decoder.decode(data)]));
+    try{return {code:JSON.parse(bytecode(sources))};}finally{sources.destroy();}
   },
   evaluate(request){return work(request,()=>session.console(request.code));},
   // A package of the distribution of Pyodide, with its dependencies. The file names and their SHA-256

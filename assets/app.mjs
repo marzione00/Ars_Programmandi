@@ -84,7 +84,7 @@ function ui() {
 // The script told one step at a time, and the line of the editor that it has reached.
 let replay=null,stepLine=0,stepText='';
 function showTab(tab){activeTab=tab;document.body.dataset.tab=tab;for(const t of $('tabs').querySelectorAll('[role=tab]')){const active=t.id==='tab-'+tab;t.setAttribute('aria-selected',String(active));t.tabIndex=active?0:-1;const panel=$(t.getAttribute('aria-controls'));panel.hidden=!active&&!panel.classList.contains('desktop-console');}}
-$('tabs').addEventListener('click',e=>{const t=e.target.closest('[role=tab]');if(t)showTab(t.id.slice(4));});$('tabs').addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();const tabs=[...$('tabs').querySelectorAll('[role=tab]')],i=tabs.findIndex(t=>t.id==='tab-'+activeTab),n=e.key==='Home'?0:e.key==='End'?tabs.length-1:(i+(e.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length;showTab(tabs[n].id.slice(4));tabs[n].focus();});
+$('tabs').addEventListener('click',e=>{const t=e.target.closest('[role=tab]');if(t)showTab(t.id.slice(4));if(t?.id==='tab-lessons')openLessons();});$('tabs').addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();const tabs=[...$('tabs').querySelectorAll('[role=tab]')],i=tabs.findIndex(t=>t.id==='tab-'+activeTab),n=e.key==='Home'?0:e.key==='End'?tabs.length-1:(i+(e.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length;showTab(tabs[n].id.slice(4));if(tabs[n].id==='tab-lessons')openLessons();tabs[n].focus();});
 function button(label,fn,requiresR=true){const b=document.createElement('button');b.type='button';b.textContent=label;if(requiresR){b.dataset.ready='';b.disabled=!ready||busy;}b.addEventListener('click',fn);return b;}
 function empty(parent,message){const p=document.createElement('p');p.className='empty';p.textContent=message;parent.replaceChildren(p);}
 function resource(parent,title,detail,actions=[]){if(purging)return;const row=document.createElement('div'),text=document.createElement('div'),strong=document.createElement('strong'),small=document.createElement('small'),tools=document.createElement('div');row.className='resource-item';text.className='resource-text';tools.className='resource-actions';strong.textContent=boundedText(title,1000);small.textContent=boundedText(detail,2000);text.append(strong,small);tools.append(...actions);row.append(text,tools);parent.append(row);}
@@ -935,15 +935,38 @@ async function runAll(){
 }
 // The same script, told one step at a time in its own tab. A part of it when it is selected: the lines before
 // it stay empty, so that the numbers are those of the editor.
-async function runSlow(){
+async function runSlow(vista=''){
   if(notebookActive||!await readyToRun())return;
   const {value,selectionStart:from,selectionEnd:to}=editor,part=value.slice(from,to).trim(),code=part?value.slice(0,from).replace(/[^\n]/g,'')+value.slice(from,to):value;
-  try{const {Replay}=await import('./lab/trace/replay.mjs');replay??=new Replay(line=>{stepLine=line;stepText=editor.value;placeStepLine(true);});}catch(e){status(errText(e),true);return;}
+  try{const {Replay}=await import('./lab/trace/replay.mjs');replay??=new Replay(line=>{stepLine=line;stepText=editor.value;placeStepLine(true);},{ask:instructionsOf,lesson:openLessons});}catch(e){status(errText(e),true);return;}
+  if(typeof vista==='string'&&vista)replay.view.lens.choose(vista);
   replay.clear();let recorded=false;
   await execute(code,{follow:text=>{replay.load(JSON.parse(text),code);recorded=true;}});
   if(!recorded){if(ready)showTab('console');return;}
   if(document.body.dataset.focus==='editor')toggleFocus('editor');
   $('panel-trace').scrollIntoView({block:'start'});replay.play();
+}
+// The instructions of R for each statement of a script, asked by the view that shows them.
+async function instructionsOf(texts){
+  while(busy&&ready&&!purging)await new Promise(resolve=>setTimeout(resolve,150));
+  if(!ready||purging)throw Error('R non è in funzione.');
+  busy=true;ui();
+  try{
+    if((await raw('base::as.character(base::is.null(base::getOption("lab.codice")))'))[0]==='TRUE'){const {translator}=await import('./lab/trace/replay.mjs');await r.evalRVoid(await translator());}
+    return JSON.parse((await raw(`base::getOption("lab.codice")(base::c(${texts.map(rQuote).join(',')}))`))[0]);
+  }finally{busy=false;ui();}
+}
+// The lessons on how a computer works, the same as in the other laboratories, with examples in R.
+let study=null;
+async function openLessons(file=''){
+  showTab('lessons');
+  try{
+    if(!study){
+      const {Study}=await import('./lab/study.mjs'),open=(lesson,number,example)=>openTab(example.code,`lezione-${lesson.id.slice(3,5)}-${number}.R`);
+      study=new Study({host:$('study'),language:{id:'r',name:'R',extensions:['R'],grammar:true,paint:tokenize},alone:true,openExample(...item){open(...item);$('quick-editor').click();},follow(...item){open(...item);runSlow(item[2].attributes.vista);}});
+    }
+    if(typeof file==='string'&&file)await study.open('calcolatore/'+file);else if(!study.current&&!$('study').querySelector('.card'))await study.index();
+  }catch(e){status(errText(e),true);}
 }
 async function loadRecorder(){
   if((await raw('base::as.character(!base::is.null(base::getOption("lab.passi")))'))[0]==='TRUE')return;
@@ -964,7 +987,7 @@ function showConsole(){
   const {bottom}=$('console-output').getBoundingClientRect();
   if(bottom>innerHeight)document.querySelector('.quick-nav').scrollIntoView({block:'start'});
 }
-$('run-all').onclick=runAll;$('run-slow').onclick=$('quick-slow').onclick=runSlow;
+$('run-all').onclick=runAll;$('run-slow').onclick=$('quick-slow').onclick=()=>runSlow();
 $('run-selection').onclick=runSelected;$('console-form').onsubmit=async e=>{e.preventDefault();if(busy||!consoleInput.value.trim()||!await readyToRun())return;const code=consoleInput.value;if(code.length<=MAX_SCRIPT){history.push(code);while(history.length>100||history.reduce((s,x)=>s+x.length,0)>500000)history.shift();}historyIndex=history.length;consoleInput.value='';execute(code,{statement:true});};consoleInput.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('console-form').requestSubmit();}else if(e.key==='ArrowUp'&&!consoleInput.value.includes('\n')){e.preventDefault();historyIndex=Math.max(0,historyIndex-1);consoleInput.value=history[historyIndex]??'';}else if(e.key==='ArrowDown'&&!consoleInput.value.includes('\n')){e.preventDefault();historyIndex=Math.min(history.length,historyIndex+1);consoleInput.value=history[historyIndex]??'';}});
 async function exportProject(){
   const snapshot=await projectSnapshot();

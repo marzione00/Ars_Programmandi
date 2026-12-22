@@ -30,7 +30,7 @@ const UTF8=1,INTEGER=3,FLOAT=4,LONG=5,DOUBLE=6,CLASS=7,STRING=8,FIELD=9,METHOD=1
 const SIZES={[INTEGER]:4,[FLOAT]:4,[LONG]:8,[DOUBLE]:8,[CLASS]:2,[STRING]:2,[FIELD]:4,[METHOD]:4,[INTERFACE_METHOD]:4,[NAME_TYPE]:4,15:3,16:2,17:4,18:4,19:2,20:2};
 const decoder=new TextDecoder(),encoder=new TextEncoder();
 
-class Reader{
+export class Reader{
   constructor(bytes){this.bytes=bytes;this.view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);this.at=0;}
   u1(){return this.view.getUint8(this.at++);}
   u2(){const v=this.view.getUint16(this.at);this.at+=2;return v;}
@@ -46,7 +46,7 @@ class Writer{
   done(){const out=new Uint8Array(this.parts.reduce((n,p)=>n+p.length,0));let at=0;for(const p of this.parts){out.set(p,at);at+=p.length;}return out;}
 }
 
-class Pool{
+export class Pool{
   constructor(reader){
     this.entries=[null];this.known=new Map();
     const count=reader.u2();
@@ -87,7 +87,7 @@ for(const [length,codes] of [[1,[16,18,...range(21,25),...range(54,58),169,188]]
 function range(a,b){return Array.from({length:b-a+1},(_,i)=>a+i);}
 const isBranch=op=>op>=153&&op<=168||op===198||op===199;
 
-function decode(code){
+export function decode(code){
   const reader=new Reader(code),out=[];
   while(reader.at<code.length){
     const at=reader.at,op=reader.u1();

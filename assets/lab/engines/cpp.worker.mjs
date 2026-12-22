@@ -3,6 +3,7 @@ import {serve,asset,route,vendor,progress,Output,Tape,NeedInput,OutputLimit} fro
 import {Wasi} from './wasi.mjs';
 import {FLAGS} from './cpp-flags.mjs';
 import {prepare,Watcher,Enough} from './cpp-trace.mjs';
+import {instructions} from './cpp-code.mjs';
 import {bare} from '../highlight.mjs';
 
 const FILES={'llvm.core.wasm':'il compilatore','llvm.core2.wasm':'','llvm.core3.wasm':'','llvm.core4.wasm':'','llvm-resources.tar':'la libreria standard'};
@@ -96,6 +97,17 @@ serve({
     if(!wasm){({wasm,messages}=await make(request));if(!wasm)return {status:'compile',messages,milliseconds:performance.now()-started};}
     const compiled=performance.now(),{watcher,...result}=await execute(wasm,request);void watcher;
     return {...result,messages,build:result.status==='input'||keep?wasm:undefined,compileMilliseconds:compiled-started};
+  },
+  // The instructions that the compiler makes of each line, without running anything. The checks that the
+  // laboratory adds to the programs are left out: the prepared headers are the same all the same.
+  async translate({files,entry}){
+    const made=followed?.entry===entry&&same(followed.files,files)?followed.made:await make({files,entry}),code=[],paths=files.map(([path])=>path);if(!made.wasm)return {code};
+    progress('Traduzione');
+    for(const path of made.sources){
+      const {text}=await call(files,[path],['-S','-o','-','-g','-w','-fno-sanitize=all',...(made.prepared?['-Xclang','-fno-validate-pch',...PREPARED]:[])],undefined,64<<20);
+      code.push(...instructions(text,paths));
+    }
+    return {code};
   },
   // The same run, with the state after every step from the number `first` on, or from the first breakpoint.
   async trace(request){

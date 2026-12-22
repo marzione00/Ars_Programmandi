@@ -1,0 +1,9 @@
+[
+  {"file": "01-macchina.md", "titolo": "Le parti e il ciclo", "obiettivo": "Riconoscere le parti di un calcolatore e i passi con cui esegue un’istruzione.", "simbolo": "cpu"},
+  {"file": "02-dal-testo-all-esecuzione.md", "titolo": "Dal testo all’esecuzione", "obiettivo": "Seguire una riga di programma fino alle istruzioni che la macchina esegue.", "simbolo": "strati"},
+  {"file": "03-numeri-e-testi.md", "titolo": "Numeri e testi in bit", "obiettivo": "Leggere come stanno in memoria interi, numeri con la virgola e caratteri.", "simbolo": "bit"},
+  {"file": "04-memoria.md", "titolo": "La memoria di un programma", "obiettivo": "Distinguere stack e heap, copia e condivisione di un valore.", "simbolo": "memory"},
+  {"file": "05-livelli-della-memoria.md", "titolo": "I livelli della memoria", "obiettivo": "Capire perché due accessi identici alla memoria possono costare tempi molto diversi.", "simbolo": "pila"},
+  {"file": "06-sistema-operativo.md", "titolo": "Il sistema operativo", "obiettivo": "Seguire una richiesta fino al kernel e distinguere le due specie di eccezioni.", "simbolo": "terminale"},
+  {"file": "07-costo.md", "titolo": "Il costo di un programma", "obiettivo": "Contare le operazioni e riconoscere le righe che pesano di più.", "simbolo": "clock"}
+]
