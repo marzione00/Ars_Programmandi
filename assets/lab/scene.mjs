@@ -18,6 +18,10 @@ const plane=(ox,oy,k=1)=>(x,y,z=0)=>[ox+(x-y)*COS*k,oy+((x+y)/2-z)*k];
 const face=(name,points)=>s('path',{class:name,d:line(points)+'Z'});
 const prism=(at,x,y,z,w,d,h)=>[face('side-l',[at(x,y+d,z+h),at(x+w,y+d,z+h),at(x+w,y+d,z),at(x,y+d,z)]),face('side-r',[at(x+w,y,z+h),at(x+w,y+d,z+h),at(x+w,y+d,z),at(x+w,y,z)]),face('top',[at(x,y,z+h),at(x+w,y,z+h),at(x+w,y+d,z+h),at(x,y+d,z+h)])];
 const FLAGS=['zf','sf','cf','of','pf'];
+// Each phase has its colour, in the drawing and in the names above it.
+export const PHASES=['Fetch','Decode','Execute','Memory','Write back','PC'];
+export const colour=phase=>'ph-'+({'Write back':'write',Errore:'error'}[phase]??phase.toLowerCase());
+const COLOURS=[...PHASES,'Errore'].map(colour);
 const cut=(text,length)=>text.length>length?text.slice(0,length-1)+'…':text;
 // The instruction without its comment; a semicolon between quotes is a character.
 export const bare=source=>/^(?:[^;#'"]|'[^']*'|"[^"]*")*/.exec(source)[0].trim()||source;
@@ -25,10 +29,10 @@ export const bare=source=>/^(?:[^;#'"]|'[^']*'|"[^"]*")*/.exec(source)[0].trim()
 // Two arrangements: side by side, and one above the other for a phone or a narrow panel.
 const WIDE={width:880,height:492,chip:[648,14,1],trunk:398,port:[50,250],side:'right',slab:{x:74,k:1},
   plates:{istruzioni:{x:150,y:14,w:226,rows:6},dati:{x:150,y:186,w:226,rows:5},stack:{x:150,y:342,w:226,rows:6}},chars:25,
-  screen:[748,398,1.04],text:[13,16,5],formula:{x:424,y:384,w:262},ground:474};
+  screen:[748,398,1.04],text:[13,16,5],formula:{x:424,y:384,w:262},ground:474,names:[['RAM',12,146],['istruzioni e dati insieme',12,161,true],['CPU',446,44],['bus',406,330,true]]};
 const TALL={width:400,height:496,chip:[212,196,.82],trunk:10,port:[0,190],side:'left',slab:{x:346,k:.62},
   plates:{istruzioni:{x:26,y:4,w:262,rows:4},dati:{x:26,y:88,w:180,rows:4,plain:true,chars:19},stack:{x:212,y:88,w:184,rows:4,plain:true,below:176,chars:20}},chars:29,
-  screen:[316,446,.6],text:[9,24,3],formula:{x:4,y:452,w:226},ground:442};
+  screen:[316,446,.6],text:[9,24,3],formula:{x:4,y:452,w:226},ground:442,names:[['CPU',24,226],['RAM',330,80]]};
 const ROW=18,LANE=165,TOP=16;
 
 export class Scene{
@@ -68,7 +72,8 @@ export class Scene{
     this.formulaLine=s('path',{class:'leader',d:line([[formula.x+formula.w-24,formula.y],top(177,238)])});
     const drawTrunk=['istruzioni','dati','stack'].map(name=>line(this.outside(name))).join('');this.trunk.setAttribute('d',drawTrunk+line(this.toScreen()));
     this.svg.setAttribute('viewBox',`0 0 ${width} ${height}`);this.svg.classList.toggle('tall',this.layout===TALL);
-    this.svg.replaceChildren(this.trunk,...shelves,pins,part('chip',...prism(at,0,0,0,250,250,TOP)),lanes,...flags,...registers,control,this.flows,body,monitor,this.formulaLine,this.formula,this.packets,this.labels);
+    const names=s('g',{class:'names'},...this.layout.names.map(([text,x,y,small])=>s('text',{x,y,class:small?'small':undefined},text)));
+    this.svg.replaceChildren(names,this.trunk,...shelves,pins,part('chip',...prism(at,0,0,0,250,250,TOP)),lanes,...flags,...registers,control,this.flows,body,monitor,this.formulaLine,this.formula,this.packets,this.labels);
   }
   // One of the three parts of the memory in use: a solid and the plate where its content can be read.
   shelf(name,plate,{x,k},part){
@@ -103,7 +108,7 @@ export class Scene{
   // From the edge of the processor to a part of the memory, or to the row that holds an address.
   outside(name){
     const {plates,trunk,port}=this.layout,[area,address]=name.split(':'),plate=plates[area],[px,py]=this.at(...port,TOP/2),right=this.layout.side==='right';
-    const row=area==='istruzioni'?this.nowRow:address===undefined?null:this.rowOf(area,BigInt(address)),y=row?this.rows[area][row-1].y:plate.y+12;
+    const row=area==='istruzioni'?this.fetchRow:address===undefined?null:this.rowOf(area,BigInt(address)),y=row?this.rows[area][row-1].y:plate.y+12;
     const joint=[trunk,py+Math.abs(px-trunk)*(right?.5/COS:-.5/COS)];
     if(plate.below)return [[px,py],joint,[trunk,plate.below],[plate.x+30,plate.below],[plate.x+30,plate.y+plate.rows*ROW+8]];
     return [[px,py],joint,[trunk,y],[right?plate.x+plate.w:plate.x,y]];
@@ -132,18 +137,21 @@ export class Scene{
     this.view=view;if(!this.layout){this.fit();if(!this.layout)return;}
     const {machine,scenes,index,whole}=view,scene=whole?null:scenes[index],done=new Set((whole?scenes:scenes.slice(0,index)).flatMap(item=>item.done));
     this.flows.replaceChildren();this.packets.replaceChildren();this.labels.replaceChildren();this.moving=[];this.revealed=false;
-    for(const node of this.parts.values())node.classList?.remove('lit','written','wrong');
+    for(const node of this.parts.values())node.classList?.remove('lit','written','wrong',...COLOURS);
     this.content(machine,done,whole||!scenes.length);
-    const lit=scene?scene.lit:scenes.flatMap(item=>item.phase==='Fetch'?[]:item.lit);
-    this.light(lit);
+    // At the end of the instruction every part keeps the colour of the phase in which it has worked, and the
+    // paths of all the phases stay side by side.
+    if(scene)this.light(scene.lit,scene.phase);
+    else for(const item of scenes)this.light(item.phase==='PC'||item.phase==='Fetch'?item.lit.filter(name=>name!=='controllo'):item.lit,item.phase);
+    if(!scene)for(const {phase,moves} of scenes)for(const {from,to} of moves){const shift=(PHASES.indexOf(phase)-2)*2.4;this.flows.append(s('path',{class:'trace '+colour(phase),d:line(this.route(from,to)),transform:`translate(${shift} ${shift})`}));}
     const formula=scene?scene.alu:scenes.map(item=>item.alu).filter(Boolean).at(-1)??'';this.compute(formula);
     const tags=scene?scene.tags.filter(tag=>!tag.done):scenes.flatMap(item=>item.tags).filter(tag=>tag.done&&tag.at!=='controllo');
-    this.tag(tags);
+    this.tag(tags,scene?.phase??'Write back');
     if(scene){
       for(const move of scene.moves){
         const points=this.route(move.from,move.to),lengths=points.slice(1).map((point,i)=>Math.hypot(point[0]-points[i][0],point[1]-points[i][1])),total=lengths.reduce((sum,n)=>sum+n,0);
-        const flow=s('path',{class:'flow '+move.kind,d:line(points),pathLength:100}),text=cut(move.tag,16),width=text.length*13*MONO+12;
-        const packet=s('g',{class:'packet '+move.kind},...prism(plane(0,2),-6,-6,0,12,12,12),s('rect',{x:-width/2,y:-37,width,height:20}),s('text',{x:0,y:-22.5,'text-anchor':'middle'},text));
+        const flow=s('path',{class:`flow ${move.kind} ${colour(scene.phase)}`,d:line(points),pathLength:100}),text=cut(move.tag,16),width=text.length*13*MONO+12;
+        const packet=s('g',{class:`packet ${move.kind} ${colour(scene.phase)}`},...prism(plane(0,2),-6,-6,0,12,12,12),s('rect',{x:-width/2,y:-37,width,height:20}),s('text',{x:0,y:-22.5,'text-anchor':'middle'},text));
         this.flows.append(flow);this.packets.append(packet);this.moving.push({move,points,lengths,total,flow,packet,width});
       }
       this.pass(still||view.still?1:0);
@@ -164,33 +172,32 @@ export class Scene{
     if(time>=.9&&!this.revealed){
       this.revealed=true;const {machine,scenes,index}=this.view,scene=scenes[index];
       if(scene.done.length){
-        this.content(machine,new Set(scenes.slice(0,index+1).flatMap(item=>item.done)),false);this.light(scene.lit);
-        this.tag(scene.tags.filter(tag=>tag.done));
-        if(scene.phase==='Write back')for(const {packet} of this.moving)packet.classList.add('arrived');
+        this.content(machine,new Set(scenes.slice(0,index+1).flatMap(item=>item.done)),false);this.light(scene.lit,scene.phase);
+        this.tag(scene.tags.filter(tag=>tag.done),scene.phase);
       }
     }
   }
-  light(names){
+  light(names,phase){
+    const paint=(node,mark)=>{if(node){node.classList.remove(...COLOURS);node.classList.add(mark,colour(phase));}};
     for(const name of names){
       const wrong=name.startsWith('errore:'),written=name.startsWith('scritto:'),key=name.replace(/^(?:errore|scritto):/,''),mark=wrong?'wrong':written?'written':'lit',[area,address]=key.split(':');
-      if(key==='ram'){for(const part of ['istruzioni','dati','stack'])this.parts.get('ram:'+part).classList.add('wrong');continue;}
+      if(key==='ram'){for(const part of ['istruzioni','dati','stack'])paint(this.parts.get('ram:'+part),'wrong');continue;}
       if(area==='istruzioni'||area==='dati'||area==='stack'){
-        this.parts.get('ram:'+area).classList.add('near');
-        const offset=area==='istruzioni'?this.current-TEXT:address===undefined?null:BigInt(address)-DATA,cell=offset===null?null:area==='istruzioni'?Number(offset/4n)%8:area==='dati'?Number(offset/8n)%8:null;
-        (cell===null?area==='stack'?this.parts.get('stack-top'):null:this.parts.get(`cell:${area}:${cell}`))?.classList.add(mark);
-        const row=address===undefined?null:this.rowOf(area,BigInt(address));if(row)this.rows[area][row-1].back.classList.add(mark);
+        const offset=area==='istruzioni'?this.fetched-TEXT:address===undefined?null:BigInt(address)-DATA,cell=offset===null?null:area==='istruzioni'?Number(offset/4n)%8:area==='dati'?Number(offset/8n)%8:null;
+        paint(cell===null?area==='stack'?this.parts.get('stack-top'):null:this.parts.get(`cell:${area}:${cell}`),mark);
+        const row=area==='istruzioni'?this.fetchRow:address===undefined?null:this.rowOf(area,BigInt(address));if(row)paint(this.rows[area][row-1].back,mark);
         continue;
       }
-      this.parts.get(key)?.classList.add(mark);
+      paint(this.parts.get(key),mark);
     }
   }
-  tag(tags){
+  tag(tags,phase){
     const taken=[];
     this.labels.replaceChildren(...tags.map(({at,text,done})=>{
       const [kind,which]=at.split(':'),r=Number(which),[x,y]=kind==='reg'?this.at(96+r%4*36+15,14+Math.floor(r/4)*36+15,TOP+8):this.at(47,185,TOP+16),shown=cut(text,16),width=shown.length*13*MONO+12,left=Math.min(Math.max(x-width/2,2),this.layout.width-width-2);
       // A label that would cover another one goes higher.
       let up=y-34;while(taken.some(([l,r,t])=>left<r+3&&left+width>l-3&&Math.abs(up-t)<22))up-=22;taken.push([left,left+width,up]);
-      return s('g',{class:'tag'+(done?' done':'')},s('path',{class:'leader',d:line([[x,y-4],[x,up+20]])}),s('rect',{x:round(left),y:round(up),width,height:20}),s('text',{x:round(left+width/2),y:round(up+14.5),'text-anchor':'middle'},shown));
+      return s('g',{class:`tag ${colour(phase)}${done?' done':''}`},s('path',{class:'leader',d:line([[x,y-4],[x,up+20]])}),s('rect',{x:round(left),y:round(up),width,height:20}),s('text',{x:round(left+width/2),y:round(up+14.5),'text-anchor':'middle'},shown));
     }));
   }
   compute(text){this.formula.lastChild.textContent=cut(text||'La ALU non lavora',Math.floor((this.layout.formula.w-12)/(13*MONO)));this.formula.classList.toggle('on',Boolean(text));this.formulaLine.classList.toggle('on',Boolean(text));}
@@ -200,11 +207,11 @@ export class Scene{
     const before=machine.last,past=name=>whole||!before||done.has(name),{program}=machine,regs=machine.regs.map((value,r)=>past('reg:'+r)?value:before.regs[r]),flags=past('flags')?machine:before.flags,old=past('memory')?[]:before.writes;
     for(const key of FLAGS){this.parts.get('flag:'+key).classList.toggle('on',flags[key]);this.digits.get(key).textContent=Number(flags[key]);}
     const running=past('rip')?machine.status==='pronto'||machine.status==='ingresso'||machine.status==='errore'?machine.instruction:null:before.instruction,shown=running??machine.last?.instruction??program.instructions[0];
-    this.current=shown.address;
     this.instruction.textContent=cut((machine.status==='errore'?shown:before?.instruction??shown).name,9);
     // Instructions around the current one.
     const {instructions}=program,at=Number((shown.address-TEXT)/4n),count=this.rows.istruzioni.length,from=Math.max(0,Math.min(at-Math.floor((count-1)/2),instructions.length-count));
-    this.nowRow=at-from+1;
+    // The path of the fetch ends at the instruction that was read, also when rip already points to the next.
+    this.fetched=(before?.instruction&&machine.status!=='errore'?before.instruction:shown).address;const read=Number((this.fetched-TEXT)/4n)-from+1;this.fetchRow=read>0&&read<=count?read:null;
     this.rows.istruzioni.forEach((row,r)=>{const item=instructions[from+r];this.row(row,item?String(item.line).padStart(3)+' '+bare(item.source):'',item===running?'rip':'',item===running?'now':item===before?.instruction?'past':'');});
     // Memory before the instruction has written: the old bytes take the place of the new ones.
     const byte=(view,offset)=>{let value=view.getUint8(offset);for(let w=old.length-1;w>=0;w--){const [where,start,bytes]=old[w];if(where===view&&offset>=start&&offset<start+bytes.length)value=bytes[offset-start];}return value;};

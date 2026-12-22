@@ -1,11 +1,11 @@
-// Strict ZIP STORE subset used by Lab_R. Reject ambiguous, compressed and linked entries.
+// Strict ZIP STORE subset used by Ars Programmandi. Reject ambiguous, compressed and linked entries.
 import {validPath,MAX_PROJECT,MAX_FILE} from './core.mjs';
 import {checkedTree,MAX_ENTRIES,checkedSize} from './security.mjs';
 const enc=new TextEncoder(),dec=new TextDecoder('utf-8',{fatal:true});
 const table=Uint32Array.from({length:256},(_,i)=>{for(let k=0;k<8;k++)i=i&1?0xedb88320^(i>>>1):i>>>1;return i>>>0;});
 export function crc32(bytes){let c=0xffffffff;for(const b of bytes)c=table[(c^b)&255]^(c>>>8);return (c^0xffffffff)>>>0;}
 function head(n){const bytes=new Uint8Array(n),v=new DataView(bytes.buffer);return {bytes,u16:(o,x)=>v.setUint16(o,x,true),u32:(o,x)=>v.setUint32(o,x,true)};}
-const bad=()=>new Error('Archivio ZIP non valido o non supportato. Usa uno ZIP esportato da Lab_R.');
+const bad=()=>new Error('Archivio ZIP non valido o non supportato. Usa uno ZIP esportato da Ars Programmandi.');
 export function makeZip(entries){
  if(!Array.isArray(entries)||entries.length>MAX_ENTRIES)throw bad();checkedTree(entries.map(e=>e[0]));
  let offset=0,centralSize=0,total=0;const local=[],central=[];

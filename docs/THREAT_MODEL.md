@@ -1,8 +1,8 @@
-# Modello delle minacce — Lab_R 2.0.2
+# Modello delle minacce — Ars Programmandi 2.0.2
 
 ## Confini e asset
 
-Utente → GitHub Pages (file statici) → documento Lab_R / WebR (worker nel browser) → runtime sulla stessa origine e repository esterno dei pacchetti. Non esistono endpoint del laboratorio per esecuzione remota, autenticazione, database o scrittura nella repository. La sicurezza dell'account GitHub e del browser è essenziale. Asset: codice pubblicato, integrità delle release, dataset e script locali, disponibilità del dispositivo, credenziali dell'amministratore. Il CDN e i pacchetti sono dipendenze fidate solo nella misura in cui sono stati verificati; non vengono automaticamente considerati sicuri.
+Utente → GitHub Pages (file statici) → documento Ars Programmandi / WebR (worker nel browser) → runtime sulla stessa origine e repository esterno dei pacchetti. Non esistono endpoint del laboratorio per esecuzione remota, autenticazione, database o scrittura nella repository. La sicurezza dell'account GitHub e del browser è essenziale. Asset: codice pubblicato, integrità delle release, dataset e script locali, disponibilità del dispositivo, credenziali dell'amministratore. Il CDN e i pacchetti sono dipendenze fidate solo nella misura in cui sono stati verificati; non vengono automaticamente considerati sicuri.
 
 | Minaccia | Controlli nel codice | Residuo / requisito di pubblicazione |
 |---|---|---|

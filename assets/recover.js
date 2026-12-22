@@ -1,4 +1,4 @@
-// Lab_R: recovery from an offline copy that does not match the page.
+// Ars Programmandi: recovery from an offline copy that does not match the page.
 // The service worker of an earlier release keeps its own copy of the scripts and style sheets. When
 // the page arrives from the network while that worker still serves its copy (a link with a query or a
 // fragment, after a new release), the integrity attributes refuse the older files and the laboratory

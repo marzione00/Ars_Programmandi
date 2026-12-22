@@ -1,24 +1,25 @@
-# 3.2.0 · Stato delle verifiche
+# 3.3.0 · Stato delle verifiche
 
-Verifica del 22 dicembre 2026. La versione aggiunge al laboratorio di assembly il comando **Al rallentatore**, il disegno della macchina, le fasi di ogni istruzione e la barra del tempo. Gli altri laboratori restano quelli della [3.1.0](REPORT-3.1.0.md).
+Verifica del 22 dicembre 2026. La versione dà al progetto il nome **Ars Programmandi**, un marchio, la pagina `crediti.html` e una sola licenza, CC BY-NC-SA 4.0. Nel laboratorio di assembly ogni fase del ciclo di von Neumann ha un colore proprio. Le altre funzioni sono quelle della [3.2.0](REPORT-3.2.0.md).
 
-## Come nasce il disegno
+## Che cosa cambia
 
-Il simulatore registra, per ogni istruzione, letture e scritture in memoria, registri e flag precedenti e servizio chiesto al sistema operativo. `assets/lab/x86/story.mjs` ordina questi dati nelle fasi Fetch, Decode, Execute, Memory, Write back e PC; `assets/lab/scene.mjs` li disegna. Nessun valore è predisposto per un programma particolare.
-
-Il modello esegue un’istruzione alla volta. Pipeline, cache e memoria virtuale non sono rappresentate, e la Guida del laboratorio lo dichiara.
+- Nome, titolo delle schede del browser, icone, piè di pagina, messaggi di R, archivi scaricati e documentazione usano lo stesso nome. Le attribuzioni a SistemiLab e a GeoStat Lab si trovano in `crediti.html`, `LICENSE.md` e `NOTICE.md`.
+- `LICENSE` contiene il testo di CC BY-NC-SA 4.0 al posto della licenza MIT. La cartella `LICENSES/` è stata tolta. Le licenze dei motori in `vendor/` sono invariate.
+- Le fasi Fetch, Decode, Execute, Memory, Write back e PC hanno colori distinti nei nomi, nei percorsi e nei componenti. La distanza fra i colori è stata calcolata anche simulando deuteranopia e protanopia; il nome della fase resta sempre scritto. A istruzione conclusa il disegno conserva i percorsi di tutte le fasi, e quelle non usate restano tratteggiate.
+- Restano con il nome originario i formati degli archivi (`Lab_R`), i database e le cache del browser, perché i lavori salvati con le versioni precedenti si aprano ancora.
 
 ## Verifiche automatiche
 
 | Verifica | Esito e perimetro |
 |---|---|
-| JavaScript | 168 test Node superati. Uno percorre oltre 2.800 istruzioni, comprese le sequenze confrontate con un processore reale, e controlla che ogni registro modificato e ogni cella scritta abbiano la propria scena; uno riporta un programma a istruzioni precedenti e successive. |
-| Chromium, motori reali | Le tredici suite di `python3 tools/check.py --browser` superate. |
-| `tests/navigation.py machine` | Rallentatore, pausa, fasi, barra del tempo, uscita scritta una sola volta, domanda del programma, punto di arresto, errore; finestra 1366×768 con il disegno intero; telefono da 390 pixel con «Riduci movimento». |
-| Integrità | SHA-256 di tutti i file e SRI delle 19 risorse locali rigenerati e verificati. `vendor/` invariato. |
+| JavaScript | 169 test Node superati. Uno controlla che pagine, manifesto e licenze usino un solo nome e una sola licenza. |
+| Chromium, motori reali | Le tredici suite di `python3 tools/check.py --browser` superate, compreso l’aggiornamento dalla 3.2.0 con le bozze conservate. |
+| Integrità | SHA-256 di tutti i file e SRI delle risorse locali rigenerati e verificati. `vendor/` invariato. |
 
 ## Non verificati
 
-- Telefoni e tablet reali, Safari di Apple, Firefox, lettori di schermo. In WebKitGTK 2.52.6, della stessa famiglia di Safari, il rallentatore è stato provato sul programma iniziale.
+- Telefoni e tablet reali, Safari di Apple, Firefox, lettori di schermo.
+- Chi ha installato il sito come applicazione vede nome e icona nuovi quando il browser aggiorna il manifesto.
 
-Il protocollo per le prove manuali è in [COLLAUDO.md](COLLAUDO.md). Risultati storici: [3.1.0](REPORT-3.1.0.md), [3.0.0](REPORT-3.0.0.md), [2.3.3](REPORT-2.3.3.md), [2.3.0](REPORT-2.3.0.md), [2.2.0](REPORT-2.2.0.md), [2.1.0](REPORT-2.1.0.md), [2.0.2](REPORT-2.0.2.md), [2.0.1](REPORT-2.0.1.md).
+Il protocollo per le prove manuali è in [COLLAUDO.md](COLLAUDO.md). Risultati storici: [3.2.0](REPORT-3.2.0.md), [3.1.0](REPORT-3.1.0.md), [3.0.0](REPORT-3.0.0.md), [2.3.3](REPORT-2.3.3.md), [2.3.0](REPORT-2.3.0.md), [2.2.0](REPORT-2.2.0.md), [2.1.0](REPORT-2.1.0.md), [2.0.2](REPORT-2.0.2.md), [2.0.1](REPORT-2.0.1.md).

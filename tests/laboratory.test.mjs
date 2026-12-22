@@ -130,12 +130,13 @@ test('known messages are explained and lead to the line',async()=>{
 test('the pages of the laboratories keep a strict policy and no executable text',()=>{
   const policy=path=>Object.fromEntries(/Content-Security-Policy" content="([^"]+)"/.exec(read(path))[1].split(';').map(part=>part.trim().split(/\s+/)).map(([name,...values])=>[name,values.join(' ')]));
   const lab=policy('lab.html'),entry=policy('index.html');
+  assert.deepEqual(policy('crediti.html'),entry);
   assert.equal(lab['default-src'],"'none'");assert.equal(lab['script-src'],"'self' 'wasm-unsafe-eval'");assert.equal(lab['style-src'],"'self'");
   assert.equal(lab['connect-src'],"'self' https://cdn.jsdelivr.net/pyodide/v314.0.8/full/");assert.equal(lab['worker-src'],"'self' blob:");
   assert.equal(entry['script-src'],"'self'");assert.equal(entry['connect-src'],"'self'");
   const own=readdirSync(new URL('../assets/lab/',import.meta.url),{recursive:true}).filter(name=>name.endsWith('.mjs')).map(name=>'assets/lab/'+name).concat('assets/entry.mjs','assets/entry.js','assets/theme.js','assets/background.js');
   for(const path of own)assert.doesNotMatch(read(path).replace(/^\s*\/\/.*$/gm,''),/\b(?:innerHTML|outerHTML|insertAdjacentHTML|createContextualFragment|srcdoc)\b|document\.write|(?<![:.\w'"`])eval\s*\(|new\s+Function\b|javascript:/,path);
-  for(const path of ['index.html','lab.html'])assert.doesNotMatch(read(path),/\son\w+=|<script(?![^>]*\bsrc=)|\sstyle=/,path);
+  for(const path of ['index.html','lab.html','crediti.html'])assert.doesNotMatch(read(path),/\son\w+=|<script(?![^>]*\bsrc=)|\sstyle=/,path);
 });
 
 test('the shell of the service worker lists files that exist, with every module it imports',()=>{
@@ -144,4 +145,17 @@ test('the shell of the service worker lists files that exist, with every module 
     assert.doesNotThrow(()=>readFileSync(new URL('../'+path,import.meta.url)),path);
     if(path.endsWith('.mjs'))for(const [,name] of read(path).matchAll(/^import .*?from '(\.[^']+)'/gm)){const target=new URL(name,new URL(path,'file:///')).pathname.slice(1);assert.ok(listed.includes(target),path+' → '+target);}
   }
+});
+
+test('the project has one name, one author and one licence',()=>{
+  for(const path of ['index.html','r.html','lab.html','aggiorna.html','manifest.webmanifest']){
+    const text=read(path);assert.match(text,/Ars Programmandi|Ars <strong>Programmandi/,path);assert.doesNotMatch(text,/GeoStat|Lab_Geo|Lab_R|R Workbench|SCIENTIFIC WORKBENCH/,path);
+  }
+  for(const path of ['index.html','r.html','lab.html','crediti.html'])assert.ok(read(path).includes('<link rel="license" href="https://creativecommons.org/licenses/by-nc-sa/4.0/">'),path);
+  for(const path of ['index.html','r.html'])assert.ok(read(path).includes('href="crediti.html"'),path);
+  assert.match(read('LICENSE'),/^Attribution-NonCommercial-ShareAlike 4\.0 International\n/);
+  for(const path of ['LICENSE.md','README.md','NOTICE.md','crediti.html'])assert.match(read(path),/CC BY-NC-SA 4\.0/,path);
+  // The messages for the reader carry the new name; the formats of the files already saved keep theirs.
+  for(const path of ['assets/app.mjs','assets/r-worker.js','assets/zip.mjs','assets/advanced.mjs'])assert.doesNotMatch(read(path),/Lab_R[:. ]|GeoStat Lab/,path);
+  assert.match(read('assets/security.mjs'),/m\.format!=='Lab_R'/);
 });

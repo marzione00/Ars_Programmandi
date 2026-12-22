@@ -1,6 +1,8 @@
-# GeoStat Lab · Laboratori di programmazione 3.2.0
+# Ars Programmandi 3.3.0
 
-Laboratori per imparare a programmare e per lavorare direttamente nel browser, su computer, tablet e telefono: **R, Python, C++, Java e assembly x86**. La pagina iniziale chiede quale linguaggio usare. I programmi vengono eseguiti sul dispositivo: non servono account, installazioni o server di calcolo.
+Laboratorio per imparare a programmare e per lavorare direttamente nel browser, su computer, tablet e telefono, in **R, Python, C++, Java e assembly x86**. La pagina iniziale chiede quale linguaggio usare. I programmi vengono eseguiti sul dispositivo: non servono account, installazioni o server di calcolo.
+
+Sito: <https://marzione00.github.io/R_Lab/>. Autore: Marzio De Corato, 2026. Licenza: [CC BY-NC-SA 4.0](LICENSE.md).
 
 | Linguaggio | Pagina | Motore | Primo avvio |
 |---|---|---|---|
@@ -9,8 +11,6 @@ Laboratori per imparare a programmare e per lavorare direttamente nel browser, s
 | C++ | `lab.html?linguaggio=cpp` | Clang 22, standard C++23 | circa 40 MB |
 | Java | `lab.html?linguaggio=java` | javac 25 e TeaVM 0.14.1 | circa 9 MB |
 | Assembly x86-64 | `lab.html?linguaggio=assembly` | simulatore del laboratorio | nessuno |
-
-L’aspetto riprende quello di [SistemiLab](https://marzione00.github.io/Archittetura_PUB_/), il sito del corso di architettura dei sistemi.
 
 ## Python, C++, Java e assembly
 
@@ -22,7 +22,7 @@ I quattro laboratori hanno la stessa pagina e gli stessi comandi.
 - **Errori.** Sotto il messaggio originale compare una spiegazione in italiano, con il collegamento alla riga. In C++ vengono controllati durante l’esecuzione indici, puntatori nulli, divisioni per zero e traboccamenti; in Java le eccezioni riportano classe, messaggio e riga.
 - **File.** Più file per programma, cartelle con ingresso proprio, caricamento dal dispositivo, anteprima dei file di dati, file scritti dal programma, progetto in ZIP. Si aprono anche gli archivi creati da altri programmi.
 - **Python.** Console interattiva e pannello delle variabili. NumPy è incluso; matplotlib, pandas e gli altri pacchetti di Pyodide si scaricano dopo una conferma.
-- **Assembly.** Il comando **Al rallentatore** disegna, per qualunque programma, ciò che si muove fra RAM, CPU, ALU, registri, stack e schermo, una fase alla volta (Fetch, Decode, Execute, Memory, Write back, PC); una barra del tempo riporta a ogni istruzione già eseguita. Restano l’esecuzione passo per passo, avanti e indietro, e i punti di arresto. Sintassi Intel, nella forma di NASM e in quella dell’assembler GNU.
+- **Assembly.** Il comando **Al rallentatore** disegna, per qualunque programma, ciò che si muove fra RAM, CPU, ALU, registri, stack e schermo, una fase alla volta e ciascuna con un colore proprio (Fetch, Decode, Execute, Memory, Write back, PC); una barra del tempo riporta a ogni istruzione già eseguita. Restano l’esecuzione passo per passo, avanti e indietro, e i punti di arresto. Sintassi Intel, nella forma di NASM e in quella dell’assembler GNU.
 
 Le lezioni sono file Markdown in `assets/lab/lessons/`. [LEGGIMI.md](assets/lab/lessons/LEGGIMI.md) spiega come correggerle o aggiungerne; il controllo automatico esegue ogni esempio, ogni soluzione e ogni risposta sbagliata.
 
@@ -32,6 +32,7 @@ Limiti: un solo processo, senza thread, socket e librerie native esterne. Java r
 
 ```
 index.html                  scelta del linguaggio
+crediti.html                licenza, attribuzioni, componenti di terzi
 r.html                      laboratorio di R (assets/app.mjs e moduli collegati)
 lab.html                    laboratorio di Python, C++, Java e assembly
 assets/theme.css            colori, caratteri e comandi comuni
@@ -54,6 +55,8 @@ assets/lab/x86/             assemblatore, simulatore x86-64 e racconto delle fas
 assets/lab/lessons/         lezioni, divise per linguaggio
 vendor/                     motori, ciascuno con provenienza e licenza
 ```
+
+Alcuni nomi interni conservano quello originario del progetto, Lab_R: il formato degli archivi di R, i database del browser e l’indirizzo della repository. Cambiarli renderebbe illeggibili i lavori già salvati o interromperebbe i collegamenti pubblicati.
 
 Per aggiungere un linguaggio servono una definizione in `languages/`, un motore che accetti la stessa richiesta degli altri e una cartella di lezioni.
 
@@ -86,7 +89,7 @@ Le anteprime si limitano alle risorse locali. Markdown e LaTeX sono interpretati
 - **Pacchetti:** catalogo della versione R in esecuzione, profili disciplinari, dipendenze JSON e cache IDBFS sperimentale, esplicitamente attivabile solo su origine dedicata.
 - **Riproducibilità:** manifesto con SHA-256, versioni, `sessionInfo()` e seed; esportazione del notebook come script o HTML e stampa PDF.
 
-Le esercitazioni già presenti restano disponibili come funzione secondaria. La guida formativa e l’atlante sono in Lab_Geo.
+Le esercitazioni già presenti restano disponibili come funzione secondaria. Il corso di statistica con la guida formativa e l’atlante è un progetto distinto, [GeoStat Lab](https://marzione00.github.io/Lab_Geo/).
 
 # Pubblicazione, dati e verifiche
 
@@ -132,6 +135,8 @@ Il controllo esegue test Node e verifica SHA-256/SRI. Per le tredici suite brows
 
 [Esiti e limiti del collaudo](tests/REPORT.md) · [Protocollo manuale](tests/COLLAUDO.md) · [Revisione correttiva 2.0.2](REVISIONE_2.0.2.md)
 
+La 3.3.0 dà al progetto un nome proprio, Ars Programmandi, un marchio e una sola licenza, CC BY-NC-SA 4.0, e assegna un colore a ogni fase del ciclo di von Neumann nel disegno della macchina. Il file `LICENSE` conteneva ancora la licenza MIT, in contrasto con `LICENSE.md`.
+
 La 3.2.0 rende visibile l’esecuzione dei programmi assembly (`assets/lab/scene.mjs`, `assets/lab/x86/story.mjs`). Le fasi sono quelle del corso di architettura dei sistemi; ogni valore proviene dal simulatore.
 
 La 3.1.0 corregge 74 difetti trovati usando il sito pubblicato: lavoro perso cambiando file o chiudendo la pagina, programmi corretti con un risultato diverso da quello di Python, g++, JVM e NASM, esercizi giudicati in modo errato, spiegazioni riferite alla riga sbagliata, grafici di R costruiti per passi. L’elenco è in `tests/REPORT-3.1.0.md`; `tests/navigation.py` e `tests/workbench.py` ripetono i casi.
@@ -150,4 +155,4 @@ La 2.1.0 include le correzioni 2.0.2 per rinomina dei progetti, concorrenza del 
 
 Il motore di R proviene da [webR v0.6.0](https://github.com/r-wasm/webr/releases/tag/v0.6.0). SHA-256 dell’archivio upstream: `04c56d16c3ad29265a2c4ffcb800ee0b72ab6dd64dd678c9c8fec81a832cb8cc`. I 149 file originali e il manifesto `VERIFIED_SHA256SUMS` sono conservati. Provenienza e licenze degli altri motori sono nei file `README.md` di `vendor/pyodide/`, `vendor/clang/` e `vendor/java/`.
 
-[Licenze e attribuzioni](LICENSE.md) · [Componenti di terzi](NOTICE.md). Questa revisione conserva tutti i testi di licenza già presenti nella repository, compreso `LICENSE`.
+[Licenza](LICENSE.md) · [Provenienza e componenti di terzi](NOTICE.md). I testi delle licenze di terzi sono in `vendor/notices/`.

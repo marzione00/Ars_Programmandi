@@ -1,19 +1,31 @@
-# Licenze di Lab_R
+# Licenza di Ars Programmandi
 
-## Materiali didattici e documentazione
+Ars Programmandi, © 2026 Marzio De Corato.
 
-I testi originali di Lab_R, comprese le guide, le tracce delle esercitazioni, i testi dei notebook dimostrativi, le lezioni in `assets/lab/lessons/` e le figure didattiche originali, sono distribuiti con licenza **Creative Commons Attribuzione – NonCommerciale – CondividiAlloStessoModo 4.0 Internazionale** (CC BY-NC-SA 4.0). Questa licenza copre anche i testi didattici incorporati nell’interfaccia.
+Testi, lezioni, esercizi, soluzioni, disegni, documentazione e codice originale sono distribuiti con licenza **Creative Commons Attribuzione – Non commerciale – Condividi allo stesso modo 4.0 Internazionale (CC BY-NC-SA 4.0)**.
 
-Puoi condividere e adattare questi materiali per scopi non commerciali. Quando li condividi, conserva i crediti forniti, indica la licenza e segnala le modifiche. Se condividi un adattamento, applica la stessa licenza o una licenza compatibile secondo i suoi termini. [Testo integrale](LICENSES/CC-BY-NC-SA-4.0.txt) · [Scheda ufficiale in italiano](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.it)
+- [Sintesi in italiano](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.it)
+- [Testo legale in italiano](https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode.it)
+- Il testo legale in inglese è riportato per intero in [LICENSE](LICENSE).
 
-## Software
+La licenza consente di riprodurre, distribuire e modificare il materiale a queste condizioni: citazione dell’autore, con l’indicazione della licenza e delle modifiche; esclusione degli usi commerciali; distribuzione delle opere derivate con la stessa licenza.
 
-Il codice originale del laboratorio è distribuito con la **PolyForm Noncommercial License 1.0.0**. Rientrano in questo ambito il codice HTML dell’interfaccia, i moduli JavaScript, i fogli di stile, il service worker, gli strumenti di distribuzione, i test e il codice R originale degli esempi. In un esercizio o notebook che unisce testo e codice, la spiegazione segue la licenza Creative Commons e il codice eseguibile originale segue la PolyForm. [Testo integrale](LICENSES/PolyForm-Noncommercial-1.0.0.txt)
+Attribuzione suggerita: «Ars Programmandi, di Marzio De Corato, CC BY-NC-SA 4.0», con il collegamento a <https://marzione00.github.io/R_Lab/>.
 
-I simboli in `assets/symbols.svg` e lo sfondo in `assets/background.js` provengono da SistemiLab, di Marzio De Corato e Danilo Bruschi, e conservano la licenza CC BY-NC-SA 4.0. Le porzioni del foglio di stile derivate da GeoStat Lab sono distribuite sotto la stessa PolyForm. Chi ne distribuisce copie deve includere i termini o il relativo URL e conservare l’avviso di Marzio De Corato riportato in [NOTICE.md](NOTICE.md).
+## Materiali ripresi
 
-## Componenti di terzi e progetti degli utenti
+I simboli in `assets/symbols.svg` e lo sfondo in `assets/background.js` provengono da SistemiLab, di Marzio De Corato e Danilo Bruschi, e conservano la licenza CC BY-NC-SA 4.0. La struttura del laboratorio di R deriva da GeoStat Lab, di Marzio De Corato, e fa parte di Ars Programmandi con la stessa licenza.
 
-webR, R, Pyodide, Python, NumPy, Clang, LLVM, javac, TeaVM, i pacchetti e gli altri componenti in `vendor/` seguono le licenze dei rispettivi titolari, come i caratteri in `assets/fonts/`. I binari della distribuzione webR inclusa sono distribuiti sotto GNU GPL versione 3. Gli avvisi e i riferimenti ai sorgenti sono in [NOTICE.md](NOTICE.md) e nel [testo di licenza della distribuzione webR](vendor/notices/webR-LICENSE.txt).
+## Componenti di terzi
 
-Per i pacchetti R installati separatamente vale la licenza dichiarata da ciascun pacchetto. File, dati, script e notebook creati o caricati dagli utenti conservano le condizioni scelte dai rispettivi titolari. Per le parti di Lab_R eventualmente riutilizzate in tali lavori valgono le licenze sopra indicate.
+webR, R, Pyodide, Python, NumPy, Clang, LLVM, javac, TeaVM, i pacchetti e gli altri componenti in `vendor/` seguono le licenze dei rispettivi titolari, come i caratteri in `assets/fonts/`. La licenza CC BY-NC-SA 4.0 non si applica a queste opere e non ne limita i diritti. I binari della distribuzione webR inclusa sono distribuiti sotto GNU GPL versione 3. Gli avvisi e i riferimenti ai sorgenti sono in [NOTICE.md](NOTICE.md) e nel [testo di licenza della distribuzione webR](vendor/notices/webR-LICENSE.txt).
+
+Per i pacchetti R installati separatamente vale la licenza dichiarata da ciascun pacchetto.
+
+## Lavori degli utenti
+
+File, dati, programmi e notebook creati o caricati dagli utenti conservano le condizioni scelte dai rispettivi titolari. La licenza riguarda soltanto le parti di Ars Programmandi eventualmente riutilizzate in tali lavori.
+
+## Versioni precedenti
+
+Fino alla versione 3.2.0 il progetto si chiamava Lab_R, poi GeoStat Lab · Laboratori. La repository conteneva un file `LICENSE` con la licenza MIT, mentre `LICENSE.md` dichiarava PolyForm Noncommercial 1.0.0 per il codice e CC BY-NC-SA 4.0 per i testi. Dalla versione 3.3.0 la licenza è una sola, indicata in questa pagina.

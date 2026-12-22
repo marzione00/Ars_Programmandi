@@ -245,7 +245,7 @@ test('fetch, XMLHttpRequest and importScripts follow the same list of sites',asy
   let turn=0;const shifting={toString:()=>turn++?'https://evil.example/x':'https://lab.example/x'};
   request.open('GET',shifting);assert.equal(calls.open.at(-1),'https://lab.example/x');
   for(const url of ['https://evil.example/x','//evil.example/x','https://lab.example:8443/x','file:///x'])
-    assert.throws(()=>request.open('GET',url),error=>error.name==='NetworkError'&&/^Lab_R: /.test(error.message));
+    assert.throws(()=>request.open('GET',url),error=>error.name==='NetworkError'&&/^Ars Programmandi: /.test(error.message));
   assert.equal(calls.open.length,3);
   self.importScripts('https://lab.example/R_Lab/vendor/webr/R.js');
   assert.equal(calls.scripts.at(-1),'https://lab.example/R_Lab/vendor/webr/R.js');
