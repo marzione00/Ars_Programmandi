@@ -1,4 +1,5 @@
 // The recording of an execution and the commands that move along it, with an engine that is only pretended.
+import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Recorder,Recording} from '../assets/lab/trace/recording.mjs';
@@ -105,4 +106,40 @@ test('the recording of a compiled program starts and stops where it is asked to'
   assert.equal(run({first:4,stops:[['main.cpp',3]]}).first,5);assert.equal(run({stops:[['main.cpp',1]]}).first,0);
   const long=run({},5000);assert.equal(long.over,'oltre');assert.equal(long.steps.length,2000);
   const report=all.report({nodes:[],changes:[]});assert.equal(report.frames.length+report.objects.length,0);assert.equal(report.steps.length,29);
+});
+
+import {ScriptRecording} from '../assets/lab/trace/r.mjs';
+// tests/fixtures/script-r.json was recorded by assets/lab/engines/observe.R in the engine of the laboratory.
+const script=()=>JSON.parse(readFileSync(new URL('./fixtures/script-r.json',import.meta.url),'utf8')),told=(recording,n)=>recording.tale().scenes(n);
+
+test('a script of R is told with its vectors, its copies and its lazy arguments',()=>{
+  const {source,data}=script(),recording=new ScriptRecording(data,source),phases=n=>told(recording,n).map(({phase})=>phase),words=n=>told(recording,n).map(({text})=>text).join(' ');
+  assert.equal(recording.last,20);assert.equal(recording.bench,true);
+  assert.deepEqual(phases(2),['Legge','Valuta','Ricicla','Valuta','Crea','Assegna','Stampa']);
+  assert.match(words(2),/c\(1, 0\) ha 2 elementi, sqrt\(x\) ne ha 3/);assert.match(words(2),/2 \+ 1 dà 3/);
+  assert.match(words(3),/lo stesso di x/);assert.match(words(5),/R ne fa una copia per y, e x resta com’era/);
+  assert.match(words(8),/k ancora da calcolare/);assert.match(words(12),/R calcola ora l’argomento k: vale 5/);
+  assert.match(words(14),/R esegue list\(nome = "Forlì"/);assert.match(words(16),/nella riga 2 cambia b/);
+  assert.match(words(19),/Errore: mai/);assert.deepEqual(phases(20),['Errore']);
+  // Equal frames and equal objects are kept once, so that the drawing knows what has not changed.
+  assert.equal(recording.state(2).heap.get(2).items,recording.state(3).heap.get(2).items);
+});
+
+test('the bench has the operands, the elements that R repeats and those that a filter leaves out',()=>{
+  const {source,data}=script(),recording=new ScriptRecording(data,source),[recycled]=told(recording,2).filter(({phase})=>phase==='Ricicla'),filter=told(recording,11).find(({phase})=>phase==='Filtra');
+  assert.deepEqual(recycled.bench.rows[1].cells,[{text:'1'},{text:'0'},{text:'1',ghost:true}]);assert.equal(recycled.bench.result.cells.length,0);
+  assert.deepEqual(filter.bench.rows.map(({cells})=>cells[0].out),[false,false]);assert.equal(filter.bench.sign,'[ ]');
+});
+
+test('a branch without braces is found in the text of its if, and expressions keep the writing of the script',()=>{
+  const {source,data}=script(),recording=new ScriptRecording(data,source),branch=recording.statement(recording.step(5).at);
+  assert.equal(recording.source(branch),'y[2] <- 0');assert.equal(branch.line,4);
+  assert.equal(recording.written('sqrt(x)+c(1,0)',recording.statement(recording.step(2).at)),'sqrt(x) + c(1, 0)');
+  assert.equal(recording.written('altro(1)',branch),'altro(1)');
+});
+
+test('data that is not a recording gives an empty one',()=>{
+  for(const data of [{},{events:[{}],statements:'x',output:7},{events:[{},{at:'a',event:3,reads:{},sums:[null,{a:[null]}],state:{stack:'x',heap:null}}]}]){
+    const recording=new ScriptRecording(data,'x');for(let n=0;n<=recording.last;n++)told(recording,n);assert.equal(recording.state(0).stack.length,0);
+  }
 });

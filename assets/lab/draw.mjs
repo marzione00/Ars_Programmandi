@@ -22,6 +22,7 @@ export const plate=(x,y,w,h)=>s('path',{class:'plate',d:line([[x,y],[x+w-10,y],[
 const OF={
   Fetch:'fetch',Decode:'decode',Execute:'execute',Memory:'memory','Write back':'write',PC:'pc',Errore:'error',
   Legge:'fetch',Valuta:'execute',Chiama:'decode',Ritorna:'decode',Crea:'memory',Libera:'memory',Assegna:'write',Stampa:'pc',
+  Ricicla:'decode',Filtra:'memory',Disegna:'pc',
 };
 export const colour=phase=>'ph-'+OF[phase];
 export const COLOURS=[...new Set(Object.values(OF))].map(name=>'ph-'+name);
