@@ -135,7 +135,7 @@ def main():
             out = r('print(requireNamespace("minipkg", quietly = TRUE)); print(minipkg::saluto()); print(dirname(find.package("minipkg")))')
             assert '[1] TRUE' in out and 'ciao dal pacchetto di prova' in out and '/lab-r-library-v060' in out, out
             out = r('print(tryCatch({dir.create("/x"); webr::mount("/x", type = "IDBFS"); "montato"}, error = function(e) conditionMessage(e))); print(tryCatch({webr::syncfs(FALSE); "sincronizzato"}, error = function(e) conditionMessage(e)))')
-            assert out.count('[1] "Lab_R: da codice R non si possono montare o sincronizzare archivi persistenti') == 2 and '[1] "montato"' not in out and '[1] "sincronizzato"' not in out, out
+            assert out.count('[1] "Ars Programmandi: da codice R non si possono montare o sincronizzare archivi persistenti') == 2 and '[1] "montato"' not in out and '[1] "sincronizzato"' not in out, out
             report('after a reload the package comes from the restored cache; R code still cannot mount or sync by itself')
 
             # 3. Sites: an HTTPS site after consent, a plain-HTTP site never.

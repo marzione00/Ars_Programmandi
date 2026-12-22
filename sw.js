@@ -1,10 +1,10 @@
 // Cache only the fixed shell. R, packages and user files have their own lifecycles.
 const scope = self.registration.scope;
 const prefix = 'lab-r-shell-' + new URL(scope).pathname + ':';
-const cacheName = prefix + '3.2.0';
+const cacheName = prefix + '3.3.0';
 // Keep aggiorna.html and its script outside the shell, including for future updates.
 const paths = [
-  './', 'index.html', 'assets/entry.js', 'assets/entry.mjs', 'assets/entry.css', 'assets/theme.js', 'assets/theme.css', 'assets/background.js', 'assets/symbols.svg', 'assets/fonts.css',
+  './', 'index.html', 'crediti.html', 'assets/entry.js', 'assets/entry.mjs', 'assets/entry.css', 'assets/theme.js', 'assets/theme.css', 'assets/background.js', 'assets/symbols.svg', 'assets/fonts.css',
   'assets/fonts/chakra-petch-600.woff2', 'assets/fonts/chakra-petch-700.woff2', 'assets/fonts/ibm-plex-sans-400.woff2', 'assets/fonts/ibm-plex-sans-600.woff2',
   'assets/fonts/ibm-plex-mono-400.woff2', 'assets/fonts/ibm-plex-mono-500.woff2', 'assets/fonts/ibm-plex-mono-600.woff2',
   'assets/lab/theme.mjs', 'assets/lab/languages/index.mjs',

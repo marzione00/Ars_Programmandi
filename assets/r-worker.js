@@ -1,4 +1,4 @@
-// Lab_R: confinement of the R engine.
+// Ars Programmandi: confinement of the R engine.
 // This script is the only worker the page starts. It runs before webR and narrows what code inside
 // the engine can reach, then loads the unmodified webR worker. R code is arbitrary code chosen by the
 // user, and a worker loaded from the network does not inherit the Content-Security-Policy of the page:
@@ -134,7 +134,7 @@
   // webr::eval_js() reaches the engine as this call.
   const EVAL_JS = /^globalThis\.Module\.webr\.evalJs\(0x[0-9a-f]+, [01]\)$/;
 
-  const refusal = what => 'Lab_R: il motore R non può ' + what + '.';
+  const refusal = what => 'Ars Programmandi: il motore R non può ' + what + '.';
   const NO_SCRIPT = refusal('eseguire JavaScript in questo laboratorio');
   const NO_ADDRESS = refusal('contattare questo indirizzo');
   const NO_LIBRARY = refusal('caricare questa libreria: contiene JavaScript che il laboratorio non ha verificato');
@@ -179,12 +179,12 @@
     if (web && NETWORK.has(target.origin)) return {address: target.href};
     const origin = web ? site(target.origin) : '';
     report(origin);
-    return {refused: origin ? 'Lab_R: il sito ' + origin + ' non è autorizzato. Il laboratorio chiede conferma prima che R contatti un sito esterno.' : NO_ADDRESS};
+    return {refused: origin ? 'Ars Programmandi: il sito ' + origin + ' non è autorizzato. Il laboratorio chiede conferma prima che R contatti un sito esterno.' : NO_ADDRESS};
   };
 
   // Dynamic code.
   const nativeEval = self.eval;
-  const reserved = () => raise('Lab_R: da codice R non si possono montare o sincronizzare archivi persistenti. Usa i comandi del laboratorio.');
+  const reserved = () => raise('Ars Programmandi: da codice R non si possono montare o sincronizzare archivi persistenti. Usa i comandi del laboratorio.');
   everywhere('eval', function (code) {
     if (typeof code === 'string') {
       if (TRUSTED.has(code) || LIBRARIES.has(code)) return nativeEval(code);
@@ -200,7 +200,7 @@
       if (code.startsWith(HEAD)) { report(''); return failure(); }
       if (EVAL_JS.test(code)) return raise(NO_SCRIPT);
       // The text helps whoever maintains the list above; it goes to the console of the engine.
-      console.warn('Lab_R: JavaScript rifiutato al motore R:', code.slice(0, 2000));
+      console.warn('Ars Programmandi: JavaScript rifiutato al motore R:', code.slice(0, 2000));
       if (CARRIED.test(code)) throw new Error(NO_LIBRARY);
     }
     throw new Error(NO_SCRIPT);

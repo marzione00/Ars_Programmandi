@@ -1,4 +1,4 @@
-# Lab_R 2.0 — Eseguire nel WebR reale dopo la pubblicazione.
+# Ars Programmandi 2.0 — Eseguire nel WebR reale dopo la pubblicazione.
 # Non parte automaticamente. Usa soltanto dati dimostrativi e codice fidato.
 cat(R.version.string, "\n")
 stopifnot(isTRUE(all.equal(mean(c(12, 15, 18, 21, 24)), 18)))

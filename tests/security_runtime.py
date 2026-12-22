@@ -197,7 +197,7 @@ def attacks(page, state, app, foreign):
         "self.eval = null; 1",
     ]:
         out = r(f'print(tryCatch({{webr::eval_js("{script}"); {DONE}}}, {CAUGHT}))', 0.3)
-        assert 'Lab_R: il motore R non può eseguire JavaScript in questo laboratorio.' in out and 'RIUSCITO' not in out, out
+        assert 'Ars Programmandi: il motore R non può eseguire JavaScript in questo laboratorio.' in out and 'RIUSCITO' not in out, out
     out = r('webr::eval_js("1 + 1")')
     assert 'non può eseguire JavaScript' in out, out
     for symbol in ['emscripten_run_script', 'emscripten_run_script_int', 'emscripten_async_wget', 'emscripten_create_worker', 'emscripten_idb_async_store']:

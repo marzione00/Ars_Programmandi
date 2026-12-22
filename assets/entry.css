@@ -1,7 +1,11 @@
-/* The entry page: five languages, each next to the same small program. */
+/* The entry page: five languages, each next to the same small program. The page of the credits uses it too. */
 .page { max-width: 1240px; margin: 0 auto; padding: clamp(24px, 4vw, 44px) clamp(14px, 3vw, 24px) 48px; }
 .opening { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 14px 40px; align-items: end; }
-.opening h1 { font-size: clamp(2rem, 5vw, 2.9rem); line-height: 1.08; } .opening h1 em { font-style: normal; color: var(--gold); }
+.opening h1 { font-size: clamp(2.5rem, 5.4vw, 4.1rem); line-height: .98; font-weight: 700; text-transform: uppercase; letter-spacing: .01em; } .opening h1 em { display: block; font-style: normal; color: var(--gold); text-shadow: 0 0 34px var(--glow); }
+.ask { margin-top: 14px; padding-left: 14px; border-left: 3px solid var(--cyan); font-size: 1.2rem; color: var(--ink); }
+.credits { max-width: 900px; } .credits h1 { font-size: clamp(2rem, 5vw, 2.9rem); } .credits h2 { margin: 34px 0 8px; font-size: 1.45rem; } .credits p, .credits li { max-width: 74ch; } .credits p + p, .credits ul, .credits ul + p, .credits .wide + p { margin-top: 12px; } .credits ul { padding-left: 1.3em; } .credits li + li { margin-top: 6px; } .credits li::marker { color: var(--gold); }
+.credits .licence { margin-top: 22px; padding: 18px 22px; border: 1px solid var(--gold); background: linear-gradient(135deg, var(--gold) 8px, transparent 8px) 0 0 / 16px 16px no-repeat, var(--raised); } .licence strong { font: 600 1.25rem var(--title); color: var(--bright); }
+.credits .wide { overflow-x: auto; margin-top: 12px; } .credits table { border-collapse: collapse; width: 100%; min-width: 520px; font-size: .96rem; } .credits th, .credits td { text-align: left; vertical-align: top; padding: 9px 16px 9px 0; border-bottom: 1px solid var(--line); } .credits thead th { color: var(--gold); font-weight: 600; } .credits tbody th { color: var(--bright); font-weight: 600; }
 .lead { color: var(--soft); font-size: 1.1rem; }
 .again { margin-top: 22px; } .again .button { min-height: 48px; padding: 0 22px; }
 .choices { list-style: none; padding: 0; margin-top: 28px; display: grid; gap: 12px; }

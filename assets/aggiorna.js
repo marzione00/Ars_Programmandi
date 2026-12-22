@@ -1,4 +1,4 @@
-// Standalone entry point for browsers still controlled by an older Lab_R shell.
+// Standalone entry point for browsers still controlled by an older Ars Programmandi shell.
 // No unregistration, storage deletion, or navigation of other windows.
 (() => {
   'use strict';

@@ -29,7 +29,7 @@ const message=error=>error instanceof Error?error.message:String(error);
 const say=(text,error=false)=>{$('status').textContent=text;$('status').dataset.error=String(error);};
 
 // ---- Page
-document.title=`${language.name} · Laboratorio di programmazione`;
+document.title=`${language.name} · Ars Programmandi`;
 $('title').textContent='Laboratorio di '+language.name;
 $('languages').append(...LANGUAGES.map(item=>el('a',{href:item.href,'aria-current':item.id===info.id?'page':null},item.name)));
 themeButton($('theme'));
@@ -130,7 +130,7 @@ async function upload(list){
 }
 $('file-picker').onchange=event=>{const list=[...event.target.files];event.target.value='';upload(list);};
 for(const type of ['dragover','drop'])$('panel-files').addEventListener(type,event=>{if(!event.dataTransfer?.types.includes('Files'))return;event.preventDefault();if(type==='drop')upload([...event.dataTransfer.files]);});
-$('project-download').onclick=()=>attempt(()=>{keep();if(!project.files.size)throw Error('Il progetto non contiene file.');download(makeZip([...project.files]),`laboratorio-${language.id}.zip`);});
+$('project-download').onclick=()=>attempt(()=>{keep();if(!project.files.size)throw Error('Il progetto non contiene file.');download(makeZip([...project.files]),`ars-programmandi-${language.id}.zip`);});
 $('project-open').onclick=()=>$('project-picker').click();
 $('project-picker').onchange=async event=>{
   const file=event.target.files[0];event.target.value='';if(!file)return;
@@ -471,7 +471,8 @@ function renderGuide(){
     list.replaceChildren(...(cards.length||tables.length?[...cards,...tables]:[el('p',{class:'empty'},'Nessuna voce corrisponde alla ricerca.')]));
   };
   fill('');scrollable($('panel-guide'));
-  $('panel-guide').replaceChildren(el('p',{class:'eyebrow'},'Guida'),el('h2',{},'In breve: '+language.name),el('label',{for:'guide-search'},'Cerca nella guida'),search,list,el('h3',{},'Limiti del laboratorio'),el('p',{},language.limits));
+  $('panel-guide').replaceChildren(el('p',{class:'eyebrow'},'Guida'),el('h2',{},'In breve: '+language.name),el('label',{for:'guide-search'},'Cerca nella guida'),search,list,el('h3',{},'Limiti del laboratorio'),el('p',{},language.limits),
+    el('p',{class:'about'},'Ars Programmandi, di Marzio De Corato, 2026. ',el('a',{href:'crediti.html'},'Licenza e crediti'),'.'));
 }
 
 // ---- Start

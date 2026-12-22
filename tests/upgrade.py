@@ -1,4 +1,4 @@
-"""HTTPS migration from a cached Lab_R release with another tab still open.
+"""HTTPS migration from a cached Ars Programmandi release with another tab still open.
 
 Run with CHROMIUM=/path/to/chromium python3 tests/upgrade.py.
 The old worker reproduces the navigation behaviour of 2.1 and 2.3. The new
@@ -30,7 +30,7 @@ self.addEventListener('fetch', event => {
 
 
 def deploy(folder):
-    for path in ('index.html', 'r.html', 'manifest.webmanifest', 'aggiorna.html', 'sw.js'):
+    for path in ('index.html', 'crediti.html', 'r.html', 'manifest.webmanifest', 'aggiorna.html', 'sw.js'):
         shutil.copyfile(ROOT / path, folder / path)
     shutil.copytree(ROOT / 'assets', folder / 'assets', dirs_exist_ok=True)
 
@@ -71,7 +71,7 @@ def check(playwright, folder, version):
         deploy(folder)
         current = context.new_page()
         current.goto(url + 'aggiorna.html', wait_until='commit')
-        current.wait_for_url(url + 'r.html?notebook=1&v=3.2.0', timeout=25000)
+        current.wait_for_url(url + 'r.html?notebook=1&v=3.3.0', timeout=25000)
         expect(current.locator('#open-rmd')).to_be_visible()
         expect(current.locator('#open-rmd')).to_be_enabled()
         expect(current.locator('#notebook-csv')).to_be_visible()
@@ -109,6 +109,6 @@ if __name__ == '__main__':
     # Opening the Notebook must work before the separate R runtime is available.
     RUNTIME['Handler'].reject_runtime = True
     with sync_playwright() as pw:
-        for release in ('2.1.0', '2.3.0', '2.3.1', '3.1.0'):
+        for release in ('2.1.0', '2.3.0', '2.3.1', '3.2.0'):
             with tempfile.TemporaryDirectory() as temp:
                 check(pw, Path(temp), release)

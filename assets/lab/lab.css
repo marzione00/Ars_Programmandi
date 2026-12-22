@@ -52,7 +52,7 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(330p
 #file-list details { margin-top: 14px; } #file-list summary { cursor: pointer; padding: 8px 0; color: var(--gold); } #file-list details > button { margin-top: 8px; }
 .size { color: var(--muted); font: .85rem var(--mono); min-width: 70px; text-align: right; }
 .entry { margin-top: 22px; } .entry .sample { margin: 6px 0; } #guide-search { width: 100%; max-width: 420px; display: block; margin-top: 4px; }
-#panel-guide > h3 { margin-top: 28px; }
+#panel-guide > h3 { margin-top: 28px; } .about { margin-top: 28px; padding-top: 14px; border-top: 1px solid var(--line); color: var(--muted); }
 .data { border-collapse: collapse; width: 100%; font-size: .92rem; } .data caption, .hud-title { text-align: left; font: 500 .75rem var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--gold); padding: 18px 0 6px; }
 .data thead th { font: 500 .75rem var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
 .data th, .data td { text-align: left; vertical-align: top; padding: 5px 12px 5px 0; border-bottom: 1px solid var(--line); font-weight: 400; } .data th[scope=row] { font-family: var(--mono); color: var(--gold); white-space: nowrap; }
