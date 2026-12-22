@@ -364,7 +364,7 @@ test('siteOrigin accepts only a complete origin over HTTPS',()=>{
 });
 
 test('default sites, document policy and offline shell agree with the confinement',()=>{
-  const html=read('../index.html'),sw=read('../sw.js');
+  const html=read('../r.html'),sw=read('../sw.js');
   const policy=/http-equiv="Content-Security-Policy" content="([^"]+)"/.exec(html)[1];
   const directive=name=>policy.split(';').map(part=>part.trim().split(/\s+/)).find(part=>part[0]===name)?.slice(1);
   assert.deepEqual(directive('connect-src'),["'self'",'https://repo.r-wasm.org']);

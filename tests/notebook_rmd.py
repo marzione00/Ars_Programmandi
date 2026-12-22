@@ -323,7 +323,7 @@ def main():
             page.on('console', lambda m: errors.append(m.text) if m.type == 'error' and 'Failed to load resource' not in m.text and 'repo.r-wasm.org' not in m.text else None)
             page.on('pageerror', lambda e: errors.append(str(e)))
             page.on('dialog', lambda d: (dialogs.append(d.message), d.accept(d.default_value) if d.type == 'prompt' else d.accept()))
-            page.goto(url)
+            page.goto(url + 'r.html')
             try:
                 scenario(page, errors, dialogs)
             except Exception:

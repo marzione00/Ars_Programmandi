@@ -1,0 +1,170 @@
+---
+titolo: Funzioni
+obiettivo: Dare un nome a un calcolo e riutilizzarlo.
+---
+Una funzione raccoglie alcune istruzioni sotto un nome. La definizione comincia con `def` ed elenca fra parentesi i parametri, cioè i dati che la funzione riceve; `return` consegna il risultato a chi l’ha chiamata.
+
+```esempio
+def area_cerchio(raggio):
+    """Area di un cerchio, dato il raggio."""
+    return 3.14159 * raggio ** 2
+
+print(area_cerchio(1))
+print(round(area_cerchio(2) - area_cerchio(1), 2))
+```
+```uscita
+3.14159
+9.42
+```
+
+Scrivere la definizione non esegue nulla: le istruzioni vengono eseguite a ogni chiamata, ogni volta con i valori indicati. Il testo fra triple virgolette descrive la funzione.
+
+## Restituire e stampare
+
+`print` mostra un valore sullo schermo, `return` lo rende disponibile al resto del programma. Una funzione che stampa e non restituisce dà come risultato `None`, che non si può usare nei calcoli.
+
+```esempio
+def doppio_stampato(n):
+    print(2 * n)
+
+def doppio(n):
+    return 2 * n
+
+x = doppio_stampato(4)
+y = doppio(4)
+print(x, y + 1)
+```
+```uscita
+8
+None 9
+```
+
+## Variabili locali
+
+Le variabili create dentro una funzione esistono soltanto durante la chiamata. Il programma principale non le vede e ogni chiamata ne crea di nuove: due funzioni possono usare lo stesso nome senza disturbarsi.
+
+## Valori predefiniti
+
+Un parametro può avere un valore da usare quando la chiamata non lo indica. Gli argomenti si possono anche passare per nome.
+
+```esempio
+def potenza(base, esponente=2):
+    risultato = 1
+    for _ in range(esponente):
+        risultato *= base
+    return risultato
+
+print(potenza(5))
+print(potenza(2, 10))
+print(potenza(esponente=3, base=10))
+```
+```uscita
+25
+1024
+1000
+```
+
+## Esercizio: Fattoriale {#fattoriale}
+Scrivi la funzione `fattoriale(n)` che restituisce il prodotto dei numeri interi da 1 a `n`. Per convenzione il fattoriale di 0 è 1. La verifica chiama la funzione con valori diversi, quindi il programma non deve leggere né stampare nulla.
+
+```inizio
+def fattoriale(n):
+    """Prodotto dei numeri da 1 a n."""
+    
+```
+```soluzione
+def fattoriale(n):
+    """Prodotto dei numeri da 1 a n."""
+    risultato = 1
+    for i in range(2, n + 1):
+        risultato *= i
+    return risultato
+```
+```sbagliata
+def fattoriale(n):
+    risultato = 1
+    for i in range(1, n):
+        risultato *= i
+    return risultato
+```
+```sbagliata
+def fattoriale(n):
+    risultato = 1
+    for i in range(2, n + 1):
+        risultato *= i
+    print(risultato)
+```
+```verifica nome="fattoriale(5)" uscita="120"
+from @MODULO@ import fattoriale
+print(fattoriale(5))
+```
+```verifica nome="fattoriale(0) e fattoriale(1)" uscita="1 1"
+from @MODULO@ import fattoriale
+print(fattoriale(0), fattoriale(1))
+```
+```verifica nome="fattoriale(20)" uscita="2432902008176640000"
+from @MODULO@ import fattoriale
+print(fattoriale(20))
+```
+```regola vieta="\bmath\b"
+Scrivi il calcolo con un ciclo, senza il modulo math.
+```
+```suggerimento
+Prepara una variabile che vale 1 e moltiplicala per ogni numero fino a `n` compreso.
+```
+```suggerimento
+Alla fine serve `return`, fuori dal ciclo.
+```
+
+## Esercizio: Numeri primi {#primo}
+Scrivi la funzione `primo(n)` che restituisce `True` se `n` è un numero primo e `False` negli altri casi. Un numero primo è maggiore di 1 e ha come divisori soltanto 1 e se stesso.
+
+```inizio
+def primo(n):
+    """Vero se n è un numero primo."""
+    
+```
+```soluzione
+def primo(n):
+    """Vero se n è un numero primo."""
+    if n < 2:
+        return False
+    d = 2
+    while d * d <= n:
+        if n % d == 0:
+            return False
+        d += 1
+    return True
+```
+```sbagliata
+def primo(n):
+    for d in range(2, n):
+        if n % d == 0:
+            return False
+        return True
+```
+```sbagliata
+def primo(n):
+    for d in range(2, n):
+        if n % d == 0:
+            return False
+    return True
+```
+```verifica nome="I numeri primi fino a 30" uscita="[2, 3, 5, 7, 11, 13, 17, 19, 23, 29]"
+from @MODULO@ import primo
+print([n for n in range(2, 31) if primo(n)])
+```
+```verifica nome="0 e 1 non sono primi" uscita="False False"
+from @MODULO@ import primo
+print(primo(0), primo(1))
+```
+```verifica nome="Il quadrato di un primo: 49" uscita="False"
+from @MODULO@ import primo
+print(primo(49))
+```
+```suggerimento
+Cerca un divisore fra 2 e `n - 1`: se ne trovi uno puoi restituire subito `False`.
+```
+```suggerimento
+`return True` va scritto dopo la fine del ciclo, quando tutti i divisori sono stati provati.
+```

@@ -1,0 +1,361 @@
+// From source text to instructions and data. Intel syntax, in the two dialects used in courses: NASM
+// (section .data, db, resb) and the GNU assembler (.data, .quad, .intel_syntax noprefix).
+import {REGISTERS,instruction,MNEMONICS} from './isa.mjs';
+
+export const TEXT=0x401000n,DATA=0x404000n;
+const MASK=0xffffffffffffffffn;
+const SIZES={byte:1,word:2,dword:4,qword:8};
+const DEFINE={db:1,dw:2,dd:4,dq:8,'.byte':1,'.word':2,'.short':2,'.value':2,'.long':4,'.int':4,'.quad':8,'.8byte':8,'.4byte':4,'.2byte':2};
+const RESERVE={resb:1,resw:2,resd:4,resq:8};
+const GNU=/^\s*\.(?:intel_syntax|globa?l|text|data|bss|section|quad|byte|ascii|asciz|string|long|int|word|zero|skip|space|equ|set)\b/m;
+const MAX_LINES=20000,MAX_DATA=1<<20;
+
+export class AssemblyError extends Error{constructor(message,line){super(message);this.line=line;}}
+
+const ESCAPES={n:10,t:9,r:13,0:0,a:7,b:8,f:12,v:11,e:27};
+const utf8=new TextEncoder();
+// Tokens of one line: strings are kept whole with their bytes; the comment is dropped.
+function tokens(line,gnu){
+  const out=[];let i=0;
+  while(i<line.length){
+    const c=line[i];
+    if(/\s/.test(c)){i++;continue;}
+    if(c===';'){if(gnu){out.push({t:';'});i++;continue;}break;}
+    if(c==='#'||(c==='/'&&line[i+1]==='/'))break;
+    if(c==='"'||c==="'"||c==='`'){
+      const escapes=c==='`'||gnu;let j=i+1;const bytes=[];
+      for(;;){
+        if(j>=line.length){if(gnu&&c==="'"&&j===i+2)break;throw Error('Virgolette non chiuse.');}
+        if(line[j]===c)break;
+        if(escapes&&line[j]==='\\'){
+          const hex=/^x([0-9a-f]{1,2})/i.exec(line.slice(j+1)),octal=/^[0-7]{1,3}/.exec(line.slice(j+1));
+          if(hex){bytes.push(parseInt(hex[1],16));j+=hex[0].length+1;}
+          else if(octal){bytes.push(parseInt(octal[0],8)&255);j+=octal[0].length+1;}
+          else{bytes.push(...(Object.hasOwn(ESCAPES,line[j+1])?[ESCAPES[line[j+1]]]:utf8.encode(line[j+1]??'')));j+=2;}
+        }else{const char=String.fromCodePoint(line.codePointAt(j));bytes.push(...utf8.encode(char));j+=char.length;}
+      }
+      out.push({t:'string',bytes,quote:c});i=j+1;continue;
+    }
+    const word=/^(?:0x[0-9a-f_]+|[0-9][0-9a-z_]*|[.$_@%]?[a-z_.$@?~][\w.$@#~?]*|<<|>>|\$\$|[^\w\s])/i.exec(line.slice(i))[0];
+    out.push({t:word});i+=word.length;
+  }
+  return out;
+}
+function number(word){
+  const w=word.replaceAll('_','').toLowerCase();
+  if(/^0x[0-9a-f]+$/.test(w))return BigInt(w);
+  if(/^[0-9][0-9a-f]*h$/.test(w))return BigInt('0x'+w.slice(0,-1));
+  if(/^0b[01]+$/.test(w))return BigInt(w);
+  if(/^[01]+b$/.test(w))return BigInt('0b'+w.slice(0,-1));
+  if(/^0o[0-7]+$/.test(w))return BigInt(w);
+  if(/^\d+$/.test(w))return BigInt(w);
+  return null;
+}
+function distance(a,b){
+  const row=Array.from({length:b.length+1},(_,i)=>i);
+  for(let i=1;i<=a.length;i++){let last=row[0];row[0]=i;for(let j=1;j<=b.length;j++){const keep=row[j];row[j]=Math.min(row[j]+1,row[j-1]+1,last+(a[i-1]===b[j-1]?0:1));last=keep;}}
+  return row[b.length];
+}
+function nearest(word,names,limit=2){
+  let best=null,score=limit+1;
+  for(const name of names){const d=distance(word,name);if(d<score){score=d;best=name;}}
+  return best&&score<=Math.min(limit,Math.floor(word.length/2))?best:null;
+}
+
+// Expressions: + - * / % & | ^ ~ << >> and parentheses over numbers, characters and labels.
+class Expression{
+  constructor(list,symbols){this.list=list;this.i=0;this.symbols=symbols;}
+  peek(){return this.list[this.i]?.t;}
+  parse(level=0){
+    const LEVELS=[['|'],['^'],['&'],['<<','>>'],['+','-'],['*','/','%']];
+    if(level===LEVELS.length)return this.unary();
+    let left=this.parse(level+1);
+    while(LEVELS[level].includes(this.peek())){
+      const op=this.list[this.i++].t,right=this.parse(level+1);
+      if((op==='/'||op==='%')&&right===0n)throw Error('Divisione per zero nell’espressione.');
+      if((op==='<<'||op==='>>')&&(right<0n||right>64n))throw Error('Spostamento non valido nell’espressione.');
+      left={'|':()=>left|right,'^':()=>left^right,'&':()=>left&right,'<<':()=>left<<right,'>>':()=>left>>right,'+':()=>left+right,'-':()=>left-right,'*':()=>left*right,'/':()=>left/right,'%':()=>left%right}[op]();
+    }
+    return left;
+  }
+  unary(){
+    const token=this.list[this.i++];
+    if(!token)throw Error('Manca un valore.');
+    if(token.t==='-')return -this.unary();
+    if(token.t==='+')return this.unary();
+    if(token.t==='~')return ~this.unary();
+    if(token.t==='('){const value=this.parse();if(this.list[this.i++]?.t!==')')throw Error('Manca la parentesi chiusa.');return value;}
+    if(token.t==='string'){if(!token.bytes.length||token.bytes.length>8)throw Error('Qui serve un numero o un carattere, non una stringa.');return token.bytes.reduceRight((n,b)=>(n<<8n)|BigInt(b),0n);}
+    const value=number(token.t);
+    if(value!==null)return value;
+    if(REGISTERS.has(token.t.toLowerCase()))throw Error('Il registro '+token.t+' non può stare in questa espressione.');
+    if(!/^[\w.$@?~]+$/.test(token.t))throw Error('Simbolo inatteso: '+token.t);
+    return this.symbols(token.t);
+  }
+}
+const evaluate=(list,symbols)=>{const e=new Expression(list,symbols),value=e.parse();if(e.i<list.length)throw Error('Simbolo inatteso: '+(list[e.i].t==='string'?'stringa':list[e.i].t));return value;};
+function split(list){
+  const parts=[[]];let depth=0;
+  for(const token of list){if(token.t==='['||token.t==='(')depth++;if(token.t===']'||token.t===')')depth--;if(token.t===','&&!depth)parts.push([]);else parts.at(-1).push(token);}
+  return parts.length===1&&!parts[0].length?[]:parts;
+}
+
+export function assemble(source){
+  const lines=source.split('\n');
+  if(lines.length>MAX_LINES)throw new AssemblyError('Programma troppo lungo.',MAX_LINES);
+  const gnu=GNU.test(source),symbols=new Map(),numeric=[],pending=[];
+  const sections={text:{at:TEXT,bytes:0},data:{at:DATA,chunks:[],size:0}};
+  let section='text',parent='',line=0;
+  const errors=[],globals=new Set();
+  const fail=message=>{throw new AssemblyError(message,line);};
+  const scoped=name=>name.startsWith('.')&&!gnu?parent+name:name;
+  const here=()=>section==='text'?TEXT+BigInt(pending.length*4):DATA+BigInt(sections.data.size);
+  function lookup(name,at){
+    if(name==='$')return at;
+    if(name==='$$')return at<DATA?TEXT:DATA;
+    const local=/^(\d+)([bf])$/.exec(name);
+    if(local){const found=numeric.filter(l=>l.name===local[1]&&(local[2]==='b'?l.line<=line:l.line>line));if(!found.length)fail('Etichetta '+name+' non trovata.');return (local[2]==='b'?found.at(-1):found[0]).value;}
+    const key=scoped(name);
+    if(symbols.has(key))return symbols.get(key);
+    if(symbols.has(name))return symbols.get(name);
+    const similar=nearest(name,[...symbols.keys()]);
+    fail('«'+name+'» non è definito.'+(similar?' Intendevi «'+similar+'»?':' Manca un’etichetta con questo nome.'));
+  }
+  function define(name,value){
+    const key=scoped(name);
+    if(REGISTERS.has(name.toLowerCase()))fail('«'+name+'» è il nome di un registro e non può essere un’etichetta.');
+    if(symbols.has(key))fail('L’etichetta «'+name+'» è definita due volte.');
+    if(!name.startsWith('.')||gnu)parent=name;
+    symbols.set(key,value);
+  }
+  function emit(size,write){
+    if(section!=='data')fail('I dati vanno nella sezione .data o .bss, non fra le istruzioni.');
+    const data=sections.data;
+    if(data.size+size>MAX_DATA)fail('I dati superano 1 MiB.');
+    if(write)data.chunks.push({at:data.size,line,parent,write});
+    data.size+=size;
+  }
+  function dataDirective(word,rest){
+    if(word==='times'||word==='.rept'){
+      const at=rest.findIndex(t=>Object.hasOwn(DEFINE,t.t?.toLowerCase())||Object.hasOwn(RESERVE,t.t?.toLowerCase()));
+      if(at<1)fail('times richiede un numero e una direttiva, per esempio: times 10 db 0');
+      const count=Number(evaluate(rest.slice(0,at),name=>lookup(name,here())));
+      if(!(count>=0&&count<=MAX_DATA))fail('Numero di ripetizioni non valido.');
+      for(let i=0;i<count;i++)dataDirective(rest[at].t.toLowerCase(),rest.slice(at+1));
+      return true;
+    }
+    if(Object.hasOwn(DEFINE,word)){
+      const size=DEFINE[word],parts=split(rest);
+      if(!parts.length)fail(word+' richiede almeno un valore.');
+      for(const part of parts){
+        const text=part.length===1&&part[0].t==='string'&&!(gnu&&part[0].quote==="'")?part[0].bytes:null;
+        if(text&&(size===1||text.length>size)){const padded=Math.ceil(text.length/size)*size;emit(padded,()=>Uint8Array.from({length:padded},(_,i)=>text[i]??0));}
+        else emit(size,at=>{
+          const value=evaluate(part,name=>lookup(name,at)),bits=BigInt(size*8);
+          if(value>=1n<<bits||value<-(1n<<(bits-1n)))fail('Il valore '+value+' non entra in '+size+' byte.');
+          return Uint8Array.from({length:size},(_,i)=>Number((BigInt.asUintN(64,value)>>BigInt(8*i))&255n));
+        });
+      }
+      return true;
+    }
+    if(Object.hasOwn(RESERVE,word)||['.zero','.skip','.space'].includes(word)){
+      const count=Number(evaluate(split(rest)[0]??[],name=>lookup(name,here())))*(RESERVE[word]??1);
+      if(!(count>=0&&count<=MAX_DATA))fail('Dimensione non valida.');
+      emit(count);return true;
+    }
+    if(['.ascii','.asciz','.string'].includes(word)){
+      const parts=split(rest);
+      if(!parts.length||parts.some(p=>p.length!==1||p[0].t!=='string'))fail(word+' richiede un testo fra virgolette.');
+      for(const [text] of parts){const bytes=Uint8Array.from(word==='.ascii'?text.bytes:[...text.bytes,0]);emit(bytes.length,()=>bytes);}
+      return true;
+    }
+    return false;
+  }
+  function statement(list){
+    while(list.length>1&&list[1].t===':'&&list[0].t!=='string'){
+      const name=list[0].t;
+      if(/^\d+$/.test(name))numeric.push({name,line,value:here()});else define(name,here());
+      list=list.slice(2);
+    }
+    if(!list.length)return;
+    const word=list[0].t.toLowerCase(),rest=list.slice(1),second=rest[0]?.t?.toLowerCase();
+    if(second==='equ'||second==='='){define(list[0].t,evaluate(rest.slice(1),name=>lookup(name,here())));return;}
+    if(word==='.equ'||word==='.set'){const [name,value]=split(rest);if(!value)fail(word+' richiede un nome e un valore.');define(name[0].t,evaluate(value,n=>lookup(n,here())));return;}
+    if(word==='section'||word==='.section'||word==='segment'){
+      const name=second??'';
+      if(name.startsWith('.text'))section='text';else if(/^\.(data|bss|rodata)/.test(name))section='data';else fail('Sezione sconosciuta: '+(rest[0]?.t??'')+'. Usa .text, .data o .bss.');
+      return;
+    }
+    if(word==='.text'){section='text';return;}
+    if(['.data','.bss','.rodata'].includes(word)){section='data';return;}
+    if(['global','.global','.globl'].includes(word)){for(const part of split(rest))if(part[0])globals.add(part[0].t);return;}
+    if(['bits','default','extern','.extern','.intel_syntax','.type','.size','.file','.ident','.p2align','cpu'].includes(word)){
+      if(word.endsWith('extern'))fail('Il simulatore non collega librerie esterne: extern non è disponibile.');
+      if(word==='bits'&&second!=='64')fail('Il simulatore esegue soltanto codice a 64 bit.');
+      return;
+    }
+    if(word==='.att_syntax')fail('Il simulatore legge la sintassi Intel. Scrivi .intel_syntax noprefix.');
+    if(['align','.align','.balign','alignb'].includes(word)){
+      const n=Number(evaluate(split(rest)[0]??[],name=>lookup(name,here())));
+      if(section==='data'){if(!(n>0&&n<=4096))fail('Allineamento non valido.');emit((n-sections.data.size%n)%n);}
+      return;
+    }
+    if(dataDirective(word,rest))return;
+    // NASM accepts a label without a colon in front of data: conta dq 0
+    if(second&&(Object.hasOwn(DEFINE,second)||Object.hasOwn(RESERVE,second)||second==='times')){define(list[0].t,here());dataDirective(second,rest.slice(1));return;}
+    if(word.startsWith('.')&&!instruction(word))fail('Direttiva sconosciuta: '+word);
+    if(section!=='text')fail('Le istruzioni vanno nella sezione .text. Scrivi «'+(gnu?'.text':'section .text')+'» prima di questa riga.');
+    let prefix='',name=word,operands=rest;
+    if(['rep','repe','repz','repne','repnz','lock'].includes(word)){prefix=word;name=second??'';operands=rest.slice(1);}
+    if(name==='retn')name='ret';
+    const known=instruction(name);
+    if(!known){
+      const similar=nearest(name,MNEMONICS);
+      fail('Istruzione sconosciuta: '+(name||word)+'.'+(similar?' Intendevi «'+similar+'»?':'')+(list.length===1?' Se è un’etichetta, aggiungi i due punti.':''));
+    }
+    if(prefix&&prefix!=='lock'&&!known.string)fail(prefix+' si usa soltanto con le istruzioni sulle stringhe, per esempio rep movsb.');
+    pending.push({line,known,prefix,operands:split(operands),parent,address:here()});
+  }
+  for(let i=0;i<lines.length;i++){
+    line=i+1;
+    try{let list=tokens(lines[i],gnu);while(list.length){const stop=list.findIndex(t=>t.t===';');const one=stop<0?list:list.slice(0,stop);list=stop<0?[]:list.slice(stop+1);statement(one);}}
+    catch(e){errors.push({line,message:e.message});if(errors.length>=20)break;}
+  }
+
+  function operand(list,known,index,total){
+    let size=0,items=list.slice();
+    const first=()=>items[0]?.t?.toLowerCase();
+    const branch=known.operands.startsWith('l');
+    if(['short','near','far'].includes(first()))items.shift();
+    let sized=false;
+    if(Object.hasOwn(SIZES,first()??'')){size=SIZES[first()];sized=true;items.shift();if(first()==='ptr')items.shift();}
+    if(items.length===1&&REGISTERS.has(first()))return REGISTERS.get(first());
+    let isOffset=false;
+    if(first()==='offset'){isOffset=true;items.shift();}
+    const open=items.findIndex(t=>t.t==='[');
+    if(open>=0){
+      if(items.at(-1).t!==']')fail('Manca la parentesi quadra chiusa.');
+      // msg[rip], tabella[rbx*8] and [tabella+rbx*8] mean the same.
+      const inside=items.slice(open+1,-1);
+      if(open>0)inside.push({t:'+'},...items.slice(0,open));
+      return address(inside,size);
+    }
+    if(!items.length)fail('Manca un operando.');
+    const value=()=>evaluate(items,name=>lookup(name,pendingAddress));
+    const named=items.some(t=>/^[A-Za-z_.@?~]/.test(t.t)&&t.t!=='string'&&number(t.t)===null&&!/^\d+[bf]$/.test(t.t));
+    // In the GNU dialect a bare name is the content of memory at that address, unless offset is written.
+    if(gnu&&named&&!isOffset&&!branch&&known.name!=='push'){
+      const constant=items.length===1&&symbols.has(items[0].t)&&symbols.get(items[0].t)<TEXT;
+      if(!constant)return {kind:'mem',base:-1,index:-1,scale:1n,disp:value(),size};
+    }
+    return {kind:'imm',value:value(),size:sized?size:0,label:named};
+  }
+  let pendingAddress=0n;
+  function address(list,size){
+    const out={kind:'mem',base:-1,index:-1,scale:1n,disp:0n,size,rip:false};
+    if(!list.length)fail('L’indirizzo fra parentesi è vuoto.');
+    if(list[0].t.toLowerCase?.()==='rel'||list[0].t.toLowerCase?.()==='abs')list=list.slice(1);
+    // Terms at the first level, each with its sign.
+    const terms=[];let sign=1,current=[],depth=0;
+    for(const token of list){
+      if(token.t==='(')depth++;if(token.t===')')depth--;
+      if(!depth&&(token.t==='+'||token.t==='-')&&(current.length||!terms.length&&token.t==='-')){if(current.length)terms.push([sign,current]);current=[];sign=token.t==='-'?-1:1;}
+      else if(token.t!=='+'||depth||current.length)current.push(token);
+    }
+    if(!current.length)fail('Manca un termine nell’indirizzo.');
+    terms.push([sign,current]);
+    for(const [termSign,term] of terms){
+      const at=term.findIndex(t=>REGISTERS.has(t.t?.toLowerCase?.())||t.t?.toLowerCase?.()==='rip');
+      if(at<0){out.disp+=BigInt(termSign)*evaluate(term,name=>lookup(name,pendingAddress));continue;}
+      const name=term[at].t.toLowerCase();
+      if(name==='rip'){if(term.length>1)fail('rip può soltanto essere sommato a un’etichetta.');out.rip=true;continue;}
+      const reg=REGISTERS.get(name);
+      if(reg.size!==8)fail('Negli indirizzi si usano registri a 64 bit: scrivi '+[...REGISTERS.values()].find(r=>r.reg===reg.reg&&r.size===8).name+' al posto di '+name+'.');
+      if(termSign<0)fail('In un indirizzo un registro si può sommare, non sottrarre.');
+      if(term.length===1){
+        if(out.base<0)out.base=reg.reg;else if(out.index<0)out.index=reg.reg;else fail('Un indirizzo contiene al massimo due registri.');
+      }else{
+        if(term.length!==3||term[1].t!=='*')fail('Forma dell’indirizzo non valida. Lo schema è [base + indice*scala + numero].');
+        const scale=evaluate([term[at===0?2:0]],name=>lookup(name,pendingAddress));
+        if(![1n,2n,4n,8n].includes(scale))fail('La scala può essere soltanto 1, 2, 4 o 8.');
+        if(out.index>=0)fail('Un indirizzo contiene un solo registro moltiplicato.');
+        if(reg.reg===4)fail('rsp non può essere moltiplicato in un indirizzo.');
+        out.index=reg.reg;out.scale=scale;
+      }
+    }
+    if(out.index===4){if(out.base===4)fail('rsp compare due volte nell’indirizzo.');[out.base,out.index]=[out.index,out.base];}
+    return out;
+  }
+  const shape=o=>o.kind==='reg'?'r':o.kind==='mem'?'m':'i';
+  const accepts=(letter,o)=>letter==='x'?o.kind!=='imm':letter==='l'?o.kind==='imm':letter==='c'?o.kind==='reg'&&o.name==='cl':letter===shape(o);
+  const text=o=>o.kind==='reg'?o.name+' ('+o.size*8+' bit)':o.kind==='mem'?'la memoria':'il numero';
+  function check(known,ops){
+    const forms=known.operands.split(' ');
+    const wanted=[...new Set(forms.map(f=>f.length))];
+    if(!wanted.includes(ops.length))fail(known.name+' richiede '+(wanted.length===1&&wanted[0]===0?'nessun operando':wanted.map(n=>n===0?'nessuno':n).join(' o ')+(wanted.at(-1)===1?' operando':' operandi'))+', qui ce ne sono '+ops.length+'.');
+    if(ops[0]?.kind==='imm'&&!forms.some(f=>f[0]==='i'||f[0]==='l'))fail('Il primo operando di '+known.name+' è la destinazione: non può essere un numero.');
+    if(ops.filter(o=>o.kind==='mem').length>1)fail('Due operandi in memoria nella stessa istruzione non sono ammessi: passa da un registro.');
+    if(!forms.some(f=>f.length===ops.length&&[...f].every((letter,i)=>accepts(letter,ops[i]))))fail('Combinazione di operandi non ammessa per '+known.name+'.');
+  }
+  // The size of the operation: from the registers, or from the word written before the address.
+  function sizes(known,ops){
+    const {name}=known,[a,b]=ops;
+    if(known.string)return known.string;
+    if(!ops.length)return 8;
+    if(known.operands.startsWith('l')&&(a.kind==='imm'))return 8;
+    if(name==='jmp'||name==='call'){if(a.size&&a.size!==8)fail('L’indirizzo di destinazione occupa 64 bit.');return 8;}
+    if(name==='push'||name==='pop'){
+      if(a.kind==='reg'&&a.size!==8&&a.size!==2||a.size===4||a.size===1)fail(name+' lavora con registri a 64 bit: usa '+(a.kind==='reg'?[...REGISTERS.values()].find(r=>r.reg===a.reg&&r.size===8).name:'qword')+'.');
+      return a.size===2?2:8;
+    }
+    if(name==='lea'){if(a.size===1)fail('lea richiede un registro di almeno 16 bit.');return a.size;}
+    if(name==='movzx'||name==='movsx'||name==='movsxd'){
+      if(!b.size)fail('Indica quanti byte leggere: byte, word'+(name==='movsxd'?' o dword':'')+' davanti all’indirizzo.');
+      if(b.size>=a.size)fail(name+' copia da una dimensione minore a una maggiore: qui '+b.size*8+' bit vanno in '+a.size*8+'.');
+      if(b.size===4&&name==='movzx')fail('Per estendere con zeri da 32 a 64 bit basta mov su un registro a 32 bit, per esempio mov eax, ebx.');
+      if(b.size===4)known.name==='movsx'&&fail('Per estendere il segno da 32 a 64 bit si usa movsxd.');
+      return a.size;
+    }
+    if(['shl','sal','shr','sar','rol','ror'].includes(name)){if(!a.size)fail('Dimensione ambigua: scrivi byte, word, dword o qword davanti all’indirizzo.');return a.size;}
+    if(known.family==='set'){if(a.size&&a.size!==1)fail(name+' scrive un byte: usa un registro come al.');a.size=1;return 1;}
+    const fixed=ops.filter(o=>o.kind!=='imm'&&o.size),size=fixed[0]?.size;
+    if(!size)fail('Dimensione ambigua: scrivi byte, word, dword o qword davanti all’indirizzo.');
+    const other=fixed.find(o=>o.size!==size);
+    if(other)fail('Gli operandi hanno dimensioni diverse: '+text(fixed[0])+' e '+text(other)+(other.kind==='mem'?' ('+other.size*8+' bit)':'')+'.');
+    if(['bsf','bsr','popcnt','bswap','bt'].includes(name)&&size===1||known.family==='cmov'&&size===1||name==='imul'&&ops.length>1&&size===1)fail(name+' non lavora con registri a 8 bit.');
+    return size;
+  }
+  function immediate(known,op,size,ops){
+    if(op.kind!=='imm'||known.operands.startsWith('l'))return op;
+    const {name}=known,wide=name==='mov'&&ops[0].kind==='reg'&&size===8;
+    const shift=['shl','sal','shr','sar','rol','ror','bt'].includes(name);
+    if(shift){if(op.value<0n||op.value>255n)fail('Il numero di posti deve stare fra 0 e 255.');return op;}
+    const bits=BigInt(size*8);
+    if(op.value>=1n<<bits||op.value<-(1n<<(bits-1n)))fail('Il numero '+op.value+' non entra in '+size*8+' bit.');
+    const signed=BigInt.asIntN(Number(bits),op.value);
+    if(size===8&&!wide&&(signed>=1n<<31n||signed<-(1n<<31n)))fail(name+' accetta numeri fino a 32 bit con segno. Metti prima il valore in un registro con mov.');
+    return {...op,value:BigInt.asUintN(64,signed)};
+  }
+  const instructions=[];
+  for(const item of pending){
+    line=item.line;parent=item.parent;pendingAddress=item.address;
+    try{
+      const known=item.known,ops=item.operands.map((o,i)=>operand(o,known,i,item.operands.length));
+      if(['shl','sal','shr','sar','rol','ror'].includes(known.name)&&ops[1]?.kind==='reg'&&ops[1].name!=='cl')fail('Il numero di posti può essere una costante o il registro cl.');
+      check(known,ops);
+      const size=sizes(known,ops);
+      for(const o of ops)if(o.kind==='mem'&&!o.size&&known.name!=='lea')o.size=size;
+      if(ops.some(o=>o.kind==='reg'&&o.high)&&ops.some(o=>o.kind==='reg'&&(o.size===8||o.reg>7||o.size===1&&!o.high&&o.reg>=4)))fail('ah, bh, ch e dh non si combinano con i registri a 64 bit o con r8-r15.');
+      instructions.push({line,address:item.address,name:known.name==='sal'?'shl':known.name,family:known.family,condition:known.condition,string:known.string??0,prefix:item.prefix,size,ops:ops.map(o=>immediate(known,o,size,ops)),source:lines[line-1].trim()});
+    }catch(e){errors.push({line,message:e.message});if(errors.length>=20)break;}
+  }
+  const data=new Uint8Array(sections.data.size);
+  for(const chunk of sections.data.chunks){
+    line=chunk.line;parent=chunk.parent;
+    try{data.set(chunk.write(DATA+BigInt(chunk.at)),chunk.at);}catch(e){errors.push({line,message:e.message});if(errors.length>=20)break;}
+  }
+  if(errors.length)return {errors:errors.sort((a,b)=>a.line-b.line)};
+  if(!instructions.length)return {errors:[{line:1,message:'Il programma non contiene istruzioni.'}]};
+  const entry=symbols.get('_start')??symbols.get('main')??TEXT;
+  return {errors:[],instructions,data,symbols,entry,gnu,hasStart:symbols.has('_start')||symbols.has('main'),uninitialised:MASK};
+}

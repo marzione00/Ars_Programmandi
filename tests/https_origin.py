@@ -106,7 +106,7 @@ def main():
             def stores():
                 return sorted(page.evaluate('indexedDB.databases().then(all => all.map(d => d.name + "@" + d.version))'))
 
-            page.goto(app)
+            page.goto(app + 'r.html')
             ready()
             assert page.evaluate('location.protocol') == 'https:' and stores() == ['GeoStat-Lab-R-v1@1'], stores()
 
@@ -179,14 +179,14 @@ def main():
             context.set_offline(True)
             for link in ('#guida', '?utm_source=lab_geo'):
                 page.goto('about:blank')  # a new document, not a jump inside the current one
-                page.goto(app + link, wait_until='domcontentloaded')
+                page.goto(app + 'r.html' + link, wait_until='domcontentloaded')
                 expect(page.locator('#status')).to_contain_text('Motore R non disponibile', timeout=30000)
             context.set_offline(False)
             report('offline, links with a fragment or a query open the shell of the laboratory')
 
             # 6. The shell in the cache does not match the page, as after a new release seen through the
             # worker of the previous one: the page drops that worker and loads again from the network.
-            page.goto(app)
+            page.goto(app + 'r.html')
             ready()
             page.locator('#editor').fill('dato_conservato <- 1')
             expect(page.locator('#autosave')).to_have_text('Salvato nel browser', timeout=15000)
@@ -196,7 +196,7 @@ def main():
               await cache.put(new URL('assets/app.mjs', location.href).href,
                 new Response('/* copia di una versione precedente */', {headers: {'Content-Type': 'text/javascript'}}));
             }''')
-            page.goto(app + '?utm_source=lab_geo')
+            page.goto(app + 'r.html?utm_source=lab_geo')
             ready()
             assert page.evaluate("sessionStorage.getItem('lab-r-recovery') !== null")
             assert page.locator('#editor').input_value() == 'dato_conservato <- 1'

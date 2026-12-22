@@ -1,0 +1,73 @@
+// Assembly: the simulator runs in the page, in short turns, so that the program can be stopped, wait for
+// the keyboard and go forward or back one instruction at a time.
+import {assemble,DATA} from '../x86/assembler.mjs';
+import {Machine,Fault,STACK_TOP} from '../x86/machine.mjs';
+import {REGISTER_NAMES} from '../x86/isa.mjs';
+
+const encoder=new TextEncoder(),TURN=12,LIMIT=1<<20;
+const pause=()=>new Promise(resolve=>{const channel=new MessageChannel();channel.port1.onmessage=()=>{channel.port1.close();resolve();};channel.port2.postMessage(0);});
+
+export class AssemblyEngine{
+  constructor(){this.version='x86-64, sintassi Intel';this.machine=null;this.breakpoints=new Set();this.#reset();}
+  #stopping=false;#busy=false;#written=0;#handlers={};#decoders;
+  #reset(){this.#stopping=false;this.#written=0;this.#decoders={1:new TextDecoder(),2:new TextDecoder()};}
+  get started(){return true;}
+  get running(){return this.#busy;}
+  async start(){return this;}
+  // Prepares the machine without executing anything. Returns the messages of the assembler, if any.
+  load({files,entry,input='',closed=false,registers,call},handlers={}){
+    this.#reset();this.#handlers=handlers;this.machine=null;
+    const source=new TextDecoder().decode(files.find(([path])=>path===entry)?.[1]??new Uint8Array(0)),program=assemble(source);
+    if(program.errors.length)return {status:'compile',errors:program.errors,messages:program.errors.map(({line,message})=>`${entry}:${line}: ${message}`).join('\n')};
+    try{this.machine=new Machine(program,{input:encoder.encode(input),inputClosed:closed,registers,call,output:(fd,bytes)=>this.#print(fd,bytes)});}
+    catch(error){if(error instanceof Fault)return {status:'compile',errors:[{line:0,message:error.message}],messages:error.message};throw error;}
+    return {status:'pronto'};
+  }
+  #print(fd,bytes){
+    this.#written+=bytes.length;
+    this.#handlers.output?.(fd===2?'err':'out',this.#decoders[fd].decode(bytes,{stream:true}));
+    if(this.#written>LIMIT)this.#stopping='limit';
+  }
+  type(text){const machine=this.machine,line=encoder.encode(text),joined=new Uint8Array(machine.input.length+line.length);joined.set(machine.input);joined.set(line,machine.input.length);machine.input=joined;}
+  closeInput(){if(this.machine)this.machine.inputClosed=true;}
+  step(){return this.machine.step(true);}
+  back(){return this.machine.back();}
+  // Goes on to the end, to a breakpoint or to a request for input. record keeps the steps, to go back.
+  async resume({record=false,until=null}={}){
+    const {machine}=this;this.#busy=true;this.#stopping=false;
+    try{
+      for(let first=true;;){
+        const end=performance.now()+TURN;
+        do{
+          const line=machine.instruction?.line;
+          if(!first&&(this.breakpoints.has(line)||until?.(machine)))return 'pausa';
+          first=false;
+          const status=machine.step(record);
+          if(status!=='pronto')return status;
+          if(this.#stopping)return this.#stopping==='limit'?'limite':'fermato';
+        }while((machine.steps&255)||performance.now()<end);
+        this.#handlers.progress?.({label:'steps',loaded:machine.steps,total:0});
+        await pause();
+        if(this.#stopping)return this.#stopping==='limit'?'limite':'fermato';
+      }
+    }finally{this.#busy=false;}
+  }
+  stop(){if(this.#busy)this.#stopping=this.#stopping||true;else this.machine=null;}
+  // The same request and answer as the other engines, for exercises and examples.
+  async run(request,handlers={}){
+    const loaded=this.load(request,handlers);
+    if(loaded.status==='compile')return loaded;
+    return this.result(await this.resume());
+  }
+  result(state){
+    const {machine}=this,STATUS={finito:'ok',errore:'error',ingresso:'input',fermato:'stopped',limite:'limit',pausa:'pause',pronto:'pause'};
+    return {
+      status:STATUS[state],exit:machine.exitCode??(state==='errore'?139:0),steps:machine.steps,notices:machine.notices,
+      error:state==='errore'?machine.fault.message:state==='limite'?'Il programma ha scritto più di un milione di caratteri ed è stato fermato.':'',
+      line:state==='errore'?machine.fault.line:machine.instruction?.line??0,
+      registers:Object.fromEntries(REGISTER_NAMES.map((name,i)=>[name,machine.regs[i]])),
+      read:(label,length)=>{const at=machine.program.symbols.get(label);return at===undefined?null:machine.data.slice(Number(at-DATA),Number(at-DATA)+length);},
+      stackBalanced:machine.regs[4]===STACK_TOP-64n,changed:[],removed:[],
+    };
+  }
+}

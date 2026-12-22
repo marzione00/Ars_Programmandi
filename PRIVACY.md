@@ -12,3 +12,11 @@ Queste sono informazioni tecniche, non una valutazione GDPR né l'informativa le
 ## Aggiornamento 2.0
 
 IndexedDB può contenere più progetti, bozze, notebook, checkpoint, file prodotti da R e metadati di riproducibilità. La copia di emergenza è associata al progetto corrente. La PWA usa una cache separata dei soli asset noti; non memorizza intenzionalmente dataset o pacchetti nella cache HTTP del service worker. La cache libreria IDBFS, sperimentale e disattivata per default, richiede consenso esplicito e origine HTTPS dedicata; può conservare pacchetti eseguibili. Verificare cancellazione della cache e dei dati del sito dalle impostazioni del browser, soprattutto sui dispositivi condivisi. Non utilizzare la stessa origine per servizi sensibili.
+
+## Aggiornamento 3.0.0: Python, C++, Java e assembly
+
+- I programmi vengono compilati ed eseguiti nel browser. I motori si scaricano dallo stesso sito; i programmi non possono contattarne altri.
+- I pacchetti di Python diversi da NumPy si scaricano da `cdn.jsdelivr.net` soltanto dopo la conferma dell'utente. In quel momento jsDelivr riceve l'indirizzo IP e il nome del pacchetto, secondo le proprie politiche. Il codice e i file dell'utente non vengono inviati.
+- I file di ciascun linguaggio restano nel database IndexedDB `Laboratorio-linguaggi-v1`, non cifrati. In localStorage si trovano l'ultimo linguaggio usato (`lab-linguaggio`) e il tema (`lab-tema`). Il service worker conserva una copia dei motori per l'uso senza rete.
+- «Cancella i dati locali», nella scheda File, elimina i file dei quattro linguaggi, le due preferenze e la copia dei motori. I dati del laboratorio di R si cancellano da quella pagina.
+- Il risultato degli esercizi non viene registrato: resta visibile fino alla chiusura della pagina.

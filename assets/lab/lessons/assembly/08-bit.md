@@ -1,0 +1,237 @@
+---
+titolo: Bit e maschere
+obiettivo: Isolare, impostare e spostare singoli bit.
+---
+Le operazioni logiche lavorano su ogni coppia di bit in modo indipendente. Combinate con un valore scelto apposta, detto maschera, permettono di agire su una parte del registro.
+
+| Istruzione | Effetto | Uso tipico |
+|---|---|---|
+| `and` | 1 se entrambi i bit sono 1 | conservare i bit della maschera e azzerare gli altri |
+| `or` | 1 se almeno un bit è 1 | portare a 1 i bit della maschera |
+| `xor` | 1 se i bit sono diversi | invertire i bit della maschera |
+| `not` | inverte ogni bit | |
+
+```esempio
+section .text
+global _start
+
+_start:
+    mov rbx, 0b11010110
+    and rbx, 0b00001111     ; restano i quattro bit bassi
+    mov r12, 0b11010110
+    or r12, 0b00000001      ; imposta il bit 0
+    mov r13, 0b11010110
+    xor r13, 0b11111111     ; inverte gli otto bit bassi
+
+    mov rax, 60
+    mov rdi, 0
+    syscall
+```
+```registri
+rbx = 0b0110
+r12 = 0b11010111
+r13 = 0b00101001
+```
+
+`xor rax, rax` azzera il registro ed è la forma più usata nei programmi reali, perché occupa meno byte di `mov rax, 0`.
+
+## Spostare i bit
+
+`shl` sposta i bit a sinistra e riempie con zeri: ogni posizione equivale a una moltiplicazione per 2. `shr` li sposta a destra e divide per 2 un numero senza segno; `sar` conserva il segno.
+
+```esempio
+section .text
+global _start
+
+_start:
+    mov rbx, 5
+    shl rbx, 3              ; 5 * 8
+    mov r12, 200
+    shr r12, 2              ; 200 / 4
+    mov r13, -40
+    sar r13, 3              ; -40 / 8
+
+    mov rax, 60
+    mov rdi, 0
+    syscall
+```
+```registri
+rbx = 40
+r12 = 50
+r13 = -5
+```
+
+Quando il numero di posizioni non è noto in anticipo deve trovarsi in `cl`: `shl rax, cl`.
+
+## Campi di bit
+
+Un colore può occupare tre byte: rosso, verde e blu. Per estrarre il verde si spostano i bit di otto posizioni e si conservano gli otto bassi.
+
+```esempio
+section .text
+global _start
+
+_start:
+    mov rdi, 0x3A7FC2       ; rosso 3A, verde 7F, blu C2
+    mov rbx, rdi
+    shr rbx, 8
+    and rbx, 0xFF
+
+    mov rax, 60
+    mov rdi, 0
+    syscall
+```
+```registri
+rbx = 0x7F
+```
+
+## Esercizio: Contare i bit {#conta}
+Scrivi la funzione `conta`, che riceve un valore in `rdi` e restituisce in `rax` quanti dei suoi 64 bit valgono 1. Non usare `popcnt`.
+
+```inizio
+section .text
+global _start
+
+conta:
+    mov rax, 0
+    ret
+
+_start:
+    mov rdi, 0b10110
+    call conta
+
+    mov rdi, rax
+    mov rax, 60
+    syscall
+```
+```soluzione
+section .text
+global _start
+
+conta:
+    mov rax, 0
+.giro:
+    test rdi, rdi
+    jz .fine
+    mov rcx, rdi
+    and rcx, 1              ; bit meno significativo
+    add rax, rcx
+    shr rdi, 1
+    jmp .giro
+.fine:
+    ret
+
+_start:
+    mov rdi, 0b10110
+    call conta
+
+    mov rdi, rax
+    mov rax, 60
+    syscall
+```
+```sbagliata
+section .text
+global _start
+
+conta:
+    mov rax, 0
+    mov rdx, 32
+.giro:
+    mov rcx, rdi
+    and rcx, 1
+    add rax, rcx
+    shr rdi, 1
+    dec rdx
+    jnz .giro
+    ret
+
+_start:
+    mov rax, 60
+    syscall
+```
+```prova chiama=conta rdi=0b10110 atteso-rax=3
+```
+```prova chiama=conta rdi=0 atteso-rax=0
+```
+```prova nome="Tutti i bit a 1" chiama=conta rdi=-1 atteso-rax=64
+```
+```regola vieta="\bpopcnt\b"
+Scrivi il conteggio con un ciclo, senza popcnt.
+```
+```suggerimento
+A ogni giro somma il bit più basso, ottenuto con `and`, e sposta il valore di una posizione a destra.
+```
+```suggerimento
+Con `shr` entrano zeri da sinistra, quindi il valore diventa zero in 64 giri al massimo. Con `sar` un numero negativo non si azzererebbe mai.
+```
+
+## Esercizio: Potenza di due {#potenza}
+Scrivi la funzione `potenza2`, che restituisce in `rax` 1 se il valore in `rdi`, senza segno, è una potenza di 2, altrimenti 0. Un numero maggiore di zero è una potenza di 2 quando ha un solo bit a 1, e in questo caso `n AND (n - 1)` vale 0.
+
+```inizio
+section .text
+global _start
+
+potenza2:
+    mov rax, 0
+    ret
+
+_start:
+    mov rdi, 64
+    call potenza2
+
+    mov rdi, rax
+    mov rax, 60
+    syscall
+```
+```soluzione
+section .text
+global _start
+
+potenza2:
+    mov rax, 0
+    test rdi, rdi
+    jz .fine
+    lea rcx, [rdi - 1]
+    test rdi, rcx
+    jnz .fine
+    mov rax, 1
+.fine:
+    ret
+
+_start:
+    mov rdi, 64
+    call potenza2
+
+    mov rdi, rax
+    mov rax, 60
+    syscall
+```
+```sbagliata
+section .text
+global _start
+
+potenza2:
+    mov rax, 0
+    lea rcx, [rdi - 1]
+    test rdi, rcx
+    jnz .fine
+    mov rax, 1
+.fine:
+    ret
+
+_start:
+    mov rax, 60
+    syscall
+```
+```prova chiama=potenza2 rdi=64 atteso-rax=1
+```
+```prova chiama=potenza2 rdi=96 atteso-rax=0
+```
+```prova chiama=potenza2 rdi=1 atteso-rax=1
+```
+```prova nome="Lo zero non è una potenza di 2" chiama=potenza2 rdi=0 atteso-rax=0
+```
+```suggerimento
+Tratta a parte il caso dello zero, poi usa `test` fra il numero e il numero diminuito di uno.
+```

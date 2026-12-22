@@ -1,0 +1,78 @@
+// Python: CPython compiled to WebAssembly (Pyodide). Its access to JavaScript is an empty object.
+import {serve,asset,route,vendor,permit,progress,image,Output,Tape,OutputLimit} from './worker-host.mjs';
+
+const NUMPY='pyodide/numpy-2.6.0rc1-cp314-cp314-pyemscripten_2026_0_wasm32.whl';
+export const REPOSITORY='https://cdn.jsdelivr.net/pyodide/v314.0.8/full/';
+let python,session,output=new Output(),tape=new Tape(),packages,interrupt=new Uint8Array(1);
+
+route('pyodide/pyodide.asm.wasm',async()=>new Response(await asset('pyodide/pyodide.asm.wasm','l’interprete'),{headers:{'content-type':'application/wasm'}}));
+route('pyodide/python_stdlib.zip',async()=>new Response(await asset('pyodide/python_stdlib.zip','la libreria standard')));
+permit(REPOSITORY);
+// Times and random numbers come from the tape, so that a program that waits for input can run again.
+const now=Date.now.bind(Date),elapsed=performance.now.bind(performance),fill=crypto.getRandomValues.bind(crypto);
+let recording=false;
+Date.now=()=>recording?tape.now():now();
+Object.defineProperty(performance,'now',{value:()=>recording?tape.now()-performance.timeOrigin:elapsed()});
+crypto.getRandomValues=target=>recording?(tape.fill(new Uint8Array(target.buffer,target.byteOffset,target.byteLength)),target):fill(target);
+
+const list=value=>{const out=value.toJs({create_proxies:false});value.destroy();return out;};
+function write(stream){return bytes=>{try{output.bytes(stream,bytes);}catch(error){if(!(error instanceof OutputLimit))throw error;interrupt[0]=2;}return bytes.length;};}
+
+async function work({files,input='',closed=false,tape:recorded},action){
+  tape=new Tape(recorded);output=new Output();interrupt[0]=0;
+  const bytes=python.toPy(files.map(([path,data])=>[path,data]));
+  session.put_files(bytes);bytes.destroy();
+  session.input=input;session.position=0;session.closed=closed;
+  await loadBundled(files);
+  const started=elapsed();recording=true;
+  let status,exit,missing;
+  try{[status,exit,missing]=list(action());}finally{recording=false;interrupt[0]=0;output.flush();}
+  const milliseconds=elapsed()-started;
+  if(status==='input')return {status,tape:tape.saved(),changed:[],removed:[]};
+  const [changed,removed]=list(session.changed());
+  return {status,exit,error:status==='limit'?'Il programma ha scritto più di un milione di caratteri ed è stato fermato.':'',missing:missing&&packages[missing]?missing:'',changed:changed.map(([path,data])=>[path,data]),removed,variables:list(session.variables()),milliseconds};
+}
+// NumPy is part of the site: it is loaded the first time a program mentions it.
+async function loadBundled(files,code=''){
+  if(python.loadedPackages.numpy)return;
+  const decoder=new TextDecoder();
+  if(!/^[ \t]*(?:import|from)\s+numpy\b/m.test(code+'\n'+files.filter(([path])=>/\.py$/.test(path)).map(([,data])=>decoder.decode(data)).join('\n')))return;
+  progress('NumPy');
+  await python.loadPackage(vendor(NUMPY),{checkIntegrity:false,messageCallback(){},errorCallback(){}});
+}
+
+serve({
+  async start(){
+    const base=vendor('pyodide/'),{loadPyodide}=await import(base+'pyodide.mjs');
+    python=await loadPyodide({indexURL:base,jsglobals:Object.freeze(Object.create(null)),packageBaseUrl:REPOSITORY,env:{HOME:'/progetto'}});
+    python.setStdout({write:write('out'),isatty:false});
+    python.setStderr({write:write('err'),isatty:false});
+    python.setInterruptBuffer(interrupt);
+    const lock=JSON.parse(new TextDecoder().decode(await asset('pyodide/pyodide-lock.json')));
+    packages=Object.fromEntries(Object.entries(lock.packages).flatMap(([key,item])=>[[key,key],...item.imports.map(name=>[name.split('.')[0],key])]));
+    const source=new TextDecoder().decode(new Uint8Array(await (await fetchOwn('lab.py')).arrayBuffer()));
+    const scope=python.toPy({__name__:'laboratorio'});
+    python.runPython(source,{globals:scope,filename:'<laboratorio>'});
+    session=scope.get('session');session.image=png=>{const bytes=png.toJs();png.destroy();image(bytes);};
+    return {version:'Python '+python.runPython('import sys; sys.version.split()[0]')+' · Pyodide '+python.version,packages};
+  },
+  async run(request){
+    const source=request.files.find(([path])=>path===request.entry);
+    if(!source)throw Error('Il file da eseguire non esiste più.');
+    return work(request,()=>session.script(request.entry,new TextDecoder().decode(source[1]),0));
+  },
+  async evaluate(request){await loadBundled([],request.code);return work(request,()=>session.console(request.code));},
+  // A package of the distribution of Pyodide, with its dependencies. The file names and their SHA-256
+  // are those of the lock file that comes with the site.
+  async install({name}){
+    const key=packages[name];
+    if(!key)throw Error('Il pacchetto «'+name+'» non è disponibile per Python nel browser.');
+    if(['matplotlib','pandas','scipy','scikit-learn'].includes(key))await loadBundled([],'import numpy');
+    const problems=[];
+    progress('Pacchetto '+key);
+    await python.loadPackage(key,{messageCallback(text){progress(String(text).slice(0,200));},errorCallback(text){problems.push(String(text));}});
+    if(!python.loadedPackages[key])throw Error('Il pacchetto «'+name+'» non è stato scaricato. '+(/Failed to fetch|NetworkError|Load failed/.test(problems.join(' '))?'La distribuzione di Pyodide non è raggiungibile: controlla la connessione e riprova.':problems.join(' ').slice(0,300)));
+    return {name:key};
+  },
+});
+async function fetchOwn(name){const answer=await fetch(new URL(name,import.meta.url).href);if(!answer.ok)throw Error('File del motore non raggiungibile: '+name);return answer;}

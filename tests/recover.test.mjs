@@ -69,11 +69,11 @@ test('no loop: a second failure within a minute, or no session storage, only exp
 });
 
 test('the page loads the script first and the offline shell keeps it', () => {
-  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8'), sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  const html = readFileSync(new URL('../r.html', import.meta.url), 'utf8'), sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
   const head = html.slice(0, html.indexOf('</head>'));
   // Before the style sheets and the module: it must be listening when their integrity check fails.
   assert.match(/<(?:script|link rel="stylesheet")\b[^>]*>/.exec(head)[0], /^<script src="assets\/recover\.js"/);
-  assert.match(head,/<script src="assets\/recover\.js" integrity="sha384-[A-Za-z0-9+/=]+"><\/script>\n<link rel="stylesheet" href="assets\/workbench\.css"/);
+  assert.match(head,/<script src="assets\/recover\.js" integrity="sha384-[A-Za-z0-9+/=]+"><\/script>\n<link rel="stylesheet" href="assets\/fonts\.css"/);
   assert.ok(sw.includes("'assets/recover.js'"));
   assert.ok(!/\b(?:innerHTML|outerHTML|insertAdjacentHTML|createContextualFragment|srcdoc)\b|document\.write|(?<![:.\w])eval\s*\(|new\s+Function\b/.test(source));
 });

@@ -1,0 +1,300 @@
+"""Runs the programs of the laboratory inside Pyodide: scripts, console, files, errors, figures."""
+import ast
+import builtins
+import importlib
+import importlib.util
+import io
+import linecache
+import os
+import sys
+import traceback
+import types
+
+HOME = '/progetto'
+HERE = '<laboratorio>'
+CONSOLE = '<console>'
+
+
+class NeedInput(BaseException):
+    """input() was called and the answer is not there yet: the program runs again after it is typed."""
+
+
+class Session:
+    def __init__(self):
+        self.namespace = self.fresh()
+        self.input = ''
+        self.position = 0
+        self.closed = False
+        self.count = 0
+        self.image = None
+
+    @staticmethod
+    def fresh():
+        module = types.ModuleType('__main__')
+        module.__dict__['__builtins__'] = builtins
+        sys.modules['__main__'] = module
+        return module.__dict__
+
+    # Standard input
+    def read_line(self):
+        if self.position >= len(self.input):
+            if self.closed:
+                return ''
+            raise NeedInput
+        end = self.input.find('\n', self.position)
+        end = len(self.input) if end < 0 else end + 1
+        line = self.input[self.position:end]
+        self.position = end
+        return line
+
+    def ask(self, prompt=''):
+        sys.stdout.write(str(prompt))
+        sys.stdout.flush()
+        line = self.read_line()
+        if not line:
+            raise EOFError('EOF when reading a line')
+        return line.rstrip('\n')
+
+    # Files
+    def put_files(self, files):
+        wanted = set()
+        for path, data in files:
+            full = os.path.join(HOME, path)
+            wanted.add(path)
+            os.makedirs(os.path.dirname(full), exist_ok=True)
+            data = bytes(data)
+            try:
+                with open(full, 'rb') as current:
+                    if current.read() == data:
+                        continue
+            except OSError:
+                pass
+            with open(full, 'wb') as out:
+                out.write(data)
+        for path in self.files():
+            if path not in wanted:
+                os.remove(os.path.join(HOME, path))
+        self.stamps = self.files()
+
+    def files(self):
+        found = {}
+        for folder, names, entries in os.walk(HOME):
+            names[:] = [name for name in names if name != '__pycache__']
+            for name in entries:
+                full = os.path.join(folder, name)
+                info = os.stat(full)
+                found[os.path.relpath(full, HOME)] = (info.st_mtime_ns, info.st_size, info.st_ino)
+        return found
+
+    def changed(self):
+        now = self.files()
+        written = []
+        for path, stamp in now.items():
+            if self.stamps.get(path) != stamp:
+                with open(os.path.join(HOME, path), 'rb') as data:
+                    written.append((path, data.read()))
+        return written, [path for path in self.stamps if path not in now]
+
+    def forget_modules(self):
+        """The modules of the project are read again at every run, like the script."""
+        for name, module in list(sys.modules.items()):
+            origin = getattr(module, '__file__', None) or ''
+            if origin.startswith(HOME + '/'):
+                del sys.modules[name]
+        importlib.invalidate_caches()
+        linecache.clearcache()
+
+    # Execution
+    def script(self, entry, text, seconds):
+        self.forget_modules()
+        self.close_figures()
+        self.namespace = self.fresh()
+        self.namespace['__file__'] = entry
+        os.chdir(HOME)
+        folder = os.path.dirname(os.path.join(HOME, entry))
+        sys.path[:] = [folder] + [p for p in sys.path if not p.startswith(HOME)]
+        sys.argv = [entry]
+        return self.execute(lambda: self.compile(text, entry), self.namespace)
+
+    def console(self, text):
+        self.count += 1
+        name = f'<console {self.count}>'
+        linecache.cache[name] = (len(text), None, [line + '\n' for line in text.split('\n')], name)
+        os.chdir(HOME)
+        return self.execute(lambda: self.compile(text, name, show=True), self.namespace)
+
+    @staticmethod
+    def compile(text, name, show=False):
+        tree = compile(text, name, 'exec', ast.PyCF_ONLY_AST, dont_inherit=True)
+        parts = []
+        if show and tree.body and isinstance(tree.body[-1], ast.Expr):
+            last = ast.Interactive([tree.body.pop()])
+            parts.append(compile(tree, name, 'exec', dont_inherit=True))
+            parts.append(compile(last, name, 'single', dont_inherit=True))
+        else:
+            parts.append(compile(tree, name, 'exec', dont_inherit=True))
+        return parts
+
+    def execute(self, prepare, namespace):
+        status, code = 'ok', 0
+        try:
+            for part in prepare():
+                exec(part, namespace)
+            self.show_figures()
+        except NeedInput:
+            return 'input', 0, ''
+        except SystemExit as stop:
+            code = stop.code if isinstance(stop.code, int) else 0 if stop.code is None else 1
+            if stop.code is not None and not isinstance(stop.code, int):
+                print(stop.code, file=sys.stderr)
+        except KeyboardInterrupt:
+            return 'limit', 1, ''
+        except BaseException as error:
+            status, code = 'error', 1
+            self.report(error)
+            return status, code, self.missing(error)
+        finally:
+            sys.stdout.flush()
+            sys.stderr.flush()
+        return status, code, ''
+
+    @staticmethod
+    def missing(error):
+        """Name of a package to install, when an import of the user failed for that."""
+        if isinstance(error, ModuleNotFoundError) and error.name:
+            return error.name.split('.')[0]
+        return ''
+
+    def report(self, error):
+        seen = set()
+
+        def clean(item):
+            if item is None or id(item) in seen:
+                return
+            seen.add(id(item))
+            frames = [f for f in item.stack if f.filename != HERE and '/_pyodide/' not in f.filename and '/pyodide/' not in f.filename]
+            for frame in frames:
+                if frame.filename.startswith(HOME + '/'):
+                    frame.filename = frame.filename[len(HOME) + 1:]
+            item.stack = traceback.StackSummary.from_list(frames) if not frames else self.summary(frames)
+            clean(item.__cause__)
+            clean(item.__context__)
+            for inner in getattr(item, 'exceptions', None) or ():
+                clean(inner)
+
+        trace = traceback.TracebackException.from_exception(error, compact=True)
+        clean(trace)
+        sys.stderr.write(''.join(trace.format(colorize=False)))
+
+    @staticmethod
+    def summary(frames):
+        summary = traceback.StackSummary()
+        summary.extend(frames)
+        return summary
+
+    # Variables, for the panel
+    def variables(self):
+        rows = []
+        for name, value in self.namespace.items():
+            if name.startswith('__') or isinstance(value, types.ModuleType):
+                continue
+            kind = type(value).__name__
+            if isinstance(value, type):
+                kind, text = 'classe', ''
+            elif callable(value) and hasattr(value, '__code__'):
+                code = value.__code__
+                kind, text = 'funzione', '(' + ', '.join(code.co_varnames[:code.co_argcount]) + ')'
+            else:
+                try:
+                    text = repr(value)
+                except Exception as error:
+                    text = f'<{type(error).__name__}>'
+            shape = getattr(value, 'shape', None)
+            size = ' × '.join(map(str, shape)) if isinstance(shape, tuple) else str(len(value)) if isinstance(value, (str, bytes, list, tuple, dict, set, frozenset, range)) else ''
+            rows.append((name, kind, size, ' '.join(text.split())[:200]))
+            if len(rows) >= 300:
+                break
+        return rows
+
+    # Figures of matplotlib
+    def show_figures(self):
+        plots = sys.modules.get('matplotlib.pyplot')
+        if plots is None or self.image is None:
+            return
+        for number in plots.get_fignums():
+            buffer = io.BytesIO()
+            plots.figure(number).savefig(buffer, format='png', dpi=110, bbox_inches='tight')
+            self.image(buffer.getvalue())
+        self.close_figures()
+
+    @staticmethod
+    def close_figures():
+        plots = sys.modules.get('matplotlib.pyplot')
+        if plots is not None:
+            plots.close('all')
+
+
+class Input(io.TextIOBase):
+    def __init__(self, session):
+        self.session = session
+
+    def readable(self):
+        return True
+
+    def readline(self, size=-1):
+        return self.session.read_line()
+
+    def read(self, size=-1):
+        parts = []
+        while line := self.session.read_line():
+            parts.append(line)
+        return ''.join(parts)
+
+    def __iter__(self):
+        return self
+
+    def __next__(self):
+        line = self.session.read_line()
+        if not line:
+            raise StopIteration
+        return line
+
+
+class Figures:
+    """The backend of matplotlib: plt.show() sends the figures to the page instead of opening a window.
+
+    It is a finder and a loader, so the module exists only when matplotlib asks for it.
+    """
+
+    NAME = 'lab_figures'
+
+    @classmethod
+    def find_spec(cls, name, path=None, target=None):
+        return importlib.util.spec_from_loader(name, cls) if name == cls.NAME else None
+
+    @staticmethod
+    def create_module(spec):
+        return None
+
+    @staticmethod
+    def exec_module(module):
+        from matplotlib.backend_bases import FigureManagerBase
+        from matplotlib.backends.backend_agg import FigureCanvasAgg
+
+        class FigureManager(FigureManagerBase):
+            @classmethod
+            def pyplot_show(cls, **options):
+                session.show_figures()
+
+        class FigureCanvas(FigureCanvasAgg):
+            manager_class = FigureManager
+
+        module.FigureManager, module.FigureCanvas = FigureManager, FigureCanvas
+
+
+session = Session()
+os.makedirs(HOME, exist_ok=True)
+os.environ['MPLBACKEND'] = 'module://' + Figures.NAME
+sys.stdin = Input(session)
+builtins.input = session.ask
+sys.meta_path.append(Figures)

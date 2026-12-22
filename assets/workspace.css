@@ -6,7 +6,7 @@
 .preferences .security-strip {padding:12px 0;margin-bottom:12px}
 .workspace-divider {display:none}
 dialog {color:var(--ink);background:var(--surface);border:1px solid var(--line);border-top:2px solid var(--gold);padding:20px;width:min(760px,94vw);max-height:88vh;overflow:auto}
-dialog::backdrop {background:#020814c9}
+dialog::backdrop {background:#080705c9}
 dialog input {width:100%;margin:12px 0}
 dialog h2 {font-size:1.15rem;margin:0}
 #command-results {max-height:55vh;overflow:auto}
@@ -52,9 +52,9 @@ dialog h2 {font-size:1.15rem;margin:0}
 #document-tabs{scrollbar-width:thin;padding:6px 10px;gap:5px;min-height:44px}
 #document-tabs>div,#document-tabs button{flex:none}
 #document-tabs button{min-width:4rem;padding:5px 10px;font-size:.86rem}
-#notebook-tabs button{color:#b6e4f2;background:#102839;border-color:#315069}
+#notebook-tabs button{color:#8fdcea;background:#1b1812;border-color:#6b5425}
 #notebook-tabs button[aria-current=true],#explorer-files button[aria-current=true]{
-  color:var(--gold);background:#292822;border-color:var(--gold);box-shadow:inset 0 -2px var(--gold)
+  color:var(--gold);background:#2a2110;border-color:var(--gold);box-shadow:inset 0 -2px var(--gold)
 }
 #quick-open-rmd{color:var(--teal)}
 #panel-notebook{min-width:0;width:100%;margin:0 auto}
@@ -62,19 +62,19 @@ dialog h2 {font-size:1.15rem;margin:0}
 #notebook-page,#notebook-intro{max-width:980px;margin:0 auto;padding:10px clamp(14px,2vw,38px) 25px;overflow-wrap:anywhere}
 #notebook-intro{line-height:1.55;padding-bottom:0}
 #notebook-intro h2{color:var(--teal);font-size:1.25rem}
-#notebook-data,#notebook-progress{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 14px;background:#282722;border-left:3px solid var(--gold);font:.9rem/1.5 var(--sans);color:#f7d9a8;margin:0}
+#notebook-data,#notebook-progress{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 14px;background:#2a2110;border-left:3px solid var(--gold);font:.9rem/1.5 var(--sans);color:#ffd98a;margin:0}
 #notebook-missing{flex:1 1 270px;overflow-wrap:anywhere}
-#notebook-progress{color:var(--teal);background:#122837;border-color:var(--teal)}
+#notebook-progress{color:var(--teal);background:#1b1812;border-color:var(--teal)}
 #notebook-progress[data-error=true]{color:var(--alert);border-color:var(--alert)}
-.notebook-bar,.notebook-actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0;padding:7px 10px;background:#0d2031;border-bottom:1px solid var(--line)}
+.notebook-bar,.notebook-actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0;padding:7px 10px;background:#1b1812;border-bottom:1px solid var(--line)}
 .notebook-actions{background:transparent;padding-block:4px;gap:2px 6px}
-.notebook-actions button{background:transparent;border-color:transparent;font-size:.85rem;color:#c0d5e5}
-.notebook-actions button:hover,.notebook-actions button[aria-pressed=true]{border-color:#617b8a;color:var(--gold)}
+.notebook-actions button{background:transparent;border-color:transparent;font-size:.85rem;color:#c9bfa6}
+.notebook-actions button:hover,.notebook-actions button[aria-pressed=true]{border-color:#a69a80;color:var(--gold)}
 .notebook-bar>*,#rmd-choice select{min-width:0;max-width:100%}
 #rmd-choice{display:flex;align-items:center;flex:1 1 158px;color:var(--muted);font-size:.875rem}
 #notebook-start{border-color:var(--gold);color:var(--gold)}
 #notebook-csv,.csv-recovery button{border-color:var(--teal);color:var(--teal)}
-.csv-recovery{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:9px 10px;background:#122837;color:var(--ink);font:.9rem/1.5 var(--sans)}
+.csv-recovery{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:9px 10px;background:#1b1812;color:var(--ink);font:.9rem/1.5 var(--sans)}
 .csv-recovery span{flex:1 1 190px;overflow-wrap:anywhere}
 .csv-recovery button{max-width:100%;white-space:normal}
 @media print{.csv-recovery{display:none!important}}
@@ -84,10 +84,10 @@ dialog h2 {font-size:1.15rem;margin:0}
 #notebook-cells .cell-stale:empty,#notebook-cells .cell-figures:empty{display:none}
 #notebook-cells .cell-figures figure{margin:0;text-align:center}
 .notebook-preview table{border-collapse:collapse;display:block;max-width:100%;overflow:auto;margin:1em 0}
-.notebook-preview th,.notebook-preview td{border:1px solid #61859b88;padding:.4em .8em;white-space:normal}
+.notebook-preview th,.notebook-preview td{border:1px solid #8a6a2c88;padding:.4em .8em;white-space:normal}
 .notebook-preview th{background:var(--raised);color:var(--teal)}
 .notebook-preview blockquote{margin:1em 0;border-left:3px solid var(--teal);padding:.25em 1em}
-.notebook-preview :not(pre)>code{color:#ffda9d;background:#172b3b;padding:.08em .25em;font:.95em var(--mono);overflow-wrap:anywhere}
+.notebook-preview :not(pre)>code{color:#ffd98a;background:#1b1812;padding:.08em .25em;font:.95em var(--mono);overflow-wrap:anywhere}
 .notebook-preview .formula{max-width:100%;overflow:auto;line-height:2}
 .notebook-preview hr{border:0;border-bottom:1px solid var(--line);margin:1.25em 0}
 .notebook-preview math{max-width:100%;overflow:auto}
@@ -102,11 +102,11 @@ dialog h2 {font-size:1.15rem;margin:0}
   body[data-rmd=true] .notebook-cell[data-type=text]{margin:12px 0;border:0;background:transparent;padding:0}
   body[data-rmd=true] .notebook-cell[data-type=text] .cell-head{margin:0;color:var(--muted);font-size:.8rem}
   body[data-rmd=true] .notebook-cell[data-type=text] .cell-head button{font-size:.8rem;background:transparent;border-color:var(--line)}
-  body[data-rmd=true] .notebook-cell[data-type=r]{scroll-margin-top:106px;padding:12px;border:1px solid #39556d;border-left:3px solid var(--teal)}
+  body[data-rmd=true] .notebook-cell[data-type=r]{scroll-margin-top:106px;padding:12px;border:1px solid #6b5425;border-left:3px solid var(--teal)}
   body[data-rmd=true] .notebook-cell[data-type=r] textarea{font-size:var(--editor-font,16px);resize:vertical;min-height:4.5em}
   body[data-rmd=true] .notebook-cell .cell-output{white-space:pre;overflow:auto;max-height:420px;padding:12px}
   body[data-rmd=true] .notebook-cell pre{line-height:1.55}
-  body[data-rmd=true] .cell-head button[data-ready]:first-of-type{color:var(--gold);border-color:#b99156}
+  body[data-rmd=true] .cell-head button[data-ready]:first-of-type{color:var(--gold);border-color:#8a6a2c}
 }
 @media screen and (min-width:1180px){
   body[data-rmd=true]:not([data-layout=tablet]):not([data-focus=results]):not([data-focus=editor]) .workbench-grid{
@@ -164,7 +164,7 @@ dialog h2 {font-size:1.15rem;margin:0}
   body[data-rmd=true] #notebook-missing{flex-basis:144px}
 }
 /* The Notebook button opens another area of the page: it stands beside the tabs, not among them. */
-.tabs-row {display:flex;align-items:flex-start;background:#0e2132;border-bottom:1px solid #7096ad44}
+.tabs-row {display:flex;align-items:flex-start;background:#1b1812;border-bottom:1px solid #b08a3c44}
 .tabs-row .tabs {flex:1 1 auto;min-width:0;border-bottom:0}
 .tabs-row>button {flex:0 0 auto;margin:8px 10px 8px 0}
 @media(max-width:900px) {
@@ -174,3 +174,22 @@ dialog h2 {font-size:1.15rem;margin:0}
 /* The keys matter only where there is a keyboard; the editor describes them to screen readers anyway. */
 @media(max-width:900px),(hover:none) {#editor-keys {display:none}}
 #save-elsewhere button {margin-left:8px}
+
+/* The look shared with the other laboratories (assets/theme.css): titles, cut corners, amber marks. */
+h1,h2{font-family:var(--title);font-weight:600;letter-spacing:0}
+.brand{font:700 1.3rem var(--title);letter-spacing:0;color:var(--ink)}.brand strong{font-weight:700}
+.eyebrow{letter-spacing:.18em}
+button,input,textarea,select{border-radius:0}
+button.primary{font-weight:600;clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,10px 100%,0 calc(100% - 10px))}
+button.primary:focus-visible{outline:3px solid #14110a;outline-offset:-6px}
+.r-terminal::before,.r-terminal::after{content:'';position:absolute;width:22px;height:22px;border:3px solid var(--gold);pointer-events:none;z-index:1}
+.r-terminal::before{left:-1px;top:-1px;border-right:0;border-bottom:0}
+.r-terminal::after{right:-1px;bottom:-1px;border-left:0;border-top:0}
+@media print{.r-terminal::before,.r-terminal::after{display:none}}
+a{color:var(--gold)}a:hover{color:#ffd98a}
+.site-header{min-height:0;justify-content:flex-start;gap:4px 24px;padding-top:6px;padding-bottom:0;background:var(--surface)}
+.site-header .brand{min-height:48px;padding-bottom:6px}
+.site-header nav{gap:2px}.site-header nav a{display:flex;align-items:center;min-height:46px;padding:0 14px;font-size:1rem;color:var(--ink-soft);border-bottom:2px solid transparent}
+.site-header nav a:hover{color:#fbf4e2}.site-header nav a[aria-current]{color:var(--gold);border-color:var(--gold);font-weight:600}
+.site-header .languages{flex:1 1 auto}
+@media(max-width:900px){.site-header{gap:0 10px}.site-header .languages{order:3;flex:1 0 100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.site-header nav a{min-height:44px;padding:0 11px;white-space:nowrap}.site-header>nav:last-child{width:auto;margin-left:auto}}

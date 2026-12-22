@@ -4,13 +4,13 @@ import {rQuote,tokenize} from './core.mjs';
 const INDENT='  ';
 // The whole lines touched by a selection, moved one level right or left. Returns the range to replace,
 // its new text and the selection that keeps the same lines selected; null when nothing changes.
-export function indentLines(value,start,end,outdent=false){
+export function indentLines(value,start,end,outdent=false,indent=INDENT){
   const from=value.lastIndexOf('\n',start-1)+1;
   // A selection that stops at the beginning of a line does not include that line.
   const last=end>start&&value[end-1]==='\n'?end-1:end;
   const newline=value.indexOf('\n',last),to=newline<0?value.length:newline;
   const lines=value.slice(from,to).split('\n');
-  const text=lines.map(line=>outdent?line.replace(/^(?: {1,2}|\t)/,''):line&&INDENT+line).join('\n');
+  const text=lines.map(line=>outdent?line.replace(/^(?: +|\t)/,space=>space==='\t'?'':space.slice(indent.length)):line&&indent+line).join('\n');
   return text===value.slice(from,to)?null:{from,to,text,start:from,end:from+text.length};
 }
 

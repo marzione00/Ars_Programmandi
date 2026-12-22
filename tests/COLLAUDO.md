@@ -81,3 +81,17 @@ Da eseguire sul sito pubblicato, con gli strumenti di sviluppo aperti sulla sche
 7. Aggiornamento: con la versione precedente già visitata, il ricaricamento non basta. Finché una scheda del laboratorio resta aperta il browser continua a servire la versione precedente; chiudere tutte le schede e riaprire il sito. Deve comparire «2.3.0» nell’intestazione e il service worker deve servire `assets/r-worker.js` dalla nuova cache `2.3.0-confinamento`; a rete assente lo shell deve aprirsi. Provato in locale da 2.1.0 a 2.3.0: script, file del progetto e notebook salvati dalla 2.1.0 restano intatti. Ripetere aprendo il laboratorio da un collegamento con frammento o parametri, per esempio `…/R_Lab/#guida` o `…/R_Lab/?utm_source=prova`, con la 2.1.0 ancora installata: la pagina può ricaricarsi da sola una volta («Aggiornamento del laboratorio in corso…») e poi R deve partire.
 8. Eseguire `python3 tools/check.py --browser` e registrare browser, sistema e risultati di tutte le suite. Dove possibile eseguire anche `tests/security_webkit.py`.
 
+## Laboratori 3.0.0
+
+Su Chrome, Firefox e Safari per computer, su un iPhone, un iPad e un telefono Android reali:
+
+1. Aprire il sito: devono comparire i cinque linguaggi. Aprirne uno, tornare all'inizio e verificare **Riprendi con**. Provare un vecchio collegamento, per esempio `…/R_Lab/#guida`.
+2. Per ciascun linguaggio aprire il primo esempio ed eseguirlo. Annotare i secondi del primo avvio su rete mobile e quelli del secondo.
+3. Eseguire il programma iniziale, che chiede il nome: la tastiera deve comparire e la risposta deve proseguire il programma.
+4. Risolvere un esercizio, prima con un errore e poi correttamente. Ricaricare la pagina: il codice deve essere ancora presente.
+5. Avviare un ciclo senza fine e premere **Ferma**.
+6. In Python eseguire `import matplotlib.pyplot as plt; plt.plot([1, 4, 9]); plt.show()`, confermare lo scaricamento e controllare la figura. Ripetere con `import pandas`.
+7. In assembly eseguire dieci passi avanti e tornare indietro; sul telefono usare i comandi accanto ai registri.
+8. Aprire il laboratorio in due schede: soltanto una deve salvare.
+9. Attivare la modalità aereo dopo il primo uso: il laboratorio deve aprirsi ed eseguire un programma.
+10. Con VoiceOver, TalkBack o NVDA verificare che l'uscita, lo stato e l'esito degli esercizi vengano letti.
