@@ -24,12 +24,12 @@ export class TraceView extends Player{
   }
   // The table that follows an ordinary run, without a drawing.
   outcome(node){this.results.replaceChildren(...(node?[node]:[]));this.empty.hidden=Boolean(this.machine)||Boolean(node);}
-  scene(index,still){this.drawing.show({recording:this.recording,n:this.machine.steps,state:this.recording.state(this.machine.steps),scenes:this.scenes,index,still});}
+  scene(index,still){this.drawing.show({recording:this.recording,heading:this.voice.heading,n:this.machine.steps,state:this.recording.state(this.machine.steps),scenes:this.scenes,index,still});}
   where({path,line}){const file=this.name(path);return `riga ${line}`+(file?` di ${file}`:'');}
   title(){const done=this.recording.step(this.machine.steps),statement=done&&this.recording.statement(done.at);this.heading(statement&&cut(this.recording.source(statement),90),statement&&this.where(statement));}
   whole(){
     const {machine,recording,scenes}=this,{steps,status}=machine,next=status==='pronto'||status==='ingresso'?recording.following(steps):null;
-    this.drawing.show({recording,n:steps,state:recording.state(steps),scenes,index:scenes.length,whole:true});this.title();this.chips(-1);
+    this.drawing.show({recording,heading:this.voice.heading,n:steps,state:recording.state(steps),scenes,index:scenes.length,whole:true});this.title();this.chips(-1);
     const failed=scenes.some(({phase})=>phase==='Errore');
     // At rest only what has changed is told: what was read is already in the drawing.
     const told=scenes.filter(({told})=>told),texts=(told.length?told:scenes).map(({text})=>text);
@@ -42,6 +42,6 @@ export class TraceView extends Player{
     const content=({form,items,size})=>{const said=items.slice(0,40).map(({label,text})=>form==='campi'||form==='chiavi'?`${label}: ${text}`:text).join(', ');return (said||'vuoto')+(size>items.length?` … altri ${(size-items.length).toLocaleString('it-IT')}`:'');};
     this.tables.replaceChildren(
       ...state.stack.toReversed().map(({name,vars,rest})=>el('table',{class:'data'},el('caption',{},name),el('tbody',{},...(vars.length?rows(vars):[el('tr',{},el('td',{},'Nessun nome.'))]),rest?el('tr',{},el('td',{colSpan:2},`Altri ${rest} nomi.`)):null))),
-      state.heap.size?el('table',{class:'data'},el('caption',{},'Oggetti in memoria'),el('tbody',{},...[...state.heap.values()].map(object=>el('tr',{},el('th',{scope:'row'},object.title),el('td',{class:'value'},content(object)))))):el('span'));
+      state.heap.size?el('table',{class:'data'},el('caption',{},this.voice.heading??'Oggetti in memoria'),el('tbody',{},...[...state.heap.values()].map(object=>el('tr',{},el('th',{scope:'row'},object.title+(object.where?', '+object.where:'')),el('td',{class:'value'},content(object)))))):el('span'));
   }
 }

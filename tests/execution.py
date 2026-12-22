@@ -192,7 +192,93 @@ def python(browser, url):
     report('python: rallentatore, tempo, domande, punti di arresto, programmi lunghi, errori, moduli; portatile e telefono')
 
 
-VISITS = {'python': python}
+CPP = '''#include <iostream>
+#include <vector>
+
+void scambia(int* a, int& b) {
+    int t = *a;
+    *a = b;
+    b = t;
+}
+
+int main() {
+    int x = 1, y = 2;
+    scambia(&x, y);
+    std::vector<int> voti = {27, 30};
+    voti.push_back(28);
+    int* p = new int(5);
+    *p = x + voti[2];
+    std::cout << "totale " << *p << "\\n";
+    delete p;
+    return 0;
+}
+'''
+
+
+def cpp(browser, url):
+    context = browser.new_context(viewport={'width': 1366, 'height': 768})
+    lab = Follower(context, url).open('cpp')
+    ui = lab.ui
+    lab.write(CPP)
+    ui('#step').click()
+    expect(ui('.count')).to_have_text('Passaggio 0 di 16', timeout=120000)
+    # A pointer and a reference reach the variables of the caller, each with its own line.
+    lab.slide(4)
+    lab.words('a = l’indirizzo di x e b, altro nome di y')
+    assert ui('.arrow:not(.alias)').count() == 1 and ui('.arrow.alias').count() == 1
+    lab.slide(6)
+    lab.words('x passa da 1 a 2')
+    expect(lab.row('a')).to_contain_text('0x')
+    # A vector that grows, a block of the heap, and an address that is no longer valid.
+    lab.slide(10)
+    lab.words('gli elementi sono stati copiati in un blocco più grande, da 4')
+    lab.slide(11)
+    lab.words('Nello heap nasce un int')
+    expect(ui('#inspector')).to_contain_text('int, nello heap')
+    lab.slide(12)
+    lab.words('2 + 28 dà 30')
+    lab.slide(14)
+    lab.words('p conserva un indirizzo che non è più valido')
+    ui('#resume').click()
+    lab.says('Programma terminato')
+    assert ui('#output').text_content().count('totale 30') == 1
+    # A mistake stops the drawing at its line; the message keeps the column of the source.
+    lab.write('#include <iostream>\nint main() {\n    int v[3] = {1, 2, 3}, i = 3;\n    std::cout << "prima\\n";\n    std::cout << v[i];\n}\n')
+    ui('#step').click()
+    lab.pace('rapida')
+    ui('#watch').click()
+    lab.says('Il programma si è interrotto con un errore', timeout=60000)
+    expect(lab.phase('Errore')).to_be_visible()
+    ui('#tab-output').click()
+    text = ui('#output').inner_text()
+    assert 'main.cpp:5:18: runtime error: index 3 out of bounds' in text, text
+    # Questions, breakpoints, and a program with an error of the compiler.
+    lab.write('#include <iostream>\nint main() {\n    int n, t = 0, x;\n    std::cout << "Quanti? ";\n    std::cin >> n;\n    for (int i = 0; i < n; i++) {\n        std::cin >> x;\n        t += x;\n    }\n    std::cout << "totale " << t;\n}\n')
+    lab.stop_at('t += x')
+    ui('#run').click()
+    for value in ('2', '10'):
+        expect(ui('#answer')).to_be_visible(timeout=60000)
+        ui('#answer-field').fill(value)
+        ui('#answer-field').press('Enter')
+    lab.says('Fermo alla riga 8', timeout=20000)
+    expect(lab.row('x')).to_have_text('10')
+    ui('#resume').click()
+    expect(ui('#answer')).to_be_visible(timeout=20000)
+    ui('#answer-field').fill('5')
+    ui('#answer-field').press('Enter')
+    lab.says('Fermo alla riga 8', timeout=20000)
+    ui('#resume').click()
+    lab.says('Programma terminato', timeout=20000)
+    assert ui('#output').inner_text().count('Quanti?') == 1 and 'totale 15' in ui('#output').inner_text()
+    lab.write('int main() { int x = 1 return x; }')
+    ui('#step').click()
+    lab.says('ci sono errori da correggere', timeout=60000)
+    assert not lab.errors, lab.errors
+    context.close()
+    report('cpp: puntatori e riferimenti, vettori, heap, errori, domande e punti di arresto')
+
+
+VISITS = {'python': python, 'cpp': cpp}
 
 
 def main():

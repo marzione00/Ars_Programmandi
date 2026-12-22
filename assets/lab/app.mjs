@@ -209,7 +209,7 @@ async function run(){
   finally{end();}
 }
 const readyInput=()=>{const text=$('input-field').value;return text&&!text.endsWith('\n')?text+'\n':text;};
-async function ask(){say('Il programma aspetta un valore.');const answer=output.ask();controls();if(matchMedia('(max-width:900px)').matches)area('result');const line=await answer;if(line!==undefined)say('In esecuzione…');return line;}
+async function ask(){show('tab-output');say('Il programma aspetta un valore.');const answer=output.ask();controls();if(matchMedia('(max-width:900px)').matches)area('result');const line=await answer;if(line!==undefined)say('In esecuzione…');return line;}
 function failed(error){if(error instanceof Stopped){finish({status:'stopped'},'');return;}state.ready=engine.started&&state.ready;output.line('err',message(error));say(message(error),true);}
 const seconds=value=>value>=1000?(value/1000).toFixed(1).replace('.',',')+' s':Math.max(1,Math.round(value))+' ms';
 
@@ -230,6 +230,7 @@ function finish(result,unit){
   if(!bad&&language.advice&&project.files.has(state.source))for(const note of language.advice(decode(project.files.get(state.source))??'',unitFiles(project.files,state.source)))output.line('warn',note);
   if(!result.messages&&/warning:/.test(text)===false&&!bad&&!result.output&&!result.changed?.length)output.line('note','Il programma è terminato senza scrivere nulla.');
   if(result.missing)offerPackage(result.missing);
+  if(result.note)output.line('note',result.note);
   say(result.status==='compile'?'Il programma non è stato eseguito: ci sono errori da correggere.':result.status==='limit'?'Programma fermato: troppa uscita.':result.status==='error'?'Il programma si è interrotto con un errore.':`Programma terminato${result.exit?` con codice ${result.exit}`:''}${result.milliseconds!==undefined?' in '+seconds(result.milliseconds):''}${result.steps?`, ${result.steps.toLocaleString('it-IT')} istruzioni`:''}.`,bad);
 }
 // Files the program wrote or deleted. When the one in the editor is among them, the editor shows it as it is now.
@@ -331,7 +332,7 @@ function showMachine(){show('tab-inspector');if(matchMedia('(max-width:900px)').
 async function advance(){
   let status=await tracer.step();
   while(status==='ingresso'){
-    show('tab-output');const running=state.running;state.running=true;const line=await ask();state.running=running;
+    const running=state.running;state.running=true;const line=await ask();state.running=running;
     if(line===undefined||!tracer.machine)return null;
     if(line===null)await tracer.closeInput();else await tracer.type(line+'\n');
     status=await tracer.step();

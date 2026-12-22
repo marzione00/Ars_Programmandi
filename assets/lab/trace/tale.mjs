@@ -17,7 +17,8 @@ export class Tale{
 
   scenes(n){
     const {recording,voice}=this,step=recording.step(n);if(!step)return [];
-    this.before=recording.state(n-1);this.after=recording.state(n);this.taken=step;this.statement=recording.statement(step.at);this.made=[];
+    this.n=n;
+    this.before=recording.state(n-1);this.after=recording.state(n);this.taken=step;voice.state=this.after;this.statement=recording.statement(step.at);this.made=[];
     // A call to a function of the program stops the statement: it goes on when the function returns.
     this.broken=recording.step(n+1)?.event==='entra';
     const top=this.before.stack.at(-1),{event}=step;
@@ -45,23 +46,37 @@ export class Tale{
 
   // ---- The parts of an ordinary statement
   statementScenes(step,n){
+    // A loop that ends: the last values of its variables, then their end.
+    const last=this.after;if(step.middle)this.after=step.middle;
     const {voice,recording,before,after,statement}=this,kind=statement?.kind??'',values=step.values;
     const computed=values.filter(item=>!voice.reads.includes(item.kind)),augmented=kind==='AugAssign'?this.augmented():null;
     const reads=once([...augmented?.read??[],...values.filter(item=>voice.reads.includes(item.kind)&&!values.some(other=>other!==item&&voice.reads.includes(other.kind)&&contains(other,item)&&!same(other,item))&&!augmented?.base.includes(item)).map(item=>this.reading(item))],item=>item.name);
     const formulas=this.computation([...this.suspended(n),...values],computed);if(augmented?.formula)formulas.splice(0,formulas.length,...formulas.slice(0,-1).filter(item=>item.kind!=='Call'),augmented.formula);
+    voice.state=before;
     if(reads.length)this.add('Legge',voice.read(reads.slice(0,4),reads.length-4),{moves:reads.slice(0,4).map((item,i,all)=>this.move(item.from,'conto',cut(item.text,14),[.03+.12*i,.6+.3*(i+1)/all.length])),lit:reads.map(item=>item.from),formula:formulas[0]?.source??(this.broken?this.partial(values):'')});
+    voice.state=after;
     const test=voice.tests.includes(kind)&&!this.broken&&!step.error?values.findLast(item=>!values.some(other=>other!==item&&contains(other,item)&&!same(other,item))):null;
     if(formulas.length||test)this.add('Valuta',[...formulas.slice(0,3).map(item=>voice.formula(item)),test?voice.outcome(kind,test.text,!formulas.length&&this.text(test)):''].filter(Boolean).join(' '),{lit:['conto'],formula:formulas.map(item=>item.shown).join('   ')||(test?this.text(test)+' = '+test.text:'')});
+    if(kind==='ForRange'&&step.event==='giro'&&!step.loop){
+      let round=1;for(let k=n-1;k>recording.first;k--){const past=recording.step(k);if(past.at!==step.at||recording.state(k-1).stack.length!==before.stack.length)continue;if(past.event==='riga')break;round++;}
+      const item=after.stack.at(-1)?.vars.find(({label})=>label===statement.names[0]);step.loop={round,text:item?.text??'',ref:item?.ref??0,more:true};
+    }
     if(step.loop)this.loop(step);
     // What the statement has produced: first the new objects, then the names and the parts that change.
     const fresh=[...after.heap.values()].filter(({id})=>!before.heap.has(id)),middle={...before,heap:new Map([...before.heap,...fresh.map(item=>[item.id,item])])};
     if(fresh.length)this.add('Crea',voice.creates(fresh),{to:middle,lit:fresh.map(({id})=>'oggetto:'+id),moves:fresh.slice(0,3).map(({id},i)=>this.move('conto','oggetto:'+id,'',[.05+.1*i,.7+.08*i]))});
+    // Memory asked by the program and given back: the objects of the other languages go away by themselves.
+    const freed=voice.frees?[...before.heap.values()].filter(({id,where})=>where===voice.heap&&!after.heap.has(id)):[];
     if(voice.defines.includes(kind)&&statement.names.length)this.add('Crea',voice.define(kind,statement.names[0]),{to:{...after,out:before.out},lit:statement.names.map(name=>this.place(after,name)).filter(Boolean)});
     const lost=voice.defines.includes(kind)?'':this.assigns(kind,middle,fresh);
     if(after.out>before.out)this.add('Stampa',voice.prints(recording,before.out,after.out),{from:{...after,out:before.out},to:after,lit:['schermo'],moves:[this.move('conto','schermo',cut(this.printed(before.out,after.out).trim().split('\n')[0]||'↵',14))]});
+    if(freed.length)this.add('Libera',voice.frees(freed,after),{from:{...after,heap:new Map([...after.heap,...freed.map(item=>[item.id,item])])},to:after,lit:freed.map(({id})=>'oggetto:'+id)});
     if(lost)this.add('Assegna',lost,{from:{...after,stack:middle.stack},to:after});
+    // Where the header of a loop changes its variable first and tests it afterwards.
+    if(kind==='For'&&voice.tests.includes('For')){const [first,rest]=[true,false].map(wanted=>this.made.filter(({phase})=>(phase==='Assegna'||phase==='Crea')===wanted));for(const scene of rest)if(['Legge','Valuta'].includes(scene.phase))scene.from=scene.to=after;this.made.splice(0,this.made.length,...this.made.filter(({phase})=>phase==='Ritorna'),...first,...rest.filter(({phase})=>phase!=='Ritorna'));}
+    if(step.middle){this.after=last;const gone=after.stack.at(-1)?.vars.filter(({label})=>!last.stack.at(-1)?.vars.some(item=>item.label===label)).map(({label})=>label)??[];if(gone.length)this.add('Assegna',voice.gone(gone),{from:after,to:last});}
     if(step.error&&step.event!=='esce')this.add('Errore',voice.error(step.error),{from:after,to:after,lit:['conto'],formula:cut(step.error,60)});
-    if(!this.made.length||kind==='Except')this.add('Valuta',voice.plain(kind,statement,step),{from:after,to:after});
+    if(!this.made.length||kind==='Except')this.add('Valuta',voice.plain(kind,statement,step,this.broken),{from:after,to:after});
   }
   // The values that a statement had already computed when a call stopped it.
   suspended(n){
@@ -103,32 +118,36 @@ export class Tale{
       // The object of a method keeps its name, and so does a value too long to be read.
       const after=recording.slice(path,part.endLine,part.endColumn,part.endLine,part.endColumn+1);
       const own=inside.filter(other=>other!==part&&contains(part,other)&&!same(part,other));
-      out+=after==='.'||part.text.length>28||this.before.heap.get(part.ref)?.form==='campi'?this.text(part):node.kind==='BoolOp'&&own.length?this.fill(part,own.filter(other=>!own.some(more=>more!==other&&contains(more,other)&&!same(more,other)))):part.text;line=part.endLine;column=part.endColumn;
+      out+=after==='.'||part.text.length>28||/^0x/.test(part.text)||this.before.heap.get(part.ref)?.form==='campi'?this.text(part):node.kind==='BoolOp'&&own.length?this.fill(part,own.filter(other=>!own.some(more=>more!==other&&contains(more,other)&&!same(more,other)))):part.text;line=part.endLine;column=part.endColumn;
     }
     return out+recording.slice(path,line,column,node.endLine,node.endColumn);
   }
   // A value that is read: how the program calls it, what it is and where it comes from.
-  reading(item){return {name:flat(this.text(item)),text:item.text,object:this.before.heap.get(item.ref),from:this.origin(item)};}
+  reading(item){return {name:flat(this.text(item)),text:item.text,object:this.before.heap.get(item.ref),to:item.to,part:item.part,from:this.origin(item)};}
   // x += 1 reads x, computes and writes: the tree of the program has a single node for the three.
   augmented(){
-    const {statement,before,after,taken}=this,{path,line,column,endLine,endColumn}=statement,source=this.recording.slice(path,line,column,endLine,endColumn),parts=/^(.*?)(\*\*|\/\/|<<|>>|[-+*\/%@&|^])=(.*)$/s.exec(source);
+    const {statement,before,after,taken}=this,{path,line,column,endLine,endColumn}=statement,source=this.recording.slice(path,line,column,endLine,endColumn),step=/^(?:(\+\+|--)(.+)|(.+?)(\+\+|--))$/s.exec(source),parts=step?[source,step[2]??step[3],(step[1]??step[4])[0],'1']:/^(.*?)(\*\*|\/\/|<<|>>|[-+*\/%@&|^])=(.*)$/s.exec(source);
     if(!parts)return null;
     let from=null,old,now,base=[];
-    if(statement.names.length){const name=statement.names[0];from=this.place(before,name);const id=Number(from?.split(':')[1]),of=state=>state.stack.find(frame=>frame.id===id)?.vars.find(({label})=>label===name);old=of(before);now=of(after);}
+    if(statement.names.length){from=this.place(before,statement.names[0]);old=this.at(before,from);now=this.at(after,from);if(old?.alias&&old.text===now?.text)return null;}
     else if(statement.changes.length){
       const [number,key]=statement.changes[0],holder=this.valueOf(number),object=before.heap.get(holder?.ref),index=object?partOf(object,typeof key==='string'?key:this.valueOf(key)?.text):-1;
       if(index>=0){from=`parte:${object.id}:${index}`;old=object.items[index];now=after.heap.get(object.id)?.items[index];base=[holder];}
     }
     if(!old||!now||this.broken||taken.error)return {read:[],base:[],formula:null};
-    const value=taken.values.findLast(item=>!taken.values.some(other=>other!==item&&contains(other,item)&&!same(other,item))&&source.endsWith(this.text(item))),name=flat(parts[1]),right=value?value.text.length>28?flat(this.text(value)):value.text:flat(parts[3]);
-    const left=old.text.length>28?name:old.text,filled=`${left} ${parts[2]} ${right}`;
-    return {base,read:[{name,text:old.text,object:before.heap.get(old.ref),from}],formula:{source:`${name} ${parts[2]} ${flat(parts[3])}`,filled,result:now.text,kind:'BinOp',shown:`${cut(filled,46)} = ${cut(now.text,24)}`}};
+    const value=step?null:taken.values.findLast(item=>!taken.values.some(other=>other!==item&&contains(other,item)&&!same(other,item))&&source.endsWith(this.text(item))),name=flat(parts[1]),right=value?value.text.length>28?flat(this.text(value)):value.text:flat(parts[3]);
+    const left=old.text.length>28||/^0x/.test(old.text)?name:old.text,filled=`${left} ${parts[2]} ${right}`;
+    return {base,read:[{name,text:old.text,object:before.heap.get(old.ref),to:old.to,part:old.part,from}],formula:{source:`${name} ${parts[2]} ${flat(parts[3])}`,filled,result:now.text,kind:'BinOp',shown:`${cut(filled,46)} = ${cut(now.text,24)}`}};
   }
   // Where a value that is read comes from: a name of the function or of the file, or a part of an object.
   origin(item){
-    const {detail,kind}=item,find=number=>this.taken.values.find(other=>other===this.valueOf(number));
+    const {detail,kind}=item,find=number=>this.valueOf(number);
     if(kind!=='Name'&&detail.length){
-      const base=find(detail[0]),object=this.before.heap.get(base?.ref),key=typeof detail[1]==='string'?detail[1]:find(detail[1])?.text;
+      if(detail[0]===-1&&kind==='Attribute')return this.place(this.before,detail[1])??'conto';
+      const base=find(detail[0]),object=this.before.heap.get(base?.ref);
+      if(base?.to&&(kind==='Deref'||typeof detail[1]==='string')){const label=base.to[1]+(kind==='Deref'?'':'.'+detail[1]);if(this.before.stack.some(({id,vars})=>id===base.to[0]&&vars.some(item=>item.label===label)))return `nome:${base.to[0]}:${label}`;}
+      if(kind==='Deref'&&object){const index=base.part??(object.items.length===1?0:-1);return index>=0?`parte:${object.id}:${index}`:'oggetto:'+object.id;}
+      const key=typeof detail[1]==='string'?detail[1]:find(detail[1])?.text;
       const index=object?partOf(object,key):-1;
       if(index>=0)return `parte:${object.id}:${index}`;
       if(object)return 'oggetto:'+object.id;
@@ -137,9 +156,16 @@ export class Tale{
   }
   valueOf(number){const node=this.recording.nodes[number];return node&&this.taken.values.find(item=>item.line===node.line&&item.column===node.column&&item.endLine===node.endLine&&item.endColumn===node.endColumn&&item.kind===node.kind);}
   place(state,name){
-    const base=name.split(/[.[]/)[0];
-    for(const frame of [state.stack.at(-1),state.stack[0]])if(frame?.vars.some(({label})=>label===base))return `nome:${frame.id}:${base}`;
-    return null;
+    for(const label of [name,name.split(/[.[]/)[0]])for(const frame of [state.stack.at(-1),state.stack[0]])if(frame?.vars.some(item=>item.label===label))return `nome:${frame.id}:${label}`;
+    // In a method, a field of its own object.
+    const own=state.stack.at(-1)?.vars.find(({label})=>label==='this');if(!own)return null;
+    if(own.to)return state.stack.some(({id,vars})=>id===own.to[0]&&vars.some(({label})=>label===`${own.to[1]}.${name}`))?`nome:${own.to[0]}:${own.to[1]}.${name}`:null;
+    const object=state.heap.get(own.ref),index=object?partOf(object,name):-1;return index<0?null:`parte:${object.id}:${index}`;
+  }
+  // What is written in a place of the drawing.
+  at(state,place){
+    const [kind,id,...rest]=(place??'').split(':');
+    return kind==='nome'?state.stack.find(frame=>frame.id===Number(id))?.vars.find(({label})=>label===rest.join(':')):kind==='parte'?state.heap.get(Number(id))?.items[Number(rest[0])]:undefined;
   }
   loop({loop}){
     const {voice,statement}=this,names=statement?.names??[];
@@ -160,29 +186,31 @@ export class Tale{
       const old=middle.stack.find(({id})=>id===frame.id);if(!old)continue;
       const current=frame.id===after.stack.at(-1).id;
       for(const item of frame.vars){
-        const past=old.vars.find(({label})=>label===item.label),bound=current&&(statement?.names.includes(item.label)&&!voice.tests.includes(kind));
-        if(past&&past.ref===item.ref&&(past.text===item.text||item.ref)&&!bound)continue;
+        const past=old.vars.find(({label})=>label===item.label),sentence=()=>voice.binds(item,past,target,others,fresh.some(({id})=>id===item.ref),{after,frame,old}),bound=current&&(statement?.names.includes(item.label)&&!voice.tests.includes(kind));
+        if(past&&past.ref===item.ref&&(past.text===item.text||item.ref&&!item.at)&&String(past.to)===String(item.to)&&!bound||past&&item.at&&/^0x/.test(item.text)&&past.text===item.text&&!bound||item.own&&past||item.head&&past)continue;
         if(this.taken.loop&&!this.taken.loop.more||this.taken.error===item.text||kind==='Except')continue;
         const target=after.heap.get(item.ref),others=target?names(after,item.ref).filter(name=>name!==item.label):[];
-        changes.push(voice.binds(item,past,target,others,fresh.some(({id})=>id===item.ref)));
+        const said=sentence();if(said)changes.push(said);if(item.own){lit.push(`nome:${frame.id}:${item.label}`);continue;}
         lit.push(`nome:${frame.id}:${item.label}`);written.push(`${item.label} = ${cut(item.text,30)}`);moves.push(this.move('conto',`nome:${frame.id}:${item.label}`,cut(item.text,14)));
       }
-      const gone=old.vars.filter(({label})=>!frame.vars.some(item=>item.label===label));
+      // The variable of a for that goes on is about to come back.
+      const next=this.recording.step(this.n+1),again=next?.event==='giro'?this.recording.statement(next.at)?.names??[]:[];
+      const gone=old.vars.filter(({label})=>!frame.vars.some(item=>item.label===label)&&!again.includes(label.split('.')[0]));
       if(gone.length&&frame.vars.length<30)lost.push(voice.gone(gone.map(({label})=>label)));
     }
     for(const object of after.heap.values()){
       const old=middle.heap.get(object.id);if(!old||fresh.includes(object))continue;
       const altered=object.items.map((item,i)=>({item,i,past:old.items[i]})).filter(({item,past})=>!past||past.ref!==item.ref||!item.ref&&past.text!==item.text||past.label!==item.label);
       if(!altered.length&&old.size===object.size)continue;
-      changes.push(voice.alters(object,old,altered,names(after,object.id)));
+      changes.push(voice.alters(object,old,altered,names(after,object.id),after));
       if(object.size>=old.size){const name=names(after,object.id)[0]??object.title;written.push(...altered.map(({item})=>(object.form==='campi'?`${name}.${item.label}`:`${name}[${item.label}]`)+` = ${cut(item.text,30)}`));}
       lit.push(...altered.slice(0,8).map(({i})=>`parte:${object.id}:${i}`),...(altered.length?[]:['oggetto:'+object.id]));
       if(altered.length&&altered.length<4&&object.size>=old.size)moves.push(...altered.map(({i,item})=>this.move('conto',`parte:${object.id}:${i}`,cut(item.text,14))));
       else moves.push(this.move('conto','oggetto:'+object.id,''));
     }
-    if(!changes.length)return lost.join(' ');
+    if(!changes.length&&!moves.length)return lost.join(' ');
     const spread=moves.slice(0,5).map((move,i,all)=>({...move,at:[.03+.1*i,.6+.3*(i+1)/all.length]}));
-    this.add('Assegna',changes.slice(0,4).join(' ')+(changes.length>4?` Cambiano anche altri ${changes.length-4} valori.`:''),{from:middle,to,moves:spread,lit,formula:written.slice(0,2).join('   ')});
+    this.add('Assegna',(changes.length?changes:[voice.quiet]).slice(0,4).join(' ')+(changes.length>4?` Cambiano anche altri ${changes.length-4} valori.`:''),{from:middle,to,moves:spread,lit,formula:written.slice(0,2).join('   ')});
     return lost.join(' ');
   }
 }

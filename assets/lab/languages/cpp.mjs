@@ -55,6 +55,7 @@ export default {
   opens:/[{(]\s*(?:\/\/.*)?$/,braces:true,
   symbols:['{','}','(',')','[',']',';','<','>','"','\'','#','=','==','!=','&','*','::','->','+','-','/','%'],
   engine:()=>new WorkerEngine('./cpp.worker.mjs'),
+  inspector:'Memoria',trace:'cpp',
   // The program that checks an exercise includes the one of the student, whose main gets another name.
   checkFile:'verifica.cpp',checkPrefix:'#define main main_dello_studente\n#include "@PROGRAMMA@"\n#undef main\n',
   start:'Preparazione del compilatore C++',
@@ -87,6 +88,7 @@ export default {
     return missing.map(([header,name])=>`Per usare std::${name} serve #include <${header}>. Qui il programma funziona lo stesso; altri compilatori lo respingono.`);
   },
   guide:[
+    ['Vedere la memoria','int x = 1;\nint* p = &x;\nint& r = x;\nint* q = new int(5);\ndelete q;','Al rallentatore percorre il programma una fase alla volta: Legge, Valuta, Chiama, Crea, Assegna, Stampa. A sinistra ci sono le variabili delle funzioni in corso, con le ultime cifre del loro indirizzo; a destra array, contenitori e blocchi chiesti con new. Una freccia continua è un puntatore, una tratteggiata un riferimento. Dopo delete il blocco sparisce e il puntatore conserva un indirizzo non più valido. Passo esegue un’istruzione; la barra del tempo riporta a qualunque passaggio; F9 mette un punto di arresto. Il programma viene compilato una seconda volta con le istruzioni che servono a osservarlo.'],
     ['Struttura','#include <iostream>\n\nint main() {\n    std::cout << "Ciao\\n";\n    return 0;\n}','Il programma comincia da main. Ogni istruzione termina con il punto e virgola.'],
     ['Tipi','int n = 5;\ndouble x = 2.5;\nchar c = \'a\';\nbool ok = n > 3;\nstd::string s = "testo";','Il tipo si dichiara una volta e non cambia. auto lo ricava dal valore iniziale.'],
     ['Leggere e scrivere','int n;\nstd::cin >> n;\nstd::cout << "Doppio: " << 2 * n << "\\n";','std::getline(std::cin, s) legge una riga intera.'],

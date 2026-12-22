@@ -1,32 +1,33 @@
-# 3.4.0 · Stato delle verifiche
+# 3.5.0 · Stato delle verifiche
 
-Verifica del 22 dicembre 2026. La versione rende visibile l’esecuzione dei programmi Python, con gli stessi comandi del laboratorio di assembly. Le altre funzioni sono quelle della [3.3.0](REPORT-3.3.0.md).
+Verifica del 22 dicembre 2026. La versione rende visibile l’esecuzione dei programmi C++. Le altre funzioni sono quelle della [3.4.0](REPORT-3.4.0.md).
 
 ## Che cosa cambia
 
-- **Al rallentatore**, **Passo**, **Indietro**, **Riprendi** e i punti di arresto sono disponibili in Python. Il disegno mostra nomi, oggetti, chiamate in corso, espressioni con i valori del programma e schermo. Ogni fase (Legge, Valuta, Chiama, Crea, Assegna, Stampa) ha il colore della fase corrispondente del processore.
-- Lo stato proviene dall’interprete: `assets/lab/engines/observe.py` aggiunge all’albero sintattico del programma gli annunci di istruzioni ed espressioni, mantenendo le posizioni del sorgente. Traceback e messaggi restano quelli di un’esecuzione ordinaria.
-- La descrizione di un oggetto non chiama metodi scritti dallo studente (`__repr__`, `__len__`, `__getattr__`, `__iter__`), che potrebbero avere effetti propri.
-- Si registrano 2000 passaggi per volta. Oltre quel punto il programma viene rieseguito con gli stessi valori di orologio, numeri casuali e risposte dell’utente, e la registrazione riprende.
-- I comandi, i colori e i valori in movimento del disegno di assembly sono stati separati in `player.mjs` e `draw.mjs`, comuni ai due laboratori.
+- **Al rallentatore**, **Passo**, **Indietro**, **Riprendi**, barra del tempo e punti di arresto sono disponibili in C++. Il disegno mostra le variabili dello stack con il loro indirizzo, array e contenitori della libreria, blocchi chiesti con `new`, puntatori, riferimenti, oggetti in costruzione, distruttori alla fine del blocco.
+- Il compilatore incluso descrive il programma come albero sintattico, con la posizione di ogni parte. `cpp-observe.mjs` inserisce gli annunci fra i caratteri del sorgente, senza aggiungere righe; il testo preparato viene compilato accanto all’originale. Gli avvisi e gli errori mostrati sono quelli dell’originale, e le colonne dei messaggi di esecuzione vengono riportate a quelle del sorgente.
+- Le copie, gli spostamenti e le omissioni di copia restano quelli del programma: soltanto i valori semplici passano attraverso le funzioni di osservazione, gli oggetti per riferimento.
+- Un programma che non può essere osservato, per esempio perché ridefinisce `operator new`, viene eseguito in modo ordinario, con un avviso.
+- Una domanda del programma porta in primo piano la scheda **Uscita** anche quando si riprende da un punto di arresto; prima, in assembly, il campo restava nascosto dietro il disegno.
 
 ## Verifiche automatiche
 
 | Verifica | Esito e perimetro |
 |---|---|
-| JavaScript | 174 test Node superati, cinque dei quali sulla registrazione e sul racconto dei passaggi. |
-| Confronto con l’esecuzione ordinaria | `tests/execution.py`: 91 programmi, 5409 passaggi. Stesso esito e stesso testo con e senza registrazione; ogni passaggio ha una frase, e il disegno viene costruito sullo schermo largo e sul telefono. |
+| JavaScript | 177 test Node superati. |
+| Confronto con l’esecuzione ordinaria | `tests/execution.py`: C++ 77 programmi e 6076 passaggi; Python 91 programmi e 5409 passaggi. Stesso esito e stesso testo con e senza osservazione. Fra i programmi C++: copie e spostamenti, modelli, polimorfismo, eccezioni, ricorsione senza fine, errori di memoria, macro, più file, ingresso dalla tastiera. |
 | Chromium, motori reali | Le quattordici suite di `python3 tools/check.py --browser` superate. |
 | Integrità | SHA-256 di tutti i file e SRI delle risorse locali rigenerati e verificati. `vendor/` invariato. |
 
 ## Limiti noti
 
-- Una ricorsione senza fine si interrompe con lo stesso errore dopo qualche chiamata in meno, perché anche l’osservazione occupa spazio nella pila.
-- Se un programma alterna `print(..., end="")` e scritture su `sys.stderr`, durante l’osservazione i due testi compaiono nell’ordine di scrittura; in un’esecuzione ordinaria il primo aspetta la fine della riga.
-- Le espressioni dentro comprensioni, generatori e `lambda` compaiono con il risultato complessivo.
+- Gli indirizzi sono quelli di WebAssembly a 32 bit.
+- Le funzioni `constexpr`, le coroutine e le espressioni dentro i modelli vengono eseguite senza mostrarne i valori intermedi; dei modelli si seguono le istruzioni.
+- Un’intestazione della libreria diversa da quelle già preparate, per esempio `<ranges>` o `<chrono>`, richiede circa due secondi in più alla prima osservazione.
+- Il primo **Passo** richiede una seconda compilazione: nelle prove in Node, in media 1,6 secondi in tutto.
 
 ## Non verificati
 
-- Telefoni e tablet reali, Safari di Apple, Firefox, lettori di schermo. Sotto il disegno, nomi e oggetti compaiono anche come tabelle di testo.
+- Telefoni e tablet reali, Safari di Apple, Firefox, lettori di schermo.
 
-Il protocollo per le prove manuali è in [COLLAUDO.md](COLLAUDO.md). Risultati storici: [3.3.0](REPORT-3.3.0.md), [3.2.0](REPORT-3.2.0.md), [3.1.0](REPORT-3.1.0.md), [3.0.0](REPORT-3.0.0.md), [2.3.3](REPORT-2.3.3.md), [2.3.0](REPORT-2.3.0.md), [2.2.0](REPORT-2.2.0.md), [2.1.0](REPORT-2.1.0.md), [2.0.2](REPORT-2.0.2.md), [2.0.1](REPORT-2.0.1.md).
+Il protocollo per le prove manuali è in [COLLAUDO.md](COLLAUDO.md). Risultati storici: [3.4.0](REPORT-3.4.0.md), [3.3.0](REPORT-3.3.0.md), [3.2.0](REPORT-3.2.0.md), [3.1.0](REPORT-3.1.0.md), [3.0.0](REPORT-3.0.0.md), [2.3.3](REPORT-2.3.3.md), [2.3.0](REPORT-2.3.0.md), [2.2.0](REPORT-2.2.0.md), [2.1.0](REPORT-2.1.0.md), [2.0.2](REPORT-2.0.2.md), [2.0.1](REPORT-2.0.1.md).

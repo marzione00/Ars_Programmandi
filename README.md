@@ -1,4 +1,4 @@
-# Ars Programmandi 3.4.0
+# Ars Programmandi 3.5.0
 
 Laboratorio per imparare a programmare e per lavorare direttamente nel browser, su computer, tablet e telefono, in **R, Python, C++, Java e assembly x86**. La pagina iniziale chiede quale linguaggio usare. I programmi vengono eseguiti sul dispositivo: non servono account, installazioni o server di calcolo.
 
@@ -22,6 +22,7 @@ I quattro laboratori hanno la stessa pagina e gli stessi comandi.
 - **Errori.** Sotto il messaggio originale compare una spiegazione in italiano, con il collegamento alla riga. In C++ vengono controllati durante l’esecuzione indici, puntatori nulli, divisioni per zero e traboccamenti; in Java le eccezioni riportano classe, messaggio e riga.
 - **File.** Più file per programma, cartelle con ingresso proprio, caricamento dal dispositivo, anteprima dei file di dati, file scritti dal programma, progetto in ZIP. Si aprono anche gli archivi creati da altri programmi.
 - **Python.** Console interattiva e pannello delle variabili. Il comando **Al rallentatore** disegna, per qualunque programma, i nomi e gli oggetti che indicano, le funzioni in corso, le espressioni con i loro valori e lo schermo, una fase alla volta (Legge, Valuta, Chiama, Crea, Assegna, Stampa). La barra del tempo riporta a ogni passaggio; i punti di arresto valgono anche nei moduli del progetto. NumPy è incluso; matplotlib, pandas e gli altri pacchetti di Pyodide si scaricano dopo una conferma.
+- **C++.** Lo stesso comando mostra la memoria: variabili dello stack con il loro indirizzo, array e contenitori, blocchi chiesti con `new`, puntatori, riferimenti, costruttori e distruttori.
 - **Assembly.** Il comando **Al rallentatore** disegna, per qualunque programma, ciò che si muove fra RAM, CPU, ALU, registri, stack e schermo, una fase alla volta e ciascuna con un colore proprio (Fetch, Decode, Execute, Memory, Write back, PC); una barra del tempo riporta a ogni istruzione già eseguita. Restano l’esecuzione passo per passo, avanti e indietro, e i punti di arresto. Sintassi Intel, nella forma di NASM e in quella dell’assembler GNU.
 
 Le lezioni sono file Markdown in `assets/lab/lessons/`. [LEGGIMI.md](assets/lab/lessons/LEGGIMI.md) spiega come correggerle o aggiungerne; il controllo automatico esegue ogni esempio, ogni soluzione e ogni risposta sbagliata.
@@ -137,6 +138,8 @@ python3 tools/check.py
 Il controllo esegue test Node e verifica SHA-256/SRI. Per le quattordici suite browser, installare le dipendenze di `tests/requirements.txt` e Chromium in un ambiente di test, quindi usare `python3 tools/check.py --browser`. Servono anche OpenSSL e `pdftotext`. Il comando segnala errore se il browser manca; non installa software automaticamente.
 
 [Esiti e limiti del collaudo](tests/REPORT.md) · [Protocollo manuale](tests/COLLAUDO.md) · [Revisione correttiva 2.0.2](REVISIONE_2.0.2.md)
+
+La 3.5.0 rende visibile l’esecuzione dei programmi C++. Clang descrive il programma come albero sintattico; `assets/lab/engines/cpp-observe.mjs` vi aggiunge gli annunci di istruzioni e valori, `observe.h` descrive la memoria mentre il programma viene eseguito, `cpp-state.mjs` traduce gli indirizzi in frecce.
 
 La 3.4.0 rende visibile l’esecuzione dei programmi Python. `assets/lab/engines/observe.py` registra lo stato del programma a ogni passaggio, senza chiamare i metodi delle classi dello studente; `assets/lab/trace/` lo racconta e lo disegna. `tests/execution.py` controlla che ogni esempio, ogni soluzione e una serie di programmi difficili si comportino come in un’esecuzione ordinaria.
 

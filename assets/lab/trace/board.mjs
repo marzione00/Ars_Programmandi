@@ -120,7 +120,7 @@ export class Board{
     const floor=height-8-screen,sum=floor-GAP-SUM,side=tall?frames.x:frames.x+frames.w;
     this.formula=s('g',{class:'formula-plate'},s('rect',{x:frames.x,y:sum,width:frames.w,height:SUM}),s('text',{x:frames.x+frames.w/2,y:sum+23,'text-anchor':'middle'}));
     this.places.set('conto',[side,sum+SUM/2]);
-    this.svg.replaceChildren(s('g',{class:'names'},s('text',{x:heap.x,y:this.top-12},'Oggetti in memoria'),
+    this.svg.replaceChildren(s('g',{class:'names'},s('text',{x:heap.x,y:this.top-12},this.view.heading??'Oggetti in memoria'),
       state.heap.size?null:s('text',{x:heap.x,y:this.top+14,class:'small'},'nessuno, per ora'),
       hidden>0?s('text',{x:heap.x+heap.w,y:this.top-12,class:'small','text-anchor':'end'},hidden===1?'e un altro':`e altri ${hidden}`):null),
       arrows,...stack,...objects,this.formula,this.screen(state,floor,screen,side),this.flows,this.packets);
@@ -152,25 +152,30 @@ export class Board{
     for(const item of items.slice(rows-1))if(wanted.has(name(item))){const free=kept.findLastIndex(other=>!wanted.has(name(other)));if(free>=0)kept.splice(free,1,item);}
     return {items:items.filter(item=>kept.includes(item)),rest:total-kept.length};
   }
-  row(group,place,{label,text,ref},x,y,w,side){
-    const back=s('rect',{class:'row',x:x+3,y,width:w-6,height:ROW}),room=Math.floor((w-26)/7.9),name=cut(label,Math.max(6,room-7)),arrow=ref&&this.state.heap.has(ref);
-    group.append(back,s('text',{x:x+(side==='left'&&arrow?20:11),y:y+13.5,class:'row-text'},name));
-    if(!arrow)group.append(s('text',{x:x+w-9,y:y+13.5,'text-anchor':'end',class:'row-value'},cut(text,Math.max(3,room-name.length-1))));
+  // Where the arrow of a value goes: another name, an element of an object or the whole object.
+  target({ref,to,part}){return to?`nome:${to[0]}:${to[1]}`:part!==undefined?`parte:${ref}:${part}`:'oggetto:'+ref;}
+  row(group,place,item,x,y,w,side){
+    const {label,text,ref,to,at,own,head}=item,arrow=to||ref&&this.state.heap.has(ref),left=x+(side==='left'&&arrow?20:11)+(at?34:0);
+    const back=s('rect',{class:'row',x:x+3,y,width:w-6,height:ROW}),room=Math.floor((x+w-left-15)/7.9),name=cut(label,Math.max(6,room-7));
+    group.append(back,at?s('text',{x:left-34,y:y+13.5,class:'address'},'…'+at.toString(16).slice(-3)):'',s('text',{x:left,y:y+13.5,class:'row-text'},name));
+    if(head)group.append(s('text',{x:x+w-9,y:y+13.5,'text-anchor':'end',class:'row-value quiet'},cut(text,Math.max(3,room-name.length-1))));
+    else if(!arrow)group.append(s('text',{x:x+w-9,y:y+13.5,'text-anchor':'end',class:'row-value'},cut(text,Math.max(3,room-name.length-1))));
     else{
-      const px=side==='left'?x+10:x+w-11;group.append(s('circle',{class:'port',cx:px,cy:y+9,r:3.6}));
-      if(side==='left')group.append(s('text',{x:x+w-9,y:y+13.5,'text-anchor':'end',class:'row-value quiet'},cut(this.state.heap.get(ref).title,Math.max(3,room-name.length-3))));
+      const px=side==='left'?x+10:x+w-11;if(!own)group.append(s('circle',{class:'port',cx:px,cy:y+9,r:3.6}));
+      if(side==='right'&&at&&!own)group.append(s('text',{x:x+w-20,y:y+13.5,'text-anchor':'end',class:'row-value quiet'},cut(text,Math.max(3,room-name.length-3))));
+      if(side==='left')group.append(s('text',{x:x+w-9,y:y+13.5,'text-anchor':'end',class:'row-value quiet'},cut(at&&!own?text:this.state.heap.get(ref)?.title??text,Math.max(3,room-name.length-3))));
     }
     this.parts.set(place,[back]);this.places.set(place,[side==='left'?x:x+w,y+9]);
   }
   object(object,plan){
     const place=this.where.get(object.id),shape=plan.shapes.get(object.id);if(place===undefined)return null;
-    const {heap}=this.layout,x=heap.x,y=this.top+place,group=s('g',{class:'object'}),key='oggetto:'+object.id,said=`${object.title}${object.form==='campi'?'':object.size===1?', 1 elemento':`, ${object.size} elementi`}`;
+    const {heap}=this.layout,x=heap.x,y=this.top+place,group=s('g',{class:'object'}),key='oggetto:'+object.id,said=`${object.title}${object.form==='campi'||object.where&&object.size===1||/\[\d+\]$/.test(object.title)?'':object.size===1?', 1 elemento':`, ${object.size} elementi`}${object.where?', '+object.where:''}`;
     if(shape.cubes){
       const {side,pitch,across,down,rise}=shape,most=across*down,wanted=this.touched(object),from=Math.max(0,Math.min(object.items.length-most,Math.max(0,wanted-most+2))),shown=object.items.slice(from,from+most),solids=[];
       group.append(s('text',{x,y:y+12,class:'plate-title'},said+(object.size>shown.length?`, qui da ${from} a ${from+shown.length-1}`:'')));
       if(!shown.length){const tray=s('g',{class:'solid hollow'},...prism(plane(x+side*COS,y+34),0,0,0,side,side,6));group.append(tray);solids.push(tray);}
       shown.forEach((item,i)=>{
-        const cx=x+side*COS+i%across*pitch,cy=y+34+Math.floor(i/across)*rise,at=plane(cx,cy),cube=s('g',{class:'solid'},...prism(at,0,0,0,side,side,12)),arrow=item.ref&&this.state.heap.has(item.ref);
+        const cx=x+side*COS+i%across*pitch,cy=y+34+Math.floor(i/across)*rise,at=plane(cx,cy),cube=s('g',{class:'solid'},...prism(at,0,0,0,side,side,12)),arrow=item.to||item.ref&&this.state.heap.has(item.ref);
         cube.append(arrow?s('circle',{class:'port',cx,cy:cy+side/2-12,r:3.6}):s('text',{x:cx,y:cy+side/2-8,class:'on-top','text-anchor':'middle'},cut(item.text,side<40?5:9)));
         if(item.label)group.append(s('text',{x:cx,y:cy+side+12,class:'index','text-anchor':'middle'},item.label));
         group.append(cube);solids.push(cube);const name=`parte:${object.id}:${from+i}`;
@@ -198,17 +203,16 @@ export class Board{
   arrows(state){
     const {near:[near,wide],far:[,outer]}=this.layout,inner=Math.min(outer-20,this.plan(this.view.recording).right+14),group=s('g',{class:'arrows'}),into=(from,key)=>{const list=from.get(key)??[];from.set(key,list);return list;};
     const front=new Map(),back=new Map();
-    for(const {id,vars} of state.stack)for(const {label,ref} of vars){const at=this.places.get(`nome:${id}:${label}`);if(ref&&at&&this.places.has('oggetto:'+ref))into(front,ref).push([[at],`nome:${id}:${label}`]);}
-    for(const object of state.heap.values())object.items.forEach(({ref},i)=>{const name=`parte:${object.id}:${i}`,at=this.places.get('uscita:'+name);if(ref&&at&&this.places.has('oggetto:'+ref))into(back,ref).push([at,name]);});
-    this.lanes=new Map();
-    const draw=(targets,side)=>[...targets].sort(([a],[b])=>this.places.get('oggetto:'+a)[1]-this.places.get('oggetto:'+b)[1]).forEach(([ref,sources],k,all)=>{
-      const place=this.places.get((side?'retro:':'')+'oggetto:'+ref),step=Math.min(6,Math.abs((side?outer-inner:near-wide))/Math.max(1,all.length)),lane=side?inner+step*k:near-step*k,[tx,ty]=place;
-      this.lanes.set((side?'retro:':'')+ref,lane);
-      for(const [from,name] of sources){
-        const start=from.at(-1),points=[...from,[lane,start[1]],[lane,ty],[tx+(side?7:-7),ty]];
-        const path=s('path',{class:'arrow',d:line(points)});group.append(path);this.parts.set('freccia:'+name,[path]);
+    for(const {id,vars} of state.stack)for(const item of vars){const name=`nome:${id}:${item.label}`,at=this.places.get(name),to=this.target(item);if((item.ref||item.to)&&at&&this.places.has(to))into(front,to).push([[at],name,item]);}
+    for(const object of state.heap.values())object.items.forEach((item,i)=>{const name=`parte:${object.id}:${i}`,at=this.places.get('uscita:'+name),to=this.target(item);if((item.ref||item.to)&&at&&this.places.has(to))into(back,to).push([at,name,item]);});
+    const draw=(targets,side)=>[...targets].sort(([a],[b])=>this.places.get(a)[1]-this.places.get(b)[1]).forEach(([to,sources],k,all)=>{
+      const place=this.places.get((side&&this.places.has('retro:'+to)?'retro:':'')+to),toName=to.startsWith('nome:'),step=Math.min(6,Math.abs((side?outer-inner:near-wide))/Math.max(1,all.length)),lane=side?inner+step*k:near-step*k,[tx,ty,above]=place,back=toName&&!this.layout.tall,own=sources.every(([,,item])=>item.own);
+      for(const [from,name,item] of sources){
+        // To an element of a sequence the way comes from above; to a name of the left column it goes back.
+        const start=from.at(-1),end=above===undefined?[[lane,ty],[tx+(side?7:back?7:-7),ty]]:[[lane,above],[tx,above],[tx,ty-13]],points=[...from,[lane,start[1]],...end];
+        const path=s('path',{class:'arrow'+(item.alias?' alias':item.own?' own':''),d:line(points)});group.append(path);this.parts.set('freccia:'+name,[path]);
       }
-      const d=side?-1:1;group.append(s('path',{class:'arrow-head',d:line([[tx-8*d,ty-5],[tx,ty],[tx-8*d,ty+5]])+'Z'}));
+      const d=side||back?-1:1;if(!own)group.append(above!==undefined?s('path',{class:'arrow-head',d:line([[tx-5,ty-17],[tx,ty-9],[tx+5,ty-17]])+'Z'}):s('path',{class:'arrow-head',d:line([[tx-8*d,ty-5],[tx,ty],[tx-8*d,ty+5]])+'Z'}));
     });
     draw(front,false);draw(back,true);
     return group;

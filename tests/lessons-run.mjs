@@ -70,7 +70,7 @@ export async function follow(id,only=''){
     const plain=await collect('run'),traced=await collect('trace');count.programs++;
     const wrong=message=>problems.push(`${name}: ${message}`);
     if(traced.status==='oltre'?!plain.text.startsWith(traced.text):plain.status!==traced.status||plain.text!==traced.text||(plain.messages??'')!==(traced.messages??''))wrong(`${plain.status} e ${traced.status}\n--- esecuzione\n${plain.text.slice(-600)}\n--- registrazione\n${traced.text.slice(-600)}`);
-    if(!traced.recording?.before)continue;
+    if(!traced.recording?.before){if(plain.status!=='compile'&&!plain.text.includes('SyntaxError'))wrong('non viene seguito');continue;}
     const sources=new Map(request.files.map(([path,bytes])=>[path,new TextDecoder().decode(bytes)])),recording=new Recording(traced.recording,sources,traced.text),tale=new Tale(recording,VOICES[language.trace]);
     count.steps+=recording.steps.length;count.longest=Math.max(count.longest,Math.round(performance.now()-began));
     try{

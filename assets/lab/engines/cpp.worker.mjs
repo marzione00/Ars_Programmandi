@@ -2,6 +2,7 @@
 import {serve,asset,route,vendor,progress,Output,Tape,NeedInput,OutputLimit} from './worker-host.mjs';
 import {Wasi} from './wasi.mjs';
 import {FLAGS} from './cpp-flags.mjs';
+import {prepare,Watcher,Enough} from './cpp-trace.mjs';
 import {bare} from '../highlight.mjs';
 
 const FILES={'llvm.core.wasm':'il compilatore','llvm.core2.wasm':'','llvm.core3.wasm':'','llvm.core4.wasm':'','llvm-resources.tar':'la libreria standard'};
@@ -14,28 +15,70 @@ const SOURCE=/\.(?:cpp|cc|cxx)$/i,HEADER=/\.(?:h|hpp|hh|inl)$/i;
 // again reading its own #include lines, so that the answer is the one of an ordinary compiler.
 const DOUBTFUL=/ambiguous|redefinition of|conflicting types|different kind of symbol|note: (?:previous|candidate|declared|target)[^\n]*|\/usr\/include/,CLEAR=/error: (?:unknown type name|no template named|use of undeclared identifier) '[^\n]*did you mean 'std::/;
 const decoder=new TextDecoder();
-let clang,library;
+// followed: the last program prepared to be followed, which is recorded again when the execution goes on.
+let clang,library,observer,followed;
 
-async function compile(files,sources,prepared){
-  let messages='';
-  const input={...files,lab:library};
+// target: the file to make; without it the compiler writes its answer, which is text.
+async function call(files,sources,options,target,limit=Infinity){
+  const messages=[],parts=[];let size=0;
   try{
-    const built=await clang(['clang++',...sources.map(path=>path.startsWith('-')?'./'+path:path),'-o','programma.wasm',...FLAGS,'-Wall','-Wextra','-Wno-deprecated-declarations','-ferror-limit=6','-Llab','lab/lab-runtime.o','-Wl,--wrap=__main_void','-Wl,-z,stack-size=1048576','-Wl,--stack-first',...(prepared?['-include-pch','lab/lab.pch']:[])],input,
-      {stderr:bytes=>{if(bytes)messages+=decoder.decode(bytes);},fetchProgress:()=>{}});
-    return {wasm:built['programma.wasm'],messages};
-  }catch(error){if(error.code===undefined)throw error;return {wasm:null,messages};}
+    const built=await clang(['clang++',...sources.map(path=>path.startsWith('-')?'./'+path:path),...(target?['-o',target]:[]),...FLAGS,...options],{...tree(files),lab:library},
+      {stderr:bytes=>{if(bytes)messages.push(decoder.decode(bytes));},stdout:bytes=>{if(bytes){size+=bytes.length;if(size>limit)throw new OutputLimit();parts.push(bytes);}},fetchProgress:()=>{}});
+    return {built:built?.[target],text:target?'':await new Blob(parts).text(),messages:messages.join('')};
+  }catch(error){if(error.code===undefined&&!(error instanceof OutputLimit))throw error;return {built:null,text:'',messages:messages.join('')};}
+}
+const LINK=['-Llab','lab/lab-runtime.o','-Wl,--wrap=__main_void','-Wl,-z,stack-size=1048576','-Wl,--stack-first'],PREPARED=['-include-pch','lab/lab.pch'];
+async function compile(files,sources,prepared){
+  const {built,messages}=await call(files,sources,['-Wall','-Wextra','-Wno-deprecated-declarations','-ferror-limit=6',...LINK,...(prepared?PREPARED:[])],'programma.wasm');
+  return {wasm:built,messages};
 }
 // The sources of the project as the compiler expects them: folders inside folders.
 function tree(files){
   const out={};
   for(const [path,bytes] of files){
-    if(!SOURCE.test(path)&&!HEADER.test(path))continue;
+    if(!SOURCE.test(path)&&!HEADER.test(path)&&!path.startsWith('lab_'))continue;
     const parts=path.split('/');let at=out;
     for(const part of parts.slice(0,-1))at=at[part]??={};
     at[parts.at(-1)]=bytes;
   }
   return out;
 }
+
+// Every source of the project is compiled, unless two of them define main: then only the open one.
+async function make({files,entry,only}){
+  progress('Compilazione');
+  const list=[...files].map(([path])=>path).filter(path=>SOURCE.test(path)),text=path=>bare(decoder.decode(files.find(([p])=>p===path)[1]),'cpp');
+  const mains=list.filter(path=>/\bmain\s*\(/.test(text(path))),sources=only??(mains.length>1?list.filter(path=>path===entry||!mains.includes(path)):list);
+  let result=await compile(files,sources,true),prepared=true;
+  if(!result.wasm&&DOUBTFUL.test(result.messages)&&!CLEAR.test(result.messages)){prepared=false;result=await compile(files,sources,false);}
+  let {wasm,messages}=result;
+  // Without main the linker says nothing and the program stops at once.
+  if(wasm&&!mains.length&&!list.some(path=>/\bmain\b/.test(text(path)))){wasm=null;messages='Manca la funzione da cui comincia il programma: int main().\n'+messages;}
+  return {wasm,messages,sources,prepared};
+}
+// watch(wasi, output): who follows the program while it runs, if anyone does.
+async function execute(wasm,{files,entry,input='',closed=false,tape:recorded},watch){
+  progress('In esecuzione');
+  const tape=new Tape(recorded),output=new Output(),began=performance.now(),bytes=new TextEncoder().encode(input),encoder=new TextEncoder();let at=0,watcher=null;
+  const project=new Map(files.map(([path,data])=>[path,data])),before=new Map(project);
+  const wasi=new Wasi({files:project,args:[entry.replace(/\.\w+$/,'')],tape,write:(stream,part)=>output.bytes(stream,watcher&&stream==='err'?encoder.encode(watcher.message(decoder.decode(part))):part),
+    read:max=>{
+      if(at>=bytes.length){if(closed)return new Uint8Array(0);watcher?.asks();throw new NeedInput();}
+      const line=bytes.indexOf(10,at),end=Math.min(at+max,line<0?bytes.length:line+1),part=bytes.subarray(at,end);at=end;return part;
+    }});
+  watcher=watch?.(wasi,output)??null;
+  let status='ok',exit=0,error='';
+  try{exit=await wasi.run(await WebAssembly.compile(wasm),watcher?.imports(),watcher);if(exit===134)status='error';}
+  catch(e){
+    if(e instanceof NeedInput)status='input';
+    else if(e instanceof Enough)status='oltre';
+    else if(e instanceof OutputLimit||e instanceof WebAssembly.RuntimeError||e instanceof RangeError||e instanceof WebAssembly.Exception){status=e instanceof OutputLimit?'limit':'error';exit=139;error=e.message==='unreachable'?'Il programma ha interrotto se stesso, con abort() o con una condizione assert falsa.':e.message;}
+    else throw e;
+  }finally{output.flush();}
+  const more=status==='input'||status==='oltre',changed=[...project].filter(([path,data])=>before.get(path)!==data),removed=[...before.keys()].filter(path=>!project.has(path));
+  return {status,exit,error,tape:more?tape.saved():undefined,changed:more?[]:changed,removed:more?[]:removed,milliseconds:performance.now()-began,watcher};
+}
+const same=(a,b)=>a.length===b.length&&a.every(([path,bytes],i)=>path===b[i][0]&&bytes.length===b[i][1].length&&bytes.every((byte,k)=>byte===b[i][1][k]));
 
 serve({
   async start(){
@@ -44,43 +87,31 @@ serve({
     clang=runClang;
     library={'libc++.a':parts[0],'libc++abi.a':parts[1],'lab-runtime.o':parts[2],'lab.pch':parts[3],'lab.h':parts[4]};
     progress('Preparazione del compilatore');
-    const first=await compile({'prova.cpp':'int main(){}'},['prova.cpp'],false);
+    const first=await compile([['prova.cpp','int main(){}']],['prova.cpp'],false);
     if(!first.wasm)throw Error('Il compilatore non ha superato la prova iniziale. '+first.messages.slice(0,300));
     return {version:'Clang 22 · C++23'};
   },
-  async run({files,entry,input='',closed=false,tape:recorded,build,keep=false,only}){
-    const tape=new Tape(recorded),output=new Output(),started=performance.now();
-    // Every source of the project is compiled, unless two of them define main: then only the open one.
-    let wasm=build,messages='';
-    if(!wasm){
-      progress('Compilazione');
-      const list=[...files].map(([path])=>path).filter(path=>SOURCE.test(path)),text=path=>bare(decoder.decode(files.find(([p])=>p===path)[1]),'cpp');
-      const mains=list.filter(path=>/\bmain\s*\(/.test(text(path)));
-      const sources=only??(mains.length>1?list.filter(path=>path===entry||!mains.includes(path)):list);
-      let result=await compile(tree(files),sources,true);
-      if(!result.wasm&&DOUBTFUL.test(result.messages)&&!CLEAR.test(result.messages))result=await compile(tree(files),sources,false);
-      messages=result.messages;
-      // Without main the linker says nothing and the program stops at once.
-      if(result.wasm&&!mains.length&&!list.some(path=>/\bmain\b/.test(text(path)))){result.wasm=null;messages='Manca la funzione da cui comincia il programma: int main().\n'+messages;}
-      if(!result.wasm)return {status:'compile',messages,milliseconds:performance.now()-started};
-      wasm=result.wasm;
+  async run(request){
+    const started=performance.now(),{build,keep=false}=request;let wasm=build,messages='';
+    if(!wasm){({wasm,messages}=await make(request));if(!wasm)return {status:'compile',messages,milliseconds:performance.now()-started};}
+    const compiled=performance.now(),{watcher,...result}=await execute(wasm,request);void watcher;
+    return {...result,messages,build:result.status==='input'||keep?wasm:undefined,compileMilliseconds:compiled-started};
+  },
+  // The same run, with the state after every step from the number `first` on, or from the first breakpoint.
+  async trace(request){
+    const {files,entry,first=0,stops=[]}=request;
+    if(!followed||followed.entry!==entry||!same(followed.files,files)){
+      followed=null;const made=await make(request);if(!made.wasm)return {status:'compile',messages:made.messages};
+      progress('Preparazione del rallentatore');
+      observer??=await Promise.all(['observe.h','observe-memory.cpp'].map(async name=>{const answer=await fetch(new URL(name,import.meta.url).href);if(!answer.ok)throw Error('File del motore non raggiungibile: '+name);return answer.text();}));
+      const compiler=(sources,list,options,target)=>call(list,sources,[...options,...(target==='programma.wasm'?LINK:[]),...(options.includes('-include-pch')?[]:PREPARED)],target,48<<20);
+      const ready=made.prepared?await prepare({files:files.filter(([path])=>SOURCE.test(path)||HEADER.test(path)),sources:made.sources,compile:compiler,known:decoder.decode(library['lab.h']),header:observer[0],memory:observer[1]}):null;
+      followed={files,entry,made,ready};
     }
-    progress('In esecuzione');
-    const compiled=performance.now(),bytes=new TextEncoder().encode(input);let at=0;
-    const project=new Map(files.map(([path,data])=>[path,data])),before=new Map(project);
-    const wasi=new Wasi({files:project,args:[entry.replace(/\.\w+$/,'')],tape,write:(stream,part)=>output.bytes(stream,part),
-      read:max=>{
-        if(at>=bytes.length){if(closed)return new Uint8Array(0);throw new NeedInput();}
-        const line=bytes.indexOf(10,at),end=Math.min(at+max,line<0?bytes.length:line+1),part=bytes.subarray(at,end);at=end;return part;
-      }});
-    let status='ok',exit=0,error='';
-    try{exit=await wasi.run(await WebAssembly.compile(wasm));if(exit===134)status='error';}
-    catch(e){
-      if(e instanceof NeedInput)status='input';
-      else if(e instanceof OutputLimit||e instanceof WebAssembly.RuntimeError||e instanceof RangeError||e instanceof WebAssembly.Exception){status=e instanceof OutputLimit?'limit':'error';exit=139;error=e.message==='unreachable'?'Il programma ha interrotto se stesso, con abort() o con una condizione assert falsa.':e.message;}
-      else throw e;
-    }finally{output.flush();}
-    const changed=[...project].filter(([path,data])=>before.get(path)!==data),removed=[...before.keys()].filter(path=>!project.has(path));
-    return {status,exit,error,messages,tape:status==='input'?tape.saved():undefined,build:status==='input'||keep?wasm:undefined,changed:status==='input'?[]:changed,removed:status==='input'?[]:removed,compileMilliseconds:compiled-started,milliseconds:performance.now()-compiled};
+    const {made,ready}=followed;
+    if(!ready){const {watcher,...result}=await execute(made.wasm,request);void watcher;return {...result,messages:made.messages,recording:null,note:'Il laboratorio non riesce a seguire questo programma un passaggio alla volta: è stato eseguito in modo ordinario.'};}
+    const {watcher,...result}=await execute(ready.wasm,request,(wasi,output)=>new Watcher(ready.program,{first,stops,written:()=>output.written,wasi}));
+    if(result.status!=='oltre'&&result.status!=='input')watcher.finish(result.status==='error'?result.error||'il programma si è interrotto':'');
+    return {...result,messages:made.messages,recording:watcher.report()};
   },
 });
