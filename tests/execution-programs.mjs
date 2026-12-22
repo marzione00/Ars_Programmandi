@@ -683,4 +683,639 @@ int& primo(std::vector<int>& v) { return v[0]; }
 int main() { auto v = pari(5); primo(v) = 9; niente(1); std::cout << saluta("Ada") << v.size() << v[0] << brevi() << coppia().second << "\\n"; }
 `},
   ],
+  r:[
+    {name:"riciclo",code:`x <- c(1, 2, 3, 4, 5, 6)
+x + 10
+x * c(1, 0)
+x + c(1, 2, 3, 4)
+altezza_cm <- c(170, 182, 165)
+round(altezza_cm / 100, 2)
+`},
+    {name:"filtri",code:`eta <- c(23, 35, 41, 19, 52)
+eta[eta > 30]
+eta[-1]
+eta[c(1, 3)]
+which(eta > 30)
+sum(eta > 30)
+mean(eta[eta > 30])
+eta[eta > 100]
+`},
+    {name:"nomi",code:`voti <- c(anna = 28, luca = 25, sara = 30)
+voti["luca"]
+voti[["sara"]]
+names(voti)[2] <- "marco"
+voti
+sort(voti, decreasing = TRUE)
+voti[voti >= 28]
+`},
+    {name:"copia",code:`a <- c(1, 2, 3)
+b <- a
+b[2] <- 99
+a
+b
+a[5] <- 7
+a
+`},
+    {name:"mancanti",code:`x <- c(4, NA, 6)
+mean(x)
+mean(x, na.rm = TRUE)
+is.na(x)
+x[is.na(x)] <- 0
+x
+`},
+    {name:"logici",code:`p <- c(TRUE, FALSE, NA)
+p & TRUE
+p | FALSE
+!p
+any(p, na.rm = TRUE)
+xor(TRUE, FALSE)
+if (isTRUE(p[1]) && !p[2]) print("ok")
+`},
+    {name:"testi",code:`nome <- "Ars Programmandi"
+toupper(nome)
+nchar(nome)
+strsplit(nome, " ")[[1]]
+paste("R", 1:3, sep = "-")
+paste0(c("a", "b"), collapse = "+")
+sprintf("%.2f euro", 3.14159)
+sub("Ars", "ARS", nome)
+rev(strsplit("ciao", "")[[1]])
+`},
+    {name:"funzioni",code:`area <- function(base, altezza = base) {
+  base * altezza
+}
+area(3)
+area(3, 4)
+area(altezza = 2, base = 5)
+quadrati <- function(v) {
+  risultato <- numeric(length(v))
+  for (i in seq_along(v)) risultato[i] <- v[i]^2
+  risultato
+}
+quadrati(c(2, 4, 6))
+`},
+    {name:"fattoriale",code:`fattoriale <- function(n) {
+  if (n <= 1) {
+    return(1)
+  }
+  n * fattoriale(n - 1)
+}
+fattoriale(5)
+sapply(1:5, fattoriale)
+`},
+    {name:"fibonacci",code:`fib <- function(n) if (n < 2) n else fib(n - 1) + fib(n - 2)
+for (k in 0:6) cat(fib(k), "")
+cat("\\n")
+`},
+    {name:"cicli",code:`totale <- 0
+for (v in c(3, 5, 7)) {
+  if (v == 5) next
+  totale <- totale + v
+}
+totale
+n <- 27; passi <- 0
+while (n != 1) {
+  if (n %% 2 == 0) n <- n / 2 else n <- 3 * n + 1
+  passi <- passi + 1
+  if (passi > 20) break
+}
+passi
+repeat {
+  passi <- passi - 5
+  if (passi < 0) break
+}
+passi
+for (nome in c("a", "b")) print(nome)
+for (e in list(1, "due", TRUE)) str(e)
+`},
+    {name:"liste",code:`studente <- list(nome = "Ada", voti = c(28, 30), corso = list(nome = "R", anno = 2026))
+studente$nome
+studente$voti[2]
+studente$corso$anno <- 2027
+studente[["corso"]][["nome"]]
+studente$nuovo <- NULL
+studente$matricola <- 7
+length(studente)
+str(studente)
+lapply(studente$voti, function(v) v + 1)
+`},
+    {name:"tabella",code:`esami <- data.frame(
+  nome = c("Ada", "Ugo", "Lia", "Teo"),
+  voto = c(28, 19, 30, 24),
+  corso = c("R", "R", "C", "C")
+)
+esami
+nrow(esami)
+esami$voto
+esami[esami$voto >= 24, ]
+esami[order(-esami$voto), "nome"]
+esami$promosso <- esami$voto >= 20
+esami[2, "voto"] <- 21
+esami[["voto"]][1]
+colnames(esami)
+mean(esami$voto)
+aggregate(voto ~ corso, data = esami, FUN = mean)
+tapply(esami$voto, esami$corso, mean)
+subset(esami, corso == "R", select = c(nome, voto))
+esami <- rbind(esami, data.frame(nome = "Zoe", voto = 27, corso = "R", promosso = TRUE))
+summary(esami)
+table(esami$corso, esami$promosso)
+`},
+    {name:"matrici",code:`m <- matrix(1:6, nrow = 2, byrow = TRUE)
+m
+dim(m)
+t(m)
+m %*% t(m)
+m[2, 3]
+m[, 2]
+m[1, 2] <- 0L
+rowSums(m)
+apply(m, 2, max)
+solve(matrix(c(2, 0, 0, 4), 2))
+`},
+    {name:"fattori",code:`colore <- factor(c("rosso", "blu", "rosso", "verde"), levels = c("blu", "rosso", "verde"))
+levels(colore)
+table(colore)
+as.integer(colore)
+colore[2]
+droplevels(colore[colore != "verde"])
+`},
+    {name:"applicazioni",code:`sapply(list(1:3, 4:9), length)
+Map(function(a, b) a + b, 1:2, 3:4)
+Reduce(\`+\`, 1:4, accumulate = TRUE)
+Filter(function(z) z > 2, c(1, 3, 5))
+do.call(rbind, list(1:2, 3:4))
+vapply(c(a = 1, b = 2), function(z) z * 2, numeric(1))
+mapply(rep, 1:3, 3:1)
+`},
+    {name:"caso",code:`set.seed(42)
+x <- rnorm(20, mean = 20, sd = 4)
+summary(x)
+sd(x)
+hist(x, main = "Distribuzione")
+abline(v = mean(x), lwd = 2)
+sample(1:6, 3)
+`},
+    {name:"modello",code:`modello <- lm(mpg ~ wt, data = mtcars)
+modello
+coef(modello)
+summary(modello)
+plot(mtcars$wt, mtcars$mpg, pch = 19)
+abline(modello)
+predict(modello, data.frame(wt = 3))
+anova(modello)
+`},
+    {name:"dati di esempio",code:`head(mtcars, 3)
+mean(mtcars$mpg[mtcars$cyl == 4])
+boxplot(mpg ~ cyl, data = mtcars)
+with(mtcars, tapply(mpg, cyl, median))
+cor(mtcars$mpg, mtcars$hp)
+colMeans(iris[, 1:4])
+barplot(table(iris$Species))
+`},
+    {name:"prove",code:`x <- c(5.1, 4.9, 6.2, 5.8, 5.5)
+y <- c(6.1, 5.9, 7.2, 6.8, 6.4)
+t.test(x, y)
+p <- t.test(x, y)$p.value
+if (p < 0.05) "significativo" else "non significativo"
+quantile(x)
+var(x); median(x)
+`},
+    {name:"errori catturati",code:`dividi <- function(a, b) {
+  if (b == 0) stop("divisione per zero")
+  a / b
+}
+dividi(6, 3)
+tryCatch(dividi(1, 0), error = function(e) print(e))
+esito <- try(dividi(2, 0), silent = TRUE)
+class(esito)
+cat(esito)
+risultato <- tryCatch({
+  dividi(4, 0)
+}, error = function(e) conditionMessage(e), finally = cat("fatto\\n"))
+risultato
+`},
+    {name:"avvisi",code:`as.numeric("tre")
+x <- c(1, 2, 3) + c(1, 2)
+f <- function(v) { warning("attento: ", v); v * 2 }
+f(3)
+suppressWarnings(f(4))
+withCallingHandlers(f(5), warning = function(w) { cat("preso:", conditionMessage(w), "\\n"); invokeRestart("muffleWarning") })
+`},
+    {name:"messaggi",code:`message("inizio")
+print("a")
+message("fine")
+`},
+    {name:"errore",code:`x <- 1:3
+x[[5]]
+print("mai")
+`},
+    {name:"errore in funzione",code:`esterna <- function(z) interna(z + 1)
+interna <- function(w) {
+  if (w > 2) stop("troppo grande: ", w)
+  w
+}
+esterna(1)
+esterna(5)
+`},
+    {name:"oggetto assente",code:`a <- 1
+b + 1
+`},
+    {name:"chiusure",code:`contatore <- function() {
+  i <- 0
+  function() {
+    i <<- i + 1
+    i
+  }
+}
+conta <- contatore()
+conta()
+conta()
+altra <- contatore()
+altra()
+`},
+    {name:"classi S3",code:`print.punto <- function(x, ...) cat("<", x$x, ",", x$y, ">\\n")
+nuovo <- function(x, y) structure(list(x = x, y = y), class = "punto")
+p <- nuovo(1, 2)
+p
+toString(unclass(p))
+"+.punto" <- function(a, b) nuovo(a$x + b$x, a$y + b$y)
+p + nuovo(3, 4)
+summary(p)
+`},
+    {name:"classi S4",code:`setClass("Conto", representation(saldo = "numeric"))
+setGeneric("versa", function(conto, quanto) standardGeneric("versa"))
+setMethod("versa", "Conto", function(conto, quanto) { conto@saldo <- conto@saldo + quanto; conto })
+conto <- new("Conto", saldo = 10)
+conto <- versa(conto, 5)
+conto@saldo
+conto
+`},
+    {name:"riferimenti",code:`Conto <- setRefClass("Conto", fields = list(saldo = "numeric"), methods = list(versa = function(q) { saldo <<- saldo + q; invisible(.self) }))
+k <- Conto$new(saldo = 1)
+k$versa(4)
+k$saldo
+`},
+    {name:"argomenti",code:`f <- function(...) {
+  altri <- list(...)
+  length(altri) + ..1
+}
+f(3, 4, 5)
+g <- function(x, y) {
+  if (missing(y)) "manca y" else x + y
+}
+g(1)
+g(1, 2)
+h <- function(x) deparse(substitute(x))
+h(a + b)
+pigra <- function(a, b) { if (a) "non serve" else b }
+pigra(TRUE, stop("mai valutato"))
+chiama <- function(...) match.call()
+chiama(1, z = 2)
+`},
+    {name:"stampa parziale",code:`cat("uno ")
+cat("due ")
+cat("tre")
+cat("\\n")
+print(c(a = 1.5, b = 2))
+print("x", quote = FALSE)
+invisible(5)
+(invisible(6))
+x <- 5; x
+(y <- 7)
+`},
+    {name:"date",code:`g <- as.Date("2026-12-22")
+g + 10
+format(g, "%d/%m/%Y")
+seq(g, by = "month", length.out = 3)
+difftime(as.Date("2027-01-01"), g, units = "days")
+g2 <- c(g, g + 1)
+weekdays(g2) == weekdays(g)
+`},
+    {name:"insiemi",code:`union(1:3, 2:5)
+3 %in% c(1, 3)
+unique(c(1, 1, 2))
+duplicated(c(1, 1, 2))
+cumsum(1:5)
+diff(c(1, 4, 9))
+rev(1:3)
+range(c(3, 1, 2))
+seq(0, 1, by = 0.25)
+seq_len(4)
+rep(c("a", "b"), times = 2, each = 2)
+`},
+    {name:"switch",code:`giorno <- "mar"
+switch(giorno, lun = 1, mar = 2, 0)
+tipo <- function(x) switch(class(x)[1], numeric = "numero", character = "testo", "altro")
+tipo(3); tipo("a"); tipo(TRUE)
+`},
+    {name:"pipe",code:`c(1, 4, 9) |> sqrt() |> sum()
+quadrato <- function(x) x^2
+4 |> quadrato()
+(\\(x) x + 1)(2)
+`},
+    {name:"assegnazioni diverse",code:`x = 5
+10 -> y
+assign("z", 3)
+x + y + z
+a <- b <- 2
+a; b
+rm(a)
+exists("a")
+`},
+    {name:"grande",code:`x <- seq(0, 1, length.out = 50000)
+sum(x)
+y <- x * 2
+length(y[y > 1])
+m <- matrix(runif(10000), 100)
+dim(m %*% m)
+`},
+    {name:"ordinamento",code:`ordina <- function(v) {
+  n <- length(v)
+  for (i in 1:(n - 1)) {
+    for (j in 1:(n - i)) {
+      if (v[j] > v[j + 1]) {
+        t <- v[j]; v[j] <- v[j + 1]; v[j + 1] <- t
+      }
+    }
+  }
+  v
+}
+ordina(c(5, 2, 8, 1))
+`},
+    {name:"ricerca",code:`cerca <- function(v, x) {
+  a <- 1; b <- length(v)
+  while (a <= b) {
+    m <- (a + b) %/% 2
+    if (v[m] == x) return(m)
+    if (v[m] < x) a <- m + 1 else b <- m - 1
+  }
+  NA
+}
+cerca(c(1, 3, 5, 7, 9), 7)
+cerca(c(1, 3, 5, 7, 9), 4)
+`},
+    {name:"unione",code:`a <- data.frame(id = 1:3, x = c(10, 20, 30))
+b <- data.frame(id = c(1, 3), y = c("p", "q"))
+merge(a, b)
+cbind(a, z = 3:1)
+a[a$id %in% b$id, ]
+split(a, a$x > 15)
+apply(as.matrix(a), 1, sum)
+`},
+    {name:"file",code:`write.csv(data.frame(a = 1:2, b = c("x", "y")), "prova.csv", row.names = FALSE)
+d <- read.csv("prova.csv")
+d
+readLines("prova.csv")
+unlink("prova.csv")
+`},
+    {name:"sink",code:`sink("s.txt"); print(1:3); cat("dentro\\n"); sink()
+readLines("s.txt")
+capture.output(print(5))
+unlink("s.txt")
+`},
+    {name:"opzioni",code:`op <- options(digits = 3); pi; options(op); pi
+Sys.getenv("NON_C_E")
+nchar(Sys.time() |> format()) > 5
+`},
+    {name:"accenti",code:`città <- c("Forlì", "Cefalù")
+città[1]
+nchar(città)
+print("€ 5 – perché")
+`},
+    {name:"ricorsione profonda",code:`giu <- function(n) if (n == 0) 0 else 1 + giu(n - 1)
+giu(60)
+`},
+    {name:"on.exit",code:`f <- function() { on.exit(cat("ciao\\n")); cat("dentro\\n"); invisible(1) }
+f()
+Recall
+`},
+    {name:"parent",code:`f <- function() { x <- 2; g <- function() parent.frame(); identical(g(), environment()) }
+f()
+f2 <- function() { y <- 1; sys.function() }
+class(f2())
+nargs2 <- function(a, b, c) nargs()
+nargs2(1, 2)
+`},
+    {name:"grafici insieme",code:`par(mfrow = c(1, 2))
+plot(1:10, (1:10)^2, type = "b")
+lines(1:10, 1:10, col = "red")
+legend("topleft", legend = "a")
+curve(sin, 0, pi)
+layout(1)
+`},
+    {name:"espressioni",code:`e <- quote(a + b)
+class(e)
+a <- 2; b <- 3
+eval(e)
+f <- y ~ x + z
+all.vars(f)
+body(function(x) x + 1)
+`},
+    {name:"commenti e righe vuote",code:`
+# solo un commento
+
+x <- 1 # in coda
+
+x
+`},
+    {name:"blocchi",code:`{
+  a <- 1
+  a + 1
+}
+if (a > 0) {
+  "positivo"
+} else {
+  "negativo"
+}
+if (FALSE) 1
+f <- function() NULL
+f()
+`},
+    {name:"sostituzioni",code:`x <- 1:6
+dim(x) <- c(2, 3)
+x
+dimnames(x) <- list(c("a", "b"), NULL)
+x
+levels(x) <- NULL
+attr(x, "nota") <- "ciao"
+attributes(x)$nota
+is.na(x) <- 2
+x
+`},
+    {name:"stringhe multiple",code:`testo <- "riga uno
+riga due"
+cat(testo, "\\n")
+sprintf("%s ha %d anni", c("Ada", "Ugo"), c(30L, 41L))
+formatC(3.14159, digits = 3, format = "f")
+format(1234567.891, big.mark = ".")
+`},
+    {name:"interi e tipi",code:`class(5L); class(5); class("a"); class(TRUE); class(NULL); class(sum)
+5L / 2L
+5L %/% 2L
+.1 + .2 == .3
+isTRUE(all.equal(.1 + .2, .3))
+as.integer("12") + 1L
+typeof(1:3 + 0.5)
+1 / 0; -1 / 0; 0 / 0
+sqrt(2)^2 == 2
+`},
+    {name:"primo script",code:`altezza <- c(1.62, 1.75, 1.80, 1.68)
+peso <- c(55, 72, 80, 61)
+bmi <- peso / altezza^2
+bmi
+round(mean(bmi), 1)
+alti <- peso[altezza > 1.7]
+y <- peso
+y[2] <- 0
+media <- function(v, n = length(v)) {
+  s <- sum(v)
+  s / n
+}
+m <- media(peso)
+cat("media", m, "\\n")
+for (i in 1:3) {
+  if (i %% 2 == 0) cat(i, "pari\\n") else cat(i, "dispari\\n")
+}
+d <- data.frame(nome = c("Ada", "Ugo"), eta = c(30, 41))
+d$eta <- d$eta + 1
+d
+log(-1)
+stop("basta")
+`},
+    {name:"molti passaggi",code:`v <- numeric(20)
+s <- 0
+for (i in 1:300) {
+  k <- i %% 20 + 1
+  v[k] <- v[k] + i
+  s <- s + v[k]
+}
+s
+`},
+    {name:"istruzioni diverse",code:`fatt <- function(n) {
+  if (n <= 1) return(1)
+  n * fatt(n - 1)
+}
+fatt(3)
+zitta <- function() invisible(3)
+zitta()
+x <- zitta()
+dop <- function(v) {
+  v[1] <- 100
+  v
+}
+w <- c(a = 1, b = 2, c = 3)
+z <- dop(w)
+rompi <- function(q) stop("no: ", q)
+r <- tryCatch(rompi(7), error = function(e) print(conditionCall(e)))
+sapply(1:3, function(k) k^2)
+l <- list(nome = "Ada", voti = c(28, 30))
+l$voti[2] <- 29
+l[["nome"]]
+m <- matrix(1:6, nrow = 2)
+m[2, ] * 2
+d <- data.frame(g = c("a", "b", "a"), y = c(1, 5, 3))
+d[d$y > 2, ]
+d[order(d$y), "y"]
+d$z <- ifelse(d$y > 2, "alto", "basso")
+tapply(d$y, d$g, mean)
+message("ciao")
+x <- 1:6 + c(10, 20)
+x[-1]
+x[c(TRUE, FALSE)]
+f <- factor(c("si", "no", "si"))
+table(f)
+i <- 0
+while (TRUE) { i <- i + 1; if (i > 2) break }
+repeat { i <- i - 1; if (i == 0) break else next }
+s <- "perché \\"no\\"\\\\n"
+nchar(s)
+rm(s)
+NULL
+summary(lm(y ~ z, d))$r.squared
+rompi(8)
+`},
+    {name:"condizioni",code:`rompi <- function(q) stop("no: ", q)
+r <- tryCatch(rompi(7), error = function(e) print(e))
+tryCatch(stop("qui"), error = function(e) print(e))
+try(rompi(8), silent = FALSE)
+f <- function(x) { if (x < 0) return(invisible(-1)); warning("piano"); x }
+f(-1)
+withCallingHandlers(f(2), warning = function(w) { print(w); invokeRestart("muffleWarning") })
+g <- function(n) { if (n == 0) "fine" else g(n - 1) }
+g(2)
+tryCatch({ warning("w1"); 1 }, warning = function(w) print(w), finally = cat("chiuso\\n"))
+tryCatch({ log("a") }, error = function(e) print(e))
+h <- function() { x <- 1; k <- function() x <<- x + 1; k(); x }
+h()
+rompi(9)
+`},
+    {name:"profondità",code:`giu <- function(n) if (n == 0) 0 else 1 + giu(n - 1)
+for (n in c(20, 30, 40, 50, 60, 80, 100, 130)) cat(n, tryCatch(giu(n), error = function(e) conditionMessage(e)), '\\n')
+`},
+    {name:"argomenti pigri",code:`g <- function(n) { cat("g", n, "\\n"); n * 10 }
+f <- function(n, x) if (n == 0) x else f(n - 1, g(n))
+f(3, g(9))
+due <- function(a, b) { print("prima"); a + b }
+due(g(1), g(2))
+due(b = g(1), a = 5)
+usa <- function(v, quando) { if (quando) mean(v) else "mai" }
+usa(g(3), FALSE)
+usa(g(3), TRUE)
+z <- due(g(1), g(g(2)))
+z
+data.frame(g(3))
+table(g(1) > 5)
+sapply(1:2, g)
+tryCatch({
+  k <- g(5)
+  k + "a"
+}, error = function(e) print(e))
+w <- c(1, 2)
+cambia <- function(v) { v[2] <- 0; w[1] <<- 7; v }
+cambia(w)
+w
+`},
+    {name:"testo delle funzioni",code:`f <- function(x)   x+1   # nota
+f
+print(f)
+g <- function(a) { # apre
+  a*2 }
+g
+identical(attributes(f), attributes(g))
+is.null(attr(f, "srcref"))
+`},
+    {name:"tabelle e riciclo",code:`esami <- data.frame(
+  nome = c("Ada", "Ugo", "Lia", "Teo"),
+  voto = c(28, 19, 30, 24),
+  corso = c("R", "R", "C", "C")
+)
+esami[esami$voto >= 24, ]
+esami$promosso <- esami$voto >= 20
+mean(esami$voto)
+x <- 1:6 + c(10, 20)
+studente <- list(nome = "Ada", voti = c(28, 30))
+f <- function(v, k) { v[1] <- 0; v * k }
+y <- f(x, max(3, f(2, 1)))
+m <- matrix(1:12, 3)
+hist(x)
+abline(v = 12)
+head(mtcars)
+`},
+    {name:"ricorsione senza fine",code:`f <- function() f()
+f()
+`},
+    {name:"ricorsione presa",code:`f <- function(n) { x <- n + 1; f(x) }
+tryCatch(f(1), error = function(e) cat("preso:", conditionMessage(e), "\\n"))
+print("dopo")
+`},
+    {name:"ambienti",code:`e <- new.env()
+e$x <- 5
+assign("y", 2, envir = e)
+sort(ls(e))
+get("x", envir = e) + e[["y"]]
+exists("z", envir = e)
+rm(e)
+`},
+  ],
 };

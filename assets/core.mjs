@@ -5,6 +5,7 @@ export const BASE = new URL('../vendor/webr/', import.meta.url).href;
 export const MAX_FILE = 32 * 1024 * 1024;
 export const MAX_PROJECT = 96 * 1024 * 1024;
 export const EXAMPLES = {
+  'Vettori, filtri e tabelle': '# Da seguire con «Al rallentatore»\nvoti <- c(24, 30, 27, 19)\nvoti + 1\nvoti + c(0, 2)\nalti <- voti[voti >= 24]\ncopia <- voti\ncopia[1] <- 18\nmedia <- function(v) {\n  sum(v) / length(v)\n}\nmedia(alti)\nesami <- data.frame(nome = c("Ada", "Ugo", "Lia", "Teo"), voto = voti)\nesami$promosso <- esami$voto >= 20\nesami[esami$promosso, ]\n',
   'Statistica descrittiva': '# Statistica descrittiva\nset.seed(42)\nx <- rnorm(100, mean = 20, sd = 4)\nsummary(x)\nsd(x)\nhist(x, col = "steelblue", main = "Distribuzione di x", xlab = "x")\n',
   'Regressione lineare': '# Regressione lineare\nmodello <- lm(mpg ~ wt, data = mtcars)\nsummary(modello)\nplot(mtcars$wt, mtcars$mpg, pch = 19, col = "steelblue")\nabline(modello, col = "firebrick", lwd = 2)\n',
   'Importazione CSV': '# Prima importa campione.csv dal tablet\ndati <- read.csv("campione.csv")\nhead(dati)\nsummary(dati)\n',

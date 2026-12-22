@@ -126,3 +126,11 @@ Su Chrome, Firefox e Safari per computer, su un iPhone, un iPad e un telefono An
 2. Con `int* p = new int(5); delete p;` il blocco compare nello heap e poi sparisce; la frase dice che `p` conserva un indirizzo non più valido.
 3. Provocare un indice fuori da un array: il disegno si ferma alla riga dell’errore e la spiegazione compare in **Uscita**.
 4. Usare un programma con `std::cin` e un punto di arresto dentro il ciclo di lettura.
+
+## Esecuzione al rallentatore di R 3.6.0
+
+1. Nella pagina di R scegliere l’esempio «Vettori, filtri e tabelle» e premere **Al rallentatore**: la scheda **Passo passo** parte da sola e nell’editor si evidenzia la riga che sta per essere eseguita.
+2. Controllare sul banco gli elementi ripetuti dal riciclo e quelli scartati dal filtro; con `copia[1] <- 18` nasce un secondo vettore e `voti` resta com’era.
+3. Selezionare alcune righe e ripetere: vengono eseguite soltanto quelle, con i loro numeri di riga.
+4. Alla fine usare la console: gli oggetti creati dallo script sono disponibili.
+5. Ripetere su un telefono, in verticale e in orizzontale.

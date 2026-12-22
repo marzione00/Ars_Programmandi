@@ -20,8 +20,8 @@ Student, serve, report = (common[name] for name in ('Student', 'serve', 'report'
 
 def follow(browser, url, language, only):
     page = browser.new_page()
-    page.goto(f'{url}lab.html?linguaggio={language}')
-    result = page.evaluate("async ([id, only]) => (await import(new URL('tests/lessons-run.mjs', location.href).href)).follow(id, only)", [language, only])
+    page.goto(url + ('r.html' if language == 'r' else f'lab.html?linguaggio={language}'))
+    result = page.evaluate("async ([id, only]) => { const runs = await import(new URL('tests/lessons-run.mjs', location.href).href); return id === 'r' ? runs.followScripts(only) : runs.follow(id, only); }", [language, only])
     page.close()
     assert not result['problems'], '\n'.join(result['problems'])
     count = result['count']
@@ -278,7 +278,138 @@ def cpp(browser, url):
     report('cpp: puntatori e riferimenti, vettori, heap, errori, domande e punti di arresto')
 
 
-VISITS = {'python': python, 'cpp': cpp}
+R = '''voti <- c(24, 30, 27)
+voti + c(1, 2, 3)
+alti <- voti[voti > 25]
+copia <- voti
+copia[1] <- 18
+media <- function(v) {
+  sum(v) / length(v)
+}
+m <- media(voti)
+for (i in 1:2) cat("giro", i, "\\n")
+esami <- data.frame(nome = c("Ada", "Ugo"), voto = c(30, 24))
+esami$lode <- esami$voto > 29
+hist(voti)
+'''
+
+
+class Reader:
+    """The page of R, with the script told one step at a time."""
+    def __init__(self, context, url):
+        self.page = context.new_page()
+        self.errors = []
+        self.page.on('pageerror', lambda error: self.errors.append(str(error)))
+        self.page.on('console', lambda message: self.errors.append(message.text) if message.type == 'error' else None)
+        self.page.goto(url + 'r.html')
+        self.ui = self.page.locator
+
+    def follow(self, code, button='#run-slow'):
+        self.ui('#editor').fill(code)
+        self.ui(button).click()
+
+    def slide(self, n):
+        self.ui('#trace-view .time').evaluate("(e, n) => { e.value = n; e.dispatchEvent(new Event('input')); }", n)
+
+    def words(self, text, **more):
+        expect(self.ui('#trace-view .step-words')).to_contain_text(text, **more)
+
+
+def r(browser, url):
+    context = browser.new_context(viewport={'width': 1366, 'height': 800})
+    lab = Reader(context, url)
+    ui, page = lab.ui, lab.page
+    expect(ui('#run-slow')).to_be_enabled(timeout=90000)
+    lab.follow(R)
+    # Slow motion begins by itself; the script has run once and its results are in the console.
+    expect(ui('#trace-play')).to_contain_text('Pausa', timeout=60000)
+    expect(ui('#tab-trace')).to_have_attribute('aria-selected', 'true')
+    lab.words('Nasce in memoria un vettore numerico di 3 elementi')
+    expect(ui('#step-line')).to_be_visible()
+    ui('#trace-play').click()
+    assert ui('#console-output').inner_text().count('giro 1') == 1, ui('#console-output').inner_text()
+    # Vectors element by element, a filter, a copy made only when a name changes the vector.
+    lab.slide(2)
+    lab.words('lavora elemento per elemento: 24 + 1 dà 25')
+    assert ui('.bench .solid').count() == 9
+    lab.slide(3)
+    lab.words('vale TRUE in 2 posizioni su 3')
+    lab.words('R lo ripete accanto a ciascuno dei 3 elementi')
+    assert ui('.bench .out-of').count() == 2
+    ui('#trace-view .phases').get_by_role('button', name='Ricicla', exact=True).click()
+    expect(ui('.bench .ghost')).to_have_count(2)
+    lab.slide(4)
+    lab.words('copia indica il vettore numerico: lo stesso di voti')
+    lab.slide(5)
+    lab.words('prima di cambiarlo R ne fa una copia per copia, e voti resta com’era')
+    # A call: its environment, its value, and the way back.
+    lab.slide(8)
+    lab.words('Comincia media: nasce un ambiente con v = c(24, 30, 27)')
+    assert ui('.call').count() == 2
+    ui('#trace-step').click()
+    lab.words('81 / 3 dà 27', timeout=12000)
+    ui('#trace-step').click()
+    lab.words('media restituisce 27', timeout=12000)
+    ui('#trace-back').click()
+    expect(ui('#trace-view .count')).to_contain_text('Passaggio 9 di')
+    ui('#trace-last').click()
+    lab.words('disegna un grafico nuovo')
+    expect(ui('#step-line')).to_be_hidden()
+    lab.slide(17)
+    lab.words('entra la colonna lode')
+    assert ui('.solid.table').count() == 1
+    ui('#tab-plots').click()
+    expect(ui('#plot-count')).to_have_text('1 / 1')
+    # The workspace is that of an ordinary run: the console goes on from there, and functions are untouched.
+    ui('#console-input').fill('media(c(1, 3)); media')
+    ui('#console-input').press('Enter')
+    expect(ui('#console-output')).to_contain_text('[1] 2')
+    expect(ui('#console-output')).to_contain_text('sum(v) / length(v)')
+    # A part of the script, with the numbers of its lines; what is edited no longer has a line marked.
+    ui('#editor').fill(R + 'voti * 2\n')
+    ui('#editor').evaluate("e => { e.focus(); e.setSelectionRange(e.value.indexOf('voti * 2'), e.value.length); }")
+    ui('#run-slow').click()
+    lab.words('24 * 2 dà 48', timeout=30000)
+    expect(ui('#trace-view .step-code')).to_contain_text('riga 14')
+    ui('#trace-first').click()
+    expect(ui('#step-line')).to_be_visible()
+    ui('#editor').press('End')
+    ui('#editor').type(' ')
+    expect(ui('#step-line')).to_be_hidden()
+    # An error, a mistake in the text, and a script longer than its recording.
+    lab.follow('x <- c(1, 2)\nlog("a")\n')
+    expect(ui('#trace-play')).to_contain_text('Pausa', timeout=30000)
+    ui('#trace-last').click()
+    lab.words('Errore: non-numeric argument')
+    expect(ui('#trace-view .step-next')).to_contain_text('Script interrotto da un errore')
+    lab.follow('x <- c(1, 2\ny <- 3\n')
+    expect(ui('#console-output')).to_contain_text('unexpected', timeout=30000)
+    expect(ui('#tab-trace')).to_have_attribute('aria-selected', 'false')
+    lab.follow('s <- 0\nfor (i in 1:3000) s <- s + i\ns\n')
+    expect(ui('#trace-play')).to_contain_text('Pausa', timeout=60000)
+    ui('#trace-last').click()
+    expect(ui('#trace-view .step-next')).to_contain_text('La registrazione si ferma dopo')
+    assert '[1] 4501500' in ui('#console-output').inner_text()
+    lab.errors[:] = [text for text in lab.errors if 'unexpected' not in text]
+    assert not lab.errors, lab.errors
+    context.close()
+
+    # On a phone, without movement for those who ask for it.
+    context = browser.new_context(viewport={'width': 390, 'height': 800}, has_touch=True, is_mobile=True, reduced_motion='reduce')
+    lab = Reader(context, url)
+    expect(lab.ui('#quick-slow')).to_be_enabled(timeout=90000)
+    lab.follow(R, '#quick-slow')
+    expect(lab.ui('#trace-play')).to_contain_text('Pausa', timeout=60000)
+    lab.ui('#trace-play').tap()
+    lab.slide(3)
+    expect(lab.ui('.machine-drawing.tall .bench')).to_be_visible()
+    assert lab.page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    assert not lab.errors, lab.errors
+    context.close()
+    report('r: vettori e banco, filtri, copie, funzioni, tabelle, grafici, errori, script lunghi; portatile e telefono')
+
+
+VISITS = {'python': python, 'cpp': cpp, 'r': r}
 
 
 def main():

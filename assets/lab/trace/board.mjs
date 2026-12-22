@@ -1,14 +1,15 @@
 // The drawing of a recorded program: on the left the calls in progress with their names, the expression that
 // is being computed and the screen; on the right the objects in memory, in the middle on a phone. An arrow joins a name to its object.
-// Every object keeps its place for as long as it lives.
-import {s,line,plane,prism,cut,plate,colour,COLOURS,Packet,COS} from '../draw.mjs';
+// Every object keeps its place for as long as it lives. A recording with operations on whole vectors also has
+// a bench at the top, with the operands one above the other and the result below them.
+import {s,line,plane,face,prism,cut,plate,colour,COLOURS,Packet,COS} from '../draw.mjs';
 
 const ROW=18,TITLE=22,GAP=14;
 // Side by side, and one above the other for a phone or a narrow panel. trunk: the ways of the values, first
 // those of the names and then those of the objects. near and far: the ways of the arrows, on the two sides.
-const WIDE={width:880,frames:{x:12,w:304,rows:9,most:400},trunk:[326,334],near:[364,344],heap:{x:378,w:462,most:600,rows:7},far:[850,874],lines:4};
-const TALL={width:400,frames:{x:46,w:348,rows:6,most:260},trunk:[36,42],near:[30,8],heap:{x:62,w:304,most:480,rows:6},far:[374,396],lines:3,tall:true};
-const PLATE=300,SUM=36,LOW=GAP+SUM+GAP;
+const WIDE={width:880,frames:{x:12,w:304,rows:9,most:400},trunk:[326,334],near:[364,344],heap:{x:378,w:462,most:600,rows:7},far:[850,874],lines:4,bench:{x:12,w:850,label:196,row:46,height:172}};
+const TALL={width:400,frames:{x:46,w:348,rows:6,most:260},trunk:[36,42],near:[30,8],heap:{x:62,w:304,most:480,rows:6},far:[374,396],lines:3,tall:true,bench:{x:8,w:384,label:30,row:62,height:216,above:true}};
+const PLATE=300,HEAD=19,CELL=7.3,TILE=26,SUM=36,LOW=GAP+SUM+GAP;
 
 // Decided once for the whole recording: how each object is drawn and where it stands at every step.
 class Plan{
@@ -16,8 +17,8 @@ class Plan{
     this.shapes=new Map();this.places=[];this.heap=0;this.right=layout.heap.x;
     const {frames,heap}=layout,{states,steps}=recording,known=new Map();
     for(const {heap:objects} of states)
-      for(const [id,object] of objects){const seen=known.get(id)??{size:0,width:0,form:object.form,rows:0};if(object.items!==seen.last){seen.last=object.items;seen.size=Math.max(seen.size,object.size);seen.rows=Math.max(seen.rows,object.items.length);for(const {text,ref} of object.items)seen.width=Math.max(seen.width,ref?1:text.length);}known.set(id,seen);}
-    for(const [id,{size,width,form,rows}] of known)this.shapes.set(id,shapeOf(form,size,width,rows,heap));
+      for(const [id,object] of objects){const seen=known.get(id)??{size:0,width:0,form:object.form,rows:0,columns:[]};if(object.items!==seen.last){seen.last=object.items;seen.size=Math.max(seen.size,object.size);seen.rows=Math.max(seen.rows,object.items.length);for(const {text,ref} of object.items)seen.width=Math.max(seen.width,ref?1:text.length);if(object.form==='tabella')for(const cells of [object.where,...object.items.map(({text})=>text)].map(cellsOf))cells.forEach((cell,j)=>{seen.columns[j]=Math.max(seen.columns[j]??2,cell.length);});}known.set(id,seen);}
+    for(const [id,{size,width,form,rows,columns}] of known)this.shapes.set(id,form==='tabella'?tableOf(columns,rows,heap):shapeOf(form,size,width,rows,heap));
     // An object takes the first free room, from the top, and keeps it. When there is none, the objects that
     // the program has not used for the longest time leave theirs to those of the current step.
     const taken=new Map(),used=new Map();let shared=new Map();
@@ -53,12 +54,23 @@ const rowsOf=({vars,rest},most)=>Math.max(1,Math.min(most,vars.length+rest)),tal
 // Short values stand on cubes, one beside the other; longer ones, attributes and keys go on the rows of a plate.
 function shapeOf(form,size,width,rows,{w,rows:most}){
   if((form==='sequenza'||form==='insieme')&&width<=9){
-    const side=width<=5?30:44,pitch=side*COS*2+4,across=Math.floor(w/pitch),down=Math.max(1,Math.min(3,Math.ceil(Math.min(size,across*3)/across))),rise=side+12+(form==='sequenza'?21:9),columns=Math.min(across,Math.max(1,size));
+    const side=width<=5?30:width<=6?34:44,pitch=side*COS*2+4,across=Math.floor(w/pitch),down=Math.max(1,Math.min(3,Math.ceil(Math.min(size,across*3)/across))),rise=side+12+(form==='sequenza'?21:9),columns=Math.min(across,Math.max(1,size));
     return {cubes:true,side,pitch,across,down,rise,wide:columns*pitch,height:32+down*rise+GAP-6};
   }
   const shown=Math.max(1,Math.min(most,rows));
   return {cubes:false,rows:shown,wide:PLATE,height:TITLE+shown*ROW+4+GAP};
 }
+
+// A table: a row for each case, a column for each variable. Those that do not fit are announced.
+const cellsOf=text=>text===''?[]:text.split('\u001f');
+function tableOf(widths,rows,{w,tall}){
+  const names=46,columns=[];let x=names;
+  for(const [j,length] of widths.entries()){const wide=Math.min(14,length)*CELL+13;if(x+wide>w-6-(j<widths.length-1?16:0))break;columns.push([x,wide]);x+=wide;}
+  const shown=Math.max(1,rows);
+  return {table:true,columns,rows:shown,wide:Math.max(x+(columns.length<widths.length?20:4),150),height:TITLE+HEAD+shown*ROW+14+GAP};
+}
+// A number that does not fit loses its last digits, not its size.
+const short=(text,room)=>{if(text.length<=room)return text;const value=Number(text);if(text.trim()&&Number.isFinite(value))for(let digits=room;digits>0;digits--){const said=String(Number(value.toPrecision(digits)));if(said.length<=room)return said;}return cut(text,room);};
 
 // A part of a sequence is reached from above, so that the way does not cross the values before it.
 const entry=([x,y,above],lane)=>above===undefined?[[x,y],[lane,y]]:[[x,y],[x,above],[lane,above]];
@@ -96,48 +108,49 @@ export class Board{
     }else{
       for(const item of scenes)this.light(item.lit.filter(name=>name!=='conto'),item.phase);
       const last=scenes.findLast(({formula})=>formula);this.compute(last?.formula??'',last?.phase);
-      for(const {phase,moves} of scenes)for(const {from,to} of moves){const points=this.route(from,to);if(points)this.flows.append(s('path',{class:'trace '+colour(phase),d:line(points)}));}
+      for(const {phase,moves} of scenes)for(const {from,to} of moves){const points=from.startsWith('banco:')?null:this.route(from,to);if(points)this.flows.append(s('path',{class:'trace '+colour(phase),d:line(points)}));}
     }
   }
   pass(time){
     for(const packet of this.moving)packet.pass(time,this.layout.width);
     if(time<.9||this.revealed)return;
     this.revealed=true;const {scenes,index}=this.view,scene=scenes[index];
-    if(scene.to===scene.from)return;
+    if(scene.to===scene.from&&!scene.bench)return;
     const {flows,packets}=this;this.draw(scene.to,null,[flows,packets]);this.light(scene.lit,scene.phase);this.compute(scene.formula,scene.phase);
   }
 
   // ---- A state: calls, objects, arrows, expression and screen
   draw(state,next,[flows,packets]=[]){
-    const {layout}=this,{recording}=this.view,plan=this.plan(recording),{width,frames,heap,lines,tall}=layout,screen=TITLE+lines*ROW+4,low=LOW+screen+8,height=tall?plan.stack+38+Math.max(plan.heap,24)+low:Math.max(plan.stack+low,plan.heap+30);
+    const {layout}=this,{recording}=this.view,plan=this.plan(recording),{width,frames,heap,lines,tall}=layout,screen=TITLE+lines*ROW+4,low=LOW+screen+8,head=recording.bench?layout.bench.height+GAP:0,lift=head&&head+SUM+GAP,under=head?GAP+screen+8:low,height=tall?lift+plan.stack+38+Math.max(plan.heap,24)+under:Math.max(lift+plan.stack+under,head+plan.heap+30);
     this.state=state;this.where=plan.places[this.view.n-recording.first];this.places=new Map();this.parts=new Map();
     if(!flows)this.moving=[];
     this.flows=flows??s('g',{class:'flows'});this.packets=packets??s('g',{class:'packets'});
-    this.top=tall?plan.stack+38:28;
+    this.lift=lift;this.top=tall?lift+plan.stack+38:head+28;
     this.svg.setAttribute('viewBox',`0 0 ${width} ${height}`);this.svg.classList.toggle('tall',Boolean(tall));
     const stack=this.stack(state),objects=[...state.heap.values()].map(object=>this.object(object,plan)).filter(Boolean),hidden=state.heap.size-objects.length,arrows=this.arrows(state);
-    // The expression and the screen stay at the bottom, whatever is above them.
-    const floor=height-8-screen,sum=floor-GAP-SUM,side=tall?frames.x:frames.x+frames.w;
+    // The expression and the screen stay at the bottom, whatever is above them. With a bench, the
+    // expression is right below it.
+    const floor=height-8-screen,sum=head?head+4:floor-GAP-SUM,side=tall?frames.x:frames.x+frames.w;
     this.formula=s('g',{class:'formula-plate'},s('rect',{x:frames.x,y:sum,width:frames.w,height:SUM}),s('text',{x:frames.x+frames.w/2,y:sum+23,'text-anchor':'middle'}));
     this.places.set('conto',[side,sum+SUM/2]);
     this.svg.replaceChildren(s('g',{class:'names'},s('text',{x:heap.x,y:this.top-12},this.view.heading??'Oggetti in memoria'),
       state.heap.size?null:s('text',{x:heap.x,y:this.top+14,class:'small'},'nessuno, per ora'),
       hidden>0?s('text',{x:heap.x+heap.w,y:this.top-12,class:'small','text-anchor':'end'},hidden===1?'e un altro':`e altri ${hidden}`):null),
-      arrows,...stack,...objects,this.formula,this.screen(state,floor,screen,side),this.flows,this.packets);
+      arrows,...stack,...objects,this.formula,this.screen(state,floor,screen,side),recording.bench?this.bench(4):'',this.flows,this.packets);
   }
   stack({stack,hidden}){
     const {frames,tall}=this.layout,total=stack.reduce((sum,frame)=>sum+tallness(frame,frames.rows)+GAP,hidden?16:0),open=new Set();
     // Without room for everything, the call in progress and the file keep theirs; the others show only their name.
     let room=frames.most-stack.length*(TITLE+6);
     for(const frame of total<=frames.most?stack:[stack.at(-1),stack[0],...stack.slice(1,-1).toReversed()]){const need=tallness(frame,frames.rows)+GAP-TITLE-6;if(total<=frames.most||need<=room){open.add(frame.id);room-=need;}}
-    let y=4;const out=[];
+    let y=4+this.lift;const out=[];
     stack.forEach((frame,k)=>{
       const {id,name,vars,rest}=frame,current=k===stack.length-1,whole=open.has(id),rows=whole?rowsOf(frame,frames.rows):0,height=TITLE+rows*ROW+(whole?4:-2),{x,w}=frames;
       const sheet=plate(x,y,w,height),group=s('g',{class:'call'+(current?' current':'')},sheet,s('text',{x:x+11,y:y+15,class:'plate-title'},cut(name,Math.floor((w-24)/7.4))));
       this.parts.set('riquadro:'+id,[sheet]);this.places.set('riquadro:'+id,[tall?x:x+w,y+11]);
-      const shown=this.window(vars,rows,rest,item=>`nome:${id}:${item.label}`);
+      const shown=whole?this.window(vars,rows,rest,item=>`nome:${id}:${item.label}`):{items:[],rest:0};
       shown.items.forEach((item,r)=>this.row(group,`nome:${id}:${item.label}`,item,x,y+TITLE+r*ROW,w,tall?'left':'right'));
-      if(shown.rest)group.append(s('text',{x:x+11,y:y+TITLE+(rows-1)*ROW+13,class:'row-text more'},`… altri ${shown.rest} nomi`));
+      if(shown.rest)group.append(s('text',{x:x+11,y:y+TITLE+(rows-1)*ROW+13,class:'row-text more'},shown.rest===1?'… un altro nome':`… altri ${shown.rest} nomi`));
       if(whole&&!vars.length)group.append(s('text',{x:x+11,y:y+TITLE+13,class:'row-text more'},'ancora nessun nome'));
       if(!whole)for(const {label} of vars)this.places.set(`nome:${id}:${label}`,[tall?x:x+w,y+11]);
       out.push(group);y+=height+(whole?GAP:8);
@@ -176,7 +189,7 @@ export class Board{
       if(!shown.length){const tray=s('g',{class:'solid hollow'},...prism(plane(x+side*COS,y+34),0,0,0,side,side,6));group.append(tray);solids.push(tray);}
       shown.forEach((item,i)=>{
         const cx=x+side*COS+i%across*pitch,cy=y+34+Math.floor(i/across)*rise,at=plane(cx,cy),cube=s('g',{class:'solid'},...prism(at,0,0,0,side,side,12)),arrow=item.to||item.ref&&this.state.heap.has(item.ref);
-        cube.append(arrow?s('circle',{class:'port',cx,cy:cy+side/2-12,r:3.6}):s('text',{x:cx,y:cy+side/2-8,class:'on-top','text-anchor':'middle'},cut(item.text,side<40?5:9)));
+        cube.append(arrow?s('circle',{class:'port',cx,cy:cy+side/2-12,r:3.6}):s('text',{x:cx,y:cy+side/2-8,class:'on-top','text-anchor':'middle'},cut(item.text,side<34?5:side<40?6:9)));
         if(item.label)group.append(s('text',{x:cx,y:cy+side+12,class:'index','text-anchor':'middle'},item.label));
         group.append(cube);solids.push(cube);const name=`parte:${object.id}:${from+i}`;
         this.parts.set(name,[cube]);this.places.set(name,[cx,cy+side/2-6,cy-17]);this.places.set('uscita:'+name,[[cx,cy+side/2-12],[cx,cy+side+3]]);
@@ -185,6 +198,7 @@ export class Board{
       this.parts.set(key,solids);this.places.set(key,[x,middle]);this.places.set('retro:'+key,[x+count*pitch-4,middle]);
       return group;
     }
+    if(shape.table)return this.table(object,shape,x,y,key,group);
     const w=PLATE,block=s('g',{class:'solid'},...prism(plane(x+22,y+6),0,0,0,25,25,9)),left=x+56,height=TITLE+shape.rows*ROW+4,sheet=plate(left,y,w-56,height);
     group.append(s('path',{class:'leader',d:line([[x+44,y+14],[left,y+14]])}),block,sheet,s('text',{x:left+11,y:y+15,class:'plate-title'},cut(said,30)));
     const shown=this.window(object.items,shape.rows,object.size-object.items.length,item=>`parte:${object.id}:${object.items.indexOf(item)}`);
@@ -192,6 +206,41 @@ export class Board{
     if(shown.rest)group.append(s('text',{x:left+11,y:y+TITLE+(shape.rows-1)*ROW+13,class:'row-text more'},`… altri ${shown.rest}`));
     if(!object.items.length)group.append(s('text',{x:left+11,y:y+TITLE+13,class:'row-text more'},'vuoto'));
     this.parts.set(key,[block]);this.places.set(key,[x,y+18]);this.places.set('retro:'+key,[left+w-56,y+12]);
+    return group;
+  }
+  table(object,{columns,rows,wide},x,y,key,group){
+    const {size,items,title}=object,head=cellsOf(object.where),total=Math.min(rows,items.length),height=TITLE+HEAD+Math.max(1,total)*ROW+5,deep=6,end=x+wide-deep,low=y+height;
+    const slab=s('g',{class:'solid table'},face('side-l',[[x,low],[end,low],[end+deep,low+deep],[x+deep,low+deep]]),face('side-r',[[end,y],[end+deep,y+deep],[end+deep,low+deep],[end,low]]),face('top',[[x,y],[end,y],[end,low],[x,low]]));
+    const last=columns.at(-1),missing=head.length-columns.length,line=y+TITLE+HEAD-2;
+    group.append(slab,s('text',{x:x+9,y:y+15,class:'plate-title'},cut(title,Math.floor((wide-20)/7.4))),s('path',{class:'grid-line',d:`M${x+4} ${line}H${end-4}`}),...columns.map(([left,room],j)=>s('text',{x:x+left+room-7,y:line-5,'text-anchor':'end',class:'table-head'},cut(head[j]??'',Math.floor((room-10)/CELL)))),missing>0?s('text',{x:x+last?.[0]+last?.[1]+4,y:line-5,class:'table-head'},'…'):'');
+    items.slice(0,rows).forEach((item,i)=>{
+      const top=y+TITLE+HEAD+i*ROW,back=s('rect',{class:'row',x:x+3,y:top,width:end-x-6,height:ROW}),cells=cellsOf(item.text),name=`parte:${object.id}:${i}`;
+      group.append(back,s('text',{x:x+9,y:top+13,class:'index'},cut(item.label,5)),...columns.map(([left,room],j)=>s('text',{x:x+left+room-7,y:top+13,'text-anchor':'end',class:'row-value'},short(cells[j]??'',Math.floor((room-10)/CELL)))));
+      this.parts.set(name,[back]);this.places.set(name,[x,top+9]);
+    });
+    if(!total)group.append(s('text',{x:x+9,y:y+TITLE+HEAD+13,class:'row-text more'},'nessuna riga'));
+    else if(size>total)group.append(s('text',{x:end-8,y:y+15,'text-anchor':'end',class:'index'},`qui le prime ${total} righe`));
+    this.parts.set(key,[slab]);this.places.set(key,[x,y+12]);this.places.set('retro:'+key,[x+wide,y+12]);
+    return group;
+  }
+  // The operands of an operation, each element above the one it works with. ghost: an element that R repeats.
+  bench(y){
+    const {scenes=[],index,whole}=this.view,{x,w,label,row,height,above}=this.layout.bench,scene=whole?scenes.findLast(({bench})=>bench):scenes[index],bench=scene?.bench,group=s('g',{class:'bench'+(scene?' '+colour(scene.phase):'')},plate(x,y,w,height));
+    group.append(s('text',{x:x+11,y:y+15,class:'plate-title'},bench?'Banco: '+cut(bench.title,Math.floor((w-90)/7.4)):'Banco'));
+    if(!bench){group.append(s('text',{x:x+11,y:y+TITLE+16,class:'row-text more'},'qui le operazioni su interi vettori'));return group;}
+    const pitch=TILE*COS*2+5,room=Math.floor((x+w-6-x-label)/pitch),rows=[...bench.rows.map((item,r)=>[item,r]),[bench.result,'r']];
+    rows.forEach(([item,r],k)=>{
+      const top=y+TITLE+k*row+(above?25:4),last=r==='r',ready=!last||this.revealed||whole,cells=item.cells,many=item.size>Math.min(room,cells.length)&&(cells.length>=12||cells.length>room),shown=cells.slice(0,many?Math.min(room-1,cells.length):room),name=(last?'':item.table?'righe di ':'')+item.name;
+      group.append(above?s('text',{x:x+11,y:top-10,class:'sum-label'},cut(last?'risultato':name,46)):s('text',{x:x+label-36,y:top+TILE/2+1,'text-anchor':'end',class:'sum-label'},cut(last?'risultato':name,20)));
+      const sign=last?'=':k===1||bench.rows.length===1?bench.sign:'';
+      if(sign)group.append(s('text',{x:x+label-16,y:top+TILE/2+(sign.length>2?1:3),'text-anchor':'middle',class:sign.length>2?'sum-word':'sum-sign'},cut(sign,above?4:6)));
+      shown.forEach((cell,i)=>{
+        const cx=x+label+TILE*COS+i*pitch,cube=s('g',{class:'solid cell'+(cell.ghost?' ghost':'')+(cell.out&&ready?' out-of':'')+(last&&ready?' lit '+colour(scene.phase):'')+(last&&!ready?' hollow':'')},...prism(plane(cx,top),0,0,0,TILE,TILE,7),ready?s('text',{x:cx,y:top+TILE/2-3,class:'on-top','text-anchor':'middle'},short(cell.text,5)):'');
+        group.append(cube);this.places.set(`banco:${r}:${i}`,[cx,top+TILE/2-7]);
+      });
+      if(many)group.append(s('text',{x:x+label+shown.length*pitch+8,y:top+TILE/2+1,class:'sum-label'},`… ${item.size}`));
+      else if(last&&ready&&!cells.length)group.append(s('text',{x:x+label,y:top+TILE/2+1,class:'sum-label'},item.size?`${item.size} valori`:'vuoto'));
+    });
     return group;
   }
   // The last part of an object that the scene uses, to keep it in sight in a long sequence.
@@ -228,6 +277,7 @@ export class Board{
   route(from,to){
     const {trunk:[first,second]}=this.layout,a=this.places.get(from),b=this.places.get(to),middle=this.places.get('conto');
     if(!a||!b)return null;
+    if(from.startsWith('banco:')&&to.startsWith('banco:'))return [a,b];
     if(from!=='conto'&&to!=='conto')return this.route(from,'conto').concat(this.route('conto',to));
     const other=from==='conto'?b:a,lane=/^(?:parte|oggetto)/.test(from==='conto'?to:from)?second:first,points=[...entry(other,lane),[lane,middle[1]],middle];
     return from==='conto'?points.toReversed():points;

@@ -12,7 +12,7 @@ const count=(n,word,words)=>n===1?'un '+word:`${n.toLocaleString('it-IT')} ${wor
 const FALSE=new Set(['False','false','0','0.0',"''",'""','[]','{}','()','set()','None','null','nullptr']);
 export const truth=text=>!FALSE.has(text);
 
-const common={
+export const common={
   reads:['Name','Attribute','Subscript'],tests:['If','While'],defines:['FunctionDef','AsyncFunctionDef','ClassDef'],nothing:'None',
   // What the drawing shows before the first step, and what it leaves out.
   start:'Il programma è pronto. Nessuna riga è stata ancora eseguita.',

@@ -34,7 +34,7 @@ export class Player{
   say(text,failed=false){this.words.className='step-words'+(failed?' failed-text':'');this.words.textContent=text;}
   // The phases, each with its colour. Those that this step does not need stay in their place.
   chips(index){
-    const items=[],failed=this.scenes.some(({phase})=>phase==='Errore'),place=phase=>this.names.findIndex(name=>name===phase||colour(name)===colour(phase));let next=0;
+    const items=[],failed=this.scenes.some(({phase})=>phase==='Errore'),place=phase=>this.names.includes(phase)?this.names.indexOf(phase):this.names.findIndex(name=>colour(name)===colour(phase));let next=0;
     const skip=to=>{for(;next<to;next++)if(!failed&&!this.scenes.some(({phase})=>place(phase)===next))items.push(el('span',{class:'phase unused '+colour(this.names[next])},this.names[next],el('span',{class:'sr-only'},', non usata')));};
     this.scenes.forEach(({phase},k)=>{
       skip(place(phase));
