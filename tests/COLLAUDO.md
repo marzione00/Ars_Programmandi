@@ -104,3 +104,10 @@ Su Chrome, Firefox e Safari per computer, su un iPhone, un iPad e un telefono An
 4. In R eseguire `library(ggplot2)` senza averlo installato, con la rete attiva: il pacchetto deve essere scaricato e caricato.
 5. Girare il telefono in orizzontale e passare da **Codice** a **Risultato** durante un programma: **Ferma** deve essere raggiungibile.
 6. Aprire due schede, chiudere la prima: la seconda deve tornare a salvare.
+
+## Esecuzione al rallentatore 3.2.0
+
+1. In assembly premere **Al rallentatore** sul programma iniziale. Le fasi si devono susseguire con il disegno; `Ciao!` compare sullo schermo disegnato e, una sola volta, in **Uscita**.
+2. Premere **Pausa**, poi il nome di una fase: la scena si ripete. Provare le cinque velocità.
+3. Dopo **Esegui** spostare la barra del tempo indietro e avanti: registri, stack, dati e riga evidenziata devono seguirla.
+4. Ripetere su un telefono, in verticale e in orizzontale, e con «Riduci movimento» attivo nel sistema: i pacchetti non si muovono e le scene cambiano comunque.

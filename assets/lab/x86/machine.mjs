@@ -5,7 +5,8 @@ import {TEXT,DATA} from './assembler.mjs';
 
 const M64=0xffffffffffffffffn,PAGE=4096;
 export const STACK_TOP=0x7ffffffff000n;
-const STACK_SIZE=1<<20,EXIT=0x7ffff7a00000n,HISTORY=20000;
+const STACK_SIZE=1<<20,HISTORY=20000,MOST_READS=64;
+export const EXIT=0x7ffff7a00000n;
 const RAX=0,RCX=1,RDX=2,RBP=5,RSI=6,RDI=7;
 const MASK={1:0xffn,2:0xffffn,4:0xffffffffn,8:M64},SIGN={1:0x80n,2:0x8000n,4:0x80000000n,8:0x8000000000000000n};
 export const hex=value=>'0x'+BigInt.asUintN(64,BigInt(value)).toString(16);
@@ -24,7 +25,7 @@ export class Machine{
     this.stack=new Uint8Array(STACK_SIZE);
     this.dataView=new DataView(this.data.buffer);this.stackView=new DataView(this.stack.buffer);
     this.input=options.input??new Uint8Array(0);this.inputAt=0;this.inputClosed=Boolean(options.inputClosed);
-    this.status='pronto';this.exitCode=null;this.fault=null;this.steps=0;this.notices=[];this.history=[];this.writes=null;this.last=null;this.executed=null;
+    this.status='pronto';this.exitCode=null;this.fault=null;this.steps=0;this.notices=[];this.history=[];this.writes=this.reads=null;this.service=null;this.printed=[];this.last=null;this.executed=null;
     const name=options.call,entry=name?program.symbols.get(name):program.entry;
     if(entry===undefined)throw new Fault('entry','Manca l’etichetta «'+name+'».');
     this.rip=entry;
@@ -54,11 +55,13 @@ export class Machine{
   }
   load(address,size){
     const [view,at]=this.locate(address,size,false);
-    return size===8?view.getBigUint64(at,true):BigInt(size===4?view.getUint32(at,true):size===2?view.getUint16(at,true):view.getUint8(at));
+    const value=size===8?view.getBigUint64(at,true):BigInt(size===4?view.getUint32(at,true):size===2?view.getUint16(at,true):view.getUint8(at));
+    if(this.reads&&this.reads.length<MOST_READS)this.reads.push({address,size,value});
+    return value;
   }
   store(address,size,value){
     const [view,at]=this.locate(address,size,true);
-    if(this.writes)this.writes.push([view,at,new Uint8Array(view.buffer).slice(at,at+size)]);
+    if(this.writes)this.writes.push([view,at,new Uint8Array(view.buffer).slice(at,at+size),address,value]);
     if(size===8)view.setBigUint64(at,value,true);else if(size===4)view.setUint32(at,Number(value),true);else if(size===2)view.setUint16(at,Number(value),true);else view.setUint8(at,Number(value));
   }
   push(value,size=8){const address=BigInt.asUintN(64,this.regs[RSP]-BigInt(size));this.store(address,size,value);this.regs[RSP]=address;}
@@ -124,7 +127,7 @@ export class Machine{
     if(this.status!=='pronto'&&this.status!=='ingresso')return this.status;
     const i=this.instruction;
     const before=record?{regs:this.regs.slice(),flags:this.flags(),rip:this.rip,inputAt:this.inputAt,notices:this.notices.length,steps:this.steps}:null;
-    this.writes=record?[]:null;this.status='pronto';
+    this.writes=record?[]:null;this.reads=record?[]:null;this.service=null;this.status='pronto';
     try{
       if(this.rip===EXIT){this.finish(Number(this.regs[RAX]&0xffn));return this.status;}
       if(!i){
@@ -140,12 +143,12 @@ export class Machine{
       this.steps++;this.executed=i;
       if(this.rip===EXIT&&this.status==='pronto')this.finish(Number(this.regs[RAX]&0xffn));
       this.instruction=this.status==='pronto'?this.at(this.rip):i;
-      if(before){before.writes=this.writes;before.instruction=i;this.history.push(before);if(this.history.length>2*HISTORY)this.history.splice(0,HISTORY);this.last=before;}
+      if(before){Object.assign(before,{writes:this.writes,reads:this.reads,service:this.service,instruction:i,next:this.rip});this.history.push(before);if(this.history.length>2*HISTORY)this.history.splice(0,HISTORY);this.last=before;}
     }catch(e){
       if(!(e instanceof Fault))throw e;
       this.status='errore';this.fault={kind:e.kind,message:e.message,line:(i??this.executed)?.line??0};
       if(i)this.rip=i.address;
-    }finally{this.writes=null;}
+    }finally{this.writes=this.reads=null;}
     return this.status;
   }
   restoreWrites(){for(const [view,at,old] of this.writes.reverse())new Uint8Array(view.buffer).set(old,at);}
@@ -154,9 +157,16 @@ export class Machine{
     const before=this.history.pop();
     if(!before)return false;
     this.writes=before.writes;this.restoreWrites();this.writes=null;
-    this.regs.set(before.regs);Object.assign(this,before.flags);this.rip=before.rip;this.inputAt=before.inputAt;this.steps=before.steps;
+    this.regs.set(before.regs);Object.assign(this,before.flags);this.rip=before.rip;this.inputAt=before.inputAt;this.steps=before.steps;while(this.printed.at(-1)?.step>=this.steps)this.printed.pop();
     this.notices.length=before.notices;this.status='pronto';this.fault=null;this.exitCode=null;this.instruction=this.at(this.rip);this.last=this.history.at(-1)??null;
     return true;
+  }
+  // What is on the screen, typed text included. now: with what the last instruction has added.
+  show(bytes){if(bytes.length)this.printed.push({step:this.steps,bytes});}
+  screen(now=true){
+    const decoder=new TextDecoder();let text='';
+    for(const {step,bytes} of this.printed.slice(-200))if(now||step<this.steps-1)text+=decoder.decode(bytes,{stream:true});
+    return text;
   }
   flags(){const {cf,pf,af,zf,sf,of,df}=this;return {cf,pf,af,zf,sf,of,df};}
   finish(code){this.status='finito';this.exitCode=code;}
@@ -288,21 +298,22 @@ export class Machine{
     const number=Number(this.regs[RAX]),[first,second,third]=[this.regs[RDI],this.regs[RSI],this.regs[RDX]];
     const notice=text=>{if(this.notices.length<50)this.notices.push({line:this.instruction.line,text});};
     let answer=0n;
+    this.service={number,bytes:null,answer:null};
     if(number===60||number===231){this.finish(Number(first&0xffn));return;}
     const valid=(address,size)=>{try{if(size)this.locate(address,size,false);return true;}catch{return false;}};
     if(number===0||number===1){
       const size=third>(1n<<20n)?Number.MAX_SAFE_INTEGER:Number(third);
       if(number===1&&first!==1n&&first!==2n||number===0&&first!==0n){answer=-9n;notice(`syscall: il descrittore ${first} non è aperto. Per scrivere sul terminale rdi vale 1, per leggere 0.`);}
       else if(!valid(second,size)){answer=-14n;notice(`syscall: i ${third} byte a partire da ${hex(second)} non sono tutti accessibili. In rsi va l’indirizzo, in rdx il numero di byte.`);}
-      else if(number===1){const [view,at]=size?this.locate(second,size,false):[this.dataView,0];this.options.output?.(Number(first),new Uint8Array(view.buffer).slice(at,at+size));answer=BigInt(size);}
+      else if(number===1){const [view,at]=size?this.locate(second,size,false):[this.dataView,0];this.service.bytes=new Uint8Array(view.buffer).slice(at,at+size);this.show(this.service.bytes);this.options.output?.(Number(first),this.service.bytes);answer=BigInt(size);}
       else{
         const left=this.input.length-this.inputAt;
         if(!left&&!this.inputClosed&&size){this.status='ingresso';return;}
         let n=0;while(n<size&&n<left){const byte=this.input[this.inputAt+n];this.store(second+BigInt(n),1,BigInt(byte));n++;if(byte===10)break;}
-        this.inputAt+=n;answer=BigInt(n);
+        this.service.bytes=this.input.slice(this.inputAt,this.inputAt+n);this.show(this.service.bytes);this.inputAt+=n;answer=BigInt(n);
       }
     }else if(number===39)answer=1000n;
     else{answer=-38n;notice(`syscall: il servizio numero ${this.regs[RAX]} non è disponibile nel simulatore. Sono previsti 0 (read), 1 (write) e 60 (exit).`);}
-    this.regs[RAX]=BigInt.asUintN(64,answer);this.regs[RCX]=this.rip;this.regs[11]=this.flagsWord();
+    this.service.answer=answer;this.regs[RAX]=BigInt.asUintN(64,answer);this.regs[RCX]=this.rip;this.regs[11]=this.flagsWord();
   }
 }

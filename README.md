@@ -1,4 +1,4 @@
-# GeoStat Lab · Laboratori di programmazione 3.1.0
+# GeoStat Lab · Laboratori di programmazione 3.2.0
 
 Laboratori per imparare a programmare e per lavorare direttamente nel browser, su computer, tablet e telefono: **R, Python, C++, Java e assembly x86**. La pagina iniziale chiede quale linguaggio usare. I programmi vengono eseguiti sul dispositivo: non servono account, installazioni o server di calcolo.
 
@@ -22,7 +22,7 @@ I quattro laboratori hanno la stessa pagina e gli stessi comandi.
 - **Errori.** Sotto il messaggio originale compare una spiegazione in italiano, con il collegamento alla riga. In C++ vengono controllati durante l’esecuzione indici, puntatori nulli, divisioni per zero e traboccamenti; in Java le eccezioni riportano classe, messaggio e riga.
 - **File.** Più file per programma, cartelle con ingresso proprio, caricamento dal dispositivo, anteprima dei file di dati, file scritti dal programma, progetto in ZIP. Si aprono anche gli archivi creati da altri programmi.
 - **Python.** Console interattiva e pannello delle variabili. NumPy è incluso; matplotlib, pandas e gli altri pacchetti di Pyodide si scaricano dopo una conferma.
-- **Assembly.** Esecuzione di un’istruzione alla volta, avanti e indietro, punti di arresto, registri, flag, stack e dati. Sintassi Intel, nella forma di NASM e in quella dell’assembler GNU.
+- **Assembly.** Il comando **Al rallentatore** disegna, per qualunque programma, ciò che si muove fra RAM, CPU, ALU, registri, stack e schermo, una fase alla volta (Fetch, Decode, Execute, Memory, Write back, PC); una barra del tempo riporta a ogni istruzione già eseguita. Restano l’esecuzione passo per passo, avanti e indietro, e i punti di arresto. Sintassi Intel, nella forma di NASM e in quella dell’assembler GNU.
 
 Le lezioni sono file Markdown in `assets/lab/lessons/`. [LEGGIMI.md](assets/lab/lessons/LEGGIMI.md) spiega come correggerle o aggiungerne; il controllo automatico esegue ogni esempio, ogni soluzione e ogni risposta sbagliata.
 
@@ -43,13 +43,14 @@ assets/lab/editor.mjs       editor
 assets/lab/highlight.mjs    evidenziazione
 assets/lab/output.mjs       uscita e spiegazioni degli errori
 assets/lab/inspector.mjs    variabili e processore
+assets/lab/scene.mjs        disegno di RAM, CPU e schermo
 assets/lab/lesson.mjs       lettura delle lezioni
 assets/lab/study.mjs        percorso ed esercizi
 assets/lab/checks.mjs       verifica degli esercizi
 assets/lab/session.mjs      esecuzione con ingresso dalla tastiera
 assets/lab/languages/       un file per linguaggio: comandi, messaggi spiegati, guida
 assets/lab/engines/         un motore per linguaggio, dietro la stessa interfaccia
-assets/lab/x86/             assemblatore e simulatore x86-64
+assets/lab/x86/             assemblatore, simulatore x86-64 e racconto delle fasi (story.mjs)
 assets/lab/lessons/         lezioni, divise per linguaggio
 vendor/                     motori, ciascuno con provenienza e licenza
 ```
@@ -131,7 +132,9 @@ Il controllo esegue test Node e verifica SHA-256/SRI. Per le tredici suite brows
 
 [Esiti e limiti del collaudo](tests/REPORT.md) · [Protocollo manuale](tests/COLLAUDO.md) · [Revisione correttiva 2.0.2](REVISIONE_2.0.2.md)
 
-La 3.1.0 corregge 74 difetti trovati usando il sito pubblicato: lavoro perso cambiando file o chiudendo la pagina, programmi corretti con un risultato diverso da quello di Python, g++, JVM e NASM, esercizi giudicati in modo errato, spiegazioni riferite alla riga sbagliata, grafici di R costruiti per passi. L’elenco è in `tests/REPORT.md`; `tests/navigation.py` e `tests/workbench.py` ripetono i casi.
+La 3.2.0 rende visibile l’esecuzione dei programmi assembly (`assets/lab/scene.mjs`, `assets/lab/x86/story.mjs`). Le fasi sono quelle del corso di architettura dei sistemi; ogni valore proviene dal simulatore.
+
+La 3.1.0 corregge 74 difetti trovati usando il sito pubblicato: lavoro perso cambiando file o chiudendo la pagina, programmi corretti con un risultato diverso da quello di Python, g++, JVM e NASM, esercizi giudicati in modo errato, spiegazioni riferite alla riga sbagliata, grafici di R costruiti per passi. L’elenco è in `tests/REPORT-3.1.0.md`; `tests/navigation.py` e `tests/workbench.py` ripetono i casi.
 
 La 3.0.0 aggiunge i laboratori di Python, C++, Java e assembly, la scelta iniziale del linguaggio e il nuovo aspetto. Il laboratorio di R si trova in `r.html`; i collegamenti alle sue parti e al notebook, pubblicati con il vecchio indirizzo, vi conducono ancora.
 

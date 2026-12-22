@@ -25,7 +25,7 @@ r12 = 12
 rbx = 3
 ```
 
-Premi **Passo** per eseguire un’istruzione alla volta. La riga evidenziata è la prossima da eseguire e nel pannello **Processore** i registri appena modificati cambiano colore. **Indietro** annulla l’ultima istruzione.
+Premi **Al rallentatore** per seguire il programma in un disegno: l’istruzione arriva dalla RAM, il controllo la riconosce, l’unità aritmetica (ALU) calcola, il risultato entra in un registro. **Passo** esegue un’istruzione e si ferma, **Indietro** la annulla. La riga evidenziata è la prossima da eseguire. Dopo **Esegui** la barra del tempo, nel pannello **Processore**, riporta a qualunque istruzione.
 
 ## Come si legge un’istruzione
 

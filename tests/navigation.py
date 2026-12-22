@@ -389,6 +389,98 @@ def assembly(context, url):
     report('assembly: breakpoints, common forms of NASM, messages that name the mistake')
 
 
+def machine(browser, url):
+    context = browser.new_context(viewport={'width': 1366, 'height': 768})
+    lab = Student(context, url).open('assembly')
+    ui, page = lab.ui, lab.page
+    pace, count, words, status = ui('.machine-bar select'), ui('.count'), ui('.step-words'), ui('#status')
+    phase = lambda name: ui('.phases').get_by_role('button', name=name, exact=True)
+    register = lambda name: page.locator('.registers tr').filter(has=page.get_by_role('rowheader', name=name, exact=True)).locator('.value')
+    top, end = 'section .text\nglobal _start\n_start:\n', '    mov rax, 60\n    syscall\n'
+    lab.write('section .data\nvoti dq 7, 9, -5\nt db "ok", 10\n' + top + '    mov rbx, voti\n    mov rcx, 3\n    xor edi, edi\n.giro:\n    add rdi, [rbx]\n    add rbx, 8\n    dec rcx\n    jnz .giro\n    mov rax, 1\n    mov rdi, 1\n    mov rsi, t\n    mov rdx, 3\n    syscall\n' + end)
+    # On a laptop the drawing takes the place of the lessons, and is there as a whole.
+    ui('#watch').click()
+    expect(ui('#watch')).to_have_text('Pausa')
+    expect(ui('#study')).to_be_hidden()
+    expect(phase('Write back')).to_have_attribute('aria-pressed', 'true', timeout=8000)
+    expect(words).to_contain_text('rbx passa da 0 a 0x404000 (voti)')
+    assert ui('.packet').count() == 1
+    box = ui('.machine-drawing').bounding_box()
+    assert box['y'] + box['height'] <= 768, box
+    ui('#watch').click()
+    expect(status).to_contain_text('In pausa alla riga 8')
+    expect(register('rbx')).to_have_text('4210688')
+    ui('#widen').click()
+    expect(ui('#study')).to_be_visible()
+    # The same scenes, one at a time.
+    phase('Fetch').click()
+    expect(words).to_contain_text('rip contiene 0x401000')
+    ui('#step').click()
+    expect(ui('.step-code')).to_contain_text('mov rcx, 3')
+    # To the end, and the text of the program is written once also after going back in time.
+    pace.select_option('rapida')
+    ui('#watch').click()
+    expect(status).to_contain_text('Programma terminato con codice 1', timeout=20000)
+    expect(count).to_have_text('Istruzione 22')
+    slide = lambda n: ui('.time').evaluate("(e, n) => { e.value = n; e.dispatchEvent(new Event('input')); }", n)
+    slide(7)
+    expect(count).to_have_text('Istruzione 7 di 22')
+    expect(register('rcx')).to_have_text('2')
+    expect(register('rdi')).to_have_text('7')
+    expect(status).to_contain_text('Riga 11')
+    assert ui('.mark.current').count() == 1
+    slide(4)
+    expect(words).to_contain_text('rdi: 0 → 7')
+    slide(22)
+    expect(status).to_contain_text('Programma terminato')
+    ui('#tab-output').click()
+    assert ui('#output').inner_text().strip() == 'ok', ui('#output').inner_text()
+    # After Esegui too; an interrupted slow motion leaves nothing behind.
+    ui('#run').click()
+    lab.ended()
+    ui('#tab-inspector').click()
+    expect(count).to_have_text('Istruzione 22')
+    pace.select_option('media')
+    ui('#watch').click()
+    ui('#stop').click()
+    expect(status).to_contain_text('Esecuzione interrotta')
+    expect(ui('#inspector')).to_contain_text('Al rallentatore percorre il programma')
+    # A question of the program, a breakpoint and a mistake.
+    pace_after = lambda name: (ui('#step').click(), ui('.machine-bar select').select_option(name))
+    lab.write('section .bss\nr resb 8\n' + top + '    xor eax, eax\n    xor edi, edi\n    mov rsi, r\n    mov rdx, 8\n    syscall\n    mov rbx, 5\n    mov rcx, [rbx]\n')
+    ui('#editor').evaluate('e => { e.focus(); const at = e.value.indexOf("mov rbx"); e.setSelectionRange(at, at); }')
+    page.keyboard.press('F9')
+    pace_after('rapida')
+    ui('#watch').click()
+    expect(ui('#answer')).to_be_visible(timeout=10000)
+    ui('#answer-field').fill('ciao')
+    ui('#answer-field').press('Enter')
+    expect(status).to_contain_text('punto di arresto della riga 11', timeout=10000)
+    expect(ui('.plate-title')).to_have_count(3)
+    assert '"ciao··' in ui('.machine-drawing').text_content(), ui('.machine-drawing').text_content()
+    ui('#watch').click()
+    expect(phase('Errore')).to_be_visible(timeout=10000)
+    expect(words).to_contain_text('0x5')
+    assert not lab.errors, lab.errors
+    context.close()
+    # Without movement for those who ask for it; on a phone the drawing has its own arrangement.
+    context = browser.new_context(viewport={'width': 390, 'height': 800}, has_touch=True, is_mobile=True, reduced_motion='reduce')
+    lab = Student(context, url).open('assembly')
+    lab.page.locator('.areas-bar').get_by_role('button', name='Codice').tap()
+    lab.ui('#watch').tap()
+    expect(lab.ui('.machine-drawing.tall')).to_be_visible()
+    expect(lab.ui('.phase[aria-pressed=true]')).to_have_text('Write back', timeout=8000)
+    lab.ui('#near-steps').get_by_role('button', name='Pausa').tap()
+    expect(lab.ui('#status')).to_contain_text('In pausa')
+    assert lab.page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    lab.page.locator('.areas-bar').get_by_role('button', name='Percorso').tap()
+    lab.page.locator('.areas-bar').get_by_role('button', name='Risultato').tap()
+    expect(lab.ui('.machine-drawing')).to_be_visible()
+    assert not lab.errors, lab.errors
+    context.close()
+    report('machine: slow motion, phases, time bar, questions, breakpoints and mistakes; laptop and phone')
+
+
 def screens(browser, url):
     reachable = '''ids => ids.map(id => { const b = document.getElementById(id), r = b.getBoundingClientRect();
       b.scrollIntoView({block: 'nearest'}); const s = b.getBoundingClientRect(), e = document.elementFromPoint(s.x + s.width / 2, s.y + s.height / 2);
@@ -431,7 +523,7 @@ def first_visit(browser, url):
     report('offline: a laboratory opened directly works without network from the second visit')
 
 
-GROUPS = {'work': work, 'running': running, 'python': python, 'cpp': cpp, 'java': java, 'assembly': assembly, 'screens': screens, 'offline': first_visit}
+GROUPS = {'work': work, 'running': running, 'python': python, 'cpp': cpp, 'java': java, 'assembly': assembly, 'machine': machine, 'screens': screens, 'offline': first_visit}
 
 
 def main():
@@ -439,7 +531,7 @@ def main():
         browser = playwright.chromium.launch(executable_path=os.environ.get('CHROMIUM') or shutil.which('chromium'),
                                              args=['--disable-dev-shm-usage', '--ignore-certificate-errors-spki-list=' + pin])
         for name in sys.argv[1:] or GROUPS:
-            if name in ('screens', 'offline'):
+            if name in ('machine', 'screens', 'offline'):
                 GROUPS[name](browser, url)
                 continue
             context = browser.new_context(viewport={'width': 1366, 'height': 820}, accept_downloads=True)
