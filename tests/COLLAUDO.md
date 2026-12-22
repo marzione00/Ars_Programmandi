@@ -95,3 +95,12 @@ Su Chrome, Firefox e Safari per computer, su un iPhone, un iPad e un telefono An
 8. Aprire il laboratorio in due schede: soltanto una deve salvare.
 9. Attivare la modalità aereo dopo il primo uso: il laboratorio deve aprirsi ed eseguire un programma.
 10. Con VoiceOver, TalkBack o NVDA verificare che l'uscita, lo stato e l'esito degli esercizi vengano letti.
+
+## Correzioni 3.1.0
+
+1. In ciascun laboratorio scrivere qualche riga nel file principale, aprire due esempi di seguito e tornare al file: il testo deve essere quello scritto. Ricaricare la pagina subito dopo una modifica: la modifica deve essere presente.
+2. In Python, C++ e Java eseguire un programma che estrae un numero casuale e poi chiede tre valori: il numero deve restare lo stesso.
+3. In R eseguire con Ctrl/⌘ + Invio `plot(1:10)`, `lines(1:10)` e `title("prova")`: il grafico deve restare uno e completarsi. Installare `ggplot2` ed eseguire riga per riga un grafico con `ggplot()`.
+4. In R eseguire `library(ggplot2)` senza averlo installato, con la rete attiva: il pacchetto deve essere scaricato e caricato.
+5. Girare il telefono in orizzontale e passare da **Codice** a **Risultato** durante un programma: **Ferma** deve essere raggiungibile.
+6. Aprire due schede, chiudere la prima: la seconda deve tornare a salvare.

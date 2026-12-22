@@ -170,7 +170,7 @@ Calcola prima $x^2$ in `rax`, moltiplicalo per 3, poi calcola $5x$ in un altro r
 ```
 
 ## Esercizio: Media intera {#media}
-Scrivi la funzione `media`, che riceve tre numeri con segno in `rdi`, `rsi` e `rdx` e restituisce in `rax` la parte intera della loro media.
+Scrivi la funzione `media`, che riceve tre numeri con segno in `rdi`, `rsi` e `rdx` e restituisce in `rax` la loro media senza i decimali, come la calcola `idiv`: la media di -10, -1 e 0 è -3.
 
 ```inizio
 section .text
@@ -248,6 +248,8 @@ _start:
 ```prova chiama=media rdi=10 rsi=20 rdx=33 atteso-rax=21
 ```
 ```prova nome="Una somma negativa" chiama=media rdi=-10 rsi=-20 rdx=0 atteso-rax=-10
+```
+```prova nome="La divisione ha un resto" chiama=media rdi=-10 rsi=-1 rdx=0 atteso-rax=-3
 ```
 ```suggerimento
 `rdx` contiene il terzo numero: sommalo prima di preparare la divisione.

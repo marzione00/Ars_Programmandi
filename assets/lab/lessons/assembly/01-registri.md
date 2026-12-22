@@ -64,7 +64,7 @@ _start:
 rbx = -256
 ```
 
-Il registro `rcx`, alla fine, non contiene lo zero assegnato: l’istruzione `syscall` lo usa per conservare l’indirizzo di ritorno. Per questo motivo i valori importanti si tengono in registri come `rbx` e `r12`.
+Il registro `rcx`, alla fine, contiene un valore che il programma non gli ha assegnato: l’istruzione `syscall` lo usa per conservare l’indirizzo di ritorno. Per questo motivo i valori importanti si tengono in registri come `rbx` e `r12`.
 
 ## Esercizio: Un’espressione {#espressione}
 Calcola in `rbx` il valore di `40 + 25 - 13`, usando `mov`, `add` e `sub`, poi termina il programma con codice 0.
@@ -108,6 +108,9 @@ _start:
     syscall
 ```
 ```prova atteso-rbx=52 codice=0
+```
+```regola richiede="\badd\b"
+Per la somma usa add.
 ```
 ```regola vieta="\b52\b"
 Il risultato deve essere calcolato dalle istruzioni.

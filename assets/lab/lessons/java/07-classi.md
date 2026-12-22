@@ -244,6 +244,14 @@ public class Verifica {
     }
 }
 ```
+```verifica nome="5/11 per 11/13" uscita="5/13"
+public class Verifica {
+    public static void main(String[] args) {
+        Frazione f = new Frazione(5, 11).per(new Frazione(11, 13));
+        System.out.println(f.num() + "/" + f.den());
+    }
+}
+```
 ```suggerimento
 Moltiplica numeratori e denominatori fra loro, poi dividi entrambi per il loro massimo comun divisore.
 ```

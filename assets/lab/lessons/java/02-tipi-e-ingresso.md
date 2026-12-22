@@ -86,8 +86,10 @@ public class Main {
 
 `printf` compone un testo secondo un formato: `%.2f` è un numero con due decimali, `%d` un intero, `%s` un testo, `%n` la fine della riga. L’ultimo risultato mostra che cosa accade quando un `int` supera il massimo: il conteggio riparte dal valore più piccolo, senza alcun messaggio. Per numeri grandi si usa `long`.
 
+Nel programma e in ingresso il separatore dei decimali è il punto: `2.5`, mentre `2,5` provoca un errore. Su un computer con il sistema in italiano `printf` e `nextDouble` usano invece la virgola; nel laboratorio usano sempre il punto.
+
 ## Esercizio: Perimetro e area {#rettangolo}
-Leggi base e altezza di un rettangolo, che possono avere la virgola, e stampa perimetro e area su due righe con due cifre decimali, nel formato `Perimetro: 11.00` e `Area: 7.50`.
+Leggi base e altezza di un rettangolo, che possono avere decimali, scritti con il punto come in 2.5, e stampa perimetro e area su due righe con due cifre decimali, nel formato `Perimetro: 11.00` e `Area: 7.50`. Il programma non deve scrivere altro: togli le domande, se le hai aggiunte.
 
 ```inizio
 import java.util.Scanner;

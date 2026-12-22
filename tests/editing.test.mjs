@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {indentLines,statementExpression,parseStatement,inputCalls} from '../assets/editing.mjs';
+import {indentLines,statementExpression,parseStatement,inputCalls,closeBrace} from '../assets/editing.mjs';
 
 const apply=(value,start,end,outdent)=>{const c=indentLines(value,start,end,outdent);return c&&value.slice(0,c.from)+c.text+value.slice(c.to);};
 test('indentation moves every line touched by the selection and leaves empty lines empty',()=>{
@@ -30,4 +30,11 @@ test('functions that wait for the keyboard are recognised, the same functions on
   assert.deepEqual(inputCalls('n <- readline("n? ")\nk <- menu(c("a","b"))'),['readline()','menu()']);
   for(const code of ['readLines()','readLines(stdin())','readLines("")','scan()','scan(file="")'])assert.equal(inputCalls(code).length,1,code);
   for(const code of ['readLines("a.txt")','readLines(con)','scan("dati.txt")','# readline()','"readline()"','readline <- 3'])assert.deepEqual(inputCalls(code),[],code);
+});
+const brace=text=>{const at=text.indexOf('|'),value=text.replace('|',''),c=closeBrace(value,at);return c&&(t=>t.slice(0,c.cursor)+'|'+t.slice(c.cursor))(value.slice(0,c.from)+c.text+value.slice(c.to));};
+test('a closing brace goes under its block and never doubles the one added by the editor',()=>{
+  assert.equal(brace('f <- function(x) {\n  if (x) {\n    1\n    |'),'f <- function(x) {\n  if (x) {\n    1\n  }|');
+  assert.equal(brace('f <- function(x) {\n  1\n  |\n}'),'f <- function(x) {\n  1\n}|','the brace on the next line belongs to this block');
+  assert.equal(brace('f <- function(x) {\n  if (x) {\n    1\n    |\n}'),'f <- function(x) {\n  if (x) {\n    1\n  }|\n}','the brace on the next line belongs to the outer block');
+  assert.equal(brace('x <- "{"\n  |'),null);assert.equal(brace('f <- function() { 1 |'),null);
 });

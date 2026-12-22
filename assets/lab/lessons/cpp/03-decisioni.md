@@ -206,8 +206,8 @@ int main() {
 ```prova nome="Numeri negativi." ingresso="-8 -3 -5\n"
 -3
 ```
-```regola vieta="\bmax\b"
-L’esercizio chiede di confrontare i valori con if.
+```regola vieta="\bstd\s*::\s*(?:ranges\s*::\s*)?max|\bmax_element\b|^(?![\s\S]*\bint\s+max\s*\()[\s\S]*(?<![\w:.])max\s*\("
+L’esercizio chiede di confrontare i valori con if, senza le funzioni della libreria.
 ```
 ```suggerimento
 Tieni in una variabile il più grande visto finora, partendo dal primo numero.

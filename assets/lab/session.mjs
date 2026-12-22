@@ -6,9 +6,9 @@ const MAX_KEPT=1<<21;
 export async function execute(engine,request,{output=()=>{},image,progress,ask}={}){
   let input=request.input??'',closed=Boolean(request.closed),tape,build=request.build,shown='';
   for(;;){
-    let text='',matches=true;
+    let text='',printed='',errors='',matches=true;
     const result=await engine.run({...request,input,closed,tape,build},{image,progress,output(stream,part){
-      if(text.length<MAX_KEPT)text+=part;
+      if(text.length<MAX_KEPT){text+=part;if(stream==='err')errors+=part;else printed+=part;}
       // A program that runs again after an answer repeats what is already on the screen: only what
       // follows is shown. If it took another way, everything it writes from there is shown.
       const start=text.length-part.length;
@@ -19,8 +19,8 @@ export async function execute(engine,request,{output=()=>{},image,progress,ask}=
       }
       output(stream,part);
     }});
-    if(result.status!=='input')return {...result,output:text};
-    if(!ask)return {...result,output:text};
+    // output: everything, in the order in which it was written; printed and errors: the two streams apart.
+    if(result.status!=='input'||!ask)return {...result,output:text,printed,errors};
     shown=text;
     const line=await ask();
     if(line===undefined)return {status:'stopped',output:text};

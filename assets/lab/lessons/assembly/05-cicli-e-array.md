@@ -178,6 +178,14 @@ _prova:
 section .data
 _dati dq 5000, 5000
 ```
+```verifica nome="Un solo elemento" chiama=_prova atteso-rax=5000000000
+_prova:
+    mov rdi, _dati
+    mov rsi, 1
+    jmp somma
+section .data
+_dati dq 5000000000, 1
+```
 ```suggerimento
 Parti da `rcx = 0` e controlla all’inizio del ciclo se `rcx` ha raggiunto `rsi`.
 ```

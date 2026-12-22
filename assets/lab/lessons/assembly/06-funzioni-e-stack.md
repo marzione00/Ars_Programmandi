@@ -43,7 +43,7 @@ Affinché funzioni scritte da persone diverse possano collaborare, su Linux si s
 
 ## push e pop
 
-`push` diminuisce `rsp` di 8 e deposita un valore all’indirizzo che ne risulta; `pop` compie l’operazione inversa. Una funzione che usa `rbx` lo salva all’inizio e lo ripristina prima di `ret`.
+`push` diminuisce `rsp`, il registro che indica la cima dello stack, di 8 byte e deposita un valore all’indirizzo che ne risulta; `pop` compie l’operazione inversa. Una funzione che usa `rbx` lo salva all’inizio e lo ripristina prima di `ret`.
 
 ```esempio
 section .text
@@ -202,6 +202,8 @@ _start:
 ```prova nome="Il maggiore è il primo" chiama=massimo3 rdi=40 rsi=9 rdx=26 atteso-rax=40
 ```
 ```prova nome="Numeri negativi" chiama=massimo3 rdi=-5 rsi=-3 rdx=-4 atteso-rax=-3
+```
+```prova nome="Il registro rbx deve tornare come era" chiama=massimo3 rdi=4 rsi=9 rdx=26 rbx=777 atteso-rax=26 atteso-rbx=777
 ```
 ```regola richiede="\bcall\s+massimo\b"
 L’esercizio chiede di usare la funzione massimo.

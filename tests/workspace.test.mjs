@@ -56,9 +56,9 @@ test('notebook figures survive validation and HTML export without executable ima
   const clean=cleanIde({cells:[cell]});assert.deepEqual(clean.cells[0].images,[png]);assert.equal(clean.cells[0].stale,true);
   const html=notebookHTML('Report',[cell]);assert.ok(html.includes('img-src data:'));assert.ok(html.includes(png));assert.ok(html.includes('Risultati da aggiornare'));
   for(const image of ['https://tracker.test/pixel.png','data:image/svg+xml,<svg onload="x"/>',png+'" onerror="x'])assert.throws(()=>cleanImages([image]));
-  assert.throws(()=>cleanImages(Array(5).fill(png)));
-  const big=png.slice(0,70)+'A'.repeat(510*1024);
-  assert.throws(()=>cleanIde({cells:Array.from({length:5},()=>({...cell,images:[big]}))}),/2 MiB/);
+  assert.throws(()=>cleanImages(Array(13).fill(png)));
+  const big=png.slice(0,70)+'A'.repeat(1000*1024);
+  assert.throws(()=>cleanIde({cells:Array.from({length:7},()=>({...cell,images:[big]}))}),/6 MiB/);
   assert.ok(MAX_NOTEBOOK_IMAGES<9*1048576);
 });
 test('panel split is a bounded preference that survives project serialization',()=>{

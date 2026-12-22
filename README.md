@@ -1,4 +1,4 @@
-# GeoStat Lab · Laboratori di programmazione 3.0.0
+# GeoStat Lab · Laboratori di programmazione 3.1.0
 
 Laboratori per imparare a programmare e per lavorare direttamente nel browser, su computer, tablet e telefono: **R, Python, C++, Java e assembly x86**. La pagina iniziale chiede quale linguaggio usare. I programmi vengono eseguiti sul dispositivo: non servono account, installazioni o server di calcolo.
 
@@ -20,7 +20,7 @@ I quattro laboratori hanno la stessa pagina e gli stessi comandi.
 - **Editor.** Evidenziazione, rientri, commenti con Ctrl/⌘+/, annullamento di ogni modifica, segni sulle righe con errori. Esc e poi Tab portano fuori dall’editor.
 - **Ingresso.** Quando il programma legge dalla tastiera il laboratorio chiede il valore. I valori si possono anche preparare nella scheda **Ingresso**.
 - **Errori.** Sotto il messaggio originale compare una spiegazione in italiano, con il collegamento alla riga. In C++ vengono controllati durante l’esecuzione indici, puntatori nulli, divisioni per zero e traboccamenti; in Java le eccezioni riportano classe, messaggio e riga.
-- **File.** Più file per programma, caricamento dal dispositivo, file scritti dal programma, progetto in ZIP. Si aprono anche gli archivi creati da altri programmi.
+- **File.** Più file per programma, cartelle con ingresso proprio, caricamento dal dispositivo, anteprima dei file di dati, file scritti dal programma, progetto in ZIP. Si aprono anche gli archivi creati da altri programmi.
 - **Python.** Console interattiva e pannello delle variabili. NumPy è incluso; matplotlib, pandas e gli altri pacchetti di Pyodide si scaricano dopo una conferma.
 - **Assembly.** Esecuzione di un’istruzione alla volta, avanti e indietro, punti di arresto, registri, flag, stack e dati. Sintassi Intel, nella forma di NASM e in quella dell’assembler GNU.
 
@@ -78,7 +78,7 @@ Le anteprime si limitano alle risorse locali. Markdown e LaTeX sono interpretati
 
 - **Editor:** fino a 24 script, evidenziazione, esecuzione per istruzioni, rientro di più righe con Tab e Maiusc+Tab, annullamento di ogni modifica, ricerca/sostituzione, ricerca nelle schede aperte, vai a riga, controllo della sintassi e checkpoint. Il completamento esplicito (Ctrl+Spazio) interroga R per colonne, argomenti di chiamate semplici e funzioni dei namespace già caricati. Non è un language server.
 - **Dati:** pagine da 100 righe e 30 colonne, navigazione anche nelle colonne successive, tipi e conteggio dei valori mancanti. Filtro letterale senza distinzione di maiuscole e ordinamento vengono applicati in R all’intero oggetto. Le celle a video sono limitate a 500 caratteri. Si può scaricare la pagina o il CSV completo filtrato; le formule testuali vengono neutralizzate per i fogli di calcolo.
-- **Grafici e notebook:** galleria PNG e vista ingrandita. Le celle R conservano testo e figure PNG, inclusi nel backup del progetto e nell’HTML esportato. Sono ammessi quattro grafici per cella, 512 KiB per immagine e 2 MiB complessivi. Le figure oltre i limiti restano nella galleria nei limiti del profilo. Le modifiche al codice, il riordino e nuove esecuzioni segnalano gli output da aggiornare. L’indicatore è conservativo, non analizza le dipendenze R.
+- **Grafici e notebook:** galleria PNG e vista ingrandita. Le celle R conservano testo e figure PNG, inclusi nel backup del progetto e nell’HTML esportato. Sono ammessi dodici grafici per cella, 1 MiB per immagine e 6 MiB complessivi; sotto la cella compare il numero delle figure non conservate, che restano nella galleria nei limiti del profilo. Nella console e con **Istruzione** `lines()`, `abline()` e `par()` proseguono il grafico precedente, come in RStudio; l’esecuzione dello script intero riparte da una pagina vuota. Le modifiche al codice, il riordino e nuove esecuzioni segnalano gli output da aggiornare. L’indicatore è conservativo, non analizza le dipendenze R.
 - **Notebook R Markdown e Quarto:** il notebook apre file `.Rmd` e `.qmd` dal dispositivo o dal progetto, esegue i chunk R e li salva di nuovo. Ogni parte non modificata viene riscritta identica all’originale, byte per byte, compresi fine riga Windows, rientri e intestazione YAML; cambiano soltanto i chunk e i paragrafi modificati. Fa eccezione il marcatore BOM che alcuni editor Windows scrivono all’inizio dei file UTF-8: non viene conservato, senza effetti per R, knitr e Quarto. Output e figure restano nel progetto e non entrano nel file, come avviene in RStudio. Ogni chunk mostra etichetta e opzioni modificabili; `eval=FALSE` (anche nella forma `#| eval: false`) esclude il chunk da «Esegui tutte» e da «Precedenti», `echo=FALSE` e `include=FALSE` valgono nel report HTML. Chunk di altri linguaggi e blocchi di codice restano testo e non vengono eseguiti. Ctrl/⌘+Shift+Invio esegue il chunk, Ctrl/⌘+Alt+I ne inserisce uno. Un notebook nato nel workbench si esporta come R Notebook con intestazione `output: html_notebook`. Aprire un documento non esegue alcun codice.
 - **Progetti:** fino a 20 archivi locali, albero delle cartelle, importazione multipla, file rinominabili, backup ZIP con bozze e notebook, ripristino opzionale degli oggetti R. Le richieste di conferma precedono sostituzioni o cancellazioni.
 - **Interfaccia:** comandi secondari raggruppati, palette Ctrl/⌘ K, divisore editor/risultati trascinabile e accessibile da tastiera su desktop. La proporzione viene ricordata nel progetto. Tablet e finestre strette usano il layout adattivo esistente.
@@ -127,9 +127,11 @@ Sospendere il salvataggio non elimina dati precedenti. Per un dispositivo condiv
 python3 tools/check.py
 ```
 
-Il controllo esegue test Node e verifica SHA-256/SRI. Per le undici suite browser, installare le dipendenze di `tests/requirements.txt` e Chromium in un ambiente di test, quindi usare `python3 tools/check.py --browser`. Servono anche OpenSSL e `pdftotext`. Il comando segnala errore se il browser manca; non installa software automaticamente.
+Il controllo esegue test Node e verifica SHA-256/SRI. Per le tredici suite browser, installare le dipendenze di `tests/requirements.txt` e Chromium in un ambiente di test, quindi usare `python3 tools/check.py --browser`. Servono anche OpenSSL e `pdftotext`. Il comando segnala errore se il browser manca; non installa software automaticamente.
 
 [Esiti e limiti del collaudo](tests/REPORT.md) · [Protocollo manuale](tests/COLLAUDO.md) · [Revisione correttiva 2.0.2](REVISIONE_2.0.2.md)
+
+La 3.1.0 corregge 74 difetti trovati usando il sito pubblicato: lavoro perso cambiando file o chiudendo la pagina, programmi corretti con un risultato diverso da quello di Python, g++, JVM e NASM, esercizi giudicati in modo errato, spiegazioni riferite alla riga sbagliata, grafici di R costruiti per passi. L’elenco è in `tests/REPORT.md`; `tests/navigation.py` e `tests/workbench.py` ripetono i casi.
 
 La 3.0.0 aggiunge i laboratori di Python, C++, Java e assembly, la scelta iniziale del linguaggio e il nuovo aspetto. Il laboratorio di R si trova in `r.html`; i collegamenti alle sue parti e al notebook, pubblicati con il vecchio indirizzo, vi conducono ancora.
 

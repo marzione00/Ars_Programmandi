@@ -1,11 +1,14 @@
 """Runs the programs of the laboratory inside Pyodide: scripts, console, files, errors, figures."""
 import ast
 import builtins
+import copy
+import gc
 import importlib
 import importlib.util
 import io
 import linecache
 import os
+import random
 import sys
 import traceback
 import types
@@ -19,6 +22,37 @@ class NeedInput(BaseException):
     """input() was called and the answer is not there yet: the program runs again after it is typed."""
 
 
+class Leaving:
+    """Takes a program that waits for input out of its code, whatever it does with the exceptions.
+
+    An except: without a type, or a loop around it, would catch NeedInput and go on without the answer.
+    From the moment the input is missing, every line that is about to run raises NeedInput again.
+    """
+
+    TOOL = 3
+
+    def __init__(self):
+        self.on = False
+        sys.monitoring.use_tool_id(self.TOOL, 'laboratorio')
+        sys.monitoring.register_callback(self.TOOL, sys.monitoring.events.LINE, self.line)
+
+    @staticmethod
+    def line(code, number):
+        if code.co_filename == HERE:
+            return sys.monitoring.DISABLE
+        raise NeedInput
+
+    def start(self):
+        self.on = True
+        sys.monitoring.set_events(self.TOOL, sys.monitoring.events.LINE)
+
+    def stop(self):
+        if self.on:
+            sys.monitoring.set_events(self.TOOL, 0)
+            sys.monitoring.restart_events()
+            self.on = False
+
+
 class Session:
     def __init__(self):
         self.namespace = self.fresh()
@@ -27,6 +61,11 @@ class Session:
         self.closed = False
         self.count = 0
         self.image = None
+        self.again = False
+        self.saved = None
+        self.leaving = Leaving()
+        self.streams = sys.stdin, sys.stdout, sys.stderr
+        self.limit = sys.getrecursionlimit()
 
     @staticmethod
     def fresh():
@@ -40,6 +79,7 @@ class Session:
         if self.position >= len(self.input):
             if self.closed:
                 return ''
+            self.leaving.start()
             raise NeedInput
         end = self.input.find('\n', self.position)
         end = len(self.input) if end < 0 else end + 1
@@ -74,6 +114,10 @@ class Session:
         for path in self.files():
             if path not in wanted:
                 os.remove(os.path.join(HOME, path))
+        # Folders are not kept: a program that creates one finds the same situation when it runs again.
+        for folder, names, entries in os.walk(HOME, topdown=False):
+            if folder != HOME and not os.listdir(folder):
+                os.rmdir(folder)
         self.stamps = self.files()
 
     def files(self):
@@ -95,6 +139,45 @@ class Session:
                     written.append((path, data.read()))
         return written, [path for path in self.stamps if path not in now]
 
+    # What a program changes in the interpreter does not reach the next one. The random numbers start from
+    # the tape of the page: a program that runs again after an answer meets the same ones.
+    def restore(self):
+        sys.stdin, sys.stdout, sys.stderr = self.streams
+        builtins.input = self.ask
+        sys.setrecursionlimit(self.limit)
+        random.seed()
+        numpy = sys.modules.get('numpy')
+        if numpy is not None:
+            numpy.random.seed()
+
+    # Python writes the files still open when the program ends; here the interpreter goes on.
+    @staticmethod
+    def flush_files():
+        kinds = (io.TextIOWrapper, io.BufferedWriter, io.BufferedRandom)
+        for item in gc.get_objects():
+            if type(item) in kinds:
+                try:
+                    if not item.closed and item.writable():
+                        item.flush()
+                except Exception:
+                    pass
+
+    # A command of the console works on variables that already exist. Before one that may ask for a value
+    # they are set aside, so that running it again after the answer does not repeat its effects.
+    def asks(self, text):
+        if 'input' in text or 'stdin' in text:
+            return True
+        return any('input' in value.__code__.co_names for value in self.namespace.values() if type(value) is types.FunctionType)
+
+    def set_aside(self):
+        memo, kept = {id(self.namespace): self.namespace}, {}
+        for name, value in self.namespace.items():
+            try:
+                kept[name] = value if isinstance(value, types.ModuleType) else copy.deepcopy(value, memo)
+            except Exception:
+                kept[name] = value
+        return kept, random.getstate()
+
     def forget_modules(self):
         """The modules of the project are read again at every run, like the script."""
         for name, module in list(sys.modules.items()):
@@ -106,6 +189,7 @@ class Session:
 
     # Execution
     def script(self, entry, text, seconds):
+        self.restore()
         self.forget_modules()
         self.close_figures()
         self.namespace = self.fresh()
@@ -117,7 +201,14 @@ class Session:
         return self.execute(lambda: self.compile(text, entry), self.namespace)
 
     def console(self, text):
-        self.count += 1
+        if self.again and self.saved:
+            kept, state = self.saved
+            self.namespace.clear()
+            self.namespace.update(kept)
+            random.setstate(state)
+        else:
+            self.count += 1
+        self.saved = self.set_aside() if self.asks(text) else None
         name = f'<console {self.count}>'
         linecache.cache[name] = (len(text), None, [line + '\n' for line in text.split('\n')], name)
         os.chdir(HOME)
@@ -140,23 +231,32 @@ class Session:
         try:
             for part in prepare():
                 exec(part, namespace)
+            if self.leaving.on:
+                raise NeedInput
             self.show_figures()
         except NeedInput:
             return 'input', 0, ''
-        except SystemExit as stop:
-            code = stop.code if isinstance(stop.code, int) else 0 if stop.code is None else 1
-            if stop.code is not None and not isinstance(stop.code, int):
-                print(stop.code, file=sys.stderr)
-        except KeyboardInterrupt:
-            return 'limit', 1, ''
         except BaseException as error:
-            status, code = 'error', 1
-            self.report(error)
-            return status, code, self.missing(error)
+            if self.leaving.on:
+                return 'input', 0, ''
+            return self.stopped(error)
         finally:
-            sys.stdout.flush()
-            sys.stderr.flush()
+            self.leaving.stop()
+            self.flush_files()
+            for stream in self.streams[1:]:
+                stream.flush()
         return status, code, ''
+
+    def stopped(self, error):
+        if isinstance(error, SystemExit):
+            if error.code is None or isinstance(error.code, int):
+                return 'ok', error.code or 0, ''
+            print(error.code, file=self.streams[2])
+            return 'ok', 1, ''
+        if isinstance(error, KeyboardInterrupt):
+            return 'limit', 1, ''
+        self.report(error)
+        return 'error', 1, self.missing(error)
 
     @staticmethod
     def missing(error):
@@ -177,6 +277,8 @@ class Session:
                 if frame.filename.startswith(HOME + '/'):
                     frame.filename = frame.filename[len(HOME) + 1:]
             item.stack = traceback.StackSummary.from_list(frames) if not frames else self.summary(frames)
+            if (getattr(item, 'filename', None) or '').startswith(HOME + '/'):  # a syntax error in a module
+                item.filename = item.filename[len(HOME) + 1:]
             clean(item.__cause__)
             clean(item.__context__)
             for inner in getattr(item, 'exceptions', None) or ():
@@ -184,7 +286,7 @@ class Session:
 
         trace = traceback.TracebackException.from_exception(error, compact=True)
         clean(trace)
-        sys.stderr.write(''.join(trace.format(colorize=False)))
+        self.streams[2].write(''.join(trace.format(colorize=False)))
 
     @staticmethod
     def summary(frames):
@@ -201,7 +303,7 @@ class Session:
             kind = type(value).__name__
             if isinstance(value, type):
                 kind, text = 'classe', ''
-            elif callable(value) and hasattr(value, '__code__'):
+            elif type(value) is types.FunctionType:
                 code = value.__code__
                 kind, text = 'funzione', '(' + ', '.join(code.co_varnames[:code.co_argcount]) + ')'
             else:
@@ -209,7 +311,10 @@ class Session:
                     text = repr(value)
                 except Exception as error:
                     text = f'<{type(error).__name__}>'
-            shape = getattr(value, 'shape', None)
+            try:
+                shape = getattr(value, 'shape', None)
+            except Exception:  # __getattr__ of the user can fail in any way
+                shape = None
             size = ' × '.join(map(str, shape)) if isinstance(shape, tuple) else str(len(value)) if isinstance(value, (str, bytes, list, tuple, dict, set, frozenset, range)) else ''
             rows.append((name, kind, size, ' '.join(text.split())[:200]))
             if len(rows) >= 300:
@@ -296,5 +401,6 @@ session = Session()
 os.makedirs(HOME, exist_ok=True)
 os.environ['MPLBACKEND'] = 'module://' + Figures.NAME
 sys.stdin = Input(session)
+session.streams = sys.stdin, sys.stdout, sys.stderr
 builtins.input = session.ask
 sys.meta_path.append(Figures)

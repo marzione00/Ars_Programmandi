@@ -62,7 +62,7 @@ Per leggere una riga intera, spazi compresi, si usa `std::getline(std::cin, test
 
 ## Scegliere il numero di decimali
 
-L’intestazione `iomanip` contiene `std::fixed` e `std::setprecision`, che insieme stabiliscono quante cifre scrivere dopo la virgola.
+`std::fixed` e `std::setprecision`, che si trova nell’intestazione `iomanip`, stabiliscono insieme quante cifre scrivere dopo la virgola.
 
 ```esempio
 #include <iomanip>
@@ -82,7 +82,7 @@ int main() {
 
 ## Quando il numero non entra nel tipo
 
-Il prodotto di due `int` è un `int`, anche se il risultato non può esservi contenuto. Lo standard considera questo caso un errore del programma: su un computer reale il valore stampato è privo di senso, mentre il laboratorio si ferma e indica la riga.
+Il prodotto di due `int` è un `int`, anche se il risultato non può esservi contenuto. Lo standard considera questo caso un errore del programma: su un computer reale il valore stampato è privo di senso e nessun messaggio lo segnala. Anche nel laboratorio il programma prosegue e stampa un valore errato, ma una nota indica la riga del calcolo.
 
 ```esempio errore="signed integer overflow"
 #include <iostream>
@@ -99,7 +99,7 @@ int main() {
 Per correggerlo basta che almeno un fattore sia `long long`, in modo che il calcolo avvenga con otto byte: `long long totale = static_cast<long long>(popolazione) * spesa;`.
 
 ## Esercizio: Perimetro e area {#rettangolo}
-Leggi base e altezza di un rettangolo, che possono avere la virgola, e stampa perimetro e area su due righe con due cifre decimali, nel formato `Perimetro: 11.00` e `Area: 7.50`.
+Leggi base e altezza di un rettangolo, che possono avere decimali, scritti con il punto come in 2.5, e stampa perimetro e area su due righe con due cifre decimali, nel formato `Perimetro: 11.00` e `Area: 7.50`. Il programma non deve scrivere altro: togli le domande, se le hai aggiunte.
 
 ```inizio
 #include <iomanip>

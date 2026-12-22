@@ -2,12 +2,12 @@
 import {rQuote} from './core.mjs';
 
 export const PAGE_ROWS = 100, PAGE_COLUMNS = 30;
-export const MAX_NOTEBOOK_IMAGES = 2 * 1024 * 1024;
+export const MAX_NOTEBOOK_IMAGES = 6 * 1024 * 1024, MAX_CELL_IMAGES = 12, MAX_IMAGE = 1024 * 1024;
 export function cleanImages(images) {
   if (images === undefined) return [];
-  if (!Array.isArray(images) || images.length > 4) throw Error('Massimo quattro figure per cella.');
+  if (!Array.isArray(images) || images.length > MAX_CELL_IMAGES) throw Error('Massimo dodici figure per cella.');
   return images.map(image => {
-    if (typeof image !== 'string' || image.length > 512 * 1024 || !/^data:image\/png;base64,iVBORw0KGgo[A-Za-z0-9+/]*={0,2}$/.test(image)) throw Error('Figura notebook non valida o troppo grande.');
+    if (typeof image !== 'string' || image.length > MAX_IMAGE || !/^data:image\/png;base64,iVBORw0KGgo[A-Za-z0-9+/]*={0,2}$/.test(image)) throw Error('Figura notebook non valida o troppo grande.');
     const header=atob(image.slice(22,70));
     const dimension=offset=>[0,1,2,3].reduce((n,i)=>n*256+header.charCodeAt(offset+i),0);
     const width=dimension(16),height=dimension(20);
@@ -71,9 +71,12 @@ function viewerOptions(options={}) {
 export function dataSelection(name,options={}) {
   const o=viewerOptions(options);
   return `x <- base::get(${rQuote(name)},envir=.GlobalEnv,inherits=FALSE)
+    if(inherits(x,'table')) x<-as.data.frame(x,responseName='Freq',stringsAsFactors=FALSE)
     if (is.null(dim(x))) { if(!is.atomic(x)) stop('Oggetto non tabellare'); x<-data.frame(valore=x) }
     if(length(dim(x))!=2L) stop('Sono supportati vettori, matrici e data.frame')
-    x<-as.data.frame(x); total<-nrow(x); columns<-ncol(x); ids<-seq_len(total)
+    x<-as.data.frame(x); total<-nrow(x)
+    names<-attr(x,'row.names'); if(is.character(names)) x<-structure(c(list(\`(riga)\`=names),unclass(x)),row.names=.set_row_names(total),class='data.frame')
+    columns<-ncol(x); ids<-seq_len(total)
     query<-${rQuote(o.query)}
     if(nzchar(query) && columns>0L) {
       keep<-rep(FALSE,total)
@@ -117,7 +120,7 @@ export function parseDataPage(data) {
 export function dataExportExpression(name,options,path) {
   return `base::local({${dataSelection(name,options)}
     x<-x[ids,,drop=FALSE]
-    safe<-function(z) {hit<-!is.na(z)&grepl('^[=+@\\t\\r-]',z)&!grepl('^-?[0-9]+([.][0-9]+)?([eE][+-]?[0-9]+)?$',z);z[hit]<-paste0("'",z[hit]);z}
+    safe<-function(z) {hit<-!is.na(z)&grepl('^[=+@\\t\\r-]',z)&!grepl('^[-+]?[0-9]+([.][0-9]+)?([eE][+-]?[0-9]+)?$',z)&!grepl('^[-+ ]*$',z);z[hit]<-paste0("'",z[hit]);z}
     for(j in seq_len(ncol(x))) if(is.character(x[[j]])||is.factor(x[[j]])) x[[j]]<-safe(as.character(x[[j]]))
     names(x)<-safe(names(x))
     utils::write.csv(x,file=${rQuote(path)},row.names=FALSE,na='',fileEncoding='UTF-8')

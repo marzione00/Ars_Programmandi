@@ -2,6 +2,7 @@
 // WebAssembly module without a word. The linker sends the call of main() here (--wrap=__main_void).
 #include <cstdio>
 #include <cstdlib>
+#include <ctime>
 #include <cxxabi.h>
 #include <exception>
 #include <iostream>
@@ -9,6 +10,27 @@
 #include <typeinfo>
 
 extern "C" int __real___main_void();
+
+// The page calls this before it reads the keyboard: a question written without a new line must be on the
+// screen before the program waits for the answer, as in a terminal.
+extern "C" __attribute__((export_name("lab_flush"))) void lab_flush() {
+  std::cout.flush();
+  std::fflush(stdout);
+}
+
+// Two functions of the C library that WASI declares and does not define.
+extern "C" __attribute__((weak)) std::clock_t clock() {
+  std::timespec now;
+  clock_gettime(CLOCK_MONOTONIC, &now);
+  static const std::timespec first = now;
+  return static_cast<std::clock_t>((now.tv_sec - first.tv_sec) * CLOCKS_PER_SEC + (now.tv_nsec - first.tv_nsec) / (1000000000 / CLOCKS_PER_SEC));
+}
+extern "C" __attribute__((weak)) int system(const char* command) {
+  std::cout.flush();
+  std::fflush(stdout);
+  if (command) std::fprintf(stderr, "system(\"%s\") non è disponibile nel laboratorio: il comando non è stato eseguito.\n", command);
+  return -1;
+}
 
 static void report(const std::type_info* type, const char* what) {
   std::cout.flush();

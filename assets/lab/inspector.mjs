@@ -58,9 +58,12 @@ export class MachineView{
     if(!size)return el('span',{});
     const starts=labels.length?labels:[['dati',DATA]];
     return el('table',{class:'data memory'},el('caption',{},'Dati in memoria'),el('tbody',{},...starts.slice(0,40).map(([name,at],i)=>{
-      const from=Number(at-DATA),end=Math.min(i+1<starts.length?Number(starts[i+1][1]-DATA):size,from+32),bytes=[...machine.data.subarray(from,Math.max(end,from+1))];
-      const words=bytes.length>=8&&bytes.length%8===0?Array.from({length:bytes.length/8},(_,k)=>machine.dataView.getBigInt64(from+8*k,true)).map(v=>this.base==='dec'?v.toString():'0x'+BigInt.asUintN(64,v).toString(16)).join(', '):'';
-      return el('tr',{},el('th',{scope:'row'},name,el('small',{},' '+hex(at,6))),el('td',{class:'value'},bytes.map(b=>b.toString(16).padStart(2,'0')).join(' '),el('br'),el('small',{},[bytes.map(printable).join(''),words].filter(Boolean).join('   '))));
+      const from=Number(at-DATA),last=i+1<starts.length?Number(starts[i+1][1]-DATA):size,cell=machine.program.cells.get(from)??1,end=Math.min(last,from+(cell>1?32*cell:64)),bytes=[...machine.data.subarray(from,Math.max(end,from+1))];
+      // Values are shown with the size they were declared with: db, dw, dd or dq.
+      const read={2:'getInt16',4:'getInt32',8:'getBigInt64'}[cell];
+      const words=read&&bytes.length>=cell?Array.from({length:Math.floor(bytes.length/cell)},(_,k)=>BigInt(machine.dataView[read](from+cell*k,true))).map(v=>this.base==='dec'?v.toString():'0x'+BigInt.asUintN(8*cell,v).toString(16)).join(', '):'';
+      const rest=last-Math.max(end,from+1);
+      return el('tr',{},el('th',{scope:'row'},name,el('small',{},' '+hex(at,6))),el('td',{class:'value'},...(cell===1?[bytes.map(b=>b.toString(16).padStart(2,'0')).join(' '),el('br'),el('small',{},bytes.map(printable).join(''))]:[words]),rest>0?el('small',{},` … altri ${rest} byte`):null));
     })));
   }
 }

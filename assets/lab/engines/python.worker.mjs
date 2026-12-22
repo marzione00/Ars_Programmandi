@@ -18,25 +18,34 @@ crypto.getRandomValues=target=>recording?(tape.fill(new Uint8Array(target.buffer
 const list=value=>{const out=value.toJs({create_proxies:false});value.destroy();return out;};
 function write(stream){return bytes=>{try{output.bytes(stream,bytes);}catch(error){if(!(error instanceof OutputLimit))throw error;interrupt[0]=2;}return bytes.length;};}
 
-async function work({files,input='',closed=false,tape:recorded},action){
+async function work({files,input='',closed=false,tape:recorded,code=''},action){
   tape=new Tape(recorded);output=new Output();interrupt[0]=0;
   const bytes=python.toPy(files.map(([path,data])=>[path,data]));
   session.put_files(bytes);bytes.destroy();
   session.input=input;session.position=0;session.closed=closed;
-  await loadBundled(files);
+  await loadBundled(files,code);
+  session.again=Boolean(recorded);
   const started=elapsed();recording=true;
   let status,exit,missing;
-  try{[status,exit,missing]=list(action());}finally{recording=false;interrupt[0]=0;output.flush();}
+  try{[status,exit,missing]=list(action());}catch(error){return broken(error,started);}finally{recording=false;interrupt[0]=0;output.flush();}
   const milliseconds=elapsed()-started;
   if(status==='input')return {status,tape:tape.saved(),changed:[],removed:[]};
-  const [changed,removed]=list(session.changed());
-  return {status,exit,error:status==='limit'?'Il programma ha scritto più di un milione di caratteri ed è stato fermato.':'',missing:missing&&packages[missing]?missing:'',changed:changed.map(([path,data])=>[path,data]),removed,variables:list(session.variables()),milliseconds};
+  const [changed,removed]=list(session.changed());let variables=[];
+  try{variables=list(session.variables());}catch(error){return {...broken(error,started),changed,removed};}
+  return {status,exit,error:status==='limit'?'Il programma ha scritto più di un milione di caratteri ed è stato fermato.':'',missing:missing&&packages[missing]?missing:'',changed:changed.map(([path,data])=>[path,data]),removed,variables,milliseconds};
+}
+// The interpreter itself has stopped, as when a method calls itself through str() or repr() without end:
+// no program can run in it any more, so the page prepares another one.
+function broken(error,started){
+  const deep=/call stack|recursion/i.test(String(error?.message??error));
+  return {status:'error',exit:1,broken:true,milliseconds:elapsed()-started,changed:[],removed:[],variables:[],missing:'',
+    error:(deep?'RecursionError: il programma ha esaurito lo spazio delle chiamate.':'L’interprete si è interrotto: '+String(error?.message??error).slice(0,300))+' Alla prossima esecuzione Python riparte da capo.'};
 }
 // NumPy is part of the site: it is loaded the first time a program mentions it.
 async function loadBundled(files,code=''){
   if(python.loadedPackages.numpy)return;
   const decoder=new TextDecoder();
-  if(!/^[ \t]*(?:import|from)\s+numpy\b/m.test(code+'\n'+files.filter(([path])=>/\.py$/.test(path)).map(([,data])=>decoder.decode(data)).join('\n')))return;
+  if(!/(?:^|[;:])[ \t]*(?:from[ \t]+numpy\b|import[ \t][^\n;#]*\bnumpy\b)/m.test(code+'\n'+files.filter(([path])=>/\.py$/.test(path)).map(([,data])=>decoder.decode(data)).join('\n')))return;
   progress('NumPy');
   await python.loadPackage(vendor(NUMPY),{checkIntegrity:false,messageCallback(){},errorCallback(){}});
 }
@@ -61,7 +70,7 @@ serve({
     if(!source)throw Error('Il file da eseguire non esiste più.');
     return work(request,()=>session.script(request.entry,new TextDecoder().decode(source[1]),0));
   },
-  async evaluate(request){await loadBundled([],request.code);return work(request,()=>session.console(request.code));},
+  evaluate(request){return work(request,()=>session.console(request.code));},
   // A package of the distribution of Pyodide, with its dependencies. The file names and their SHA-256
   // are those of the lock file that comes with the site.
   async install({name}){

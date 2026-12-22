@@ -58,3 +58,13 @@ Contromisure.
 - **Lezioni e testi.** Il Markdown passa dallo stesso lettore ristretto del notebook di R; collegamenti, immagini e HTML restano testo.
 
 Residui. I programmi possono consumare memoria e processore del dispositivo. Il confinamento dipende dal browser e dai motori: un loro difetto può aggirarlo. I file del progetto aperto sono leggibili e modificabili dal programma in esecuzione. Le pagine dello stesso dominio `github.io` condividono l'archivio del browser. Un pacchetto di Python scaricato è codice di terzi, eseguito con gli stessi limiti del programma dell'utente.
+
+## Delta 3.1.0
+
+Nuove superfici: copia del testo in `localStorage` alla chiusura della pagina, anteprima dei file di dati, messaggio della pagina al service worker, `bundle.js` di Clang modificato, classi Java aggiunte alla libreria.
+
+- **Copia del testo.** Contiene il solo progetto del linguaggio aperto, viene letta e rimossa all'avvio e passa dagli stessi controlli di un progetto salvato. È visibile alle altre pagine dello stesso dominio, come il resto dell'archivio, e si cancella con i dati locali.
+- **Anteprima.** I file che non sono testo UTF-8 vengono mostrati come testo inerte e non modificabile.
+- **Service worker.** Il messaggio `lab-r:keep` aggiunge alla cache soltanto indirizzi della cartella del sito, scaricati di nuovo dal service worker; il contenuto non arriva dalla pagina.
+- **Motori.** La politica della pagina, il confinamento dei worker e `vendor/webr/` sono invariati. Le classi Java aggiunte fanno parte del programma compilato e hanno gli stessi limiti.
+- **Pacchetti di R.** `library()` cerca ancora un pacchetto assente soltanto in `repo.r-wasm.org`; se manca anche lì, R segnala l'errore e il programma si ferma.

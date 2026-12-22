@@ -224,6 +224,9 @@ public class Main {
 ```prova nome="Un solo elemento." ingresso="1\n8\n"
 8
 ```
+```regola richiede="\]\s*=(?!=)[\s\S]*\]\s*=(?!=)"
+Scambia gli elementi dentro l’array: stamparli dall’ultimo al primo non modifica l’array.
+```
 ```suggerimento
 L’elemento che va scambiato con `v[i]` è `v[n - 1 - i]`.
 ```

@@ -211,8 +211,8 @@ int main() {
 ```prova nome="Il numero di partenza è già 1." ingresso="1\n"
 0
 ```
-```regola richiede="\bwhile\b"
-Il numero di giri non è noto in anticipo: usa while.
+```regola richiede="\b(?:while|for)\b"
+Serve un ciclo che continui finché il numero è diverso da 1.
 ```
 ```suggerimento
 La condizione per continuare è che `n` sia diverso da 1.

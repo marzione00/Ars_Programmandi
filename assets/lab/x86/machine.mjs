@@ -38,7 +38,11 @@ export class Machine{
   // Memory
   locate(address,size,writing){
     const offset=address-DATA;
-    if(offset>=0n&&offset+BigInt(size)<=BigInt(this.data.length))return [this.dataView,Number(offset)];
+    if(offset>=0n&&offset+BigInt(size)<=BigInt(this.data.length)){
+      const at=Number(offset);
+      if(writing&&this.program.readonly?.some(([from,to])=>at<to&&at+size>from))throw new Fault('segfault',`L’indirizzo ${hex(address)} si trova nella sezione .rodata, che si può soltanto leggere. I dati da modificare vanno in .data o in .bss.`);
+      return [this.dataView,at];
+    }
     const below=address-(STACK_TOP-BigInt(STACK_SIZE));
     if(below>=0n&&below+BigInt(size)<=BigInt(STACK_SIZE))return [this.stackView,Number(below)];
     const action=writing?'scrivere':'leggere';
@@ -125,6 +129,8 @@ export class Machine{
       if(this.rip===EXIT){this.finish(Number(this.regs[RAX]&0xffn));return this.status;}
       if(!i){
         const end=TEXT+BigInt(this.program.instructions.length*4);
+        const {executed}=this;
+        if(executed?.name==='ret'&&this.program.hasStart&&this.program.symbols.has('_start')&&this.regs[RSP]===STACK_TOP-56n)throw new Fault('segfault','Il programma comincia da _start, che nessuno ha chiamato: ret non trova un punto a cui tornare. Per terminare serve la syscall exit: mov rax, 60, poi il codice in rdi, poi syscall.');
         throw new Fault('segfault',this.rip===end?'L’esecuzione ha superato l’ultima istruzione. Un programma termina con la syscall exit (rax = 60), una funzione con ret.'
           :`L’esecuzione è saltata a ${hex(this.rip)}, che non è l’indirizzo di un’istruzione. Se è successo con ret, lo stack non era nello stato di partenza: ogni push deve avere la sua pop.`);
       }
@@ -134,7 +140,7 @@ export class Machine{
       this.steps++;this.executed=i;
       if(this.rip===EXIT&&this.status==='pronto')this.finish(Number(this.regs[RAX]&0xffn));
       this.instruction=this.status==='pronto'?this.at(this.rip):i;
-      if(before){before.writes=this.writes;before.instruction=i;this.history.push(before);if(this.history.length>HISTORY)this.history.shift();this.last=before;}
+      if(before){before.writes=this.writes;before.instruction=i;this.history.push(before);if(this.history.length>2*HISTORY)this.history.splice(0,HISTORY);this.last=before;}
     }catch(e){
       if(!(e instanceof Fault))throw e;
       this.status='errore';this.fault={kind:e.kind,message:e.message,line:(i??this.executed)?.line??0};

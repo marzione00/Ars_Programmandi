@@ -2,6 +2,7 @@
 import {serve,asset,route,vendor,progress,Output,Tape,NeedInput,OutputLimit} from './worker-host.mjs';
 import {Wasi} from './wasi.mjs';
 import {FLAGS} from './cpp-flags.mjs';
+import {bare} from '../highlight.mjs';
 
 const FILES={'llvm.core.wasm':'il compilatore','llvm.core2.wasm':'','llvm.core3.wasm':'','llvm.core4.wasm':'','llvm-resources.tar':'la libreria standard'};
 for(const [name,label] of Object.entries(FILES))route('clang/'+name,async()=>{
@@ -11,7 +12,7 @@ for(const [name,label] of Object.entries(FILES))route('clang/'+name,async()=>{
 const SOURCE=/\.(?:cpp|cc|cxx)$/i,HEADER=/\.(?:h|hpp|hh|inl)$/i;
 // Names that only the prepared headers bring in: with one of these messages the program is compiled
 // again reading its own #include lines, so that the answer is the one of an ordinary compiler.
-const DOUBTFUL=/ambiguous|redefinition of|conflicting types|different kind of symbol|note: (?:previous|candidate|declared|target)[^\n]*|\/usr\/include/;
+const DOUBTFUL=/ambiguous|redefinition of|conflicting types|different kind of symbol|note: (?:previous|candidate|declared|target)[^\n]*|\/usr\/include/,CLEAR=/error: (?:unknown type name|no template named|use of undeclared identifier) '[^\n]*did you mean 'std::/;
 const decoder=new TextDecoder();
 let clang,library;
 
@@ -19,7 +20,7 @@ async function compile(files,sources,prepared){
   let messages='';
   const input={...files,lab:library};
   try{
-    const built=await clang(['clang++',...sources,'-o','programma.wasm',...FLAGS,'-Wall','-Wextra','-Llab','lab/lab-runtime.o','-Wl,--wrap=__main_void','-Wl,-z,stack-size=1048576','-Wl,--stack-first',...(prepared?['-include-pch','lab/lab.pch']:[])],input,
+    const built=await clang(['clang++',...sources.map(path=>path.startsWith('-')?'./'+path:path),'-o','programma.wasm',...FLAGS,'-Wall','-Wextra','-Wno-deprecated-declarations','-ferror-limit=6','-Llab','lab/lab-runtime.o','-Wl,--wrap=__main_void','-Wl,-z,stack-size=1048576','-Wl,--stack-first',...(prepared?['-include-pch','lab/lab.pch']:[])],input,
       {stderr:bytes=>{if(bytes)messages+=decoder.decode(bytes);},fetchProgress:()=>{}});
     return {wasm:built['programma.wasm'],messages};
   }catch(error){if(error.code===undefined)throw error;return {wasm:null,messages};}
@@ -53,11 +54,14 @@ serve({
     let wasm=build,messages='';
     if(!wasm){
       progress('Compilazione');
-      const list=[...files].map(([path])=>path).filter(path=>SOURCE.test(path)),hasMain=path=>/\bmain\s*\(/.test(decoder.decode(files.find(([p])=>p===path)[1]));
-      const sources=only??list.filter(path=>path===entry||!hasMain(path));
+      const list=[...files].map(([path])=>path).filter(path=>SOURCE.test(path)),text=path=>bare(decoder.decode(files.find(([p])=>p===path)[1]),'cpp');
+      const mains=list.filter(path=>/\bmain\s*\(/.test(text(path)));
+      const sources=only??(mains.length>1?list.filter(path=>path===entry||!mains.includes(path)):list);
       let result=await compile(tree(files),sources,true);
-      if(!result.wasm&&DOUBTFUL.test(result.messages))result=await compile(tree(files),sources,false);
+      if(!result.wasm&&DOUBTFUL.test(result.messages)&&!CLEAR.test(result.messages))result=await compile(tree(files),sources,false);
       messages=result.messages;
+      // Without main the linker says nothing and the program stops at once.
+      if(result.wasm&&!mains.length&&!list.some(path=>/\bmain\b/.test(text(path)))){result.wasm=null;messages='Manca la funzione da cui comincia il programma: int main().\n'+messages;}
       if(!result.wasm)return {status:'compile',messages,milliseconds:performance.now()-started};
       wasm=result.wasm;
     }
@@ -73,7 +77,7 @@ serve({
     try{exit=await wasi.run(await WebAssembly.compile(wasm));if(exit===134)status='error';}
     catch(e){
       if(e instanceof NeedInput)status='input';
-      else if(e instanceof OutputLimit||e instanceof WebAssembly.RuntimeError||e instanceof RangeError||e instanceof WebAssembly.Exception){status=e instanceof OutputLimit?'limit':'error';error=e.message;exit=139;}
+      else if(e instanceof OutputLimit||e instanceof WebAssembly.RuntimeError||e instanceof RangeError||e instanceof WebAssembly.Exception){status=e instanceof OutputLimit?'limit':'error';exit=139;error=e.message==='unreachable'?'Il programma ha interrotto se stesso, con abort() o con una condizione assert falsa.':e.message;}
       else throw e;
     }finally{output.flush();}
     const changed=[...project].filter(([path,data])=>before.get(path)!==data),removed=[...before.keys()].filter(path=>!project.has(path));

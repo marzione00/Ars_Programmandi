@@ -1,20 +1,20 @@
 // The code editor: an ordinary text area, readable by every assistive tool, with a coloured copy behind it.
 import {el} from './dom.mjs';
 import {highlight} from './highlight.mjs';
-import {indentLines} from '../editing.mjs';
+import {indentLines,closeBrace} from '../editing.mjs';
 import {MAX_TEXT} from './project.mjs';
 
 const PAIRS={'(':')','[':']','{':'}','"':'"',"'":"'"};
 export class Editor{
   // options: language, change(), run(), toggle(line) for the breakpoints
   constructor(host,options){
-    Object.assign(this,options);this.leaving=false;this.marks={error:new Set(),stop:new Set(),current:0};
+    Object.assign(this,options);this.leaving=this.busy=false;this.rows=[''];this.marks={error:new Set(),stop:new Set(),current:0};
     this.numbers=el('pre',{class:'numbers','aria-hidden':'true'});
     this.layer=el('div',{class:'marks','aria-hidden':'true'});
     this.paint=el('pre',{class:'paint','aria-hidden':'true'});
     this.area=el('textarea',{id:'editor',class:'typed',spellcheck:false,autocapitalize:'off',autocomplete:'off',autocorrect:'off',wrap:'off',maxLength:MAX_TEXT,'aria-label':'Codice','aria-describedby':'editor-keys'});
     host.replaceChildren(this.numbers,el('div',{class:'stack'},this.layer,this.paint,this.area));
-    this.area.addEventListener('input',()=>{this.marks.error.clear();this.draw();this.change();});
+    this.area.addEventListener('input',()=>{if(!this.busy)this.#edited();});
     this.area.addEventListener('scroll',()=>this.follow());
     this.area.addEventListener('keydown',event=>this.key(event));
     this.area.addEventListener('blur',()=>{this.leaving=false;});
@@ -25,8 +25,18 @@ export class Editor{
   get lines(){return this.value.split('\n').length;}
   get lineHeight(){return parseFloat(getComputedStyle(this.area).lineHeight)||24;}
   get padding(){return parseFloat(getComputedStyle(this.area).paddingTop)||0;}
-  open(text,grammar,label){this.grammar=grammar;this.area.value=text;this.area.setAttribute('aria-label','Codice · '+label);this.area.setSelectionRange(0,0);this.area.scrollTop=this.area.scrollLeft=0;this.marks={error:new Set(),stop:new Set(),current:0};this.draw();}
+  open(text,grammar,label,stops=new Set()){this.grammar=grammar;this.area.value=text;this.area.setAttribute('aria-label','Codice · '+label);this.area.setSelectionRange(0,0);this.area.scrollTop=this.area.scrollLeft=0;this.rows=text.split('\n');this.marks={error:new Set(),stop:stops,current:0};this.draw();}
   position(){const before=this.value.slice(0,this.area.selectionStart).split('\n');return {line:before.length,column:before.at(-1).length+1};}
+  #edited(){this.marks.error.clear();this.#moveStops();this.draw();this.change();}
+  // A breakpoint stays with its line when lines are added or removed above it, and goes away with its line.
+  #moveStops(){
+    const before=this.rows,after=this.value.split('\n');this.rows=after;
+    if(!this.marks.stop.size||before.length===after.length)return;
+    let same=0;while(same<Math.min(before.length,after.length)&&before[same]===after[same])same++;
+    let end=0;while(end<Math.min(before.length,after.length)-same&&before.at(-1-end)===after.at(-1-end))end++;
+    const changed=before.length-end-same;
+    this.marks.stop=new Set([...this.marks.stop].filter(line=>line<=same||line>before.length-end||changed===1).map(line=>line>before.length-end?line+after.length-before.length:line));
+  }
   draw(){
     const pieces=this.value.length>60000?[['',this.value]]:highlight(this.value,this.grammar);
     this.paint.replaceChildren(...pieces.map(([kind,text])=>kind?el('span',{class:'k-'+kind},text):text),'\n');
@@ -46,8 +56,11 @@ export class Editor{
   type(text){
     this.area.focus();
     if(this.value.length-(this.area.selectionEnd-this.area.selectionStart)+text.length>MAX_TEXT)return;
-    if(document.execCommand(text?'insertText':'delete',false,text))return;
-    this.area.setRangeText(text,this.area.selectionStart,this.area.selectionEnd,'end');this.draw();this.change();
+    // The browser announces a block of text one line at a time: the page is drawn once, at the end.
+    this.busy=true;
+    try{if(!document.execCommand(text?'insertText':'delete',false,text))this.area.setRangeText(text,this.area.selectionStart,this.area.selectionEnd,'end');}
+    finally{this.busy=false;}
+    this.#edited();
   }
   replaceAll(text){this.area.focus();this.area.select();this.type(text);}
   reveal(line,focus=true){
@@ -95,7 +108,8 @@ export class Editor{
       if(width>1){event.preventDefault();area.setSelectionRange(start-width,start);this.type('');}
       return;
     }
-    if(event.key==='}'&&language.braces&&start===end&&line.endsWith(language.indent)&&!line.trim()){event.preventDefault();area.setSelectionRange(start-language.indent.length,start);this.type('}');return;}
+    const brace=event.key==='}'&&language.braces&&start===end&&value[start]!=='}'?closeBrace(value,start):null;
+    if(brace){event.preventDefault();area.setSelectionRange(brace.from,brace.to);this.type(brace.text);area.setSelectionRange(brace.cursor,brace.cursor);return;}
     const closing=Object.values(PAIRS).includes(event.key);
     if(!Object.hasOwn(PAIRS,event.key)&&!closing)return;
     if(start===end){

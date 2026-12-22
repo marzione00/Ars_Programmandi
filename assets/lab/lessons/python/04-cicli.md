@@ -95,6 +95,18 @@ for i in range(1, 10):
 7 x 9 = 63
 7 x 10 = 70
 ```
+```prova nome="La tabellina di un altro numero." ingresso="12\n"
+12 x 1 = 12
+12 x 2 = 24
+12 x 3 = 36
+12 x 4 = 48
+12 x 5 = 60
+12 x 6 = 72
+12 x 7 = 84
+12 x 8 = 96
+12 x 9 = 108
+12 x 10 = 120
+```
 ```regola richiede="\b(for|while)\b"
 Usa un ciclo: la riga di stampa va scritta una volta sola.
 ```

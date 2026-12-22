@@ -324,6 +324,13 @@ _prova:
 section .data
 _testo db "7", 10, "5"
 ```
+```verifica nome="Il registro rbx deve tornare come era" chiama=_prova rbx=777 atteso-rax=305 atteso-rbx=777
+_prova:
+    mov rdi, _testo
+    jmp converti
+section .data
+_testo db "305 "
+```
 ```suggerimento
 `movzx rcx, byte [rdi]` legge un carattere; togliendo `'0'` si ottiene la cifra.
 ```

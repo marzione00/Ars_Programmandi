@@ -4,7 +4,28 @@
 // machine does: a mistake stops the module without an exception, or goes unnoticed. This pass adds the
 // checks to the bytecode, as calls to the methods of LabRuntime (java-support.mjs), so that a program
 // throws, and can catch, the same exceptions as with an ordinary Java.
-const SUPPORT='LabRuntime',RANDOM='LabRandom',INPUT='LabInput',REPLACED={'java/util/Scanner':'LabScanner','java/nio/file/Files':'LabFiles'};
+const SUPPORT='LabRuntime',INPUT='LabInput',REPLACED={'java/util/Scanner':'LabScanner','java/nio/file/Files':'LabFiles','java/util/StringJoiner':'LabStringJoiner','java/util/MissingFormatArgumentException':'LabMissingFormatArgumentException'};
+// Classes the program creates through a class of the laboratory that extends them.
+const EXTENDED={'java/util/Random':'LabRandom','java/io/PrintWriter':'LabPrintWriter','java/io/OutputStreamWriter':'LabOutputStreamWriter'};
+// Methods of the library that the laboratory computes by itself. The object of the call becomes the first
+// argument of a static method; ! marks the methods that are already static.
+const S='Ljava/lang/String;',V='[Ljava/lang/Object;',LOCALE='Ljava/util/Locale;',FILE='java/io/File.';
+const METHODS=new Map(Object.entries({
+  ['!java/lang/String.format('+S+V+')'+S]:['LabFormat','format'],['!java/lang/String.format('+LOCALE+S+V+')'+S]:['LabFormat','format'],
+  ['java/lang/String.formatted('+V+')'+S]:['LabFormat','format'],
+  ['java/lang/String.split('+S+')['+S]:['LabFormat','split'],['java/lang/String.split('+S+'I)['+S]:['LabFormat','split'],
+  'java/io/PrintStream.println([C)V':['LabFormat','println'],
+  ...Object.fromEntries(['java/io/PrintStream','java/io/PrintWriter'].flatMap(owner=>['printf','format'].flatMap(name=>[S+V,LOCALE+S+V].map(given=>[`${owner}.${name}(${given})L${owner};`,['LabFormat','printf']])))),
+  ...Object.fromEntries(['Math','StrictMath'].flatMap(owner=>[['round','(D)J'],['round','(F)I'],['rint','(D)D'],['log10','(D)D'],['cbrt','(D)D'],['hypot','(DD)D'],['tanh','(D)D'],['ulp','(D)D'],['IEEEremainder','(DD)D','remainder']].map(([name,type,own=name])=>[`!java/lang/${owner}.${name}${type}`,['LabMath',own]]))),
+  '!java/lang/System.nanoTime()J':[SUPPORT,'nanoTime'],'!java/lang/System.exit(I)V':[SUPPORT,'exit'],
+  '!java/lang/Long.hashCode(J)I':[SUPPORT,'hash'],['!java/lang/Character.toString(I)'+S]:[SUPPORT,'text'],
+  ['!java/lang/Integer.parseInt('+S+')I']:[SUPPORT,'parseInt'],['!java/lang/Integer.valueOf('+S+')Ljava/lang/Integer;']:[SUPPORT,'valueOf'],
+  ['!java/lang/Long.parseLong('+S+')J']:[SUPPORT,'parseLong'],['!java/lang/Double.parseDouble('+S+')D']:[SUPPORT,'parseDouble'],
+  'java/lang/String.charAt(I)C':[SUPPORT,'charAt'],['java/lang/String.substring(I)'+S]:[SUPPORT,'substring'],['java/lang/String.substring(II)'+S]:[SUPPORT,'substring'],
+  ['java/lang/String.concat('+S+')'+S]:[SUPPORT,'concat'],
+  ...Object.fromEntries(['java/util/List','java/util/ArrayList'].flatMap(owner=>[['get','(I)Ljava/lang/Object;'],['set','(ILjava/lang/Object;)Ljava/lang/Object;'],['remove','(I)Ljava/lang/Object;']].map(([name,type])=>[owner+'.'+name+type,[SUPPORT,name,'java/util/List']]))),
+  ...Object.fromEntries(['exists()Z','isFile()Z','isDirectory()Z','canRead()Z','length()J','delete()Z','mkdir()Z','mkdirs()Z','createNewFile()Z','renameTo(Ljava/io/File;)Z','list()['+S,'listFiles()[Ljava/io/File;'].map(item=>[FILE+item,['LabFile',item.slice(0,item.indexOf('('))]])),
+}));
 const UTF8=1,INTEGER=3,FLOAT=4,LONG=5,DOUBLE=6,CLASS=7,STRING=8,FIELD=9,METHOD=10,INTERFACE_METHOD=11,NAME_TYPE=12;
 const SIZES={[INTEGER]:4,[FLOAT]:4,[LONG]:8,[DOUBLE]:8,[CLASS]:2,[STRING]:2,[FIELD]:4,[METHOD]:4,[INTERFACE_METHOD]:4,[NAME_TYPE]:4,15:3,16:2,17:4,18:4,19:2,20:2};
 const decoder=new TextDecoder(),encoder=new TextEncoder();
@@ -101,12 +122,12 @@ function parameterNames(type){
 }
 
 // Statements that never act on a null reference; checking them would only slow the program down.
-const NEVER_NULL=new Set(['java/io/PrintStream',SUPPORT,RANDOM]);
+const NEVER_NULL=new Set(['java/io/PrintStream',SUPPORT,...Object.values(EXTENDED)]);
 const OBJECT_METHODS=new Set(['equals(Ljava/lang/Object;)Z','hashCode()I','toString()Ljava/lang/String;','getClass()Ljava/lang/Class;']);
 
 function rewrite(pool,code,locals,isConstructor){
   const list=decode(code);
-  let extra=0,randoms=0;
+  let extra=0;const made={};
   const u2=i=>[i>>8,i&255],call=(name,type)=>[184,...u2(pool.method(SUPPORT,name,type))];
   const text=value=>[19,...u2(pool.string(value))]; // ldc_w
   const local=(op,slot)=>slot<256?[op,slot]:[196,op,...u2(slot)];
@@ -142,23 +163,29 @@ function rewrite(pool,code,locals,isConstructor){
       if(op===180&&!onThis)before=notNull(`Cannot read field "${field.name}"`);
       if(op===181&&!isConstructor){const kind={J:'l',F:'f',D:'d',L:'a','[':'a'}[field.type[0]]??'i';before=under([kind],notNull(`Cannot assign field "${field.name}"`));}
     }else if(op===182||op===185){
-      const reference=raw[0]<<8|raw[1],method=pool.member(reference);
+      const reference=raw[0]<<8|raw[1],method=pool.member(reference),own=METHODS.get(method.owner+'.'+method.name+method.type);
+      if(own){item.op=184;item.raw=Uint8Array.from(u2(pool.method(own[0],own[1],'(L'+(own[2]??method.owner)+';'+method.type.slice(1))));}
       // Methods of Object called through an interface: TeaVM 0.14.1 looks them up in the wrong table.
       if(op===185&&OBJECT_METHODS.has(method.name+method.type)){item.op=182;item.raw=Uint8Array.from(u2(pool.method('java/lang/Object',method.name,method.type)));}
       const kinds=parameters(method.type);
       if(!NEVER_NULL.has(method.owner)&&!(onThis&&!kinds.length))before=under(kinds,notNull(`Cannot invoke "${simple(method.owner)}.${method.name}(${shown(method.type)})"`));
     }else if(op===184){
       const method=pool.member(raw[0]<<8|raw[1]);
-      if(method.owner==='java/lang/System'&&method.name==='exit')item.raw=Uint8Array.from(u2(pool.method(SUPPORT,'exit',method.type)));
+      const own=METHODS.get('!'+method.owner+'.'+method.name+method.type);
+      if(own)item.raw=Uint8Array.from(u2(pool.method(own[0],own[1],method.type)));
     }else if(op===178){
       const field=pool.member(raw[0]<<8|raw[1]);
       if(field.owner==='java/lang/System'&&field.name==='in'){item.op=184;item.raw=Uint8Array.from(u2(pool.method(INPUT,'get','()Ljava/io/InputStream;')));}
     }else if(op===187){
-      if(pool.className(raw[0]<<8|raw[1])==='java/util/Random'){item.raw=Uint8Array.from(u2(pool.class(RANDOM)));randoms++;}
+      const name=pool.className(raw[0]<<8|raw[1]);
+      if(EXTENDED[name]){item.raw=Uint8Array.from(u2(pool.class(EXTENDED[name])));made[name]=(made[name]??0)+1;}
     }else if(op===183){
       const method=pool.member(raw[0]<<8|raw[1]);
-      // Without a matching «new» this is the call of super() in a class that extends Random.
-      if(method.owner==='java/util/Random'&&method.name==='<init>'&&randoms&&randoms--)item.raw=Uint8Array.from(u2(pool.method(RANDOM,'<init>',method.type)));
+      // Without a matching «new» this is the call of super() in a class that extends the one of the library.
+      if(method.name==='<init>'&&made[method.owner]){made[method.owner]--;item.raw=Uint8Array.from(u2(pool.method(EXTENDED[method.owner],'<init>',method.type)));}
+    }else if(op===114||op===115){
+      const kind=op===114?'F':'D';
+      item.op=184;item.raw=Uint8Array.from(u2(pool.method(SUPPORT,'remainder',`(${kind}${kind})${kind}`)));
     }else if(op===192){
       // instanceof on an array type fails on null in TeaVM: there null is replaced before the question.
       const type=pool.className(raw[0]<<8|raw[1]);
@@ -223,6 +250,14 @@ function codeAttribute(pool,bytes,isConstructor){
   return writer.done();
 }
 
+// The declaration of a class, without the code of its methods: enough for javac.
+export function declareClass(name,parent,methods){
+  const pool=new Pool(new Reader(Uint8Array.of(0,1))),body=new Writer().u2(0x21,pool.class(name),pool.class(parent),0,0,methods.length);
+  for(const method of methods){const at=method.indexOf('(');body.u2(0x101,pool.utf8(method.slice(0,at)),pool.utf8(method.slice(at)),0);}
+  body.u2(0);
+  const writer=new Writer().u4(0xcafebabe).u2(0,52);pool.write(writer);
+  return writer.bytes(body.done()).done();
+}
 // Walks a class file; change(kind, member) can replace the attributes of its methods.
 export function transformClass(bytes,{instrument=true,addMethods=[]}={}){
   const reader=new Reader(bytes);
@@ -251,11 +286,12 @@ export function transformClass(bytes,{instrument=true,addMethods=[]}={}){
 
 // The archives of TeaVM: compressed with gzip, name length, name, data length, data, one entry after the other.
 const through=async(bytes,stream)=>new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
-export async function transformArchive(archive,change){
+export async function transformArchive(archive,change,added=[]){
   const bytes=await through(archive,new DecompressionStream('gzip')),reader=new Reader(bytes),writer=new Writer();
   while(reader.at<bytes.length){
     const name=reader.take(reader.u2()),data=reader.take(reader.u4()),next=change(decoder.decode(name),data)??data;
     writer.u2(name.length).bytes(name).u4(next.length).bytes(next);
   }
+  for(const [name,data] of added){const label=encoder.encode(name);writer.u2(label.length).bytes(label).u4(data.length).bytes(data);}
   return through(writer.done(),new CompressionStream('gzip'));
 }

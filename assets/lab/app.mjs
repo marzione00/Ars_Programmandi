@@ -1,13 +1,14 @@
 // The page of a language: it connects the files, the editor, the engine and the lessons.
 import {$,el,button,download,formatSize,scrollable} from './dom.mjs';
 import {LANGUAGES,LAST_KEY,languageOf,loadLanguage} from './languages/index.mjs';
-import {Project,encode,decode,unitOf,unitFiles} from './project.mjs';
+import {Project,encode,decode,preview,unitOf,unitFiles} from './project.mjs';
 import {Editor} from './editor.mjs';
 import {OutputView,explanation} from './output.mjs';
 import {MachineView,showVariables} from './inspector.mjs';
 import {Study} from './study.mjs';
-import {Saver,read,eraseAll} from './store.mjs';
+import {Saver,read,takeDraft,eraseAll} from './store.mjs';
 import {execute} from './session.mjs';
+import {Stopped} from './engines/worker-engine.mjs';
 import {evaluate} from './checks.mjs';
 import {themeButton} from './theme.mjs';
 import {makeZip} from '../zip.mjs';
@@ -21,7 +22,9 @@ try{localStorage.setItem(LAST_KEY,info.id);}catch{}
 const language=await loadLanguage(info.id);
 const engine=language.engine();
 let project,saver,editor,output,study,machineView,packages={},session=null;
-const state={running:false,paused:false,exercises:new Map()};
+// shown: the file in the editor. source: the program of the last run, to which its messages refer. stops: the
+// breakpoints of the files that are not in the editor. phase: what the engine says it is doing.
+const state={running:false,paused:false,exercises:new Map(),shown:'',source:'',stops:new Map(),phase:'',focus:null};
 const message=error=>error instanceof Error?error.message:String(error);
 const say=(text,error=false)=>{$('status').textContent=text;$('status').dataset.error=String(error);};
 
@@ -52,7 +55,7 @@ function show(id){
 }
 function controls(){
   $('run').disabled=state.running||!project.active||!isSource(project.active);
-  $('stop').hidden=!state.running&&!state.paused;
+  for(const id of ['stop','stop-here'])$(id).hidden=!state.running&&!state.paused;
   $('check').hidden=!exerciseOf(project.active);$('check').disabled=state.running;
   if(language.debug){$('step').disabled=state.running||!isSource(project.active);$('back').disabled=state.running||!engine.machine?.history.length;$('resume').disabled=state.running||!state.paused;for(const copy of $('near-steps').children)copy.disabled=$(copy.dataset.for).disabled;}
   $('console').hidden=!language.console||state.running||!$('answer').hidden;
@@ -60,7 +63,8 @@ function controls(){
 const isSource=path=>new RegExp('\\.(?:'+language.extensions.join('|')+')$','i').test(path??'');
 
 // ---- Files
-function keep(){if(project.active&&project.files.has(project.active)&&!state.binary)project.files.set(project.active,encode(editor.value));}
+// The text of the editor goes back to the file it came from, whatever file is chosen in the meantime.
+function keep(){if(project.files.has(state.shown)&&!state.binary)project.files.set(state.shown,encode(editor.value));}
 function changed(){keep();$('saved').textContent=saver.elsewhere?'Salvataggio sospeso':'Salvataggio…';saver.schedule();}
 function openFile(path,line=0){
   keep();project.show(path);showActive();
@@ -68,10 +72,15 @@ function openFile(path,line=0){
 }
 function showActive(){
   const path=project.active,bytes=project.files.get(path),text=bytes?decode(bytes):'';
-  state.binary=text===null;
+  // What another program wrote stays beside its own files only.
+  if(!state.running&&state.source&&unitOf(state.source)!==unitOf(path)){output.clear();state.source='';}
+  if(state.shown)state.stops.set(state.shown,editor.marks.stop);
+  state.shown=path;state.binary=text===null;
   editor.area.disabled=!path||text===null;
-  editor.open(!path?'':text??'File non testuale: '+formatSize(bytes.length),isSource(path)||language.related?.some(ext=>path.endsWith('.'+ext))?language.grammar:'',path||'nessun file');
-  forgetRun();renderFiles();controls();saver.schedule();recognise(path);
+  editor.open(!path?'':text??preview(bytes),isSource(path)||language.related?.some(ext=>path.endsWith('.'+ext))?language.grammar:'',path||'nessun file',state.stops.get(path));
+  $('input-field').value=project.input;
+  if(!state.running)forgetRun();
+  renderFiles();controls();saver.schedule();recognise(path);
 }
 // Examples and exercises have the same file name: the tab says which one it is.
 function label(path){
@@ -86,8 +95,10 @@ function fileRow([path,bytes]){
     button('Rinomina',()=>rename(path),{'aria-label':'Rinomina '+path}),
     button('Elimina',()=>{if(confirm('Eliminare '+path+'?'))discard([path]);},{'aria-label':'Elimina '+path}));
 }
-function discard(paths){keep();for(const path of paths)project.remove(path);if(!project.active&&project.files.size)project.show([...project.files.keys()][0]);showActive();}
+function discard(paths){keep();for(const path of paths)state.stops.delete(path);for(const path of paths)project.remove(path);if(!project.active&&project.files.size)project.show([...project.files.keys()][0]);showActive();}
+// The list is made again after every change: the keyboard stays where it was, or on the file in use.
 function renderFiles(){
+  const host=['file-tabs','file-list'].map($).find(item=>item.contains(document.activeElement)),place=document.activeElement?.getAttribute('aria-label')??document.activeElement?.title;
   $('file-tabs').replaceChildren(...project.open.map(path=>el('span',{class:'file-tab','aria-current':path===project.active?'true':null},
     button(label(path),()=>openFile(path),{title:path}),button('×',()=>{keep();project.close(path);if(!project.active&&project.files.size)project.show([...project.files.keys()][0]);showActive();},{'aria-label':'Chiudi '+label(path)}))));
   const groups=new Map();
@@ -96,12 +107,15 @@ function renderFiles(){
   const units=[...groups.keys()].filter(Boolean);
   $('file-list').replaceChildren(groups.has('')?list(''):el('p',{class:'empty'},'Nessun file nel progetto libero.'),
     ...units.map(unit=>el('details',{open:unit===unitOf(project.active)},el('summary',{},label(unit+language.file)),list(unit),button('Elimina la cartella',()=>{if(confirm('Eliminare i file di '+label(unit+language.file)+'?'))discard(groups.get(unit).map(([path])=>path));}))));
+  if(host)([...host.querySelectorAll('button')].find(item=>place&&(item.getAttribute('aria-label')===place||item.title===place))??host.querySelector('[aria-current=true] button, button[aria-current=true]')??$('file-new')).focus({preventScroll:true});
 }
 const attempt=action=>{try{return action();}catch(error){say(message(error),true);}};
-function rename(path){const name=prompt('Nuovo nome',path);if(name&&name!==path)attempt(()=>{keep();project.rename(path,name);showActive();});}
+function rename(path){const name=prompt('Nuovo nome',path);if(name&&name!==path)attempt(()=>{keep();const to=project.rename(path,name);if(state.shown===path)state.shown=to;if(state.source===path)state.source=to;showActive();});}
 $('file-new').onclick=()=>{
-  const name=prompt('Nome del nuovo file','nuovo.'+language.extensions[0]);if(!name)return;
-  attempt(()=>{keep();if(project.files.has(name))throw Error('Esiste già un file con questo nome.');project.show(project.write(name,encode('')));showActive();area('code','editor');});
+  // The files of an exercise stay together, so that the check finds them.
+  const unit=exerciseOf(project.active)?unitOf(project.active):'';
+  const name=prompt('Nome del nuovo file'+(unit?' di questo esercizio':''),'nuovo.'+language.extensions[0]);if(!name)return;
+  attempt(()=>{keep();project.show(project.create(unitOf(name)?name:unit+name.trim().replace(/^(?:\.\/+)+/,'')));showActive();area('code','editor');});
 };
 $('file-upload').onclick=()=>$('file-picker').click();
 async function upload(list){
@@ -123,8 +137,9 @@ $('project-picker').onchange=async event=>{
   try{
     if(file.size>110*1048576)throw Error('L’archivio supera la dimensione massima di un progetto.');
     const files=await readArchive(await file.arrayBuffer());
+    if(![...files.keys()].some(isSource)&&!confirm(`L’archivio non contiene programmi in ${language.name}. Aprirlo ugualmente?`))return;
     if(!confirm(`Aprire il progetto? I ${project.files.size} file presenti verranno sostituiti da ${files.size} file. Nessun programma viene eseguito.`))return;
-    project=new Project({files:[...files],open:[[...files.keys()].find(isSource)??[...files.keys()][0]].filter(Boolean)});showActive();say('Progetto aperto.');
+    project=new Project({files:[...files],open:[[...files.keys()].find(isSource)??[...files.keys()][0]].filter(Boolean)});state.shown='';state.stops.clear();output.clear();showActive();say('Progetto aperto.');
   }catch(error){say(message(error),true);}
 };
 
@@ -142,25 +157,46 @@ $('erase').onclick=async()=>{
 // ---- Execution
 async function prepare(){
   if(engine.started&&state.ready)return;
-  say(language.start+'…');
+  say(language.start+'…');state.phase='avvio';
   await engine.start({progress:({label,loaded,total})=>say(total?`Primo avvio: scarico ${label||'i file'}, ${Math.round(100*loaded/total)}%`:label?label+'…':language.start+'…')}).then(async()=>{state.ready=true;});
 }
-const request=()=>{keep();const unit=unitOf(project.active);return {unit,files:unitFiles(project.files,project.active),entry:project.active.slice(unit.length)};};
-const progress=({label})=>{if(label&&label!=='steps')say(label+'…');else if(label)say('In esecuzione, '+engine.machine.steps.toLocaleString('it-IT')+' istruzioni…');};
-let watch;
-function begin(){state.running=true;output.clear();editor.marks.error.clear();editor.marks.current=0;editor.drawMarks();show('tab-output');controls();if(matchMedia('(max-width:900px)').matches)area('result');clearTimeout(watch);watch=setTimeout(()=>{if(state.running&&!output.answer)say('Il programma è in esecuzione da dieci secondi. Se un ciclo non termina, premi Ferma.');},10000);}
-function end(){state.running=false;clearTimeout(watch);controls();}
+// The program as it is now, with its files and the values prepared for it: what is opened or typed while
+// the engine is getting ready does not change what runs.
+const request=()=>{keep();const unit=unitOf(project.active);return {unit,path:project.active,files:unitFiles(project.files,project.active),entry:project.active.slice(unit.length),input:readyInput()};};
+const LONG=' Se un ciclo non termina, premi Ferma.';
+let watch,late=false;
+function progress({label}){
+  if(label==='steps'){say('In esecuzione, '+engine.machine.steps.toLocaleString('it-IT')+' istruzioni…'+(late?LONG:''));return;}
+  if(label){state.phase=label;say(label+'…');}
+}
+function watchTime(){
+  clearTimeout(watch);late=false;
+  watch=setTimeout(()=>{
+    late=true;if(!state.running||output.answer||state.phase==='avvio')return;
+    say(/^Compilazione/.test(state.phase)?'La compilazione dura da più di dieci secondi: alcune parti della libreria richiedono più tempo. Puoi interromperla con Ferma.':'Il programma è in esecuzione da dieci secondi.'+LONG);
+  },10000);
+}
+function begin(path){
+  state.running=true;state.source=path;state.phase='';state.focus=document.activeElement;
+  output.clear();editor.marks.error.clear();editor.marks.current=0;editor.drawMarks();show('tab-output');controls();if(matchMedia('(max-width:900px)').matches)area('result');watchTime();
+}
+// A button that is disabled or hidden loses the keyboard: at the end it goes back where it was.
+function end(){
+  state.running=false;clearTimeout(watch);controls();
+  if(document.activeElement===document.body)[state.focus,$('run')].find(item=>item?.isConnected&&!item.disabled&&item.offsetParent)?.focus({preventScroll:true});
+}
 function forgetRun(){if(state.paused||engine.machine){state.paused=false;engine.machine=null;machineView?.show(null);}}
 
 async function run(){
   if(state.running||!isSource(project.active))return;
-  begin();
+  const {unit,path,...program}=request();
+  begin(path);
   try{
     await prepare();
-    if(language.debug)await debugRun();
+    if(language.debug){if(debugLoad(program))await debugGo(true);}
     else{
-      const {unit,...program}=request();say('In esecuzione…');
-      const result=await execute(engine,{...program,input:readyInput()},{output:(stream,text)=>output.write(stream,text),image:png=>output.image(png),progress,ask});
+      say('In esecuzione…');
+      const result=await execute(engine,program,{output:(stream,text)=>output.write(stream,text),image:png=>output.image(png),progress,ask});
       finish(result,unit);
     }
   }catch(error){failed(error);}
@@ -168,41 +204,59 @@ async function run(){
 }
 const readyInput=()=>{const text=$('input-field').value;return text&&!text.endsWith('\n')?text+'\n':text;};
 async function ask(){say('Il programma aspetta un valore.');const answer=output.ask();controls();if(matchMedia('(max-width:900px)').matches)area('result');const line=await answer;if(line!==undefined)say('In esecuzione…');return line;}
-function failed(error){state.ready=engine.started&&state.ready;output.line('err',message(error));say(message(error),true);}
+function failed(error){if(error instanceof Stopped){finish({status:'stopped'},'');return;}state.ready=engine.started&&state.ready;output.line('err',message(error));say(message(error),true);}
 const seconds=value=>value>=1000?(value/1000).toFixed(1).replace('.',',')+' s':Math.max(1,Math.round(value))+' ms';
 
 function finish(result,unit){
   if(result.status==='stopped'){output.line('note','Programma fermato.');say('Programma fermato.');state.ready=engine.started;return;}
-  const text=(result.messages??'')+'\n'+(result.output??'')+'\n'+(result.error??''),bad=['compile','error','limit'].includes(result.status);
+  // The explanation comes from the compiler and from the errors of the program, never from what it prints.
+  const text=(result.messages??'')+'\n'+(result.errors??'')+'\n'+(result.error??''),bad=['compile','error','limit'].includes(result.status);
   if(result.messages){output.line(result.status==='compile'?'err':'warn',result.messages.trimEnd());}
   if(result.error)output.line('err',result.error);
   for(const notice of result.notices??[])output.line('warn',`Riga ${notice.line}. ${notice.text}`);
   if(result.changed?.length||result.removed?.length){
-    keep();const refused=project.apply(unit,result.changed,result.removed);renderFiles();saver.schedule();
+    const refused=received(unit,result);
     if(result.changed.length)output.line('note','File scritti: '+result.changed.map(([path])=>path).join(', '));
     for(const problem of refused)output.line('warn',problem);
   }
   if(result.variables)showVariables($('inspector'),result.variables);
-  if(bad)describe(result,text,unit);
-  else if(language.advice&&project.active)for(const note of language.advice(editor.value))output.line('warn',note);
-  if(!result.messages&&/warning:/.test(text)===false&&!bad&&!result.output)output.line('note','Il programma è terminato senza scrivere nulla.');
+  describe(result,text,unit,bad);
+  if(!bad&&language.advice&&project.files.has(state.source))for(const note of language.advice(decode(project.files.get(state.source))??'',unitFiles(project.files,state.source)))output.line('warn',note);
+  if(!result.messages&&/warning:/.test(text)===false&&!bad&&!result.output&&!result.changed?.length)output.line('note','Il programma è terminato senza scrivere nulla.');
   if(result.missing)offerPackage(result.missing);
   say(result.status==='compile'?'Il programma non è stato eseguito: ci sono errori da correggere.':result.status==='limit'?'Programma fermato: troppa uscita.':result.status==='error'?'Il programma si è interrotto con un errore.':`Programma terminato${result.exit?` con codice ${result.exit}`:''}${result.milliseconds!==undefined?' in '+seconds(result.milliseconds):''}${result.steps?`, ${result.steps.toLocaleString('it-IT')} istruzioni`:''}.`,bad);
 }
-function describe(result,text,unit){
-  const places=(result.errors?.map(({line})=>({path:'',line}))??language.places(text)).filter(place=>place.line&&(!place.path||project.files.has(unit+place.path)));
-  if(result.line)places.unshift({path:'',line:result.line});
-  const mine=places.filter(place=>!place.path||unit+place.path===project.active);
-  for(const place of result.status==='compile'?mine:mine.slice(0,1))editor.marks.error.add(place.line);
+// Files the program wrote or deleted. When the one in the editor is among them, the editor shows it as it is now.
+function received(unit,result){
+  keep();
+  const refused=project.apply(unit,result.changed,result.removed);
+  if(project.active!==state.shown||result.changed.some(([path])=>unit+path===state.shown)){
+    // A deleted file leaves its place to another one of the same program.
+    if(!project.files.has(state.shown)){const next=[state.source,...project.open,...project.files.keys()].find(path=>project.files.has(path)&&unitOf(path)===unit)??[...project.files.keys()][0];if(next)project.show(next);}
+    showActive();
+  }else renderFiles();
+  saver.schedule();
+  return refused;
+}
+// The first error of the text, its explanation and its line; without errors, a warning that is worth one.
+function describe(result,text,unit,bad){
+  const at=path=>path?unit+path:state.source,exists=place=>place.line&&project.files.has(at(place.path));
+  const found=result.problems?{text,places:result.problems.map(({line})=>({path:'',line}))}:language.diagnose?.(text)??{text,places:language.places(text)};
+  if(!bad&&!found.mild)return;
+  const places=found.places.filter(exists);
+  if(result.line&&bad)places.unshift({path:'',line:result.line});
+  const mine=places.filter(place=>at(place.path)===project.active);
+  if(bad)for(const place of result.status==='compile'?mine:mine.slice(0,1))editor.marks.error.add(place.line);
   editor.drawMarks();
   // A package that can be downloaded has its own box.
-  const known=result.missing?null:explanation(language,text),place=places[0]&&{line:places[0].line,path:places[0].path&&unit+places[0].path!==project.active?places[0].path:''};
+  const known=result.missing?null:explanation(language,found.text),place=places[0]&&{line:places[0].line,path:at(places[0].path),other:at(places[0].path)===state.source?'':places[0].path};
+  if(!bad){if(known)output.explain({...known,place,mild:true});return;}
   if(known)output.explain({...known,place});
   else if(place&&!result.missing)output.explain({title:result.status==='compile'?'Errore nel testo del programma':'Errore durante l’esecuzione',text:'Il messaggio indica il punto del programma da controllare.',place});
 }
 function offerPackage(name){
   output.explain({title:'Pacchetto da scaricare',text:`${name} non è incluso nel sito. Si può scaricare dalla distribuzione di Pyodide, ospitata da jsDelivr. Il file viene controllato con l’impronta pubblicata da Pyodide.`,extra:[button('Scarica '+name+' ed esegui di nuovo',async event=>{
-    event.target.disabled=true;state.running=true;controls();
+    event.target.disabled=true;state.running=true;state.phase='avvio';controls();
     try{await engine.install({name},{progress:({label,loaded,total})=>say(total?`${label} ${Math.round(100*loaded/total)}%`:label)});state.running=false;run();}
     catch(error){failed(error);end();}
   })]});
@@ -215,23 +269,21 @@ function stop(){
 
 // ---- Execution one instruction at a time
 function follow(){
-  const {machine}=engine,active=machine&&(machine.status==='pronto'||machine.status==='ingresso');
+  const {machine}=engine,active=machine&&project.active===state.source&&(machine.status==='pronto'||machine.status==='ingresso');
   editor.marks.current=active?machine.instruction?.line??0:0;editor.drawMarks();
   if(editor.marks.current)editor.reveal(editor.marks.current,false);
   machineView.show(machine);
 }
-function debugLoad(){
-  const {files,entry}=request();
-  engine.breakpoints=editor.marks.stop;
-  const loaded=engine.load({files,entry,input:readyInput()},{output:(stream,text)=>output.write(stream,text),progress});
-  if(loaded.status==='compile'){finish(loaded,unitOf(project.active));return false;}
+function debugLoad(program){
+  const loaded=engine.load(program,{output:(stream,text)=>output.write(stream,text),progress});
+  if(loaded.status==='compile'){finish(loaded,unitOf(state.source));return false;}
   return true;
 }
-async function debugRun(){if(debugLoad())await debugGo();}
-async function debugGo(){
+async function debugGo(fresh=false){
   state.paused=false;say('In esecuzione…');
-  for(;;){
-    const status=await engine.resume({record:true});
+  for(;;fresh=false){
+    if(project.active===state.source)engine.breakpoints=editor.marks.stop;else engine.breakpoints=state.stops.get(state.source)??new Set();
+    const status=await engine.resume({record:true,stops:true,fresh});
     if(status==='ingresso'){
       follow();const line=await ask();
       if(line===undefined){finish({status:'stopped'},'');forgetRun();return;}
@@ -246,13 +298,17 @@ function debugFinish(status){
   state.paused=false;
   const result=engine.result(status);
   if(result.status==='ok'&&!output.size)output.line('note','Il programma è terminato senza scrivere nulla: il risultato è nei registri.');
-  finish({...result,output:' '},unitOf(project.active));
+  finish({...result,output:' '},unitOf(state.source));
 }
 async function step(){
   if(state.running||!isSource(project.active))return;
-  if(!engine.machine||!state.paused){output.clear();editor.marks.error.clear();if(!debugLoad())return;state.paused=true;follow();show('tab-inspector');say('Pronto. La riga evidenziata è la prossima istruzione.');controls();if(matchMedia('(max-width:900px)').matches)area('result');return;}
+  if(!engine.machine||!state.paused){const {path,...program}=request();state.source=path;output.clear();editor.marks.error.clear();if(!debugLoad(program))return;state.paused=true;follow();show('tab-inspector');say('Pronto. La riga evidenziata è la prossima istruzione.');controls();if(matchMedia('(max-width:900px)').matches)area('result');return;}
   let status=engine.step();
-  if(status==='ingresso'){show('tab-output');const line=await ask();if(line===undefined){stop();controls();return;}if(line===null)engine.closeInput();else engine.type(line+'\n');status=engine.step();show('tab-inspector');}
+  if(status==='ingresso'){
+    show('tab-output');state.running=true;const line=await ask();state.running=false;
+    if(line===undefined||!engine.machine){stop();controls();return;}
+    if(line===null)engine.closeInput();else engine.type(line+'\n');status=engine.step();show('tab-inspector');
+  }
   follow();
   if(status!=='pronto')debugFinish(status);else say('Fermo alla riga '+engine.machine.instruction?.line+'.');
   controls();
@@ -278,11 +334,12 @@ function place(unit,files,replace){
   project.show(unit+Object.keys(files)[0]);showActive();area('code');
 }
 function openExample(lesson,number,example){
+  keep();
   const unit=folder('lezioni',lesson,'esempio-'+number),path=unit+language.file,old=project.files.get(path);
   if(old&&decode(old)!==example.code&&!confirm('Hai modificato questo esempio. Sostituirlo con il testo della lezione?')){project.show(path);showActive();area('code');return;}
-  for(const open of [...project.open])if(open.startsWith('lezioni/')&&!open.startsWith(unit)){keep();project.close(open);}
+  for(const open of [...project.open])if(open.startsWith('lezioni/')&&!open.startsWith(unit))project.close(open);
   place(unit,{[language.file]:example.code,...example.files},true);
-  $('input-field').value=example.input;project.input=example.input;say('Esempio aperto. Premi Esegui.');
+  $('input-field').value=project.input=example.input;say('Esempio aperto. Premi Esegui.'+(example.input?' I valori che legge sono già nella scheda Ingresso.':''));
 }
 function openExercise(lesson,exercise,restart){
   const unit=folder('esercizi',lesson,exercise.id);
@@ -295,15 +352,17 @@ async function check(lesson,exercise,progressOf=()=>{}){
   if(state.running)return null;
   const unit=folder('esercizi',lesson,exercise.id),path=unit+language.file;
   if(!project.files.has(path)){openExercise(lesson,exercise,false);return null;}
-  keep();state.running=true;forgetRun();controls();
+  keep();state.running=true;forgetRun();output.clear();editor.marks.error.clear();editor.drawMarks();state.source='';state.focus=document.activeElement;controls();watchTime();
   try{
-    await prepare();
+    await prepare();state.phase='';
     const report=await evaluate({exercise,files:unitFiles(project.files,path),entry:language.file,grammar:language.grammar,progress:progressOf,run:item=>execute(engine,item)});
-    if(!report.passed&&(report.kind==='error'||report.kind==='compile'))report.explanation=explanation(language,(report.messages??'')+'\n'+(report.output??''));
+    if(!report.passed&&(report.kind==='error'||report.kind==='compile'))report.explanation=explanation(language,(language.diagnose?.((report.messages??'')+'\n'+(report.errors??''))??{text:(report.messages??'')+'\n'+(report.errors??'')}).text);
     say(report.passed?'Esercizio risolto.':report.message,!report.passed);
     return report;
-  }catch(error){say(message(error),true);return {passed:false,kind:'engine',message:message(error)};}
-  finally{state.running=false;forgetRun();controls();}
+  }catch(error){
+    if(error instanceof Stopped){state.ready=false;say('Verifica interrotta.');return {passed:false,kind:'stopped',message:'Verifica interrotta.'};}
+    say(message(error),true);return {passed:false,kind:'engine',message:message(error)};
+  }finally{forgetRun();end();}
 }
 $('check').onclick=async()=>{
   const current=exerciseOf(project.active);if(!current)return;
@@ -320,14 +379,20 @@ $('console').onsubmit=async event=>{
   history.push(code);past=history.length;$('console-field').value='';state.running=true;controls();
   output.write('in','>>> '+code+'\n');output.last=null;
   try{
-    await prepare();const {unit,files}=project.active?request():{unit:'',files:[]};
+    const {unit,files}=project.active?request():{unit:'',files:[]};await prepare();
     const consoleEngine={run:(item,handlers)=>engine.evaluate({...item,code},handlers)};
     const result=await execute(consoleEngine,{files},{output:(stream,text)=>output.write(stream,text),image:png=>output.image(png),progress,ask});
+    if(result.error)output.line('err',result.error);
     if(result.variables)showVariables($('inspector'),result.variables);
-    if(result.changed?.length||result.removed?.length){project.apply(unit,result.changed,result.removed);renderFiles();saver.schedule();}
+    if(result.changed?.length||result.removed?.length)for(const problem of received(unit,result))output.line('warn',problem);
     if(result.missing)offerPackage(result.missing);
     say(result.status==='error'?'Il comando ha prodotto un errore.':'Pronto.',result.status==='error');
-  }catch(error){failed(error);}finally{state.running=false;controls();$('console-field').focus({preventScroll:true});}
+  }catch(error){failed(error);}
+  finally{
+    state.running=false;controls();
+    // The field was hidden: it takes the keyboard back, unless the user has gone elsewhere in the meantime.
+    if(document.activeElement===document.body)$('console-field').focus({preventScroll:true});
+  }
 };
 $('console-field').onkeydown=event=>{if(event.key!=='ArrowUp'&&event.key!=='ArrowDown')return;event.preventDefault();past=Math.max(0,Math.min(history.length,past+(event.key==='ArrowUp'?-1:1)));$('console-field').value=history[past]??'';};
 
@@ -346,7 +411,7 @@ function renderGuide(){
 }
 
 // ---- Start
-$('run').onclick=run;$('stop').onclick=stop;$('step').onclick=step;
+$('run').onclick=run;$('stop').onclick=$('stop-here').onclick=stop;$('step').onclick=step;
 $('back').onclick=()=>{if(engine.back()){state.paused=true;follow();say('Tornato alla riga '+engine.machine.instruction?.line+'.');controls();}};
 $('resume').onclick=async()=>{if(!state.paused)return;state.running=true;controls();try{await debugGo();}catch(error){failed(error);}finally{end();}};
 $('clear').onclick=()=>output.clear();
@@ -354,16 +419,26 @@ $('input-field').oninput=()=>{project.input=$('input-field').value;saver.schedul
 const toggleStop=line=>{const {stop:lines}=editor.marks;if(lines.has(line))lines.delete(line);else lines.add(line);editor.drawMarks();say(lines.has(line)?`Punto di arresto alla riga ${line}.`:`Tolto il punto di arresto dalla riga ${line}.`);};
 $('breakpoint').onclick=()=>{toggleStop(editor.position().line);editor.area.focus();};
 $('save-here').onclick=async()=>{
+  if(freed){saver.closed=true;location.reload();return;}
   if(!confirm('Salvare da questa scheda? La pagina si ricarica con l’ultima copia salvata: le modifiche fatte qui andranno perse. Scarica prima il progetto se vuoi conservarle.'))return;
   if(await saver.takeOver()){saver.closed=true;location.reload();}else say('L’altra scheda non risponde. Chiudila e riprova.',true);
 };
+// The other tab has been closed. Without changes on its side saving goes on from here; otherwise two copies
+// exist and the user chooses one.
+let freed=false;
+async function myTurn(){
+  const last=await read(info.id).catch(()=>null);
+  if(last&&last.stamp!==saver.stamp){freed=true;$('elsewhere-text').textContent='L’altra scheda è stata chiusa dopo aver salvato modifiche che qui non ci sono.';$('save-here').textContent='Apri l’ultima copia salvata';$('keep-here').hidden=false;return;}
+  $('elsewhere').hidden=true;saver.resume();say('L’altra scheda è stata chiusa: il salvataggio riprende da qui.');
+}
+$('keep-here').onclick=()=>{freed=false;$('elsewhere').hidden=true;keep();saver.resume();say('È stata conservata la copia di questa scheda.');};
 document.addEventListener('keydown',event=>{
   if(event.key==='F10'&&language.debug){event.preventDefault();step();}
   if(event.key==='F9'&&language.debug){event.preventDefault();$('breakpoint').click();}
 });
 
-output=new OutputView({host:$('output'),notes:$('notes'),form:$('answer'),field:$('answer-field'),end:$('answer-end'),reveal:place=>{if(place.path)openFile(unitOf(project.active)+place.path);area('code');editor.reveal(place.line);}});
-editor=new Editor($('editor-host'),{language,change:()=>{if(engine.machine)forgetRun();changed();controls();},run:()=>run(),moved:({line,column})=>{$('cursor').textContent=`Riga ${line}, colonna ${column}`;},toggle:language.debug?toggleStop:null});
+output=new OutputView({host:$('output'),scroller:$('panel-output'),notes:$('notes'),form:$('answer'),field:$('answer-field'),end:$('answer-end'),reveal:place=>{if(place.path!==project.active&&project.files.has(place.path))openFile(place.path);area('code');editor.reveal(place.line);}});
+editor=new Editor($('editor-host'),{language,change:()=>{if(engine.machine&&!state.running)forgetRun();changed();controls();},run:()=>run(),moved:({line,column})=>{$('cursor').textContent=`Riga ${line}, colonna ${column}`;},toggle:language.debug?toggleStop:null});
 $('symbols').append(...language.symbols.map(symbol=>button(symbol,()=>editor.type(symbol),{'aria-label':'Inserisci '+symbol,onpointerdown:event=>event.preventDefault()})));
 if(language.inspector){$('tab-inspector').hidden=false;$('tab-inspector').textContent=language.inspector==='machine'?'Processore':'Variabili';}
 if(language.debug){
@@ -373,21 +448,30 @@ if(language.debug){
   machineView=new MachineView($('inspector'),language.describe);machineView.show(null);}else if(language.inspector)showVariables($('inspector'),[]);
 if(language.console)$('console-field').placeholder=language.console;
 
-saver=new Saver(info.id,()=>{keep();return project.saved();},event=>{
+saver=new Saver(info.id,{state:()=>{keep();return project.saved();},draft:()=>({path:state.binary?'':state.shown,text:editor.value}),changed:event=>{
+  if(event.erased){location.replace('./');return;}
+  if(event.free){myTurn();return;}
   if(event.elsewhere)$('elsewhere').hidden=false;
   $('saved').textContent=saver.elsewhere?'Salvataggio sospeso':event.error?'Non salvato: scarica il progetto':'Salvato nel browser';
   $('saved').dataset.error=String(Boolean(event.error));
   if(event.error)say('Il browser non ha salvato le modifiche: '+message(event.error)+' Scarica il progetto per conservarle.',true);
-});
-if(!await saver.claim())$('elsewhere').hidden=false;
-let stored;try{stored=await read(info.id);}catch{say('Archivio del browser non disponibile: scarica il progetto prima di chiudere.',true);}
+}});
+const mine=await saver.claim();if(!mine)$('elsewhere').hidden=false;
+let stored;try{stored=await read(info.id);saver.stamp=stored?.stamp;}catch{say('Archivio del browser non disponibile: scarica il progetto prima di chiudere.',true);}
 try{project=new Project(stored);}catch{project=new Project();say('La copia salvata non era leggibile ed è stata lasciata da parte.',true);}
+// The last changes of a page closed too soon, kept apart by the saver.
+const draft=mine?takeDraft(info.id):null;
+if(draft?.path)try{project.show(project.write(draft.path,encode(draft.text)));}catch{/* the file can no longer have that name */}
 if(!project.files.size){project.write(language.file,encode(language.template));project.show(language.file);}
 if(!project.active)project.show([...project.files.keys()][0]);
-$('input-field').value=project.input;
-study=new Study({host:$('panel-path'),language,openExample,openExercise,check});
+study=new Study({host:$('panel-path'),language,openExample,openExercise,check,stop});
 showActive();renderGuide();
 await study.index();
 if(await recognise(project.active))await study.open(exerciseOf(project.active).lesson.id+'.md',false);
 if(!$('status').dataset.error||$('status').dataset.error==='false')say(`Pronto. Il motore di ${language.name} si carica alla prima esecuzione (${info.size}).`);
-if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(()=>{});
+// On the first visit the service worker arrives after the files of the page: it is told which ones to keep,
+// so that the laboratory opens without network from the second visit on.
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('./sw.js',{scope:'./'}).then(()=>navigator.serviceWorker.ready).then(worker=>{
+  if(navigator.serviceWorker.controller)return;
+  worker.active?.postMessage({type:'lab-r:keep',urls:[location.href,...performance.getEntriesByType('resource').map(item=>item.name)]});
+}).catch(()=>{});

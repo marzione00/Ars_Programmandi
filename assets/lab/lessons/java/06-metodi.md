@@ -166,6 +166,20 @@ public class Verifica {
     }
 }
 ```
+```verifica nome="Il quadrato di un primo: 49, 121, 169" uscita="false false false"
+public class Verifica {
+    public static void main(String[] args) {
+        System.out.println(Main.primo(49) + " " + Main.primo(121) + " " + Main.primo(169));
+    }
+}
+```
+```verifica nome="Numeri più grandi: 97, 7919, 7917" uscita="true true false"
+public class Verifica {
+    public static void main(String[] args) {
+        System.out.println(Main.primo(97) + " " + Main.primo(7919) + " " + Main.primo(7917));
+    }
+}
+```
 ```suggerimento
 Tratta prima i numeri minori di 2, poi cerca un divisore.
 ```
@@ -174,7 +188,7 @@ Se trovi un divisore puoi terminare subito con `return false;`. `return true;` v
 ```
 
 ## Esercizio: Contare le vocali {#vocali}
-Scrivi il metodo `static int vocali(String testo)`, che restituisce il numero di vocali di un testo senza distinguere fra maiuscole e minuscole. `testo.length()` è il numero di caratteri, `testo.charAt(i)` il carattere in posizione `i`.
+Scrivi il metodo `static int vocali(String testo)`, che restituisce il numero di vocali di un testo senza distinguere fra maiuscole e minuscole. Le vocali sono `a`, `e`, `i`, `o`, `u`; quelle accentate non compaiono nelle prove. `testo.length()` è il numero di caratteri, `testo.charAt(i)` il carattere in posizione `i`.
 
 ```inizio
 public class Main {

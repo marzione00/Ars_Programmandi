@@ -70,7 +70,7 @@ print(f"{quantita} libri costano {prezzo * quantita:.2f} euro")
 ```
 
 ## Esercizio: Perimetro e area {#rettangolo}
-Leggi la base e l’altezza di un rettangolo, due numeri che possono avere la virgola, e stampa su due righe il perimetro e l’area con due cifre decimali.
+Leggi la base e l’altezza di un rettangolo, due numeri che possono avere decimali, scritti con il punto, e stampa su due righe il perimetro e l’area con due cifre decimali.
 
 Con base 3 e altezza 2.5 l’uscita, tolte le domande, è questa:
 
