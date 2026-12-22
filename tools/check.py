@@ -49,7 +49,7 @@ def main():
         run([sys.executable, 'tools/verify_release.py'])
         if args.browser:
             env = browser_environment()
-            for script in ('browser.test.py', 'runtime.test.py', 'project_restore.test.py', 'ui_regressions.py', 'work_kept.py', 'notebook_rmd.py', 'upgrade.py', 'security_runtime.py', 'https_origin.py'):
+            for script in ('browser.test.py', 'runtime.test.py', 'project_restore.test.py', 'ui_regressions.py', 'work_kept.py', 'notebook_rmd.py', 'upgrade.py', 'security_runtime.py', 'https_origin.py', 'languages.py', 'lessons.py'):
                 run([sys.executable, 'tests/' + script], env=env)
         print('PASS: verifiche richieste completate.' if args.browser else 'PASS: verifiche Node e integrità completate. Test browser non richiesti; usare --browser.', flush=True)
         return 0

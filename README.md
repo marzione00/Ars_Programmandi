@@ -1,8 +1,62 @@
-# GeoStat Lab · R Workbench — 2.3.3
+# GeoStat Lab · Laboratori di programmazione 3.0.0
 
-Ambiente di analisi scientifica in R per computer e tablet. Importa dati, scrivi codice, esplora gli oggetti e prepara grafici e report direttamente nel browser. L’identità visiva riprende [GeoStat Lab](https://marzione00.github.io/Lab_Geo/).
+Laboratori per imparare a programmare e per lavorare direttamente nel browser, su computer, tablet e telefono: **R, Python, C++, Java e assembly x86**. La pagina iniziale chiede quale linguaggio usare. I programmi vengono eseguiti sul dispositivo: non servono account, installazioni o server di calcolo.
 
-L’applicazione è statica: il motore **webR 0.6.0**, incluso in `vendor/webr/`, esegue R sul dispositivo. I pacchetti aggiuntivi provengono dal repository binario webR; non serve un account né un server di calcolo.
+| Linguaggio | Pagina | Motore | Primo avvio |
+|---|---|---|---|
+| R | `r.html` | webR 0.6.0, R 4.6.0 | circa 26 MB |
+| Python | `lab.html?linguaggio=python` | Pyodide 314.0.8, Python 3.14.2, NumPy | circa 14 MB |
+| C++ | `lab.html?linguaggio=cpp` | Clang 22, standard C++23 | circa 40 MB |
+| Java | `lab.html?linguaggio=java` | javac 25 e TeaVM 0.14.1 | circa 9 MB |
+| Assembly x86-64 | `lab.html?linguaggio=assembly` | simulatore del laboratorio | nessuno |
+
+L’aspetto riprende quello di [SistemiLab](https://marzione00.github.io/Archittetura_PUB_/), il sito del corso di architettura dei sistemi.
+
+## Python, C++, Java e assembly
+
+I quattro laboratori hanno la stessa pagina e gli stessi comandi.
+
+- **Percorso.** 35 lezioni in italiano, 115 esempi da aprire nell’editor e 66 esercizi. **Verifica** esegue il programma dello studente con dati diversi, oppure ne chiama le funzioni, e mostra il risultato atteso accanto a quello ottenuto. Suggerimenti e soluzione compaiono su richiesta.
+- **Editor.** Evidenziazione, rientri, commenti con Ctrl/⌘+/, annullamento di ogni modifica, segni sulle righe con errori. Esc e poi Tab portano fuori dall’editor.
+- **Ingresso.** Quando il programma legge dalla tastiera il laboratorio chiede il valore. I valori si possono anche preparare nella scheda **Ingresso**.
+- **Errori.** Sotto il messaggio originale compare una spiegazione in italiano, con il collegamento alla riga. In C++ vengono controllati durante l’esecuzione indici, puntatori nulli, divisioni per zero e traboccamenti; in Java le eccezioni riportano classe, messaggio e riga.
+- **File.** Più file per programma, caricamento dal dispositivo, file scritti dal programma, progetto in ZIP. Si aprono anche gli archivi creati da altri programmi.
+- **Python.** Console interattiva e pannello delle variabili. NumPy è incluso; matplotlib, pandas e gli altri pacchetti di Pyodide si scaricano dopo una conferma.
+- **Assembly.** Esecuzione di un’istruzione alla volta, avanti e indietro, punti di arresto, registri, flag, stack e dati. Sintassi Intel, nella forma di NASM e in quella dell’assembler GNU.
+
+Le lezioni sono file Markdown in `assets/lab/lessons/`. [LEGGIMI.md](assets/lab/lessons/LEGGIMI.md) spiega come correggerle o aggiungerne; il controllo automatico esegue ogni esempio, ogni soluzione e ogni risposta sbagliata.
+
+Limiti: un solo processo, senza thread, socket e librerie native esterne. Java richiede un browser con WebAssembly GC (Chrome 119, Firefox 120, Safari 18.2 o successivi). Le istruzioni in virgola mobile e vettoriali non sono disponibili nel simulatore di assembly.
+
+## Struttura
+
+```
+index.html                  scelta del linguaggio
+r.html                      laboratorio di R (assets/app.mjs e moduli collegati)
+lab.html                    laboratorio di Python, C++, Java e assembly
+assets/theme.css            colori, caratteri e comandi comuni
+assets/lab/app.mjs          pagina: collega file, editor, motore e lezioni
+assets/lab/project.mjs      file del progetto
+assets/lab/archive.mjs      apertura degli archivi ZIP
+assets/lab/store.mjs        salvataggio nel browser
+assets/lab/editor.mjs       editor
+assets/lab/highlight.mjs    evidenziazione
+assets/lab/output.mjs       uscita e spiegazioni degli errori
+assets/lab/inspector.mjs    variabili e processore
+assets/lab/lesson.mjs       lettura delle lezioni
+assets/lab/study.mjs        percorso ed esercizi
+assets/lab/checks.mjs       verifica degli esercizi
+assets/lab/session.mjs      esecuzione con ingresso dalla tastiera
+assets/lab/languages/       un file per linguaggio: comandi, messaggi spiegati, guida
+assets/lab/engines/         un motore per linguaggio, dietro la stessa interfaccia
+assets/lab/x86/             assemblatore e simulatore x86-64
+assets/lab/lessons/         lezioni, divise per linguaggio
+vendor/                     motori, ciascuno con provenienza e licenza
+```
+
+Per aggiungere un linguaggio servono una definizione in `languages/`, un motore che accetti la stessa richiesta degli altri e una cartella di lezioni.
+
+# Laboratorio di R
 
 ## Aprire una lezione
 
@@ -27,11 +81,13 @@ Le anteprime si limitano alle risorse locali. Markdown e LaTeX sono interpretati
 - **Grafici e notebook:** galleria PNG e vista ingrandita. Le celle R conservano testo e figure PNG, inclusi nel backup del progetto e nell’HTML esportato. Sono ammessi quattro grafici per cella, 512 KiB per immagine e 2 MiB complessivi. Le figure oltre i limiti restano nella galleria nei limiti del profilo. Le modifiche al codice, il riordino e nuove esecuzioni segnalano gli output da aggiornare. L’indicatore è conservativo, non analizza le dipendenze R.
 - **Notebook R Markdown e Quarto:** il notebook apre file `.Rmd` e `.qmd` dal dispositivo o dal progetto, esegue i chunk R e li salva di nuovo. Ogni parte non modificata viene riscritta identica all’originale, byte per byte, compresi fine riga Windows, rientri e intestazione YAML; cambiano soltanto i chunk e i paragrafi modificati. Fa eccezione il marcatore BOM che alcuni editor Windows scrivono all’inizio dei file UTF-8: non viene conservato, senza effetti per R, knitr e Quarto. Output e figure restano nel progetto e non entrano nel file, come avviene in RStudio. Ogni chunk mostra etichetta e opzioni modificabili; `eval=FALSE` (anche nella forma `#| eval: false`) esclude il chunk da «Esegui tutte» e da «Precedenti», `echo=FALSE` e `include=FALSE` valgono nel report HTML. Chunk di altri linguaggi e blocchi di codice restano testo e non vengono eseguiti. Ctrl/⌘+Shift+Invio esegue il chunk, Ctrl/⌘+Alt+I ne inserisce uno. Un notebook nato nel workbench si esporta come R Notebook con intestazione `output: html_notebook`. Aprire un documento non esegue alcun codice.
 - **Progetti:** fino a 20 archivi locali, albero delle cartelle, importazione multipla, file rinominabili, backup ZIP con bozze e notebook, ripristino opzionale degli oggetti R. Le richieste di conferma precedono sostituzioni o cancellazioni.
-- **Interfaccia:** tema originale blu notte/oro/azzurro; comandi secondari raggruppati, palette Ctrl/⌘ K, divisore editor/risultati trascinabile e accessibile da tastiera su desktop. La proporzione viene ricordata nel progetto. Tablet e finestre strette usano il layout adattivo esistente.
+- **Interfaccia:** comandi secondari raggruppati, palette Ctrl/⌘ K, divisore editor/risultati trascinabile e accessibile da tastiera su desktop. La proporzione viene ricordata nel progetto. Tablet e finestre strette usano il layout adattivo esistente.
 - **Pacchetti:** catalogo della versione R in esecuzione, profili disciplinari, dipendenze JSON e cache IDBFS sperimentale, esplicitamente attivabile solo su origine dedicata.
 - **Riproducibilità:** manifesto con SHA-256, versioni, `sessionInfo()` e seed; esportazione del notebook come script o HTML e stampa PDF.
 
 Le esercitazioni già presenti restano disponibili come funzione secondaria. La guida formativa e l’atlante sono in Lab_Geo.
+
+# Pubblicazione, dati e verifiche
 
 ## Uso e pubblicazione
 
@@ -45,7 +101,7 @@ python3 -m http.server 8000 --bind 127.0.0.1
 
 Aprire `http://localhost:8000/`. Non usare `file://`. Per PWA e hash usare HTTPS o localhost; il service worker dell’app si registra solo su HTTPS.
 
-## Salvataggio e limiti
+## Salvataggio e limiti del laboratorio di R
 
 Script, file e notebook vengono salvati in IndexedDB quando disponibile. Una copia di emergenza dello script attivo è associata al progetto in localStorage; un’altra conserva lo script della scheda appena lasciata finché le schede non sono state scritte in IndexedDB. Un file che supera i limiti resta disponibile fino alla chiusura della pagina, viene segnalato e non impedisce il salvataggio degli altri. Gli errori di salvataggio restano visibili fino al successivo salvataggio riuscito della risorsa interessata. Il browser può eliminare questi dati: esportare regolarmente il progetto.
 
@@ -53,11 +109,13 @@ Limiti: 32 MiB per file (16 MiB per import nel profilo Lite), 96 MiB complessivi
 
 I pacchetti devono essere compilati per WebAssembly. Non sono incluse compatibilità completa con CRAN, compilazione di pacchetti nativi, debugger R, language server, editor multicursore, pannelli statistici guidati, wizard Excel avanzato o visualizzatore cartografico dedicato. L’export vettoriale usa i device R compatibili (`pdf()`, `svg()`) e il pannello File. Il notebook esporta output testuali e figure; non implementa tabelle HTML interattive né la resa di R Markdown e Quarto (Knit, Render): il report HTML usa gli output salvati. L’anteprima Markdown copre titoli, enfasi, elenchi, citazioni, tabelle, blocchi di codice e formule; link e immagini restano testo inerte. Le opzioni globali di `knitr::opts_chunk$set()` non modificano l’esecuzione, il codice in linea `` `r ...` `` è mostrato e non valutato, e la cartella di lavoro resta la radice del progetto. knitr non fa parte del motore incluso: quando un chunk richiede un pacchetto assente, il notebook propone di scaricarlo dal repository WebAssembly.
 
-I controlli del visualizzatore limitano il trasferimento al frontend, non la memoria impiegata da R per filtrare e ordinare. Il canale PostMessage non garantisce un’interruzione immediata: Reset ricarica la pagina e perde gli oggetti non esportati. La PWA conserva lo shell; l’avvio R e i pacchetti offline non sono garantiti.
+I controlli del visualizzatore limitano il trasferimento al frontend, non la memoria impiegata da R per filtrare e ordinare. Il canale PostMessage non garantisce un’interruzione immediata: Reset ricarica la pagina e perde gli oggetti non esportati. La PWA conserva lo shell; l’avvio R e i pacchetti offline non sono garantiti. Gli altri laboratori funzionano senza rete dopo il primo uso.
 
 ## Sicurezza e riservatezza
 
-L’app non invia intenzionalmente script o dataset a GitHub. Il motore R è confinato da `assets/r-worker.js`, caricato prima di webR: il codice R contatta soltanto il sito del laboratorio e `repo.r-wasm.org`, non esegue JavaScript (`webr::eval_js()` restituisce un errore), non raggiunge i progetti salvati nel browser né la cache dell’applicazione e non rende persistenti archivi di propria iniziativa. Quando il codice chiede un altro sito, per esempio per leggere un CSV, R riceve l’esito di un download non riuscito e il laboratorio mostra il nome del sito e chiede conferma; l’autorizzazione vale per quel sito fino al riavvio di R. Un sito autorizzato può ricevere ciò che il codice decide di inviare, compresi i file e gli oggetti del progetto aperto: eseguire soltanto codice fidato e non usare dati sensibili. La libreria compilata di un pacchetto può portare con sé testo JavaScript proprio: si carica soltanto se quel testo è stato letto e iscritto nell’elenco `LIBRARIES` di `assets/r-worker.js`. L’elenco comprende i testi di `s2` (richiesto da `sf`, `gstat`, `stars`, `spdep` e `tmap`), di `later` (richiesto da `shiny`, `plotly` e `DT`) e di `sodium`. Negli altri casi R segnala che la libreria non può essere caricata; i pacchetti che servono a eseguire JavaScript, come `V8`, restano esclusi. Prima di eseguire codice che contiene caratteri invisibili di direzione del testo il laboratorio chiede conferma. Le anteprime testuali sono inerti; HTML e SVG importati non vengono eseguiti. Le figure dei notebook accettano solo PNG incorporati con limiti di dimensione e pixel. Nessun programma R viene avviato automaticamente da un progetto importato; gli RData richiedono conferma separata.
+I motori di Python, C++ e Java lavorano in processi separati dalla pagina, che ne ereditano la politica di sicurezza: nessun codice costruito da testo e nessuna connessione, tranne la distribuzione di Pyodide per i pacchetti di Python. I programmi non raggiungono la pagina, l’archivio del browser o altri siti. I file di ciascun linguaggio restano nel browser, nel database `Laboratorio-linguaggi-v1`, e si cancellano dalla scheda **File**.
+
+Per il laboratorio di R valgono le indicazioni seguenti. L’app non invia intenzionalmente script o dataset a GitHub. Il motore R è confinato da `assets/r-worker.js`, caricato prima di webR: il codice R contatta soltanto il sito del laboratorio e `repo.r-wasm.org`, non esegue JavaScript (`webr::eval_js()` restituisce un errore), non raggiunge i progetti salvati nel browser né la cache dell’applicazione e non rende persistenti archivi di propria iniziativa. Quando il codice chiede un altro sito, per esempio per leggere un CSV, R riceve l’esito di un download non riuscito e il laboratorio mostra il nome del sito e chiede conferma; l’autorizzazione vale per quel sito fino al riavvio di R. Un sito autorizzato può ricevere ciò che il codice decide di inviare, compresi i file e gli oggetti del progetto aperto: eseguire soltanto codice fidato e non usare dati sensibili. La libreria compilata di un pacchetto può portare con sé testo JavaScript proprio: si carica soltanto se quel testo è stato letto e iscritto nell’elenco `LIBRARIES` di `assets/r-worker.js`. L’elenco comprende i testi di `s2` (richiesto da `sf`, `gstat`, `stars`, `spdep` e `tmap`), di `later` (richiesto da `shiny`, `plotly` e `DT`) e di `sodium`. Negli altri casi R segnala che la libreria non può essere caricata; i pacchetti che servono a eseguire JavaScript, come `V8`, restano esclusi. Prima di eseguire codice che contiene caratteri invisibili di direzione del testo il laboratorio chiede conferma. Le anteprime testuali sono inerti; HTML e SVG importati non vengono eseguiti. Le figure dei notebook accettano solo PNG incorporati con limiti di dimensione e pixel. Nessun programma R viene avviato automaticamente da un progetto importato; gli RData richiedono conferma separata.
 
 Sospendere il salvataggio non elimina dati precedenti. Per un dispositivo condiviso scaricare il lavoro, cancellare i dati locali e chiudere le altre schede. Se il laboratorio è aperto in più schede ne salva una sola; le altre lo segnalano e possono prendere il suo posto. La CSP, il confinamento del motore e i limiti UI non costituiscono una sandbox inviolabile.
 
@@ -69,11 +127,13 @@ Sospendere il salvataggio non elimina dati precedenti. Per un dispositivo condiv
 python3 tools/check.py
 ```
 
-Il controllo esegue test Node e verifica SHA-256/SRI. Per le nove suite browser, installare le dipendenze di `tests/requirements.txt` e Chromium in un ambiente di test, quindi usare `python3 tools/check.py --browser`. Servono anche OpenSSL e `pdftotext`. Il comando segnala errore se il browser manca; non installa software automaticamente.
+Il controllo esegue test Node e verifica SHA-256/SRI. Per le undici suite browser, installare le dipendenze di `tests/requirements.txt` e Chromium in un ambiente di test, quindi usare `python3 tools/check.py --browser`. Servono anche OpenSSL e `pdftotext`. Il comando segnala errore se il browser manca; non installa software automaticamente.
 
 [Esiti e limiti del collaudo](tests/REPORT.md) · [Protocollo manuale](tests/COLLAUDO.md) · [Revisione correttiva 2.0.2](REVISIONE_2.0.2.md)
 
-La 2.3.3 corregge sei casi in cui il lavoro andava perso senza avviso e il comportamento dell’editor, della tastiera e dei messaggi (`assets/editing.mjs`, `tests/editing.test.mjs`, `tests/work_kept.py`). L’elenco è in `tests/REPORT.md`. A ogni pull request GitHub esegue i test Node e il controllo dell’integrità (`.github/workflows/verifica.yml`); non esegue codice R.
+La 3.0.0 aggiunge i laboratori di Python, C++, Java e assembly, la scelta iniziale del linguaggio e il nuovo aspetto. Il laboratorio di R si trova in `r.html`; i collegamenti alle sue parti e al notebook, pubblicati con il vecchio indirizzo, vi conducono ancora.
+
+La 2.3.3 corregge sei casi in cui il lavoro andava perso senza avviso e il comportamento dell’editor, della tastiera e dei messaggi (`assets/editing.mjs`, `tests/editing.test.mjs`, `tests/work_kept.py`). L’elenco è in `tests/REPORT-2.3.3.md`. A ogni pull request GitHub esegue i test Node e il controllo dell’integrità (`.github/workflows/verifica.yml`); non esegue codice R.
 
 La 2.3.0 confina il motore R (`assets/r-worker.js`, `tests/confinement.test.mjs`, `tests/security_runtime.py`, `tests/https_origin.py`; `tests/security_webkit.py` ripete gli attacchi in WebKitGTK ed è facoltativa). Prima della modifica il codice R raggiungeva qualunque sito, eseguiva JavaScript nel worker, scriveva nella cache dell’applicazione e vedeva l’archivio dei progetti, perché un worker caricato dalla rete non eredita la CSP della pagina; le misure e i limiti residui sono in `tests/REPORT-2.3.0.md` e nel modello delle minacce.
 
@@ -83,6 +143,6 @@ La 2.1.0 include le correzioni 2.0.2 per rinomina dei progetti, concorrenza del 
 
 ## Provenienza e licenze
 
-Il runtime proviene da [webR v0.6.0](https://github.com/r-wasm/webr/releases/tag/v0.6.0). SHA-256 dell’archivio upstream: `04c56d16c3ad29265a2c4ffcb800ee0b72ab6dd64dd678c9c8fec81a832cb8cc`. I 149 file originali e il manifesto `VERIFIED_SHA256SUMS` sono conservati.
+Il motore di R proviene da [webR v0.6.0](https://github.com/r-wasm/webr/releases/tag/v0.6.0). SHA-256 dell’archivio upstream: `04c56d16c3ad29265a2c4ffcb800ee0b72ab6dd64dd678c9c8fec81a832cb8cc`. I 149 file originali e il manifesto `VERIFIED_SHA256SUMS` sono conservati. Provenienza e licenze degli altri motori sono nei file `README.md` di `vendor/pyodide/`, `vendor/clang/` e `vendor/java/`.
 
 [Licenze e attribuzioni](LICENSE.md) · [Componenti di terzi](NOTICE.md). Questa revisione conserva tutti i testi di licenza già presenti nella repository, compreso `LICENSE`.

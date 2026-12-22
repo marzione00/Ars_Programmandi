@@ -79,7 +79,7 @@ def main():
         page.on('dialog', lambda dialog: dialog.accept())
         status = page.locator('#status')
         Handler.reject_runtime = True
-        page.goto(url)
+        page.goto(url + 'r.html')
         expect(status).to_contain_text('Motore R non disponibile', timeout=30000)
         expect(page.locator('#project-backup')).to_be_enabled()
         Handler.reject_runtime = False
@@ -118,7 +118,7 @@ def main():
           const cache = await caches.open(names.find(k => k.startsWith('lab-r-shell-')));
           return (await cache.keys()).map(r => new URL(r.url).pathname);
         }""")
-        assert '/Lab_R/index.html' in urls and '/Lab_R/assets/app.mjs' in urls
+        assert '/Lab_R/index.html' in urls and '/Lab_R/r.html' in urls and '/Lab_R/assets/app.mjs' in urls
         assert all(path.startswith('/Lab_R/') and '/vendor/' not in path for path in urls)
         context.set_offline(True)
         page.reload(wait_until='domcontentloaded')

@@ -216,11 +216,11 @@ def notebook(lab):
 
 def two_tabs(context, url):
     first = Page(context.new_page())
-    first.page.goto(url)
+    first.page.goto(url + 'r.html')
     first.idle()
     first.r('writeLines("a", "prima.txt")')
     second = Page(context.new_page())
-    second.page.goto(url)
+    second.page.goto(url + 'r.html')
     expect(second.ui('#save-elsewhere')).to_be_visible(timeout=20000)
     second.idle()
     second.r('writeLines("b", "seconda.txt")')
@@ -247,7 +247,7 @@ def two_tabs(context, url):
 def phone(browser, port):
     context = browser.new_context(viewport={'width': 375, 'height': 812}, has_touch=True, is_mobile=True)
     lab = Page(context.new_page())
-    lab.page.goto(f'https://{PAGES}/R_Lab/')
+    lab.page.goto(f'https://{PAGES}/R_Lab/r.html')
     run = lab.ui('#quick-run')
     expect(run).to_have_text('▶ Avvia R ed esegui')
     lab.ui('#editor').fill('40 + 2')
@@ -283,7 +283,7 @@ def main():
                 f'--host-resolver-rules=MAP {PAGES}:443 127.0.0.1:{servers[1].server_port}'])
             context = browser.new_context(viewport={'width': 1440, 'height': 900})
             lab = Page(context.new_page())
-            lab.page.goto(url)
+            lab.page.goto(url + 'r.html')
             lab.idle()
             for check in (editor, statements, session, names_and_sizes, notebook):
                 check(lab)

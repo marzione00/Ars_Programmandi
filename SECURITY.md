@@ -1,6 +1,6 @@
-# Politica di sicurezza — Lab_R
+# Politica di sicurezza
 
-La versione verificata e i risultati sono in `tests/REPORT.md`. Non è un servizio di esecuzione remota né una sandbox per contenuti non fidati. È un ambiente didattico per script e pacchetti scelti consapevolmente dagli studenti; non impiegarlo per dati sensibili o come servizio multi-tenant isolato.
+La versione verificata e i risultati sono in `tests/REPORT.md`. Non è un servizio di esecuzione remota né una sandbox per contenuti non fidati. I laboratori di R, Python, C++, Java e assembly sono un ambiente didattico per programmi e pacchetti scelti consapevolmente dagli studenti; non impiegarlo per dati sensibili o come servizio multi-tenant isolato.
 
 ## Segnalazioni
 

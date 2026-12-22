@@ -399,7 +399,7 @@ def main():
             page.on('console', lambda m, s=state: s['unlisted'].append(m.text) if 'JavaScript rifiutato' in m.text else None)
             page.on('pageerror', lambda e, s=state: s['errors'].append(str(e)))
             page.on('dialog', lambda d, s=state: (s['dialogs'].append(d.message), d.accept() if s['accept'] else d.dismiss()))
-            page.goto(app)
+            page.goto(app + 'r.html')
             try:
                 scenario(page, state, app, foreign)
                 assert state['unlisted'] == [], state['unlisted']

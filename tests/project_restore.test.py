@@ -64,7 +64,7 @@ def test_restore():
                 try:
                     page = browser.new_page()
                     page.on('dialog', lambda dialog: dialog.accept())
-                    page.goto(f'http://127.0.0.1:{server.server_port}/')
+                    page.goto(f'http://127.0.0.1:{server.server_port}/r.html')
                     wait_for(page, lambda: page.locator('#run-all').is_enabled() and
                              'R version' in page.locator('#version').text_content())
                     run_r(page, 'old_value <- 37L; writeLines("original", "old.txt")')

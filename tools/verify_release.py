@@ -12,14 +12,28 @@ def included():
     return sorted(p for p in ROOT.rglob('*') if p.is_file() and p != MANIFEST and not any(part in ('.git','__pycache__','.pytest_cache') for part in p.relative_to(ROOT).parts) and p.suffix != '.pyc')
 
 def sri(path): return 'sha384-'+base64.b64encode(hashlib.sha384(path.read_bytes()).digest()).decode('ascii')
+# Local scripts and style sheets of each page. Modules imported by others are covered by SHA256SUMS only.
+PAGES = {
+    'index.html': ('assets/recover.js', 'assets/theme.js', 'assets/entry.js', 'assets/background.js', 'assets/fonts.css', 'assets/theme.css', 'assets/entry.css', 'assets/entry.mjs'),
+    'r.html': ('assets/recover.js', 'assets/fonts.css', 'assets/workbench.css', 'assets/workspace.css', 'assets/app.mjs'),
+    'lab.html': ('assets/recover.js', 'assets/theme.js', 'assets/fonts.css', 'assets/theme.css', 'assets/lab/lab.css', 'assets/lab/app.mjs'),
+}
+
+
 def update_sri():
-    p=ROOT/'index.html'; h=p.read_text(encoding='utf-8')
-    for tag, attr, src in [('script','src','assets/recover.js'),('link','href','assets/workbench.css'),('link','href','assets/workspace.css'),('script','src','assets/app.mjs')]:
-        pattern=rf'<{tag}\b[^>]*\b{attr}="{re.escape(src)}"[^>]*>'
-        def replace(m):
-            v=re.sub(r'\s+integrity="[^"]*"','',m.group(0)); return v[:-1]+' integrity="'+sri(ROOT/src)+'">'
-        h,n=re.subn(pattern,replace,h); assert n==1,src
-    p.write_text(h,encoding='utf-8')
+    for page, sources in PAGES.items():
+        p = ROOT / page
+        h = p.read_text(encoding='utf-8')
+        for src in sources:
+            tag, attr = ('link', 'href') if src.endswith('.css') else ('script', 'src')
+
+            def replace(m):
+                return re.sub(r'\s+integrity="[^"]*"', '', m.group(0))[:-1] + ' integrity="' + sri(ROOT / src) + '">'
+
+            h, n = re.subn(rf'<{tag}\b[^>]*\b{attr}="{re.escape(src)}"[^>]*>', replace, h)
+            assert n == 1, (page, src)
+        p.write_text(h, encoding='utf-8')
+
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--refresh',action='store_true');args=parser.parse_args()
@@ -36,9 +50,17 @@ def main():
         for k in sorted(actual.keys()|expected.keys()):
             if actual.get(k)!=expected.get(k): print('DIFFERENZA:',k,file=sys.stderr)
         return 1
-    html=(ROOT/'index.html').read_text(encoding='utf-8')
-    for src in ('assets/recover.js','assets/workbench.css','assets/workspace.css','assets/app.mjs'):
-        if f'integrity="{sri(ROOT/src)}"' not in html: print('SRI non coerente:',src,file=sys.stderr); return 1
-    print(f'PASS: SHA-256 di {len(actual)} file e SRI di 4 risorse locali coerenti')
+    for page, sources in PAGES.items():
+        html = (ROOT / page).read_text(encoding='utf-8')
+        for src in sources:
+            if f'integrity="{sri(ROOT / src)}"' not in html:
+                print('SRI non coerente:', page, src, file=sys.stderr)
+                return 1
+        # Every local script and style sheet of the page must be in the list above.
+        found = set(re.findall(r'<script\b[^>]*\bsrc="([^"]+)"', html)) | set(re.findall(r'<link rel="stylesheet" href="([^"]+)"', html))
+        if found != set(sources):
+            print('Risorse non controllate:', page, sorted(found ^ set(sources)), file=sys.stderr)
+            return 1
+    print(f'PASS: SHA-256 di {len(actual)} file e SRI di {sum(map(len, PAGES.values()))} risorse locali coerenti')
     return 0
 if __name__=='__main__': sys.exit(main())

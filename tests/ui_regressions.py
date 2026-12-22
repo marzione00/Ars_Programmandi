@@ -114,7 +114,7 @@ if __name__ == '__main__':
                 executable_path=os.environ.get('CHROMIUM', '/usr/bin/chromium'),
                 args=['--disable-dev-shm-usage'])
             page = browser.new_page(viewport={'width': 1440, 'height': 900})
-            page.goto(f'http://127.0.0.1:{server.server_port}/')
+            page.goto(f'http://127.0.0.1:{server.server_port}/r.html')
             check(page)
             browser.close()
     finally:
