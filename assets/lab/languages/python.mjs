@@ -55,7 +55,7 @@ export default {
   engine:()=>new WorkerEngine('./python.worker.mjs'),
   start:'Preparazione di Python',
   console:'Scrivi un’espressione o un’istruzione, per esempio 2 ** 10',
-  inspector:'variables',
+  inspector:'Variabili',trace:'python',
   template:'# Scrivi qui il tuo programma e premi Esegui.\nnome = input("Come ti chiami? ")\nprint("Ciao,", nome)\n',
   errors:ERRORS,
   // The last position in the files of the user that a message names.
@@ -64,6 +64,7 @@ export default {
   diagnose(text){const last=text.slice(Math.max(0,text.lastIndexOf('Traceback (most recent call last)')));return {text:last,places:this.places(last)};},
   summary(text){return text.trimEnd().split('\n').findLast(line=>/^[A-Za-z_][\w.]*(?:Error|Exception|Interrupt|Exit|Warning)?\b.*/.test(line)&&/^\S/.test(line))??text;},
   guide:[
+    ['Vedere l’esecuzione','a = [7, 9]\nb = a\nb.append(8)\nprint(a)','Al rallentatore percorre il programma una fase alla volta: Legge, Valuta, Chiama, Crea, Assegna, Stampa. I nomi stanno a sinistra, gli oggetti a destra, e una freccia unisce ogni nome al suo oggetto: qui a e b indicano la stessa lista, quindi la modifica si vede da entrambi. Passo esegue una riga; la barra del tempo riporta a qualunque passaggio; un punto di arresto, messo con F9 o con un clic sul numero della riga, ferma il programma in quel punto. Di un programma lungo si registrano 2000 passaggi per volta e, delle strutture grandi, i primi elementi.'],
     ['Valori e variabili','x = 5\nprezzo = 2.50\nnome = "Ada"\nvero = x > 3','Una variabile nasce quando riceve un valore. Il tipo dipende dal valore: int, float, str, bool.'],
     ['Stampare','print("Totale:", x)\nprint(f"{prezzo:.2f} euro")','Nelle stringhe che cominciano con f le parentesi graffe contengono espressioni; :.2f chiede due decimali.'],
     ['Leggere','eta = int(input("Età? "))','input restituisce un testo: int e float lo convertono in numero.'],
@@ -75,5 +76,5 @@ export default {
     ['File','with open("dati.txt") as f:\n    for riga in f:\n        print(riga.strip())','Il file va prima caricato nel pannello File.'],
     ['Errori','try:\n    n = int(testo)\nexcept ValueError:\n    n = 0','except indica il tipo di errore a cui si vuole rimediare.'],
   ],
-  limits:'NumPy è incluso. Altri pacchetti, come matplotlib e pandas, si scaricano dalla distribuzione di Pyodide su jsDelivr, dopo una richiesta di conferma. Non sono disponibili finestre grafiche, thread e connessioni di rete. Quando un programma chiede un valore, il laboratorio lo esegue di nuovo dall’inizio con le risposte già date: le attese con time.sleep si ripetono. Le cartelle vuote non vengono conservate.',
+  limits:'NumPy è incluso. Altri pacchetti, come matplotlib e pandas, si scaricano dalla distribuzione di Pyodide su jsDelivr, dopo una richiesta di conferma. Non sono disponibili finestre grafiche, thread e connessioni di rete. Quando un programma chiede un valore, il laboratorio lo esegue di nuovo dall’inizio con le risposte già date: le attese con time.sleep si ripetono. Lo stesso accade quando si segue l’esecuzione oltre i passaggi registrati. Le cartelle vuote non vengono conservate.',
 };

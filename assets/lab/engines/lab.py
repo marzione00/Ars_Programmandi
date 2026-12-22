@@ -61,6 +61,8 @@ class Session:
         self.closed = False
         self.count = 0
         self.image = None
+        self.written = None  # characters written so far
+        self.asked = None  # called when the program waits for a value, while it is recorded
         self.again = False
         self.saved = None
         self.leaving = Leaving()
@@ -79,6 +81,8 @@ class Session:
         if self.position >= len(self.input):
             if self.closed:
                 return ''
+            if self.asked:
+                self.asked()
             self.leaving.start()
             raise NeedInput
         end = self.input.find('\n', self.position)
@@ -188,7 +192,8 @@ class Session:
         linecache.clearcache()
 
     # Execution
-    def script(self, entry, text, seconds):
+    def prepare(self, entry):
+        """A new program finds the interpreter as if it had just started."""
         self.restore()
         self.forget_modules()
         self.close_figures()
@@ -198,6 +203,9 @@ class Session:
         folder = os.path.dirname(os.path.join(HOME, entry))
         sys.path[:] = [folder] + [p for p in sys.path if not p.startswith(HOME)]
         sys.argv = [entry]
+
+    def script(self, entry, text):
+        self.prepare(entry)
         return self.execute(lambda: self.compile(text, entry), self.namespace)
 
     def console(self, text):

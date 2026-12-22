@@ -3,7 +3,7 @@ import {serve,asset,route,vendor,permit,progress,image,Output,Tape,OutputLimit} 
 
 const NUMPY='pyodide/numpy-2.6.0rc1-cp314-cp314-pyemscripten_2026_0_wasm32.whl';
 export const REPOSITORY='https://cdn.jsdelivr.net/pyodide/v314.0.8/full/';
-let python,session,output=new Output(),tape=new Tape(),packages,interrupt=new Uint8Array(1);
+let python,session,scope,output=new Output(),tape=new Tape(),packages,interrupt=new Uint8Array(1),observe;
 
 route('pyodide/pyodide.asm.wasm',async()=>new Response(await asset('pyodide/pyodide.asm.wasm','l’interprete'),{headers:{'content-type':'application/wasm'}}));
 route('pyodide/python_stdlib.zip',async()=>new Response(await asset('pyodide/python_stdlib.zip','la libreria standard')));
@@ -18,6 +18,11 @@ crypto.getRandomValues=target=>recording?(tape.fill(new Uint8Array(target.buffer
 const list=value=>{const out=value.toJs({create_proxies:false});value.destroy();return out;};
 function write(stream){return bytes=>{try{output.bytes(stream,bytes);}catch(error){if(!(error instanceof OutputLimit))throw error;interrupt[0]=2;}return bytes.length;};}
 
+function program({files,entry}){
+  const source=files.find(([path])=>path===entry);
+  if(!source)throw Error('Il file da eseguire non esiste più.');
+  return new TextDecoder().decode(source[1]);
+}
 async function work({files,input='',closed=false,tape:recorded,code=''},action){
   tape=new Tape(recorded);output=new Output();interrupt[0]=0;
   const bytes=python.toPy(files.map(([path,data])=>[path,data]));
@@ -60,15 +65,25 @@ serve({
     const lock=JSON.parse(new TextDecoder().decode(await asset('pyodide/pyodide-lock.json')));
     packages=Object.fromEntries(Object.entries(lock.packages).flatMap(([key,item])=>[[key,key],...item.imports.map(name=>[name.split('.')[0],key])]));
     const source=new TextDecoder().decode(new Uint8Array(await (await fetchOwn('lab.py')).arrayBuffer()));
-    const scope=python.toPy({__name__:'laboratorio'});
+    scope=python.toPy({__name__:'laboratorio'});
     python.runPython(source,{globals:scope,filename:'<laboratorio>'});
-    session=scope.get('session');session.image=png=>{const bytes=png.toJs();png.destroy();image(bytes);};
+    session=scope.get('session');session.written=()=>output.written;session.image=png=>{const bytes=png.toJs();png.destroy();image(bytes);};
     return {version:'Python '+python.runPython('import sys; sys.version.split()[0]')+' · Pyodide '+python.version,packages};
   },
   async run(request){
-    const source=request.files.find(([path])=>path===request.entry);
-    if(!source)throw Error('Il file da eseguire non esiste più.');
-    return work(request,()=>session.script(request.entry,new TextDecoder().decode(source[1]),0));
+    return work(request,()=>session.script(request.entry,program(request)));
+  },
+  // The same run, with the state after every step from the number `first` on, or from the first of the
+  // lines in `stops` that the program meets after it.
+  async trace(request){
+    const text=program(request),first=Number(request.first)||0,stops=(request.stops??[]).map(([path,line])=>[String(path),Number(line)]);
+    if(!observe){python.runPython(new TextDecoder().decode(new Uint8Array(await (await fetchOwn('observe.py')).arrayBuffer())),{globals:scope,filename:'<laboratorio>'});observe=scope.get('observe');}
+    let recording='';
+    const result=await work(request,()=>{
+      const places=python.toPy(stops);
+      try{const outcome=observe(request.entry,text,first,places),[status,exit,missing]=outcome;recording=outcome.get(3);outcome.destroy();return python.toPy([status,exit,missing]);}finally{places.destroy();}
+    });
+    return {...result,recording:recording?JSON.parse(recording):null};
   },
   evaluate(request){return work(request,()=>session.console(request.code));},
   // A package of the distribution of Pyodide, with its dependencies. The file names and their SHA-256

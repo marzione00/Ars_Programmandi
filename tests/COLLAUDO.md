@@ -111,3 +111,11 @@ Su Chrome, Firefox e Safari per computer, su un iPhone, un iPad e un telefono An
 2. Premere **Pausa**, poi il nome di una fase: la scena si ripete. Provare le cinque velocità.
 3. Dopo **Esegui** spostare la barra del tempo indietro e avanti: registri, stack, dati e riga evidenziata devono seguirla.
 4. Ripetere su un telefono, in verticale e in orizzontale, e con «Riduci movimento» attivo nel sistema: i pacchetti non si muovono e le scene cambiano comunque.
+
+## Esecuzione al rallentatore di Python 3.4.0
+
+1. In Python aprire un esempio delle lezioni sulle liste e premere **Al rallentatore**: nomi, frecce, oggetti e schermo devono seguire il programma dell’editor.
+2. Scrivere `a = [1]`, `b = a`, `b.append(2)`: le due frecce raggiungono lo stesso oggetto e la frase dice che la modifica si vede da entrambi.
+3. Usare un programma con `input()`: il disegno si ferma, la domanda compare in **Uscita** e l’esecuzione riprende dallo stesso passaggio.
+4. Mettere un punto di arresto con F9 e premere **Esegui**, poi **Passo** e **Riprendi**.
+5. Ripetere su un telefono, in verticale e in orizzontale.

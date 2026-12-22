@@ -12,7 +12,7 @@ export class Stopped extends Error{constructor(){super('Avvio interrotto.');}}
 export class WorkerEngine{
   #worker=null;#pending=null;#ready=null;#abandon=null;#next=0;
   constructor(module){this.module=new URL(module,import.meta.url).href;this.version='';}
-  get running(){return this.#pending?.type==='run';}
+  get running(){return ['run','trace'].includes(this.#pending?.type);}
   get started(){return Boolean(this.#ready);}
   // handlers.progress({label,loaded,total})
   start(handlers={}){
@@ -29,6 +29,8 @@ export class WorkerEngine{
   }
   // request {files,entry,input,closed,tape,…}; handlers {output(stream,text), image(png), progress(…)}
   async run(request,handlers={}){await this.start(handlers);return this.#request('run',request,handlers);}
+  // Like run, with the state of the program after every step.
+  async trace(request,handlers={}){await this.start(handlers);return this.#request('trace',request,handlers);}
   async evaluate(request,handlers={}){await this.start(handlers);return this.#request('evaluate',request,handlers);}
   async install(request,handlers={}){await this.start(handlers);return this.#request('install',request,handlers);}
   stop(){

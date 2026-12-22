@@ -5,24 +5,10 @@ import {REGISTER_NAMES} from './x86/isa.mjs';
 import {DATA,TEXT} from './x86/assembler.mjs';
 import {STACK_TOP,EXIT} from './x86/machine.mjs';
 import {hex,place,short} from './x86/story.mjs';
+import {s,line,round,plane,face,prism,cut,plate as sheet,colour,COLOURS,Packet,COS,SLOPE,MONO} from './draw.mjs';
 
-const NS='http://www.w3.org/2000/svg',COS=Math.sqrt(3)/2,MONO=.602;
-function s(tag,attributes={},...children){
-  const node=document.createElementNS(NS,tag);
-  for(const [key,value] of Object.entries(attributes))if(value!==undefined&&value!==null)node.setAttribute(key,value);
-  node.append(...children.filter(child=>child!==null&&child!==undefined&&child!==false));return node;
-}
-const round=value=>Math.round(value*10)/10,line=points=>points.map(([x,y],i)=>(i?'L':'M')+round(x)+' '+round(y)).join('');
-// A plane seen from above: x goes down to the right, y down to the left, z up.
-const plane=(ox,oy,k=1)=>(x,y,z=0)=>[ox+(x-y)*COS*k,oy+((x+y)/2-z)*k];
-const face=(name,points)=>s('path',{class:name,d:line(points)+'Z'});
-const prism=(at,x,y,z,w,d,h)=>[face('side-l',[at(x,y+d,z+h),at(x+w,y+d,z+h),at(x+w,y+d,z),at(x,y+d,z)]),face('side-r',[at(x+w,y,z+h),at(x+w,y+d,z+h),at(x+w,y+d,z),at(x+w,y,z)]),face('top',[at(x,y,z+h),at(x+w,y,z+h),at(x+w,y+d,z+h),at(x,y+d,z+h)])];
 const FLAGS=['zf','sf','cf','of','pf'];
-// Each phase has its colour, in the drawing and in the names above it.
 export const PHASES=['Fetch','Decode','Execute','Memory','Write back','PC'];
-export const colour=phase=>'ph-'+({'Write back':'write',Errore:'error'}[phase]??phase.toLowerCase());
-const COLOURS=[...PHASES,'Errore'].map(colour);
-const cut=(text,length)=>text.length>length?text.slice(0,length-1)+'…':text;
 // The instruction without its comment; a semicolon between quotes is a character.
 export const bare=source=>/^(?:[^;#'"]|'[^']*'|"[^"]*")*/.exec(source)[0].trim()||source;
 
@@ -85,7 +71,7 @@ export class Scene{
     }
     const side=this.layout.side==='right',edge=side?plate.x:plate.x+plate.w,[lx,ly]=side?at(84,0,8):at(0,72,8);
     const rows=this.rows[name]=Array.from({length:plate.rows-1},(_,r)=>{const y=plate.y+ROW*(r+1)+4;return {y:y+ROW/2,chars:plate.chars??this.layout.chars,back:s('rect',{class:'row',x:plate.x+3,y,width:plate.w-6,height:ROW}),text:s('text',{x:plate.x+10,y:y+13.5,class:'row-text'}),end:s('text',{x:plate.x+plate.w-9,y:y+13.5,'text-anchor':'end',class:'row-end'})};});
-    return s('g',{class:'shelf'},...(plate.plain?[]:[s('path',{class:'leader',d:line([[lx,ly],[edge,ly]])}),solid]),s('path',{class:'plate',d:line([[plate.x,plate.y],[plate.x+plate.w-10,plate.y],[plate.x+plate.w,plate.y+10],[plate.x+plate.w,plate.y+height],[plate.x+10,plate.y+height],[plate.x,plate.y+height-10]])+'Z'}),s('text',{x:plate.x+10,y:plate.y+15,class:'plate-title'},TITLES[name]),...rows.flatMap(row=>[row.back,row.text,row.end]));
+    return s('g',{class:'shelf'},...(plate.plain?[]:[s('path',{class:'leader',d:line([[lx,ly],[edge,ly]])}),solid]),sheet(plate.x,plate.y,plate.w,height),s('text',{x:plate.x+10,y:plate.y+15,class:'plate-title'},TITLES[name]),...rows.flatMap(row=>[row.back,row.text,row.end]));
   }
   monitor(part){
     const [x,y,k]=this.layout.screen,at=plane(x,y,k),front=(u,v)=>at(u,22,v);
@@ -109,12 +95,12 @@ export class Scene{
   outside(name){
     const {plates,trunk,port}=this.layout,[area,address]=name.split(':'),plate=plates[area],[px,py]=this.at(...port,TOP/2),right=this.layout.side==='right';
     const row=area==='istruzioni'?this.fetchRow:address===undefined?null:this.rowOf(area,BigInt(address)),y=row?this.rows[area][row-1].y:plate.y+12;
-    const joint=[trunk,py+Math.abs(px-trunk)*(right?.5/COS:-.5/COS)];
+    const joint=[trunk,py+Math.abs(px-trunk)*(right?SLOPE:-SLOPE)];
     if(plate.below)return [[px,py],joint,[trunk,plate.below],[plate.x+30,plate.below],[plate.x+30,plate.y+plate.rows*ROW+8]];
     return [[px,py],joint,[trunk,y],[right?plate.x+plate.w:plate.x,y]];
   }
   toScreen(){
-    const {screen:[x,y,k],ground}=this.layout,[px,py]=this.at(...this.layout.port,TOP/2),turn=py+Math.abs(px-this.layout.trunk)*(this.layout.side==='right'?.5/COS:-.5/COS),[ex,ey]=plane(x,y,k)(28,40,0);
+    const {screen:[x,y,k],ground}=this.layout,[px,py]=this.at(...this.layout.port,TOP/2),turn=py+Math.abs(px-this.layout.trunk)*(this.layout.side==='right'?SLOPE:-SLOPE),[ex,ey]=plane(x,y,k)(28,40,0);
     return [[this.layout.trunk,turn],[this.layout.trunk,ground],[ex-(ground-ey)*0,ground],[ex,ey]];
   }
   route(from,to){
@@ -149,26 +135,15 @@ export class Scene{
     this.tag(tags,scene?.phase??'Write back');
     if(scene){
       for(const move of scene.moves){
-        const points=this.route(move.from,move.to),lengths=points.slice(1).map((point,i)=>Math.hypot(point[0]-points[i][0],point[1]-points[i][1])),total=lengths.reduce((sum,n)=>sum+n,0);
-        const flow=s('path',{class:`flow ${move.kind} ${colour(scene.phase)}`,d:line(points),pathLength:100}),text=cut(move.tag,16),width=text.length*13*MONO+12;
-        const packet=s('g',{class:`packet ${move.kind} ${colour(scene.phase)}`},...prism(plane(0,2),-6,-6,0,12,12,12),s('rect',{x:-width/2,y:-37,width,height:20}),s('text',{x:0,y:-22.5,'text-anchor':'middle'},text));
-        this.flows.append(flow);this.packets.append(packet);this.moving.push({move,points,lengths,total,flow,packet,width});
+        const packet=new Packet({...move,points:this.route(move.from,move.to),phase:scene.phase});
+        this.flows.append(packet.flow);this.packets.append(packet.node);this.moving.push(packet);
       }
       this.pass(still||view.still?1:0);
     }
   }
   // How much of the scene has passed, from 0 to 1.
   pass(time){
-    const {width}=this.layout;
-    for(const {move:{at:[start,end]},points,lengths,total,flow,packet,width:label} of this.moving){
-      const part=Math.min(1,Math.max(0,(time-start)/(end-start))),eased=part<.5?2*part*part:1-2*(1-part)**2;
-      let left=eased*total,i=0;while(i<lengths.length-1&&left>lengths[i])left-=lengths[i++];
-      const share=lengths[i]?Math.min(1,left/lengths[i]):1,x=points[i][0]+(points[i+1][0]-points[i][0])*share,y=points[i][1]+(points[i+1][1]-points[i][1])*share;
-      const shift=Math.max(label/2+2-x,0)+Math.min(width-2-label/2-x,0),drop=y<42?58:0;
-      packet.setAttribute('transform',`translate(${round(x)} ${round(y)})`);packet.setAttribute('opacity',time<start||time>end+.04&&end<.6?0:1);flow.classList.toggle('over',time>end+.04&&end<.6);
-      for(const child of [...packet.children].slice(3))child.setAttribute('transform',`translate(${round(shift)} ${drop})`);
-      flow.setAttribute('stroke-dasharray',`${round(eased*100)} 200`);
-    }
+    for(const packet of this.moving)packet.pass(time,this.layout.width);
     if(time>=.9&&!this.revealed){
       this.revealed=true;const {machine,scenes,index}=this.view,scene=scenes[index];
       if(scene.done.length){
