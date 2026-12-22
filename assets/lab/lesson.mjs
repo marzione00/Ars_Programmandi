@@ -29,6 +29,22 @@ export function parts(text){
   return out;
 }
 
+// A lesson shared by several languages: what stands between «:::python java» and «:::» is only for them.
+export function forLanguage(source,id){
+  const out=[];let chosen=true,open=0,fence='';
+  source.split('\n').forEach((line,i)=>{
+    const mark=!fence&&/^:::\s*([a-z ]*?)\s*$/.exec(line),block=FENCE.exec(line);
+    if(mark){
+      if(mark[1]&&open||!mark[1]&&!open)throw Error('Parte per un linguaggio '+(open?'dentro un’altra':'chiusa senza essere aperta')+' alla riga '+(i+1)+'.');
+      open=mark[1]?i+1:0;chosen=!open||mark[1].split(/\s+/).includes(id);return;
+    }
+    if(fence){if(line.trimEnd()===fence)fence='';}else if(block)fence=block[1];
+    if(chosen)out.push(line);
+  });
+  if(open)throw Error('Parte per un linguaggio non chiusa, aperta alla riga '+open+'.');
+  return out.join('\n').replace(/\n{3,}/g,'\n\n');
+}
+
 const REGISTER=/^(?:r(?:[abcd]x|[sd]i|[sb]p|8|9|1[0-5]))$/;
 function exercise(title,body,language,position){
   const [,name,id]=/^(.*?)\s*(?:\{#([\w-]+)\})?\s*$/.exec(title),item={id:id??String(position),title:name,text:[],start:'',solution:'',wrong:[],hints:[],rules:[],checks:[],files:{}};
@@ -67,11 +83,12 @@ function exercise(title,body,language,position){
 }
 
 export function readLesson(source,language,id){
-  const head=/^---\n([\s\S]*?)\n---\n/.exec(source.replace(/\r\n?/g,'\n'));
+  source=forLanguage(source.replace(/\r\n?/g,'\n'),language.id);
+  const head=/^---\n([\s\S]*?)\n---\n/.exec(source);
   if(!head)throw Error('Manca l’intestazione della lezione.');
   const info=Object.fromEntries(head[1].split('\n').map(line=>/^(\w+):\s*(.*)$/.exec(line)).filter(Boolean).map(m=>[m[1],m[2]]));
   if(!info.titolo)throw Error('Manca il titolo della lezione.');
-  const sections=source.replace(/\r\n?/g,'\n').slice(head[0].length).split(/^## Esercizio: /m);
+  const sections=source.slice(head[0].length).split(/^## Esercizio: /m);
   const body=parts(sections[0]);
   for(const part of body)if(!['testo','codice','esempio','uscita','ingresso','registri','file'].includes(part.kind))throw Error('Il blocco '+part.kind+' appartiene a un esercizio (riga '+part.line+').');
   return {id,title:info.titolo,goal:info.obiettivo??'',body,exercises:sections.slice(1).map((section,i)=>{const end=section.indexOf('\n');return exercise(section.slice(0,end).trim(),section.slice(end+1),language,i+1);})};

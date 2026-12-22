@@ -1,6 +1,7 @@
 // From source text to instructions and data. Intel syntax, in the two dialects used in courses: NASM
 // (section .data, db, resb) and the GNU assembler (.data, .quad, .intel_syntax noprefix).
 import {REGISTERS,instruction,MNEMONICS} from './isa.mjs';
+import {encode,lengthOf,near} from './encoder.mjs';
 
 export const TEXT=0x401000n,DATA=0x404000n;
 const MASK=0xffffffffffffffffn;
@@ -105,34 +106,57 @@ function split(list){
 
 const FLOATING=/^(?:[xyz]mm\d+|st\d?)$/,FLOATING_NAMES=/^(?:mov|add|sub|mul|div|sqrt|max|min|ucomi|comi|cvt\w*)(?:ss|sd|ps|pd|si2ss|si2sd)$|^v?(?:movap|movup|movdq|p(?:add|sub|mul|xor|or|and)[bwdq]?)|^f(?:ld|st|add|sub|mul|div|sqrt)/;
 
+// The addresses of the instructions depend on how many bytes each of them takes, and the length of a jump on
+// how far it goes: the program is read again until nothing moves. A jump that has become long stays long.
 export function assemble(source){
+  const far=new Set();let places=null;
+  for(;;){
+    const program=read(source,places);if(program.errors.length)return program;
+    const next=[0];
+    for(const [k,i] of program.instructions.entries()){
+      i.index=k;i.fields=encode(i,far.has(k));
+      if(places&&!far.has(k)&&!near(i,lengthOf(i.fields))){far.add(k);i.fields=encode(i,true);}
+      next.push(next[k]+lengthOf(i.fields));i.next=i.address+BigInt(next[k+1]-next[k]);
+    }
+    if(places&&next.every((at,k)=>at===places[k])){
+      const lost=program.instructions.find(({name,fields,address,next:end,ops})=>['loop','jrcxz'].includes(name)&&BigInt.asIntN(8,BigInt(fields.at(-1)[1][0]))!==ops[0].value-end);
+      if(lost)return {errors:[{line:lost.line,message:lost.name+' raggiunge soltanto le istruzioni vicine, entro 128 byte. '+(lost.name==='loop'?'Al suo posto usa dec rcx e poi jnz.':'Al suo posto usa test rcx, rcx e poi jz.')}]};
+      return {...program,at:new Map(program.instructions.map(i=>[i.address,i])),end:TEXT+BigInt(next.at(-1))};
+    }
+    places=next;
+  }
+}
+// places: the distance of each instruction from the first one, when it is known.
+function read(source,places){
   const lines=source.split('\n');
   if(lines.length>MAX_LINES)throw new AssemblyError('Programma troppo lungo.',MAX_LINES);
   const gnu=GNU.test(source),symbols=new Map(),numeric=[],pending=[];
   const sections={text:{at:TEXT,bytes:0},data:{at:DATA,chunks:[],size:0}};
   let section='text',parent='',line=0;
-  const errors=[],globals=new Set(),constants=new Map(),cells=new Map(),readonly=[];let kind='data';
+  const errors=[],globals=new Set(),constants=new Map(),cells=new Map(),readonly=[];let kind='data',relative=false;
   const evaluate=(list,find)=>calculate(list,find,gnu);
   const fail=message=>{throw new AssemblyError(message,line);};
   const scoped=name=>name.startsWith('.')&&!gnu?parent+name:name;
-  const here=()=>section==='text'?TEXT+BigInt(pending.length*4):DATA+BigInt(sections.data.size);
+  const here=()=>section==='text'?TEXT+BigInt(places?.[pending.length]??pending.length*4):DATA+BigInt(sections.data.size);
+  // moving: the names that are addresses, and not numbers. An expression is an address when it moves with them.
+  const moving=new Set();let drift=0n;
+  const moves=(list,find)=>{const before=evaluate(list,find);drift=1n;try{return evaluate(list,find)!==before;}finally{drift=0n;}};
   function lookup(name,at){
-    if(name==='$')return at;
-    if(name==='$$')return at<DATA?TEXT:DATA;
+    if(name==='$')return at+drift;
+    if(name==='$$')return (at<DATA?TEXT:DATA)+drift;
     const local=/^(\d+)([bf])$/.exec(name);
-    if(local){const found=numeric.filter(l=>l.name===local[1]&&(local[2]==='b'?l.line<=line:l.line>line));if(!found.length)fail('Etichetta '+name+' non trovata.');return (local[2]==='b'?found.at(-1):found[0]).value;}
+    if(local){const found=numeric.filter(l=>l.name===local[1]&&(local[2]==='b'?l.line<=line:l.line>line));if(!found.length)fail('Etichetta '+name+' non trovata.');return (local[2]==='b'?found.at(-1):found[0]).value+drift;}
     const key=scoped(name);
-    if(symbols.has(key))return symbols.get(key);
-    if(symbols.has(name))return symbols.get(name);
+    for(const known of [key,name])if(symbols.has(known))return symbols.get(known)+(moving.has(known)?drift:0n);
     const similar=nearest(name,[...symbols.keys()]);
     fail('«'+name+'» non è definito.'+(similar?' Intendevi «'+similar+'»?':' Manca un’etichetta con questo nome.'));
   }
-  function define(name,value){
+  function define(name,value,isAddress=true){
     const key=scoped(name);
     if(REGISTERS.has(name.toLowerCase()))fail('«'+name+'» è il nome di un registro e non può essere un’etichetta.');
     if(symbols.has(key))fail('L’etichetta «'+name+'» è definita due volte.');
     if(!name.startsWith('.')||gnu)parent=name;
-    symbols.set(key,value);
+    symbols.set(key,value);if(isAddress)moving.add(key);
   }
   function emit(size,write){
     if(section!=='data')fail('I dati vanno nella sezione .data o .bss, non fra le istruzioni.');
@@ -189,8 +213,8 @@ export function assemble(source){
     }
     if(!list.length)return;
     const word=list[0].t.toLowerCase(),rest=list.slice(1),second=rest[0]?.t?.toLowerCase();
-    if(second==='equ'||second==='='){define(list[0].t,evaluate(rest.slice(1),name=>lookup(name,here())));return;}
-    if(word==='.equ'||word==='.set'){const [name,value]=split(rest);if(!value)fail(word+' richiede un nome e un valore.');define(name[0].t,evaluate(value,n=>lookup(n,here())));return;}
+    if(second==='equ'||second==='='){const find=name=>lookup(name,here()),value=rest.slice(1);define(list[0].t,evaluate(value,find),moves(value,find));return;}
+    if(word==='.equ'||word==='.set'){const [name,value]=split(rest);if(!value)fail(word+' richiede un nome e un valore.');const find=n=>lookup(n,here());define(name[0].t,evaluate(value,find),moves(value,find));return;}
     if(word==='section'||word==='.section'||word==='segment'){
       const name=second??'';
       const found=/^\.(data|bss|rodata)/.exec(name);
@@ -202,6 +226,7 @@ export function assemble(source){
     if(['global','.global','.globl'].includes(word)){for(const part of split(rest))if(part[0])globals.add(part[0].t);return;}
     if(['bits','default','extern','.extern','.intel_syntax','.type','.size','.file','.ident','.p2align','cpu'].includes(word)){
       if(word.endsWith('extern'))fail('Il simulatore non collega librerie esterne: extern non è disponibile.');
+      if(word==='default')relative=second==='rel';
       if(word==='bits'&&second!=='64')fail('Il simulatore esegue soltanto codice a 64 bit.');
       return;
     }
@@ -274,20 +299,20 @@ export function assemble(source){
       return address(inside,size);
     }
     if(!items.length)fail('Manca un operando.');
-    const value=()=>evaluate(items,name=>lookup(name,pendingAddress));
+    const find=name=>lookup(name,pendingAddress),value=()=>evaluate(items,find);
     const named=items.some(t=>/^[A-Za-z_.@?~]/.test(t.t)&&t.t!=='string'&&number(t.t)===null&&!/^\d+[bf]$/.test(t.t));
     // In the GNU dialect a bare name is the content of memory at that address, unless offset is written.
     if(gnu&&named&&!isOffset&&!branch&&known.name!=='push'){
       const constant=items.length===1&&symbols.has(items[0].t)&&symbols.get(items[0].t)<TEXT;
-      if(!constant)return {kind:'mem',base:-1,index:-1,scale:1n,disp:value(),size};
+      if(!constant)return {kind:'mem',base:-1,index:-1,scale:1n,disp:value(),size,place:moves(items,find)};
     }
-    return {kind:'imm',value:value(),size:sized?size:0,label:named};
+    return {kind:'imm',value:value(),size:sized?size:0,label:named,place:named&&moves(items,find)};
   }
   let pendingAddress=0n;
   function address(list,size){
-    const out={kind:'mem',base:-1,index:-1,scale:1n,disp:0n,size,rip:false};
+    const out={kind:'mem',base:-1,index:-1,scale:1n,disp:0n,size,rip:false,place:false};
     if(!list.length)fail('L’indirizzo fra parentesi è vuoto.');
-    if(list[0].t.toLowerCase?.()==='rel'||list[0].t.toLowerCase?.()==='abs')list=list.slice(1);
+    const way=list[0].t.toLowerCase?.();if(way==='rel'||way==='abs')list=list.slice(1);
     // Terms at the first level, each with its sign.
     const terms=[];let sign=1,current=[],depth=0;
     for(const token of list){
@@ -299,7 +324,7 @@ export function assemble(source){
     terms.push([sign,current]);
     for(const [termSign,term] of terms){
       const at=term.findIndex(t=>REGISTERS.has(t.t?.toLowerCase?.())||t.t?.toLowerCase?.()==='rip');
-      if(at<0){out.disp+=BigInt(termSign)*evaluate(term,name=>lookup(name,pendingAddress));continue;}
+      if(at<0){const find=name=>lookup(name,pendingAddress);out.disp+=BigInt(termSign)*evaluate(term,find);out.place||=moves(term,find);continue;}
       const name=term[at].t.toLowerCase();
       if(name==='rip'){if(term.length>1)fail('rip può soltanto essere sommato a un’etichetta.');out.rip=true;continue;}
       const reg=REGISTERS.get(name);
@@ -316,6 +341,7 @@ export function assemble(source){
         out.index=reg.reg;out.scale=scale;
       }
     }
+    if(out.base<0&&out.index<0&&(way==='rel'||relative&&way!=='abs'))out.rip=true;
     if(out.index===4){if(out.base===4)fail('rsp compare due volte nell’indirizzo.');[out.base,out.index]=[out.index,out.base];}
     return out;
   }
@@ -396,5 +422,5 @@ export function assemble(source){
   if(errors.length)return {errors:errors.sort((a,b)=>a.line-b.line)};
   if(!instructions.length)return {errors:[{line:1,message:'Il programma non contiene istruzioni.'}]};
   const entry=symbols.get('_start')??symbols.get('main')??TEXT;
-  return {errors:[],instructions,data,symbols,cells,readonly,entry,gnu,hasStart:symbols.has('_start')||symbols.has('main'),uninitialised:MASK};
+  return {errors:[],text:source,instructions,data,symbols,cells,readonly,entry,gnu,hasStart:symbols.has('_start')||symbols.has('main'),uninitialised:MASK};
 }

@@ -422,14 +422,14 @@ def machine(browser, url):
     expect(ui('#study')).to_be_hidden()
     expect(phase('Write back')).to_have_attribute('aria-pressed', 'true', timeout=8000)
     expect(words).to_contain_text('rbx passa da 0 a 0x404000 (voti)')
-    assert ui('.packet').count() == 1
+    assert ui('.machine-scene .packet').count() == 1
     # Each phase of the cycle has its colour; those this instruction does not need stay in their place.
     names = ui('.phases .phase').all_text_contents()
     assert names == ['Fetch', 'Decode', 'Execute, non usata', 'Memory, non usata', 'Write back', 'PC'], names
     colours = ui('.phases .phase').evaluate_all("all => all.map(e => getComputedStyle(e).getPropertyValue('--phase'))")
     assert len(set(colours)) == 6, colours
-    assert ui('.packet').evaluate("e => getComputedStyle(e).getPropertyValue('--phase')") == colours[4]
-    box = ui('.machine-drawing').bounding_box()
+    assert ui('.machine-scene .packet').evaluate("e => getComputedStyle(e).getPropertyValue('--phase')") == colours[4]
+    box = ui('.machine-scene .machine-drawing').bounding_box()
     assert box['y'] + box['height'] <= 768, box
     ui('#watch').click()
     expect(status).to_contain_text('In pausa alla riga 8')
@@ -483,8 +483,8 @@ def machine(browser, url):
     ui('#answer-field').fill('ciao')
     ui('#answer-field').press('Enter')
     expect(status).to_contain_text('punto di arresto della riga 11', timeout=10000)
-    expect(ui('.plate-title')).to_have_count(3)
-    assert '"ciao··' in ui('.machine-drawing').text_content(), ui('.machine-drawing').text_content()
+    expect(ui('.machine-scene .plate-title')).to_have_count(3)
+    assert '"ciao··' in ui('.machine-scene').text_content(), ui('.machine-scene').text_content()
     ui('#watch').click()
     expect(phase('Errore')).to_be_visible(timeout=10000)
     expect(words).to_contain_text('0x5')
@@ -495,14 +495,14 @@ def machine(browser, url):
     lab = Student(context, url).open('assembly')
     lab.page.locator('.areas-bar').get_by_role('button', name='Codice').tap()
     lab.ui('#watch').tap()
-    expect(lab.ui('.machine-drawing.tall')).to_be_visible()
+    expect(lab.ui('.machine-scene .machine-drawing.tall')).to_be_visible()
     expect(lab.ui('.phase[aria-pressed=true]')).to_have_text('Write back', timeout=8000)
     lab.ui('#near-steps').get_by_role('button', name='Pausa').tap()
     expect(lab.ui('#status')).to_contain_text('In pausa')
     assert lab.page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     lab.page.locator('.areas-bar').get_by_role('button', name='Percorso').tap()
     lab.page.locator('.areas-bar').get_by_role('button', name='Risultato').tap()
-    expect(lab.ui('.machine-drawing')).to_be_visible()
+    expect(lab.ui('.machine-scene .machine-drawing')).to_be_visible()
     assert not lab.errors, lab.errors
     context.close()
     report('machine: slow motion, phases, time bar, questions, breakpoints and mistakes; laptop and phone')

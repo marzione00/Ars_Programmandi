@@ -10,15 +10,48 @@ import {Tale} from '../assets/lab/trace/tale.mjs';
 import {VOICES} from '../assets/lab/trace/voice.mjs';
 import {Board} from '../assets/lab/trace/board.mjs';
 import {PROGRAMS} from './execution-programs.mjs';
+import {Lens} from '../assets/lab/lens/lens.mjs';
+import {assemble} from '../assets/lab/x86/assembler.mjs';
+import {Machine} from '../assets/lab/x86/machine.mjs';
+import {story} from '../assets/lab/x86/story.mjs';
+
+// The lessons of a language, those on how a computer works included.
+const R={id:'r',name:'R',file:'script.R',extensions:['R']};
+async function lessonsOf(language,only=''){
+  const get=async path=>{const answer=await fetch('assets/lab/lessons/'+path);if(!answer.ok)throw Error(path+' non raggiungibile');return answer.text();},out=[];
+  for(const folder of [...(language.id==='r'?[]:[language.id]),'calcolatore'])for(const {file,titolo} of JSON.parse(await get(folder+'/indice.json'))){
+    const name=(folder===language.id?'':folder+'/')+file;if(!name.includes(only))continue;
+    out.push({name,titolo,lesson:readLesson(await get(folder+'/'+file),language,name.replace('/','-').slice(0,-3))});
+  }
+  return out;
+}
+// Each view beside the drawing, at some steps of a program: a sentence for everything, and no unknown
+// instruction. The views with a drawing of their own also move, from the beginning to the end of the step.
+async function look(lens,steps){
+  const views=[...lens.buttons.keys()];
+  const host=document.createElement('div');host.append(lens.bar,lens.body);document.body.append(host);
+  try{
+    for(const [k,view] of steps.entries())for(const name of views){
+      if(name===views[0])lens.show(view);lens.choose(name);
+      for(let wait=0;/Preparo le istruzioni/.test(lens.body.textContent)&&wait<600;wait++)await new Promise(resolve=>setTimeout(resolve,50));
+      if(name==='cache'||name==='sistema'){for(const time of [0,.13,.31,.5,.72,.97])lens.pass(time);const drawn=lens.body.querySelector('svg').outerHTML,odd=/undefined|NaN|\[object/.exec(drawn.replace(/&quot;|undefined(?=[^<]*<\/text>)/g,''));if(odd)throw Error(`disegno ${name}, passo ${k}: ${drawn.slice(Math.max(0,odd.index-150),odd.index+100)}`);lens.rest();}
+      const scenes=name==='perche'?view.scenes.map((_,i)=>i):[-1];
+      for(const index of scenes){
+        lens.scene(index);const text=lens.body.innerText,odd=/undefined|\[object|NaN(?=%| (?:byte|bit|cicli|passaggi|volte|accessi|istruzioni))|Infinity|Un’istruzione di servizio|non sono disponibili/.exec(text);
+        if(odd||!text.trim())throw Error(`vista ${name}, passo ${k}: ${text.slice(Math.max(0,(odd?.index??0)-120),(odd?.index??0)+160)||'vuota'}`);
+      }
+    }
+  }finally{host.remove();}
+}
+// How the panel calls the end of a recording.
+const STATUS={error:'errore',limit:'limite',oltre:'pronto',input:'ingresso'};
+const some=(all,most=24)=>all.filter((_,k)=>all.length<=most||k%Math.ceil(all.length/most)===0||k===all.length-1);
 
 export async function verify(id,only=''){
   const language=await loadLanguage(id),engine=language.engine(),problems=[],count={lessons:0,examples:0,exercises:0,wrong:0};
   await engine.start({progress(){}});
   const run=request=>execute(engine,request);
-  const index=await(await fetch(`assets/lab/lessons/${id}/indice.json`)).json();
-  for(const {file,titolo} of index){
-    if(!file.includes(only))continue;
-    const lesson=readLesson(await(await fetch(`assets/lab/lessons/${id}/${file}`)).text(),language,file.slice(0,-3));
+  for(const {name:file,titolo,lesson} of await lessonsOf(language,only)){
     count.lessons++;
     if(titolo!==lesson.title)problems.push(`${file}: il titolo dell’indice è «${titolo}», quello della lezione «${lesson.title}».`);
     for(const [i,example] of examples(lesson).entries()){
@@ -55,9 +88,8 @@ export async function verify(id,only=''){
 export async function follow(id,only=''){
   const language=await loadLanguage(id),engine=language.engine(),problems=[],count={programs:0,steps:0,longest:0},programs=[];
   await engine.start({progress(){}});
-  const index=await(await fetch(`assets/lab/lessons/${id}/indice.json`)).json(),input='3\n4\n5\n6\n7\n';
-  for(const {file} of index){
-    const lesson=readLesson(await(await fetch(`assets/lab/lessons/${id}/${file}`)).text(),language,file.slice(0,-3));
+  const input='3\n4\n5\n6\n7\n';
+  for(const {name:file,lesson} of await lessonsOf(language)){
     examples(lesson).forEach((example,i)=>programs.push({name:`${file}, esempio ${i+1}`,...example}));
     for(const {id:name,solution,files} of lesson.exercises)programs.push({name:`${file}, ${name}`,code:solution,files,input});
   }
@@ -73,7 +105,11 @@ export async function follow(id,only=''){
     if(!traced.recording?.before){if(plain.status!=='compile'&&!plain.text.includes('SyntaxError'))wrong('non viene seguito');continue;}
     const sources=new Map(request.files.map(([path,bytes])=>[path,new TextDecoder().decode(bytes)])),recording=new Recording(traced.recording,sources,traced.text),tale=new Tale(recording,VOICES[language.trace]);
     count.steps+=recording.steps.length;count.longest=Math.max(count.longest,Math.round(performance.now()-began));
-    try{draw(recording,tale,boards);}catch(error){wrong(String(error.stack??error).slice(0,500));}
+    try{
+      draw(recording,tale,boards);
+      const lens=new Lens({language:id,translate:async()=>(await engine.translate(request)).code,lesson(){}});
+      await look(lens,some(Array.from({length:recording.steps.length+1},(_,k)=>recording.first+k)).map(n=>({recording,n,scenes:tale.scenes(n),tale,status:n<recording.last?'pronto':STATUS[traced.status]??'finito',exit:traced.exit??0})));
+    }catch(error){wrong(String(error.stack??error).slice(0,500));}
   }
   engine.stop();
   return {count,problems};
@@ -93,16 +129,39 @@ function draw(recording,tale,boards,strange=/undefined|NaN|\[object/){
     }
   }
 }
+// The programs of the simulator of the processor: at each instruction the views have something to say. An
+// example that shows a mistake may not become a program at all.
+export async function followProcessor(only=''){
+  const language=await loadLanguage('assembly'),problems=[],count={programs:0,steps:0,longest:0},programs=[];
+  for(const {name:file,lesson} of await lessonsOf(language)){
+    examples(lesson).forEach((example,i)=>programs.push({name:`${file}, esempio ${i+1}`,...example}));
+    for(const {id:name,solution} of lesson.exercises)programs.push({name:`${file}, ${name}`,code:solution});
+  }
+  for(const {name,code,input='',attributes} of programs){
+    if(!name.includes(only))continue;
+    const program=assemble(code);if(program.errors.length){if(!attributes?.errore)problems.push(`${name}: ${program.errors[0].message}`);continue;}
+    const began=performance.now(),machine=new Machine(program,{input:encode(input),inputClosed:true,output(){}}),lens=new Lens({language:'assembly',lesson(){}});count.programs++;
+    try{
+      for(let k=0;k<4000&&['pronto'].includes(machine.status);k++){
+        machine.step(true);count.steps++;
+        if(k<60||k%97===0||machine.status!=='pronto')await look(lens,[{machine,scenes:story(machine,language.describe)}]);
+      }
+    }catch(error){problems.push(`${name}: ${String(error.stack??error).slice(0,500)}`);}
+    count.longest=Math.max(count.longest,Math.round(performance.now()-began));
+  }
+  return {count,problems};
+}
 // The scripts of R, in an engine of their own: console, variables, random numbers and plots must be those of
 // an ordinary run. The script is followed while it runs once, so here it runs twice from the same start.
 export async function followScripts(only=''){
-  const [{WebR,ChannelType},{recorder},{ScriptRecording},{EXAMPLES,BASE}]=await Promise.all([import('../vendor/webr/webr.mjs'),import('../assets/lab/trace/replay.mjs'),import('../assets/lab/trace/r.mjs'),import('../assets/core.mjs')]);
+  const [{WebR,ChannelType},{recorder,translator,scriptCode},{ScriptRecording},{EXAMPLES,BASE,rQuote}]=await Promise.all([import('../vendor/webr/webr.mjs'),import('../assets/lab/trace/replay.mjs'),import('../assets/lab/trace/r.mjs'),import('../assets/core.mjs')]);
   const r=new WebR({baseUrl:BASE,channelType:ChannelType.PostMessage}),problems=[],count={programs:0,steps:0,longest:0},boards=drawings();
-  await r.init();await r.evalRVoid(await recorder());
-  const programs=[...PROGRAMS.r,...Object.entries(EXAMPLES).filter(([,code])=>!/install\.packages|read\.csv/.test(code)).map(([name,code])=>({name,code}))];
+  await r.init();await r.evalRVoid(await recorder());await r.evalRVoid(await translator());
+  const taught=(await lessonsOf(R)).flatMap(({name:file,lesson})=>examples(lesson).map(({code,output,attributes},i)=>({name:`${file}, esempio ${i+1}`,code,output,fails:attributes.errore})));
+  const programs=[...taught,...PROGRAMS.r,...Object.entries(EXAMPLES).filter(([,code])=>!/install\.packages|read\.csv/.test(code)).map(([name,code])=>({name,code}))];
   const said=async output=>{const lines=[];for(const {type,data} of output)lines.push(type+': '+(typeof data==='string'?data:(await(await data.get('message')).toJs()).values.join('')));return lines.join('\n');};
   const left=`base::local({paste(c(vapply(ls(globalenv()),function(n){v<-get(n,globalenv());paste(n,if(is.function(v))paste(deparse(v),collapse=' ') else paste(utils::capture.output(utils::str(v)),collapse=' '))},''),paste(utils::head(get0('.Random.seed',globalenv()),5),collapse=' ')),collapse='\n')})`;
-  for(const {name,code} of programs){
+  for(const {name,code,output,fails} of programs){
     if(!name.includes(only))continue;
     const runs=[],wrong=message=>problems.push(`${name}: ${message}`);count.programs++;let data,longest=0;
     for(const followed of [false,true]){
@@ -114,10 +173,15 @@ export async function followScripts(only=''){
     }
     count.longest=Math.max(count.longest,Math.round(longest));
     runs[0].forEach((text,i)=>{if(text!==runs[1][i])wrong(`${['console','variabili','grafici'][i]}\n--- esecuzione\n${text.slice(-600)}\n--- passo passo\n${runs[1][i].slice(-600)}`);});
+    if(fails?!runs[0][0].includes(fails):output!==undefined&&!sameOutput(output,runs[0][0].replace(/^stdout: /gm,'')))wrong(`l’uscita non è quella della lezione\n${runs[0][0]}`);
     if(data.fault)wrong('registrazione: '+data.fault);
     if(!data.events.length){wrong('non viene seguito');continue;}
     const recording=new ScriptRecording(data,code);count.steps+=recording.last;
-    try{draw(recording,recording.tale(),boards,/undefined(?! columns)|\[object/);}catch(error){wrong(String(error.stack??error).slice(0,500));}
+    try{
+      const tale=recording.tale();draw(recording,tale,boards,/undefined(?! columns)|\[object/);
+      const lens=new Lens({language:'r',translate:item=>scriptCode(item,async texts=>JSON.parse(await r.evalRString(`base::getOption("lab.codice")(c(${texts.map(rQuote).join(',')}))`))),lesson(){}});
+      await look(lens,some(Array.from({length:recording.last+1},(_,n)=>n)).map(n=>({recording,n,scenes:tale.scenes(n),tale,status:n<recording.last?'pronto':recording.step(n)?.error||recording.step(n)?.event==='esce'?'errore':'finito',exit:0})));
+    }catch(error){wrong(String(error.stack??error).slice(0,500));}
   }
   r.close();
   return {count,problems};

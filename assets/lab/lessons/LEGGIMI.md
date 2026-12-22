@@ -28,6 +28,20 @@ I blocchi delimitati da tre accenti gravi hanno un nome che ne indica il ruolo:
 | `file nome=dati.txt` | file accanto agli esempi |
 | senza nome | codice soltanto da leggere |
 
+Un esempio con `vista=nome` si apre anche al rallentatore, con la vista indicata: `perche`, `istruzioni`, `bit`, `cache`, `sistema` o `lavoro`.
+
+## Le lezioni comuni
+
+La cartella `calcolatore` contiene il percorso «Come funziona un calcolatore», uguale per tutti i laboratori, R compreso. Un file solo serve ai cinque linguaggi: ciò che riguarda soltanto alcuni di essi sta fra una riga `:::python cpp` e una riga `:::`. Il testo fuori da queste parti compare sempre.
+
+```
+:::python r
+Quando si esegue uno script il processo è l’interprete.
+:::
+```
+
+Ogni lezione comune contiene almeno un esempio per ciascun linguaggio; il controllo automatico lo verifica.
+
 ## Esercizi
 
 Un esercizio comincia con `## Esercizio: Titolo {#nome}`. Il nome contiene lettere minuscole, cifre e trattini bassi. Dopo il testo seguono i blocchi:

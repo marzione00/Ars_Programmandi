@@ -1,4 +1,4 @@
-# Ars Programmandi 3.7.0
+# Ars Programmandi 3.8.0
 
 Laboratorio per imparare a programmare e per lavorare direttamente nel browser, su computer, tablet e telefono, in **R, Python, C++, Java e assembly x86**. La pagina iniziale chiede quale linguaggio usare. I programmi vengono eseguiti sul dispositivo: non servono account, installazioni o server di calcolo.
 
@@ -16,7 +16,7 @@ Sito: <https://marzione00.github.io/R_Lab/>. Autore: Marzio De Corato, 2026. Lic
 
 I quattro laboratori hanno la stessa pagina e gli stessi comandi.
 
-- **Percorso.** 35 lezioni in italiano, 115 esempi da aprire nell’editor e 66 esercizi. **Verifica** esegue il programma dello studente con dati diversi, oppure ne chiama le funzioni, e mostra il risultato atteso accanto a quello ottenuto. Suggerimenti e soluzione compaiono su richiesta.
+- **Percorso.** 35 lezioni in italiano, 115 esempi da aprire nell’editor e 66 esercizi. A queste si aggiunge «Come funziona un calcolatore», sette lezioni comuni ai cinque laboratori con esempi in ciascun linguaggio: parti e ciclo, traduzione, bit, memoria, cache, sistema operativo, costo. **Verifica** esegue il programma dello studente con dati diversi, oppure ne chiama le funzioni, e mostra il risultato atteso accanto a quello ottenuto. Suggerimenti e soluzione compaiono su richiesta.
 - **Editor.** Evidenziazione, rientri, commenti con Ctrl/⌘+/, annullamento di ogni modifica, segni sulle righe con errori. Esc e poi Tab portano fuori dall’editor.
 - **Ingresso.** Quando il programma legge dalla tastiera il laboratorio chiede il valore. I valori si possono anche preparare nella scheda **Ingresso**.
 - **Errori.** Sotto il messaggio originale compare una spiegazione in italiano, con il collegamento alla riga. In C++ vengono controllati durante l’esecuzione indici, puntatori nulli, divisioni per zero e traboccamenti; in Java le eccezioni riportano classe, messaggio e riga.
@@ -26,6 +26,7 @@ I quattro laboratori hanno la stessa pagina e gli stessi comandi.
 - **Java.** Il disegno mostra lo stack dei metodi e lo heap: oggetti con i loro campi, array e raccolte, riferimenti condivisi, il metodo scelto dalla classe dell’oggetto, le eccezioni che risalgono da un metodo all’altro, gli oggetti che nessuno indica più.
 - **R.** Lo script viene eseguito una volta nell’ambiente di lavoro e poi raccontato un’istruzione alla volta nella scheda **Passo passo**: operazioni su interi vettori elemento per elemento, riciclo, filtri, riassunti, copie fatte solo quando servono, liste e tabelle, funzioni con gli argomenti calcolati al momento dell’uso.
 - **Assembly.** Il comando **Al rallentatore** disegna, per qualunque programma, ciò che si muove fra RAM, CPU, ALU, registri, stack e schermo, una fase alla volta e ciascuna con un colore proprio (Fetch, Decode, Execute, Memory, Write back, PC); una barra del tempo riporta a ogni istruzione già eseguita. Restano l’esecuzione passo per passo, avanti e indietro, e i punti di arresto. Sintassi Intel, nella forma di NASM e in quella dell’assembler GNU.
+- **Sotto il programma.** In tutti i linguaggi, e per qualunque programma, una fascia mostra la differenza fra uno script, che un interprete esegue una riga alla volta, e un programma tradotto prima della partenza. Accanto al disegno si aprono sei viste: **Perché** (il motivo di ogni fase), **Istruzioni** (bytecode di Python, Java e R, WebAssembly per C++, byte x86-64), **Bit**, **Cache** (L1, L2, L3 e RAM), **Sistema operativo** (chiamate di sistema, kernel, eccezioni), **Lavoro**.
 
 Le lezioni sono file Markdown in `assets/lab/lessons/`. [LEGGIMI.md](assets/lab/lessons/LEGGIMI.md) spiega come correggerle o aggiungerne; il controllo automatico esegue ogni esempio, ogni soluzione e ogni risposta sbagliata.
 
@@ -140,6 +141,8 @@ python3 tools/check.py
 Il controllo esegue test Node e verifica SHA-256/SRI. Per le quattordici suite browser, installare le dipendenze di `tests/requirements.txt` e Chromium in un ambiente di test, quindi usare `python3 tools/check.py --browser`. Servono anche OpenSSL e `pdftotext`. Il comando segnala errore se il browser manca; non installa software automaticamente.
 
 [Esiti e limiti del collaudo](tests/REPORT.md) · [Protocollo manuale](tests/COLLAUDO.md) · [Revisione correttiva 2.0.2](REVISIONE_2.0.2.md)
+
+La 3.8.0 mostra che cosa accade sotto il programma. `assets/lab/lens/` contiene la fascia (`road.mjs`) e le sei viste; i modelli sono separati dai disegni: `levels.mjs` per le cache, `calls.mjs` per chiamate di sistema ed eccezioni, `bits.mjs` per la rappresentazione dei valori, `code.mjs` per le istruzioni. Tutto si ricava dal passaggio registrato, senza esempi preparati. `assets/lab/x86/encoder.mjs` produce il codice macchina di ogni istruzione, identico a quello di NASM.
 
 La 3.7.0 rende visibile l’esecuzione dei programmi Java. Un piccolo analizzatore (Lezer, in `vendor/java/`) trova istruzioni ed espressioni con la loro posizione; `assets/lab/engines/java-observe.mjs` vi aggiunge le chiamate che raccontano i passaggi, `observe.java` descrive stack e heap durante l’esecuzione, `java-trace.mjs` ne fa la registrazione.
 

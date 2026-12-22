@@ -5,6 +5,7 @@ const NAMES=[[/std::__\w+::|std::(?=\w)/g,''],[/basic_string<char(?:, char_trait
 export const typeName=text=>NAMES.reduce((name,[pattern,by])=>name.replace(pattern,by),text);
 const hex=address=>'0x'+address.toString(16),cut=(text,length)=>text.length>length?text.slice(0,length-1)+'…':text;
 const GLOBAL=1000000000;
+const typed=({y})=>y?{type:y}:{};
 
 export class State{
   // statements, writes, enums: what cpp-observe.mjs knows about the program.
@@ -59,7 +60,7 @@ export class State{
   variable(frame,label,address,size,alias,value,rows,objects){
     const raw=this.raw.has(frame+':'+label),more={at:address},target={more:{to:[frame,label]}};
     if(alias){
-      const row=[label,this.brief(value),0,{...more,alias:true}];rows.push(row);this.links.push({row,address});return;
+      const row=[label,this.brief(value),0,{...more,...typed(value),alias:true}];rows.push(row);this.links.push({row,address});return;
     }
     if(size)this.places.push([address,address+size,target]);
     if(value.i){
@@ -71,7 +72,7 @@ export class State{
       for(const [name,at,wide,item] of value.f)this.variable(frame,`${label}.${name}`,at,at?wide:0,false,item,rows,objects);
       return;
     }
-    const row=[label,raw?'?':this.brief(value),0,more];rows.push(row);
+    const row=[label,raw?'?':this.brief(value),0,{...more,...typed(value)}];rows.push(row);
     if(value.p)this.links.push({row,address:value.p,wide:value.z,self:value.self});
   }
   // Something with parts, drawn on its own: a container, an array, a block of memory asked with new.
@@ -79,7 +80,7 @@ export class State{
     const id=this.id(key),items=[],object={id,where,size:value.n??1,items};objects.set(id,object);
     const whole={ref:id,more:{}};if(size)this.places.push([address,address+size,whole]);
     const add=(label,at,item,i,wide=0)=>{
-      const row=[label,raw?'?':this.brief(item,24),0,at?{at}:{}];items.push(row);
+      const row=[label,raw?'?':this.brief(item,24),0,{...(at?{at}:{}),...typed(item)}];items.push(row);
       if(at)this.places.push([at,at+(wide||value.z||1),{ref:id,more:{part:i}}]);
       if(item.i){row[2]=this.object(`${key}/${label||i}`,0,0,item,'',objects);row[3]={...row[3],own:true};}
       else if(item.p)this.links.push({row,address:item.p,wide:item.z});
@@ -102,6 +103,6 @@ export class State{
     return best;
   }
   // A value that passes by: its text, and the object it refers to.
-  value(raw){return [this.brief(raw,40),...(raw.p?this.refer(raw.p,raw.z):[0])];}
+  value(raw){return [this.brief(raw,40),...(raw.p?this.refer(raw.p,raw.z):raw.y?[0,typed(raw)]:[0])];}
   refer(address,wide=0){const found=this.find(address,wide);if(!found)return [0];const {holds,...more}=found.more;return [found.ref??holds??0,more];}
 }

@@ -48,7 +48,7 @@ export class Machine{
     if(below>=0n&&below+BigInt(size)<=BigInt(STACK_SIZE))return [this.stackView,Number(below)];
     const action=writing?'scrivere':'leggere';
     if(address<BigInt(PAGE))throw new Fault('segfault',`Il programma ha tentato di ${action} all’indirizzo ${hex(address)}. Un indirizzo così piccolo indica quasi sempre un registro usato come puntatore senza averci messo un indirizzo.`);
-    if(address>=TEXT&&address<TEXT+BigInt(this.program.instructions.length*4+PAGE))throw new Fault('segfault',`L’indirizzo ${hex(address)} appartiene alle istruzioni: il simulatore non permette di ${action} lì.`);
+    if(address>=TEXT&&address<this.program.end+BigInt(PAGE))throw new Fault('segfault',`L’indirizzo ${hex(address)} appartiene alle istruzioni: il simulatore non permette di ${action} lì.`);
     if(below<0n&&below>=-BigInt(PAGE*16))throw new Fault('segfault',`Lo stack è esaurito (${hex(address)}). La causa più comune è una ricorsione che non si ferma.`);
     if(address>=STACK_TOP)throw new Fault('segfault',`Il programma ha tentato di ${action} oltre l’inizio dello stack (${hex(address)}): ci sono più pop che push.`);
     throw new Fault('segfault',`Il programma ha tentato di ${action} all’indirizzo ${hex(address)}, che non appartiene né ai dati né allo stack.`);
@@ -117,9 +117,7 @@ export class Machine{
 
   // Execution
   at(address){
-    if(address===EXIT)return null;
-    const offset=address-TEXT,count=BigInt(this.program.instructions.length);
-    return offset>=0n&&offset%4n===0n&&offset/4n<count?this.program.instructions[Number(offset/4n)]:null;
+    return this.program.at.get(address)??null;
   }
   jump(address){this.rip=address;}
   // One instruction. Returns the state of the machine: pronto, ingresso (waits for input), finito, errore.
@@ -131,13 +129,12 @@ export class Machine{
     try{
       if(this.rip===EXIT){this.finish(Number(this.regs[RAX]&0xffn));return this.status;}
       if(!i){
-        const end=TEXT+BigInt(this.program.instructions.length*4);
         const {executed}=this;
         if(executed?.name==='ret'&&this.program.hasStart&&this.program.symbols.has('_start')&&this.regs[RSP]===STACK_TOP-56n)throw new Fault('segfault','Il programma comincia da _start, che nessuno ha chiamato: ret non trova un punto a cui tornare. Per terminare serve la syscall exit: mov rax, 60, poi il codice in rdi, poi syscall.');
-        throw new Fault('segfault',this.rip===end?'L’esecuzione ha superato l’ultima istruzione. Un programma termina con la syscall exit (rax = 60), una funzione con ret.'
+        throw new Fault('segfault',this.rip===this.program.end?'L’esecuzione ha superato l’ultima istruzione. Un programma termina con la syscall exit (rax = 60), una funzione con ret.'
           :`L’esecuzione è saltata a ${hex(this.rip)}, che non è l’indirizzo di un’istruzione. Se è successo con ret, lo stack non era nello stato di partenza: ogni push deve avere la sua pop.`);
       }
-      this.rip=i.address+4n;
+      this.rip=i.next;
       this.execute(i);
       if(this.status==='ingresso'){this.rip=i.address;if(before)this.restoreWrites();return this.status;}
       this.steps++;this.executed=i;

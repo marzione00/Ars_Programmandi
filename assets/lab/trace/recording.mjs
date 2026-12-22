@@ -4,11 +4,12 @@ import {Stopped} from '../engines/worker-engine.mjs';
 
 const text=(value,length=400)=>typeof value==='string'?value.slice(0,length):'',whole=value=>Number.isInteger(value)?value:0,array=value=>Array.isArray(value)?value:[];
 // A value in a box: its text and, when the box points to an object, the number of the object.
-// more, for the languages with addresses: at: its place in memory; to: the variable it refers to; part: the
+// more: type: how a number stands in memory, as i64 or f32, when it is not the usual way; exact: all its digits.
+// For the languages with addresses: at: its place in memory; to: the variable it refers to; part: the
 // element of the object; alias: another name of something; own: the object is inside, without a pointer; head:
 // the first row of a variable with fields.
 const box=([label,shown,reference,more])=>({label:text(label,80),text:text(shown),ref:whole(reference),...(more?details(more):{})});
-const details=({at,to,part,alias,own,head})=>({at:whole(at),...(Array.isArray(to)?{to:[whole(to[0]),text(to[1],80)]}:{}),...(Number.isInteger(part)?{part}:{}),alias:Boolean(alias),own:Boolean(own),head:Boolean(head)});
+const details=({at,to,part,alias,own,head,type,exact})=>({at:whole(at),...(type?{type:text(type,8)}:{}),...(exact?{exact:text(exact,40)}:{}),...(Array.isArray(to)?{to:[whole(to[0]),text(to[1],80)]}:{}),...(Number.isInteger(part)?{part}:{}),alias:Boolean(alias),own:Boolean(own),head:Boolean(head)});
 // END: a recording that starts only when the program ends. KEPT: steps already seen that stay within reach.
 const END=1e15,KEPT=1000;
 
@@ -60,15 +61,16 @@ export class Recording{
 
 // The commands. engine: the one that runs in a worker, whose trace() gives a recording.
 export class Recorder{
-  #request;#handlers;#output=[];#images=[];#written=0;#shown=0;#answer=null;#stopped=false;
+  #code=null;#translating=null;#request;#handlers;#output=[];#images=[];#written=0;#shown=0;#answer=null;#stopped=false;
   constructor(engine){this.engine=engine;this.machine=null;this.breakpoints=[];this.reached=0;}
   // where: the step from which to record. stops: record from the first breakpoint met after it.
   async load(request,handlers={},{first=0,stops=[]}={}){
-    this.#request={...request,tape:undefined};this.#handlers=handlers;this.#shown=0;this.#images=[];this.reached=0;this.machine=null;this.#answer=null;
+    this.#code=null;this.#request={...request,tape:undefined};this.#handlers=handlers;this.#shown=0;this.#images=[];this.reached=0;this.machine=null;this.#answer=null;
     return this.#record(first,stops);
   }
   async #record(first,stops){
     const {files,entry}=this.#request;this.#output=[];this.#written=0;this.#images=[];this.#stopped=false;
+    await this.idle();
     const result=await this.engine.trace({...this.#request,first,stops},{progress:this.#handlers.progress,image:png=>this.#images.push(png),output:(stream,part)=>{this.#output.push([stream,part]);this.#written+=part.length;}});
     if(result.status==='stopped'||this.#stopped)throw new Stopped();
     const {recording:data,...answer}=result;
@@ -78,6 +80,16 @@ export class Recorder{
     this.recording=recording;this.#at(recording.first);
     return {status:'pronto'};
   }
+  // The instructions of the program, asked once: the engine does one thing at a time, and the others wait.
+  translate(){
+    if(!this.#code){
+      const {files,entry}=this.#request,waiting=new Promise(resolve=>{const look=()=>this.engine.running?setTimeout(look,100):resolve();look();});
+      const work=waiting.then(()=>this.engine.translate({files,entry})).then(({code})=>{if(!Array.isArray(code))throw Error('la traduzione è stata interrotta.');return code;});
+      this.#code=work;this.#translating=work.catch(()=>{if(this.#code===work)this.#code=null;}).finally(()=>{this.#translating=null;});
+    }
+    return this.#code;
+  }
+  async idle(){await this.#translating;}
   // The position after n steps, as the simulator of the processor would describe it.
   #at(n){
     const {recording}=this,{first,last}=recording,end=n>=last,next=recording.following(n),{status}=this.#answer;

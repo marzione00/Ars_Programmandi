@@ -6,6 +6,8 @@ export const LANGUAGES=[
   {id:'java',name:'Java',href:'lab.html?linguaggio=java',mark:'Jv',use:'Programmazione a oggetti.',first:'Classi, interfacce ed eccezioni, con i controlli della macchina virtuale.',size:'circa 9 MB al primo avvio'},
   {id:'assembly',name:'Assembly x86',href:'lab.html?linguaggio=assembly',mark:'86',use:'Come lavora il processore.',first:'Un’istruzione alla volta, con registri, flag, memoria e stack in vista.',size:'nessun motore da scaricare'},
 ];
+// The entry of the guide on what every laboratory shows beside the drawing.
+export const BESIDE=['Sotto il programma','Perché · Istruzioni · Bit · Cache · Sistema operativo · Lavoro','La fascia sopra il disegno segue la strada di ogni riga. In uno script l’interprete la prende, la interpreta e la esegue; in un programma tradotto il compilatore ha già finito prima della partenza e lavorano soltanto le istruzioni prodotte. I pulsanti Guarda anche aprono altre viste, valide per qualunque programma: il motivo di ogni fase, le istruzioni in cui la riga è stata tradotta, un valore bit per bit, il percorso dei dati fra cache e RAM, le richieste al sistema operativo con le eccezioni, il conto del lavoro fatto. Un quadratino accanto a Sistema operativo segnala che il passaggio chiama il kernel o genera un’eccezione.'];
 export const languageOf=id=>LANGUAGES.find(language=>language.id===id&&id!=='r')??null;
 export const loadLanguage=id=>import(`./${id}.mjs`).then(module=>module.default);
 export const LAST_KEY='lab-linguaggio';

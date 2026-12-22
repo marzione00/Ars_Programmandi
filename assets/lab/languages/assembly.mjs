@@ -31,5 +31,5 @@ export default {
     ['Funzioni','    mov rdi, 3\n    call quadrato\n\nquadrato:\n    mov rax, rdi\n    imul rax, rdi\n    ret','Gli argomenti vanno in rdi, rsi, rdx, rcx, r8, r9; il risultato in rax. rbx, rbp, r12-r15 vanno restituiti come erano.'],
     ['Sistema operativo','mov rax, 60\nmov rdi, 0\nsyscall','0 legge, 1 scrive, 60 termina. Numero del servizio in rax, argomenti in rdi, rsi, rdx.'],
   ],
-  limits:'Il simulatore esegue le istruzioni intere più usate di x86-64, confrontate con un processore reale. Legge la sintassi Intel di NASM e quella dell’assembler GNU con .intel_syntax noprefix. Le istruzioni in virgola mobile e vettoriali non sono disponibili e gli indirizzi delle istruzioni sono propri del simulatore.',
+  limits:'Il simulatore esegue le istruzioni intere più usate di x86-64, confrontate con un processore reale. Legge la sintassi Intel di NASM e quella dell’assembler GNU con .intel_syntax noprefix. Le istruzioni in virgola mobile e vettoriali non sono disponibili. Il codice macchina di ogni istruzione è quello che produce NASM.',
 };

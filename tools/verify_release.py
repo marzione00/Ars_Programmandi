@@ -16,8 +16,8 @@ def sri(path): return 'sha384-'+base64.b64encode(hashlib.sha384(path.read_bytes(
 PAGES = {
     'index.html': ('assets/recover.js', 'assets/theme.js', 'assets/entry.js', 'assets/background.js', 'assets/fonts.css', 'assets/theme.css', 'assets/entry.css', 'assets/entry.mjs'),
     'crediti.html': ('assets/recover.js', 'assets/theme.js', 'assets/background.js', 'assets/fonts.css', 'assets/theme.css', 'assets/entry.css'),
-    'r.html': ('assets/recover.js', 'assets/fonts.css', 'assets/workbench.css', 'assets/lab/trace.css', 'assets/workspace.css', 'assets/app.mjs'),
-    'lab.html': ('assets/recover.js', 'assets/theme.js', 'assets/fonts.css', 'assets/theme.css', 'assets/lab/lab.css', 'assets/lab/trace.css', 'assets/lab/app.mjs'),
+    'r.html': ('assets/recover.js', 'assets/fonts.css', 'assets/workbench.css', 'assets/lab/trace.css', 'assets/lab/study.css', 'assets/workspace.css', 'assets/app.mjs'),
+    'lab.html': ('assets/recover.js', 'assets/theme.js', 'assets/fonts.css', 'assets/theme.css', 'assets/lab/lab.css', 'assets/lab/study.css', 'assets/lab/trace.css', 'assets/lab/app.mjs'),
 }
 
 

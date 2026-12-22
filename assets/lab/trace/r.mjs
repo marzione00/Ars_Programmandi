@@ -53,7 +53,8 @@ const PLAIN={
 export const VOICE={
   ...common,heading:'Vettori e oggetti',nothing:'NULL',tests:['If','While','Change'],program:'Script',
   phases:['Legge','Ricicla','Valuta','Filtra','Assegna','Stampa'],
-  start:'Lo script è pronto. Nessuna istruzione è stata ancora eseguita.',
+  preface:'L’interprete legge lo script e ne controlla la forma. Il significato di ogni istruzione, con i suoi nomi e i suoi tipi, lo scopre soltanto eseguendola.',
+  start:'Lo script è pronto. L’interprete prende le istruzioni una alla volta, dalla prima: un nome sbagliato più in basso si scopre soltanto arrivandoci.',
   outline:'Una freccia unisce ogni nome al suo vettore, alla sua lista o alla sua tabella; un valore singolo sta accanto al nome. Il banco mostra le operazioni su interi vettori, un elemento accanto all’altro. Il segno … indica un argomento che R non ha ancora calcolato.',
   empty:['Qui lo script si vede mentre viene eseguito: i vettori in memoria, le operazioni elemento per elemento, il riciclo dei più corti, i filtri, le tabelle, le chiamate di funzione.'],
   read(items,rest){

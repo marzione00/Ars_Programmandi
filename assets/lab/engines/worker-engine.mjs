@@ -31,6 +31,8 @@ export class WorkerEngine{
   async run(request,handlers={}){await this.start(handlers);return this.#request('run',request,handlers);}
   // Like run, with the state of the program after every step.
   async trace(request,handlers={}){await this.start(handlers);return this.#request('trace',request,handlers);}
+  // The instructions into which the program is translated, line by line: nothing of the program runs.
+  async translate(request,handlers={}){await this.start(handlers);return this.#request('translate',request,handlers);}
   async evaluate(request,handlers={}){await this.start(handlers);return this.#request('evaluate',request,handlers);}
   async install(request,handlers={}){await this.start(handlers);return this.#request('install',request,handlers);}
   stop(){

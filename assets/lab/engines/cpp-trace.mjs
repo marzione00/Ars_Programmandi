@@ -69,7 +69,7 @@ export class Watcher{
     return steps.recording?2:0;
   }
   value(node,text){
-    if(text.startsWith('@')){const last=this.steps.step?.values.at(-1);if(last)last.splice(2,2,...this.state.refer(Number(text.slice(1))));return;}
+    if(text.startsWith('@')){const last=this.steps.step?.values.at(-1);if(last){const at=Number(text.slice(1)),[ref,more]=this.state.refer(at);last.splice(2,2,ref,{...(last[3]?.type?{type:last[3].type}:{}),...more,at});}return;}
     const shown=this.state.value(JSON.parse(text));
     if(node<0)this.result=shown;else this.steps.value(node,...shown);
   }

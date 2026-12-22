@@ -1,6 +1,6 @@
 // The page of a language: it connects the files, the editor, the engine and the lessons.
 import {$,el,button,download,formatSize,scrollable} from './dom.mjs';
-import {LANGUAGES,LAST_KEY,languageOf,loadLanguage} from './languages/index.mjs';
+import {LANGUAGES,LAST_KEY,languageOf,loadLanguage,BESIDE} from './languages/index.mjs';
 import {Project,encode,decode,preview,unitOf,unitFiles} from './project.mjs';
 import {Editor} from './editor.mjs';
 import {OutputView,explanation} from './output.mjs';
@@ -91,7 +91,7 @@ function showActive(){
 // Examples and exercises have the same file name: the tab says which one it is.
 function label(path){
   const unit=unitOf(path),name=path.slice(unit.length);if(!unit)return name;
-  const example=/^lezioni\/(\d+)-.*-(\d+)\/$/.exec(unit),title=example?`Esempio ${Number(example[1])}.${example[2]}`:'Esercizio '+(exerciseOf(path)?.exercise.title??unit.split('/')[1].replace(/^\d+-/,''));
+  const example=/^lezioni\/(pc-)?(\d+)-.*-(\d+)\/$/.exec(unit),title=example?`Esempio ${example[1]?'PC ':''}${Number(example[2])}.${example[3]}`:'Esercizio '+(exerciseOf(path)?.exercise.title??unit.split('/')[1].replace(/^\d+-/,''));
   return name===language.file?title:title+' · '+name;
 }
 function fileRow([path,bytes]){
@@ -162,6 +162,7 @@ $('erase').onclick=async()=>{
 
 // ---- Execution
 async function prepare(){
+  await tracer?.idle?.();
   if(engine.started&&state.ready)return;
   say(language.start+'…');state.phase='avvio';
   await engine.start({progress:({label,loaded,total})=>say(total?`Primo avvio: scarico ${label||'i file'}, ${Math.round(100*loaded/total)}%`:label?label+'…':language.start+'…')}).then(async()=>{state.ready=true;});
@@ -347,7 +348,7 @@ async function working(action){
   try{return await action();}catch(error){tracer.machine=null;state.paused=false;failed(error);}finally{follow();end();}
 }
 const step=()=>working(async()=>{
-  if(!tracer.machine||!state.paused){if(await debugOpen())say('Pronto. La riga evidenziata è la prossima istruzione.');return;}
+  if(!tracer.machine||!state.paused){if(await debugOpen()){say('Pronto. La riga evidenziata è la prossima istruzione.');setTimeout(()=>{if(tracer.machine&&!state.running)machineView.open();});}return;}
   machineView.hurry();
   const status=await advance();
   if(status===null){state.running=false;stop();return;}
@@ -365,13 +366,15 @@ async function slowly(){
   clearTimeout(watch);showMachine();
   const panel=$('panel-inspector'),narrow=matchMedia('(max-width:900px)').matches;
   if(!narrow&&!state.sized&&(panel.clientWidth<700||panel.clientHeight<600))widen(true);
-  // Where the drawing does not fit, the text of the phases goes to the top of the panel.
-  const {bottom}=document.querySelector('.machine-scene').getBoundingClientRect(),edge=narrow?$('near-steps').getBoundingClientRect().bottom:panel.getBoundingClientRect().top;
+  // Where the drawing does not fit, the text of the phases goes to the top of the panel. The strip above the
+  // drawing takes its height only once it is on the page.
+  await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
+  const {bottom}=document.querySelector('.sight > .machine-scene').getBoundingClientRect(),edge=narrow?$('near-steps').getBoundingClientRect().bottom:panel.getBoundingClientRect().top;
   if(bottom>panel.getBoundingClientRect().bottom)panel.scrollBy({top:document.querySelector('.step-text').getBoundingClientRect().top-edge-4});
   state.watching=true;controls();say('In esecuzione al rallentatore.');
   let status='pronto';
   try{
-    setStops();
+    setStops();if(fresh&&!tracer.machine.steps)await machineView.open();
     for(let first=!fresh;state.watching===true;first=false){
       const at=tracer.machine.instruction;
       if(!first&&tracer.stopped()){say('Fermo al punto di arresto della '+placeOf(at)+'.');break;}
@@ -398,6 +401,8 @@ function seek(n){
   if(state.paused)say(cap(placeOf(tracer.machine.instruction))+', prima '+(language.debug?'dell’istruzione ':'del passaggio ')+(n+1)+'.');else debugFinish(status);
 }
 const cap=text=>text[0].toUpperCase()+text.slice(1);
+// The lesson that explains what a view of the drawing shows.
+async function lesson(file){show('tab-path');area('study');if($('lab').dataset.wide==='true')widen(false);await study.open('calcolatore/'+file);}
 // The drawing needs room: the lessons can leave theirs.
 function widen(wide){$('lab').dataset.wide=String(wide);$('widen').textContent=wide?'Mostra il percorso':'Allarga il disegno';}
 
@@ -427,6 +432,13 @@ function openExample(lesson,number,example){
   for(const open of [...project.open])if(open.startsWith('lezioni/')&&!open.startsWith(unit))project.close(open);
   place(unit,{[language.file]:example.code,...example.files},true);
   $('input-field').value=project.input=example.input;say('Esempio aperto. Premi Esegui.'+(example.input?' I valori che legge sono già nella scheda Ingresso.':''));
+}
+// An example followed at once: the view of the machine that the lesson talks about is already open.
+async function followExample(lesson,number,example){
+  if(state.running)return;
+  openExample(lesson,number,example);
+  if(example.attributes.vista)machineView.lens.choose(example.attributes.vista);
+  await slowly();
 }
 function openExercise(lesson,exercise,restart){
   const unit=folder('esercizi',lesson,exercise.id);
@@ -489,7 +501,7 @@ function renderGuide(){
   const code=text=>study.code(text);
   const fill=query=>{
     const words=query.toLowerCase().split(/\s+/).filter(Boolean),fits=text=>words.every(word=>text.toLowerCase().includes(word));
-    const cards=language.guide.filter(item=>fits(item.join(' '))).map(([title,sample,text])=>el('article',{class:'entry'},el('h3',{},title),code(sample),el('p',{},text)));
+    const cards=[language.guide[0],BESIDE,...language.guide.slice(1)].filter(item=>fits(item.join(' '))).map(([title,sample,text])=>el('article',{class:'entry'},el('h3',{},title),code(sample),el('p',{},text)));
     const tables=(language.reference??[]).map(([group,rows])=>[group,rows.filter(([name,text])=>fits(name+' '+text))]).filter(([,rows])=>rows.length).map(([group,rows])=>el('table',{class:'data reference'},el('caption',{},group),el('tbody',{},...rows.map(([name,text])=>el('tr',{},el('th',{scope:'row'},name),el('td',{},text))))));
     list.replaceChildren(...(cards.length||tables.length?[...cards,...tables]:[el('p',{class:'empty'},'Nessuna voce corrisponde alla ricerca.')]));
   };
@@ -532,7 +544,7 @@ if(tracer){
   $('tab-inspector').hidden=$('debug-tools').hidden=$('near-steps').hidden=$('widen').hidden=false;$('tab-inspector').textContent=language.inspector;
   // On a phone the editor and the drawing are not visible together: the commands are in both places.
   $('near-steps').append(...['watch','step','back','resume'].map(id=>button($(id).textContent,()=>$(id).click(),{data:{for:id}})));
-  machineView=language.debug?new MachineView($('inspector'),{describe:language.describe,seek}):new TraceView($('inspector'),{voice:VOICES[language.trace],seek,title:path=>pathOf({path})===state.source?'':path});machineView.show(null);
+  machineView=language.debug?new MachineView($('inspector'),{describe:language.describe,seek,lesson}):new TraceView($('inspector'),{language:info.id,translate:()=>tracer.translate(),lesson,voice:VOICES[language.trace],seek,title:path=>pathOf({path})===state.source?'':path});machineView.show(null);
 }
 if(language.console)$('console-field').placeholder=language.console;
 
@@ -552,7 +564,7 @@ const draft=mine?takeDraft(info.id):null;
 if(draft?.path)try{project.show(project.write(draft.path,encode(draft.text)));}catch{/* the file can no longer have that name */}
 if(!project.files.size){project.write(language.file,encode(language.template));project.show(language.file);}
 if(!project.active)project.show([...project.files.keys()][0]);
-study=new Study({host:$('panel-path'),language,openExample,openExercise,check,stop});
+study=new Study({host:$('panel-path'),language,openExample,follow:tracer?followExample:null,openExercise,check,stop});
 showActive();renderGuide();
 await study.index();
 if(await recognise(project.active))await study.open(exerciseOf(project.active).lesson.id+'.md',false);

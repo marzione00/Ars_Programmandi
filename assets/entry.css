@@ -17,6 +17,7 @@
 .choices h2 a::after { content: ''; position: absolute; inset: 0; } .choices h2 a:focus-visible { outline: none; } .choices li:has(a:focus-visible) { outline: 2px solid var(--gold-2); outline-offset: 3px; }
 .choices p { color: var(--soft); max-width: 54ch; } .choices .use { color: var(--ink); font-weight: 600; }
 .choices pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .86rem; line-height: 1.6; color: var(--soft); padding: 10px 14px; background: var(--deep) linear-gradient(var(--grid) 1px, transparent 1px) 0 0 / 28px 28px; border: 1px solid var(--line); }
+.machine-path { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 8px 26px; align-items: center; margin-top: 28px; padding: 18px 22px; border: 1px solid var(--line-2); border-left: 3px solid var(--cyan); background: var(--surface); } .machine-path .stand { width: 96px; height: 96px; } .machine-path h2 { font-size: 1.45rem; } .machine-path p { margin-top: 4px; max-width: 84ch; color: var(--soft); }
 .note { max-width: 80ch; margin-top: 18px; font-size: .92rem; color: var(--muted); }
 .foot { border-top: 1px solid var(--line); background: var(--deep); } .foot > div { max-width: 1240px; margin: 0 auto; padding: 18px clamp(14px, 3vw, 24px); display: flex; flex-wrap: wrap; gap: 6px 24px; color: var(--muted); font-size: .9rem; } .foot strong { font: 700 1rem var(--title); color: var(--ink); }
 /* The background is drawn by background.js on wide screens; the veil keeps the text legible. */
@@ -27,5 +28,6 @@
 @media (max-width: 760px) {
   .opening { grid-template-columns: minmax(0, 1fr); } .lead { font-size: 1rem; }
   .choices li { grid-template-columns: 56px minmax(0, 1fr); gap: 6px 14px; padding: 12px 14px; } .choices .stand { width: 56px; height: 56px; } .choices .stand svg { width: 40px; height: 40px; } .choices h2 { font-size: 1.3rem; } .choices p { font-size: .94rem; line-height: 1.45; }
+  .machine-path { grid-template-columns: 56px minmax(0, 1fr); gap: 6px 14px; padding: 12px 14px; } .machine-path .stand { width: 56px; height: 56px; } .machine-path .stand svg { width: 40px; height: 40px; } .machine-path h2 { font-size: 1.2rem; } .machine-path p { font-size: .94rem; line-height: 1.45; }
   .choices figure, .samples { display: none; }
 }

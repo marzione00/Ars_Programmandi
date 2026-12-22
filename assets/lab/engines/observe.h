@@ -132,6 +132,12 @@ template <class T> void items(Out& o, std::string_view form, const T& x, std::si
   o.put("]}");
 }
 inline void text(Out& o, std::string_view shown) { o.put("{\"t\":"); o.quote(shown); o.put("}"); }
+// A number with the way it stands in memory, when it is not the usual one: int or double.
+inline void number_of(Out& o, const char* shown, char family, std::size_t size, bool usual) {
+  o.put("{\"t\":\""); o.put(shown);
+  if (!usual) { char kind[8]; o.put("\",\"y\":\""); o.put({kind, static_cast<std::size_t>(std::snprintf(kind, sizeof kind, "%c%d", family, static_cast<int>(size * 8)))}); }
+  o.put("\"}");
+}
 
 template <class T> void tell(Out& o, const T& x) {
   char buffer[64];
@@ -147,7 +153,7 @@ template <class T> void tell(Out& o, const T& x) {
   } else if constexpr (std::is_integral_v<T> && sizeof(T) <= 8) {
     if constexpr (std::is_signed_v<T>) std::snprintf(buffer, sizeof buffer, "%lld", static_cast<long long>(x));
     else std::snprintf(buffer, sizeof buffer, "%llu", static_cast<unsigned long long>(x));
-    text(o, buffer);
+    number_of(o, buffer, std::is_signed_v<T> ? 'i' : 'u', sizeof(T), std::is_signed_v<T> && sizeof(T) == 4);
   } else if constexpr (std::is_floating_point_v<T>) {
     // The shortest text that gives the same number back.
     for (int digits = 1; digits <= 17; digits++) {
@@ -155,7 +161,7 @@ template <class T> void tell(Out& o, const T& x) {
       if (static_cast<T>(std::strtod(buffer, nullptr)) == x || x != x) break;
     }
     if (!std::strpbrk(buffer, ".en")) std::strcat(buffer, ".0");
-    text(o, buffer);
+    number_of(o, buffer, 'f', sizeof(T), sizeof(T) == 8);
   } else if constexpr (std::is_same_v<T, std::nullptr_t>) o.put("{\"p\":0}");
   else if constexpr (std::is_pointer_v<T>) {
     using Pointed = std::remove_cv_t<std::remove_pointer_t<T>>;
