@@ -74,3 +74,35 @@ test('breakpoints stop on the next line with a statement, and a long program is 
   assert.equal(recorder.back(),true);assert.equal(recorder.machine.steps,4);
   assert.equal(await recorder.resume(),'finito');
 });
+
+// C++: what observe.h writes, by hand, for int x, a pointer to it, a vector and a block of the heap.
+import {State,typeName} from '../assets/lab/engines/cpp-state.mjs';
+import {Steps} from '../assets/lab/engines/steps.mjs';
+const STATEMENTS=[['main.cpp',2,0,2,5,'Decl',[['x'],'x']],['main.cpp',3,0,3,5,'Assign',[['x'],null]]],reader=()=>new State({statements:STATEMENTS,writes:[['x'],['x']],enums:{Colore:{0:'ROSSO'}}});
+const raw=(names,heap=[])=>({calls:[[1,'main()',0,names]],depth:1,globals:[],heap});
+
+test('an address becomes the variable, the element or the block that is there',()=>{
+  const vector={c:'std::vector<int>',k:'sequenza',n:3,z:4,room:4,i:[[0,2000,{t:'7'}],[0,2004,{t:'9'}],[0,2008,{t:'8'}]]};
+  const state=reader().read(raw([['x',1000,4,0,{t:'5'}],['p',1004,4,0,{p:1000,z:4}],['v',1008,12,0,vector],['q',1020,4,0,{p:2004,z:4}],['h',1024,4,0,{p:3000,z:4}],['r',1000,4,1,{t:'5'}],['via',1028,4,0,{p:4000,z:4}],['c',1032,4,0,{e:'Colore',t:'0'}]],[[3000,4,{t:'1'}]]),-1);
+  const row=Object.fromEntries(state.stack[0].vars.map(item=>[item[0],item])),[heap,sequence]=state.heap;
+  assert.deepEqual(row.p,['p','0x3e8',0,{at:1004,to:[1,'x']}]);
+  assert.deepEqual(row.q,['q','0x7d4',sequence.id,{at:1020,part:1}]);assert.equal(sequence.where,'posto per 4');
+  assert.deepEqual(row.h.slice(1),['0xbb8',heap.id,{at:1024}]);assert.equal(heap.where,'nello heap');
+  assert.deepEqual(row.r.slice(1),['5',0,{at:1000,alias:true,to:[1,'x']}]);
+  assert.deepEqual(row.via,['via','0xfa0',0,{at:1028}]);assert.equal(row.c[1],'Colore::ROSSO');
+  assert.equal(typeName('std::__2::map<std::string, int, std::less<std::string>, std::allocator<std::pair<const std::string, int>>>'),'map<string, int>');
+});
+
+test('a variable without a value is unknown until something writes in it',()=>{
+  const state=reader(),text=last=>state.read(raw([['x',1000,4,0,{t:'0'}]]),last).stack[0].vars[0][1];
+  assert.equal(text(0),'?');assert.equal(text(-1),'?');assert.equal(text(1),'0');assert.equal(text(-1),'0');
+});
+
+test('the recording of a compiled program starts and stops where it is asked to',()=>{
+  const empty={stack:[],hidden:0,heap:[]},run=(options,events=30)=>{const steps=new Steps({statements:STATEMENTS,written:()=>0,...options});for(let i=0;i<events&&!steps.over;i++){if(steps.wants(0,i%2))steps.state(empty);steps.begins('riga',i%2);}return steps;};
+  const all=run({});assert.equal(all.first,0);assert.equal(all.steps.length,29);
+  const later=run({first:10});assert.equal(later.first,10);assert.equal(later.steps.length,19);
+  assert.equal(run({first:4,stops:[['main.cpp',3]]}).first,5);assert.equal(run({stops:[['main.cpp',1]]}).first,0);
+  const long=run({},5000);assert.equal(long.over,'oltre');assert.equal(long.steps.length,2000);
+  const report=all.report({nodes:[],changes:[]});assert.equal(report.frames.length+report.objects.length,0);assert.equal(report.steps.length,29);
+});

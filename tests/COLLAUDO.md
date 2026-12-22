@@ -119,3 +119,10 @@ Su Chrome, Firefox e Safari per computer, su un iPhone, un iPad e un telefono An
 3. Usare un programma con `input()`: il disegno si ferma, la domanda compare in **Uscita** e l’esecuzione riprende dallo stesso passaggio.
 4. Mettere un punto di arresto con F9 e premere **Esegui**, poi **Passo** e **Riprendi**.
 5. Ripetere su un telefono, in verticale e in orizzontale.
+
+## Esecuzione al rallentatore di C++ 3.5.0
+
+1. Aprire gli esempi delle lezioni su puntatori e memoria e premere **Al rallentatore**: indirizzi, frecce continue dei puntatori e tratteggiate dei riferimenti devono corrispondere al programma.
+2. Con `int* p = new int(5); delete p;` il blocco compare nello heap e poi sparisce; la frase dice che `p` conserva un indirizzo non più valido.
+3. Provocare un indice fuori da un array: il disegno si ferma alla riga dell’errore e la spiegazione compare in **Uscita**.
+4. Usare un programma con `std::cin` e un punto di arresto dentro il ciclo di lettura.

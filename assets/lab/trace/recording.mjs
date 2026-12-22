@@ -4,7 +4,11 @@ import {Stopped} from '../engines/worker-engine.mjs';
 
 const text=(value,length=400)=>typeof value==='string'?value.slice(0,length):'',whole=value=>Number.isInteger(value)?value:0,array=value=>Array.isArray(value)?value:[];
 // A value in a box: its text and, when the box points to an object, the number of the object.
-const box=([label,shown,reference])=>({label:text(label,80),text:text(shown),ref:whole(reference)});
+// more, for the languages with addresses: at: its place in memory; to: the variable it refers to; part: the
+// element of the object; alias: another name of something; own: the object is inside, without a pointer; head:
+// the first row of a variable with fields.
+const box=([label,shown,reference,more])=>({label:text(label,80),text:text(shown),ref:whole(reference),...(more?details(more):{})});
+const details=({at,to,part,alias,own,head})=>({at:whole(at),...(Array.isArray(to)?{to:[whole(to[0]),text(to[1],80)]}:{}),...(Number.isInteger(part)?{part}:{}),alias:Boolean(alias),own:Boolean(own),head:Boolean(head)});
 // END: a recording that starts only when the program ends. KEPT: steps already seen that stay within reach.
 const END=1e15,KEPT=1000;
 
@@ -15,17 +19,17 @@ export class Recording{
     this.statements=array(data.statements).map(([path,line,column,endLine,endColumn,kind,detail,changes])=>({path:text(path),line:whole(line),column:whole(column),endLine:whole(endLine),endColumn:whole(endColumn),kind:text(kind),names:array(detail?.[0]).map(name=>text(name,80)),more:text(detail?.[1]),changes:array(changes)}));
     this.nodes=array(data.nodes).map(([statement,line,column,endLine,endColumn,kind,detail])=>({statement:whole(statement),line:whole(line),column:whole(column),endLine:whole(endLine),endColumn:whole(endColumn),kind:text(kind),detail:array(detail)}));
     const frames=array(data.frames).map(([name,kind,vars,rest])=>({name:text(name,120),kind:text(kind),vars:array(vars).map(box),rest:whole(rest)}));
-    const objects=array(data.objects).map(([form,title,size,items])=>({form:text(form),title:text(title,80),size:whole(size),items:array(items).map(box)}));
+    const objects=array(data.objects).map(([form,title,size,items,where])=>({form:text(form),title:text(title,80),size:whole(size),items:array(items).map(box),where:text(where)}));
     const state=item=>({
       stack:array(item?.stack).filter(([,at])=>frames[at]).map(([id,at])=>({id:whole(id),...frames[at]})),hidden:whole(item?.hidden),
       heap:new Map(array(item?.heap).filter(([,at])=>objects[at]).map(([id,at])=>[whole(id),{id:whole(id),...objects[at]}])),out:whole(item?.out),
     });
     this.steps=array(data.steps).map(step=>({
-      event:text(step.event),at:whole(step.at),name:text(step.name,120),error:text(step.error,600),result:step.result?box(['',...step.result]):null,
-      values:array(step.values).filter(([node])=>this.nodes[node]).map(([node,shown,reference])=>({...this.nodes[node],text:text(shown),ref:whole(reference)})),
+      event:text(step.event),at:whole(step.at),name:text(step.name,120),error:text(step.error,600),caught:text(step.caught,300),result:step.result?box(['',...step.result]):null,
+      values:array(step.values).filter(([node])=>this.nodes[node]).map(([node,...shown])=>({...this.nodes[node],...box(['',...shown])})),
       loop:step.loop?{round:whole(step.loop[0]),text:text(step.loop[1]),ref:whole(step.loop[2]),more:Boolean(step.loop[3])}:null,
     }));
-    this.states=[data.before,...array(data.steps)].map(state);
+    this.states=[data.before,...array(data.steps)].map(state);array(data.steps).forEach((step,i)=>{if(step.middle)this.steps[i].middle=state(step.middle);});
     this.pending=whole(data.pending);
   }
   // What the program has written between two points.

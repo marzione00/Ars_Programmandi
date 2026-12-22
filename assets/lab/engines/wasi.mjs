@@ -144,9 +144,11 @@ export class Wasi{
     }]);
     return {wasi_snapshot_preview1:Object.fromEntries(guarded)};
   }
-  // Runs the program and returns its exit code. Traps and stops of read and write pass through.
-  async run(module){
-    const instance=await WebAssembly.instantiate(module,this.imports());
+  // Runs the program and returns its exit code. Traps and stops of read and write pass through. more: other
+  // functions it may call, and who offers them.
+  async run(module,more={},watcher){
+    const instance=await WebAssembly.instantiate(module,{...this.imports(),...more});
+    if(watcher)watcher.instance=instance;
     this.memory=instance.exports.memory;
     this.flush=instance.exports.lab_flush;
     try{instance.exports._start();return 0;}
