@@ -206,11 +206,18 @@ var WriteStream = class extends OutputStream {
     this.offset = offset;
   }
   write(contents) {
-    const offset = Number(this.offset);
-    const newData = new Uint8Array(Math.max(this.file.data.length, offset + contents.length));
-    newData.set(this.file.data);
-    newData.subarray(offset).set(contents);
-    this.file.data = newData;
+    const offset = Number(this.offset), end = offset + contents.length, data = this.file.data;
+    if (end <= data.length)
+      data.set(contents, offset);
+    else {
+      let room = data;
+      if (data.byteOffset || data.buffer.byteLength < end) {
+        room = new Uint8Array(Math.max(end, 2 * data.length));
+        room.set(data);
+      }
+      this.file.data = new Uint8Array(room.buffer, 0, end);
+      this.file.data.set(contents, offset);
+    }
     this.offset += BigInt(contents.length);
   }
 };

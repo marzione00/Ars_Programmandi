@@ -9,6 +9,11 @@ const pause=()=>new Promise(resolve=>{const channel=new MessageChannel();channel
 
 export class AssemblyEngine{
   constructor(){this.version='x86-64, sintassi Intel';this.machine=null;this.breakpoints=new Set();this.#reset();}
+  // Lines of the editor where the program must stop: on an empty line or a label, the next instruction counts.
+  #stops(){
+    const lines=this.machine.program.instructions.map(item=>item.line);
+    return new Set([...this.breakpoints].map(line=>Math.min(...lines.filter(item=>item>=line))));
+  }
   #stopping=false;#busy=false;#written=0;#handlers={};#decoders;
   #reset(){this.#stopping=false;this.#written=0;this.#decoders={1:new TextDecoder(),2:new TextDecoder()};}
   get started(){return true;}
@@ -18,9 +23,9 @@ export class AssemblyEngine{
   load({files,entry,input='',closed=false,registers,call},handlers={}){
     this.#reset();this.#handlers=handlers;this.machine=null;
     const source=new TextDecoder().decode(files.find(([path])=>path===entry)?.[1]??new Uint8Array(0)),program=assemble(source);
-    if(program.errors.length)return {status:'compile',errors:program.errors,messages:program.errors.map(({line,message})=>`${entry}:${line}: ${message}`).join('\n')};
+    if(program.errors.length)return {status:'compile',problems:program.errors,messages:program.errors.map(({line,message})=>`${entry}:${line}: ${message}`).join('\n')};
     try{this.machine=new Machine(program,{input:encoder.encode(input),inputClosed:closed,registers,call,output:(fd,bytes)=>this.#print(fd,bytes)});}
-    catch(error){if(error instanceof Fault)return {status:'compile',errors:[{line:0,message:error.message}],messages:error.message};throw error;}
+    catch(error){if(error instanceof Fault)return {status:'compile',problems:[{line:0,message:error.message}],messages:error.message};throw error;}
     return {status:'pronto'};
   }
   #print(fd,bytes){
@@ -33,14 +38,16 @@ export class AssemblyEngine{
   step(){return this.machine.step(true);}
   back(){return this.machine.back();}
   // Goes on to the end, to a breakpoint or to a request for input. record keeps the steps, to go back.
-  async resume({record=false,until=null}={}){
-    const {machine}=this;this.#busy=true;this.#stopping=false;
+  // Without stops the breakpoints of the editor do not count, as when an exercise is checked. fresh: the
+  // program has not started yet, so that a breakpoint on its first instruction counts too.
+  async resume({record=false,until=null,stops=false,fresh=false}={}){
+    const {machine}=this,lines=stops?this.#stops():new Set();this.#busy=true;this.#stopping=false;
     try{
-      for(let first=true;;){
+      for(let first=!fresh;;){
         const end=performance.now()+TURN;
         do{
           const line=machine.instruction?.line;
-          if(!first&&(this.breakpoints.has(line)||until?.(machine)))return 'pausa';
+          if(!first&&(lines.has(line)||until?.(machine)))return 'pausa';
           first=false;
           const status=machine.step(record);
           if(status!=='pronto')return status;

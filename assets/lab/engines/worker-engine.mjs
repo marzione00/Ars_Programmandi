@@ -6,6 +6,9 @@
 const MAX_TEXT=1<<20;
 const text=value=>typeof value==='string'?value.slice(0,MAX_TEXT):'';
 
+// The user asked to stop while the engine was still being prepared.
+export class Stopped extends Error{constructor(){super('Avvio interrotto.');}}
+
 export class WorkerEngine{
   #worker=null;#pending=null;#ready=null;#abandon=null;#next=0;
   constructor(module){this.module=new URL(module,import.meta.url).href;this.version='';}
@@ -31,8 +34,8 @@ export class WorkerEngine{
   stop(){
     const pending=this.#pending;
     this.#worker?.terminate();this.#worker=null;this.#ready=null;this.#pending=null;
-    pending?.resolve({status:'stopped'});
-    this.#abandon?.(Error('Avvio interrotto.'));this.#abandon=null;
+    if(pending?.type==='start')pending.reject(new Stopped());else pending?.resolve({status:'stopped'});
+    this.#abandon?.(new Stopped());this.#abandon=null;
   }
   #request(type,payload,handlers){
     if(this.#pending)return Promise.reject(Error('Il motore sta già lavorando.'));
@@ -54,7 +57,12 @@ export class WorkerEngine{
     if(message.type==='output')handlers.output?.(message.stream==='err'?'err':'out',text(message.text));
     else if(message.type==='image'&&message.png instanceof Uint8Array&&message.png.length<1<<23)handlers.image?.(message.png);
     else if(message.type==='progress')handlers.progress?.({label:text(message.label),loaded:Number(message.loaded)||0,total:Number(message.total)||0});
-    else if(message.type==='result'){this.#pending=null;pending.resolve(message.result??{});}
+    else if(message.type==='result'){
+      this.#pending=null;
+      // An engine that a program has broken cannot be used again: the next run prepares another one.
+      if(message.result?.broken)this.stop();
+      pending.resolve(message.result??{});
+    }
     else if(message.type==='failure'){this.#pending=null;pending.reject(Error(text(message.message)||'Errore del motore.'));}
   }
 }

@@ -195,6 +195,13 @@ _prova:
 section .data
 _dati dq 100, -30, 7
 ```
+```verifica nome="Valori che non entrano in quattro byte" chiama=_prova atteso-rax=15000000001
+_prova:
+    mov rdi, _dati
+    jmp somma
+section .data
+_dati dq 5000000000, 1, 10000000000
+```
 ```suggerimento
 Ogni valore occupa otto byte, quindi il secondo si trova a `rdi + 8`.
 ```

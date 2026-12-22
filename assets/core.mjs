@@ -11,7 +11,8 @@ export const EXAMPLES = {
   'ggplot2': '# Pacchetto aggiuntivo (richiede Internet)\ninstall.packages("ggplot2")\nlibrary(ggplot2)\nggplot(mtcars, aes(wt, mpg)) +\n  geom_point() + geom_smooth(method = "lm") + theme_minimal()\n',
   'Excel / readxl': '# Prima importa il file campione.xlsx\ninstall.packages("readxl")\nlibrary(readxl)\ndati <- read_excel("campione.xlsx")\nhead(dati)\nsummary(dati)\n',
 };
-export function rQuote(s) { return '"' + String(s).replace(/\\/g,'\\\\').replace(/"/g,'\\"').replace(/\n/g,'\\n').replace(/\r/g,'\\r').replace(/\t/g,'\\t').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,c=>'\\x'+c.charCodeAt(0).toString(16).padStart(2,'0')) + '"'; }
+// R refuses the characters that change the direction of the text in a string, unless they are written as escapes.
+export function rQuote(s) { return '"' + String(s).replace(/\\/g,'\\\\').replace(/"/g,'\\"').replace(/\n/g,'\\n').replace(/\r/g,'\\r').replace(/\t/g,'\\t').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\u202a-\u202e\u2066-\u2069]/g,c=>'\\u'+c.charCodeAt(0).toString(16).padStart(4,'0')) + '"'; }
 export function validPath(path) {
   return typeof path === 'string' && path.length>0 && path.length<=512 && !path.includes('\\') && !/[\x00-\x1f\x7f-\x9f\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/.test(path) && !path.includes(':') && path.split('/').every(p=>p && p!=='.' && p!=='..' && p.length<=200 && p===p.normalize('NFC') && !/[. ]$/.test(p) && !/[<>"|?*]/.test(p) && !/^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(p));
 }

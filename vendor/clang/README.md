@@ -2,9 +2,9 @@
 
 | File | Origine |
 |---|---|
-| `bundle.js`, `llvm.core*.wasm.gz`, `llvm-resources.tar.gz` | pacchetto npm [`@yowasp/clang`](https://www.npmjs.com/package/@yowasp/clang) 22.0.0-git20695-13. `bundle.js` e i moduli WebAssembly sono quelli pubblicati, i secondi compressi con gzip. Dall’archivio delle risorse sono tolte le intestazioni per altri processori e per altri linguaggi. |
+| `bundle.js`, `llvm.core*.wasm.gz`, `llvm-resources.tar.gz` | pacchetto npm [`@yowasp/clang`](https://www.npmjs.com/package/@yowasp/clang) 22.0.0-git20695-13. I moduli WebAssembly sono quelli pubblicati, compressi con gzip. `bundle.js` è quello pubblicato con una modifica, applicata da `tools/cpp/build.mjs`: `WriteStream.write` raddoppia la memoria del file quando serve, invece di ricopiarlo a ogni scrittura; la compilazione dei programmi che usano `<print>` passa da circa un minuto a pochi secondi. Dall’archivio delle risorse sono tolte le intestazioni per altri processori e per altri linguaggi. |
 | `libc++.a.gz`, `libc++abi.a.gz` | libreria standard di LLVM ricompilata con le eccezioni dai sorgenti di [YoWASP/llvm-project](https://github.com/YoWASP/llvm-project), commit `97196c8eeb1d495fa43bb8af2fb26af5ef5b89fb`: il pacchetto npm la contiene senza eccezioni. |
-| `lab-runtime.o.gz`, `lab.pch.gz`, `lab.h` | codice del laboratorio in `tools/cpp/`: messaggi dei controlli durante l’esecuzione e intestazioni precompilate. |
+| `lab-runtime.o.gz`, `lab.pch.gz`, `lab.h` | codice del laboratorio in `tools/cpp/`: messaggi dei controlli durante l’esecuzione, scrittura dell’uscita in attesa, `clock()` e `system()`, intestazioni precompilate. |
 
 Per ricostruire la cartella:
 

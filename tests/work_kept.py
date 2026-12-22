@@ -14,6 +14,7 @@ import ssl
 import subprocess
 import tempfile
 import threading
+from contextlib import contextmanager
 from functools import partial
 from pathlib import Path
 
@@ -244,10 +245,10 @@ def two_tabs(context, url):
     second.page.close()
 
 
-def phone(browser, port):
+def phone(browser, pages):
     context = browser.new_context(viewport={'width': 375, 'height': 812}, has_touch=True, is_mobile=True)
     lab = Page(context.new_page())
-    lab.page.goto(f'https://{PAGES}/R_Lab/r.html')
+    lab.page.goto(pages + 'r.html')
     run = lab.ui('#quick-run')
     expect(run).to_have_text('▶ Avvia R ed esegui')
     lab.ui('#editor').fill('40 + 2')
@@ -262,7 +263,9 @@ def phone(browser, port):
     context.close()
 
 
-def main():
+@contextmanager
+def laboratory():
+    """Chromium, the address of the laboratory and an address like that of GitHub Pages."""
     with tempfile.TemporaryDirectory() as temp:
         cert, key = Path(temp) / 'cert.pem', Path(temp) / 'key.pem'
         subprocess.run(['openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1', '-subj', '/CN=' + PAGES,
@@ -276,26 +279,30 @@ def main():
         servers[1].socket = tls.wrap_socket(servers[1].socket, server_side=True)
         for server in servers:
             threading.Thread(target=server.serve_forever, daemon=True).start()
-        url = f'http://127.0.0.1:{servers[0].server_port}/'
         with sync_playwright() as p:
             browser = p.chromium.launch(executable_path=os.environ.get('CHROMIUM', '/usr/bin/chromium'), args=[
                 '--disable-dev-shm-usage', '--no-proxy-server', '--ignore-certificate-errors-spki-list=' + pin,
                 f'--host-resolver-rules=MAP {PAGES}:443 127.0.0.1:{servers[1].server_port}'])
-            context = browser.new_context(viewport={'width': 1440, 'height': 900})
-            lab = Page(context.new_page())
-            lab.page.goto(url + 'r.html')
-            lab.idle()
-            for check in (editor, statements, session, names_and_sizes, notebook):
-                check(lab)
-            context.close()
-            context = browser.new_context(viewport={'width': 1440, 'height': 900})
-            two_tabs(context, url)
-            context.close()
-            phone(browser, servers[1].server_port)
+            yield browser, f'http://127.0.0.1:{servers[0].server_port}/', f'https://{PAGES}/R_Lab/'
             browser.close()
         for server in servers:
             server.shutdown()
             server.server_close()
+
+
+def main():
+    with laboratory() as (browser, url, pages):
+        context = browser.new_context(viewport={'width': 1440, 'height': 900})
+        lab = Page(context.new_page())
+        lab.page.goto(url + 'r.html')
+        lab.idle()
+        for check in (editor, statements, session, names_and_sizes, notebook):
+            check(lab)
+        context.close()
+        context = browser.new_context(viewport={'width': 1440, 'height': 900})
+        two_tabs(context, url)
+        context.close()
+        phone(browser, pages)
 
 
 if __name__ == '__main__':

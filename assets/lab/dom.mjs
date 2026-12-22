@@ -5,11 +5,13 @@ export const $=id=>document.getElementById(id);
 export function el(tag,options={},...children){
   const node=document.createElement(tag);
   for(const [key,value] of Object.entries(options)){
-    if(value===undefined||value===null||value===false)continue;
+    if(value===undefined||value===null)continue;
+    if(value===false){if(typeof node[key]==='boolean')node[key]=false;continue;}
     if(key==='class')node.className=value;
     else if(key==='data')Object.assign(node.dataset,value);
     else if(key.startsWith('on'))node.addEventListener(key.slice(2),value);
-    else if(key in node&&!key.startsWith('aria'))node[key]=value;
+    // Some attributes, like autocorrect, take a word while the property of the same name is true or false.
+    else if(key in node&&!key.startsWith('aria')&&typeof node[key]!=='boolean'||value===true&&key in node)node[key]=value;
     else node.setAttribute(key,value===true?'':value);
   }
   node.append(...children.flat().filter(child=>child!==null&&child!==undefined&&child!==false));

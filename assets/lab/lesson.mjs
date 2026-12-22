@@ -43,7 +43,9 @@ function exercise(title,body,language,position){
     else if(part.kind==='regola'){
       const pattern=a.richiede??a.vieta;
       if(!pattern||!part.text)throw Error(name+': la regola richiede un’espressione e un messaggio.');
-      item.rules.push({[a.richiede?'need':'forbid']:new RegExp(pattern),message:part.text});
+      // Registers and instructions are the same in capital letters. ovunque: the rule also reads the texts
+      // between quotes, where a result can be written by hand.
+      item.rules.push({[a.richiede?'need':'forbid']:new RegExp(pattern,language.id==='assembly'?'i':''),whole:Boolean(a.ovunque),message:part.text});
     }else if(part.kind==='prova'||part.kind==='verifica'){
       const check={label:a.nome??'',input:a.ingresso??''};
       if(part.kind==='verifica'){

@@ -2,6 +2,7 @@
 const OK=0,BADF=8,EXIST=20,INVAL=28,ISDIR=31,NOENT=44,NOTDIR=54,NOTEMPTY=55,SPIPE=70;
 const DIRECTORY=3,REGULAR=4,CHARACTER=2,RIGHTS=0xffffffffffffffffn;
 const MAX_FILE=32<<20;
+import {trap} from './trap.mjs';
 export class Exit extends Error{constructor(code){super('exit '+code);this.code=code;}}
 const encoder=new TextEncoder(),decoder=new TextDecoder();
 
@@ -13,7 +14,7 @@ export class Wasi{
     this.directories=new Set(['']);this.slept=0n;
     for(const path of files.keys())path.split('/').slice(0,-1).reduce((parent,name)=>{const full=parent?parent+'/'+name:name;this.directories.add(full);return full;},'');
     this.open=new Map([[0,{type:CHARACTER}],[1,{type:CHARACTER,stream:'out'}],[2,{type:CHARACTER,stream:'err'}],[3,{type:DIRECTORY,path:''}]]);
-    this.next=4;
+    this.next=4;this.over=null;
   }
   get view(){return new DataView(this.memory.buffer);}
   bytes(at,length){return new Uint8Array(this.memory.buffer,at,length);}
@@ -77,6 +78,8 @@ export class Wasi{
       fd_prestat_dir_name:(fd,at,length)=>{if(fd!==3)return BADF;this.bytes(at,length).set(encoder.encode('.').subarray(0,length));return OK;},
       fd_read:(fd,at,count,out)=>{
         const file=this.open.get(fd);if(!file)return BADF;if(file.type===DIRECTORY)return ISDIR;
+        // Text still held by the program must be on the screen before it waits for the keyboard.
+        if(file.type===CHARACTER)this.flush?.();
         const vectors=this.vectors(at,count);let done=0;
         if(file.type===CHARACTER){for(const target of vectors){if(!target.length)continue;const part=this.read(target.length);target.set(part);done+=part.length;break;}}
         else{done=this.readFile(file,file.at,vectors);file.at+=done;}
@@ -134,12 +137,19 @@ export class Wasi{
       path_link:()=>INVAL,path_symlink:()=>INVAL,path_readlink:()=>INVAL,
       sock_accept:()=>BADF,sock_recv:()=>BADF,sock_send:()=>BADF,sock_shutdown:()=>BADF,
     };
-    return {wasi_snapshot_preview1:calls};
+    // read, write and exit stop the program from here. What follows the stop, if anything, has no effect.
+    const guarded=Object.entries(calls).map(([name,call])=>[name,(...values)=>{
+      if(!this.over)try{return call(...values);}catch(error){this.over=error;}
+      return trap();
+    }]);
+    return {wasi_snapshot_preview1:Object.fromEntries(guarded)};
   }
   // Runs the program and returns its exit code. Traps and stops of read and write pass through.
   async run(module){
     const instance=await WebAssembly.instantiate(module,this.imports());
     this.memory=instance.exports.memory;
-    try{instance.exports._start();return 0;}catch(error){if(error instanceof Exit)return error.code;throw error;}
+    this.flush=instance.exports.lab_flush;
+    try{instance.exports._start();return 0;}
+    catch(error){const cause=this.over??error;if(cause instanceof Exit)return cause.code;throw cause;}
   }
 }

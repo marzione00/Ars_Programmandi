@@ -72,7 +72,9 @@ export class Output{
 // When a program asks for input that is not there yet, it stops; after the answer it runs again from the
 // beginning. The tape gives the new run the same times and random numbers, so it reaches the same point.
 export class Tape{
-  constructor(recorded){this.clock=recorded?.clock?.slice()??[];this.random=recorded?.random?.slice()??[];this.at={clock:0,random:0};}
+  constructor(recorded){this.clock=recorded?.clock?.slice()??[];this.random=recorded?.random?.slice()??[];this.at={clock:0,random:0};this.known=this.clock.length;}
+  // Still in the part of the program that has already run once.
+  get replaying(){return this.at.clock<this.known;}
   now(read=systemTime){
     if(this.at.clock<this.clock.length)return this.clock[this.at.clock++];
     const value=read();

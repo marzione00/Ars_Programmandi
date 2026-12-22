@@ -50,7 +50,29 @@ store('lab.pch',(await clang(['clang++','-x','c++-header','lab/lab.h','-o','lab.
 copyFileSync(join(here,'lab.h'),join(out,'lab.h'));
 
 // The compiler as published, compressed; from its archive of headers and libraries, what this target uses.
-copyFileSync(join(pack,'gen/bundle.js'),join(out,'bundle.js'));
+// One change: the package copies a whole file again at every write, so the time to write one grows with the
+// square of its size, up to a minute for the programs that use <regex> or <print>. Here the space doubles.
+const COPY=`    const offset = Number(this.offset);
+    const newData = new Uint8Array(Math.max(this.file.data.length, offset + contents.length));
+    newData.set(this.file.data);
+    newData.subarray(offset).set(contents);
+    this.file.data = newData;
+`,GROW=`    const offset = Number(this.offset), end = offset + contents.length, data = this.file.data;
+    if (end <= data.length)
+      data.set(contents, offset);
+    else {
+      let room = data;
+      if (data.byteOffset || data.buffer.byteLength < end) {
+        room = new Uint8Array(Math.max(end, 2 * data.length));
+        room.set(data);
+      }
+      this.file.data = new Uint8Array(room.buffer, 0, end);
+      this.file.data.set(contents, offset);
+    }
+`;
+const bundle=readFileSync(join(pack,'gen/bundle.js'),'utf8');
+if(bundle.split(COPY).length!==2)throw Error('Il pacchetto è cambiato: rivedere la correzione di WriteStream.write.');
+writeFileSync(join(out,'bundle.js'),bundle.replace(COPY,()=>GROW));
 for(const name of readdirSync(join(pack,'gen')).filter(name=>name.endsWith('.wasm')))store(name,readFileSync(join(pack,'gen',name)));
 const UNUSED=/^include\/(?:[^/]*intrin\.h|[^/]*(?:altivec|hexagon|hvx|opencl|arm_|riscv|amdgpu|cuda)[^/]*)$|^include\/(?:sanitizer|hlsl|cuda_wrappers|ppc_wrappers|openmp_wrappers|llvm_offload_wrappers|llvm_libc_wrappers)\/|^include\/c\+\+\/v1\/__cxx03\/|^share\/|^lib\/wasm32-wasip1\/(?:libc\+\+.*|.*\.so)$/;
 const tar=readFileSync(join(pack,'gen/llvm-resources.tar')),kept=[];

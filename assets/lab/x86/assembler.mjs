@@ -7,7 +7,7 @@ const MASK=0xffffffffffffffffn;
 const SIZES={byte:1,word:2,dword:4,qword:8};
 const DEFINE={db:1,dw:2,dd:4,dq:8,'.byte':1,'.word':2,'.short':2,'.value':2,'.long':4,'.int':4,'.quad':8,'.8byte':8,'.4byte':4,'.2byte':2};
 const RESERVE={resb:1,resw:2,resd:4,resq:8};
-const GNU=/^\s*\.(?:intel_syntax|globa?l|text|data|bss|section|quad|byte|ascii|asciz|string|long|int|word|zero|skip|space|equ|set)\b/m;
+const GNU=/^\s*\.(?:intel_syntax|globa?l|text|data|bss|section|quad|byte|ascii|asciz|string|long|int|word|zero|skip|space|equ|set)\b(?!\s*:)/m;
 const MAX_LINES=20000,MAX_DATA=1<<20;
 
 export class AssemblyError extends Error{constructor(message,line){super(message);this.line=line;}}
@@ -21,7 +21,8 @@ function tokens(line,gnu){
     const c=line[i];
     if(/\s/.test(c)){i++;continue;}
     if(c===';'){if(gnu){out.push({t:';'});i++;continue;}break;}
-    if(c==='#'||(c==='/'&&line[i+1]==='/'))break;
+    if(gnu&&(c==='#'||(c==='/'&&line[i+1]==='/')))break;
+    if(c==='#')throw Error('In NASM i commenti cominciano con ; e non con #.');
     if(c==='"'||c==="'"||c==='`'){
       const escapes=c==='`'||gnu;let j=i+1;const bytes=[];
       for(;;){
@@ -36,7 +37,7 @@ function tokens(line,gnu){
       }
       out.push({t:'string',bytes,quote:c});i=j+1;continue;
     }
-    const word=/^(?:0x[0-9a-f_]+|[0-9][0-9a-z_]*|[.$_@%]?[a-z_.$@?~][\w.$@#~?]*|<<|>>|\$\$|[^\w\s])/i.exec(line.slice(i))[0];
+    const word=/^(?:0x[0-9a-f_]+|[0-9][0-9a-z_]*|[.$_@%]?[a-z_.$@?\u00c0-\u024f][\w.$@#~?\u00c0-\u024f]*|<<|>>|\/\/|%%|\$\$|[^\w\s])/iu.exec(line.slice(i))[0];
     out.push({t:word});i+=word.length;
   }
   return out;
@@ -62,19 +63,21 @@ function nearest(word,names,limit=2){
   return best&&score<=Math.min(limit,Math.floor(word.length/2))?best:null;
 }
 
-// Expressions: + - * / % & | ^ ~ << >> and parentheses over numbers, characters and labels.
+// Expressions: + - * / % & | ^ ~ << >> and parentheses over numbers, characters and labels. In NASM / %
+// and >> work without sign, as in the other operations of the processor; // and %% take the sign.
+const unsigned=value=>BigInt.asUintN(64,value);
 class Expression{
-  constructor(list,symbols){this.list=list;this.i=0;this.symbols=symbols;}
+  constructor(list,symbols,gnu){this.list=list;this.i=0;this.symbols=symbols;this.gnu=gnu;}
   peek(){return this.list[this.i]?.t;}
   parse(level=0){
-    const LEVELS=[['|'],['^'],['&'],['<<','>>'],['+','-'],['*','/','%']];
+    const LEVELS=[['|'],['^'],['&'],['<<','>>'],['+','-'],['*','/','%','//','%%']];
     if(level===LEVELS.length)return this.unary();
     let left=this.parse(level+1);
     while(LEVELS[level].includes(this.peek())){
       const op=this.list[this.i++].t,right=this.parse(level+1);
-      if((op==='/'||op==='%')&&right===0n)throw Error('Divisione per zero nell’espressione.');
+      if(['/','%','//','%%'].includes(op)&&right===0n)throw Error('Divisione per zero nell’espressione.');
       if((op==='<<'||op==='>>')&&(right<0n||right>64n))throw Error('Spostamento non valido nell’espressione.');
-      left={'|':()=>left|right,'^':()=>left^right,'&':()=>left&right,'<<':()=>left<<right,'>>':()=>left>>right,'+':()=>left+right,'-':()=>left-right,'*':()=>left*right,'/':()=>left/right,'%':()=>left%right}[op]();
+      left={'|':()=>left|right,'^':()=>left^right,'&':()=>left&right,'<<':()=>left<<right,'>>':()=>(this.gnu?left:unsigned(left))>>right,'+':()=>left+right,'-':()=>left-right,'*':()=>left*right,'/':()=>this.gnu?left/right:unsigned(left)/unsigned(right),'%':()=>this.gnu?left%right:unsigned(left)%unsigned(right),'//':()=>left/right,'%%':()=>left%right}[op]();
     }
     return left;
   }
@@ -89,16 +92,18 @@ class Expression{
     const value=number(token.t);
     if(value!==null)return value;
     if(REGISTERS.has(token.t.toLowerCase()))throw Error('Il registro '+token.t+' non può stare in questa espressione.');
-    if(!/^[\w.$@?~]+$/.test(token.t))throw Error('Simbolo inatteso: '+token.t);
+    if(!/^[\w.$@?~\u00c0-\u024f]+$/.test(token.t))throw Error('Simbolo inatteso: '+token.t);
     return this.symbols(token.t);
   }
 }
-const evaluate=(list,symbols)=>{const e=new Expression(list,symbols),value=e.parse();if(e.i<list.length)throw Error('Simbolo inatteso: '+(list[e.i].t==='string'?'stringa':list[e.i].t));return value;};
+const calculate=(list,symbols,gnu)=>{const e=new Expression(list,symbols,gnu),value=e.parse();if(e.i<list.length)throw Error('Simbolo inatteso: '+(list[e.i].t==='string'?'stringa':list[e.i].t));return value;};
 function split(list){
   const parts=[[]];let depth=0;
   for(const token of list){if(token.t==='['||token.t==='(')depth++;if(token.t===']'||token.t===')')depth--;if(token.t===','&&!depth)parts.push([]);else parts.at(-1).push(token);}
   return parts.length===1&&!parts[0].length?[]:parts;
 }
+
+const FLOATING=/^(?:[xyz]mm\d+|st\d?)$/,FLOATING_NAMES=/^(?:mov|add|sub|mul|div|sqrt|max|min|ucomi|comi|cvt\w*)(?:ss|sd|ps|pd|si2ss|si2sd)$|^v?(?:movap|movup|movdq|p(?:add|sub|mul|xor|or|and)[bwdq]?)|^f(?:ld|st|add|sub|mul|div|sqrt)/;
 
 export function assemble(source){
   const lines=source.split('\n');
@@ -106,7 +111,8 @@ export function assemble(source){
   const gnu=GNU.test(source),symbols=new Map(),numeric=[],pending=[];
   const sections={text:{at:TEXT,bytes:0},data:{at:DATA,chunks:[],size:0}};
   let section='text',parent='',line=0;
-  const errors=[],globals=new Set();
+  const errors=[],globals=new Set(),constants=new Map(),cells=new Map(),readonly=[];let kind='data';
+  const evaluate=(list,find)=>calculate(list,find,gnu);
   const fail=message=>{throw new AssemblyError(message,line);};
   const scoped=name=>name.startsWith('.')&&!gnu?parent+name:name;
   const here=()=>section==='text'?TEXT+BigInt(pending.length*4):DATA+BigInt(sections.data.size);
@@ -132,7 +138,8 @@ export function assemble(source){
     if(section!=='data')fail('I dati vanno nella sezione .data o .bss, non fra le istruzioni.');
     const data=sections.data;
     if(data.size+size>MAX_DATA)fail('I dati superano 1 MiB.');
-    if(write)data.chunks.push({at:data.size,line,parent,write});
+    if(write)data.chunks.push({at:data.size,line,parent,write,zero:kind==='bss'});
+    if(kind==='rodata'&&size)readonly.push([data.size,data.size+size]);
     data.size+=size;
   }
   function dataDirective(word,rest){
@@ -147,6 +154,7 @@ export function assemble(source){
     if(Object.hasOwn(DEFINE,word)){
       const size=DEFINE[word],parts=split(rest);
       if(!parts.length)fail(word+' richiede almeno un valore.');
+      if(section==='data')cells.set(sections.data.size,size);
       for(const part of parts){
         const text=part.length===1&&part[0].t==='string'&&!(gnu&&part[0].quote==="'")?part[0].bytes:null;
         if(text&&(size===1||text.length>size)){const padded=Math.ceil(text.length/size)*size;emit(padded,()=>Uint8Array.from({length:padded},(_,i)=>text[i]??0));}
@@ -161,6 +169,7 @@ export function assemble(source){
     if(Object.hasOwn(RESERVE,word)||['.zero','.skip','.space'].includes(word)){
       const count=Number(evaluate(split(rest)[0]??[],name=>lookup(name,here())))*(RESERVE[word]??1);
       if(!(count>=0&&count<=MAX_DATA))fail('Dimensione non valida.');
+      if(section==='data'&&RESERVE[word]>1)cells.set(sections.data.size,RESERVE[word]);
       emit(count);return true;
     }
     if(['.ascii','.asciz','.string'].includes(word)){
@@ -174,6 +183,7 @@ export function assemble(source){
   function statement(list){
     while(list.length>1&&list[1].t===':'&&list[0].t!=='string'){
       const name=list[0].t;
+      if(!gnu&&list[2]?.t?.toLowerCase()==='equ'){list=[list[0],...list.slice(2)];break;}
       if(/^\d+$/.test(name))numeric.push({name,line,value:here()});else define(name,here());
       list=list.slice(2);
     }
@@ -183,11 +193,12 @@ export function assemble(source){
     if(word==='.equ'||word==='.set'){const [name,value]=split(rest);if(!value)fail(word+' richiede un nome e un valore.');define(name[0].t,evaluate(value,n=>lookup(n,here())));return;}
     if(word==='section'||word==='.section'||word==='segment'){
       const name=second??'';
-      if(name.startsWith('.text'))section='text';else if(/^\.(data|bss|rodata)/.test(name))section='data';else fail('Sezione sconosciuta: '+(rest[0]?.t??'')+'. Usa .text, .data o .bss.');
+      const found=/^\.(data|bss|rodata)/.exec(name);
+      if(name.startsWith('.text'))section='text';else if(found){section='data';kind=found[1];}else fail('Sezione sconosciuta: '+(rest[0]?.t??'')+'. Usa .text, .data o .bss.');
       return;
     }
     if(word==='.text'){section='text';return;}
-    if(['.data','.bss','.rodata'].includes(word)){section='data';return;}
+    if(['.data','.bss','.rodata'].includes(word)){section='data';kind=word.slice(1);return;}
     if(['global','.global','.globl'].includes(word)){for(const part of split(rest))if(part[0])globals.add(part[0].t);return;}
     if(['bits','default','extern','.extern','.intel_syntax','.type','.size','.file','.ident','.p2align','cpu'].includes(word)){
       if(word.endsWith('extern'))fail('Il simulatore non collega librerie esterne: extern non è disponibile.');
@@ -209,16 +220,34 @@ export function assemble(source){
     if(['rep','repe','repz','repne','repnz','lock'].includes(word)){prefix=word;name=second??'';operands=rest.slice(1);}
     if(name==='retn')name='ret';
     const known=instruction(name);
+    if(rest.some(t=>/^%(?:[re]?[a-ds][xipl]|r\d)/i.test(t.t??'')))fail('Questa è la sintassi AT&T, con % davanti ai registri. Il simulatore legge quella Intel: prima la destinazione, poi l’origine, per esempio mov rax, 5.');
     if(!known){
+      if(name==='int')fail('int 0x80 chiama i servizi di Linux a 32 bit. Nel codice a 64 bit si usa syscall, con il numero del servizio in rax: 1 per scrivere, 60 per terminare.');
+      if(FLOATING_NAMES.test(name)||rest.some(t=>FLOATING.test((t.t??'').toLowerCase())))fail('Le istruzioni in virgola mobile e vettoriali non sono disponibili nel simulatore.');
       const similar=nearest(name,MNEMONICS);
       fail('Istruzione sconosciuta: '+(name||word)+'.'+(similar?' Intendevi «'+similar+'»?':'')+(list.length===1?' Se è un’etichetta, aggiungi i due punti.':''));
     }
     if(prefix&&prefix!=='lock'&&!known.string)fail(prefix+' si usa soltanto con le istruzioni sulle stringhe, per esempio rep movsb.');
     pending.push({line,known,prefix,operands:split(operands),parent,address:here()});
   }
+  // %define and %assign give a name to a value; the rest of the macros of NASM is not available.
+  function macros(list){
+    const word=gnu?'':list[0]?.t?.toLowerCase()??'';
+    if(word==='%define'||word==='%assign'){
+      const name=list[1]?.t;
+      if(!name||!/^[a-z_.?@\u00c0-\u024f]/i.test(name))fail(word+' richiede un nome, per esempio '+word+' LIMITE 10');
+      if(word==='%define'&&/^\s*%define\s+[^\s(]+\(/i.test(lines[line-1]))fail('Le macro con parametri non sono disponibili nel simulatore: scrivi le istruzioni per esteso o usa una funzione.');
+      constants.set(name,word==='%assign'?[{t:String(evaluate(expand(list.slice(2)),n=>lookup(n,here())))}]:expand(list.slice(2)));
+      return [];
+    }
+    if(word==='%undef'){constants.delete(list[1]?.t);return [];}
+    if(/^%[a-z]/.test(word))fail('La direttiva '+word+' di NASM non è disponibile nel simulatore. %define NOME valore funziona.');
+    return expand(list);
+  }
+  const expand=list=>constants.size?list.flatMap(token=>constants.get(token.t)?[...constants.get(token.t)]:[token]):list;
   for(let i=0;i<lines.length;i++){
     line=i+1;
-    try{let list=tokens(lines[i],gnu);while(list.length){const stop=list.findIndex(t=>t.t===';');const one=stop<0?list:list.slice(0,stop);list=stop<0?[]:list.slice(stop+1);statement(one);}}
+    try{let list=macros(tokens(lines[i],gnu));while(list.length){const stop=list.findIndex(t=>t.t===';');const one=stop<0?list:list.slice(0,stop);list=stop<0?[]:list.slice(stop+1);statement(one);}}
     catch(e){errors.push({line,message:e.message});if(errors.length>=20)break;}
   }
 
@@ -232,9 +261,13 @@ export function assemble(source){
     if(items.length===1&&REGISTERS.has(first()))return REGISTERS.get(first());
     let isOffset=false;
     if(first()==='offset'){isOffset=true;items.shift();}
-    const open=items.findIndex(t=>t.t==='[');
+    const open=items.findIndex(t=>t.t==='['),apart=t=>t&&(t.t==='string'||t.t==='['||/^[\w.$@?]/.test(t.t));
+    if(open!==1&&REGISTERS.has(first())&&apart(items[1]))fail('Manca una virgola fra gli operandi, dopo '+items[0].t+'.');
     if(open>=0){
-      if(items.at(-1).t!==']')fail('Manca la parentesi quadra chiusa.');
+      const close=items.findIndex(t=>t.t===']');
+      if(close<0)fail('Manca la parentesi quadra chiusa.');
+      if(apart(items[close+1]))fail('Manca una virgola fra gli operandi, dopo la parentesi quadra chiusa.');
+      if(items.at(-1).t!==']')fail('Simbolo inatteso dopo la parentesi quadra chiusa.');
       // msg[rip], tabella[rbx*8] and [tabella+rbx*8] mean the same.
       const inside=items.slice(open+1,-1);
       if(open>0)inside.push({t:'+'},...items.slice(0,open));
@@ -293,6 +326,8 @@ export function assemble(source){
     const forms=known.operands.split(' ');
     const wanted=[...new Set(forms.map(f=>f.length))];
     if(!wanted.includes(ops.length))fail(known.name+' richiede '+(wanted.length===1&&wanted[0]===0?'nessun operando':wanted.map(n=>n===0?'nessuno':n).join(' o ')+(wanted.at(-1)===1?' operando':' operandi'))+', qui ce ne sono '+ops.length+'.');
+    if(ops[0]?.kind==='imm'&&['mul','div','idiv','imul'].includes(known.name))fail(known.name+' non accetta un numero come operando: mettilo prima in un registro, per esempio mov rbx, '+(ops[0].label?'…':ops[0].value)+' e poi '+known.name+' rbx.');
+    if(ops[0]?.kind==='imm'&&ops[0].label&&!forms.some(f=>f[0]==='i'||f[0]==='l'))fail('Un’etichetta da sola è un indirizzo, cioè un numero. Per scrivere nella memoria servono la dimensione e le parentesi quadre, per esempio '+known.name+' qword [etichetta], …');
     if(ops[0]?.kind==='imm'&&!forms.some(f=>f[0]==='i'||f[0]==='l'))fail('Il primo operando di '+known.name+' è la destinazione: non può essere un numero.');
     if(ops.filter(o=>o.kind==='mem').length>1)fail('Due operandi in memoria nella stessa istruzione non sono ammessi: passa da un registro.');
     if(!forms.some(f=>f.length===ops.length&&[...f].every((letter,i)=>accepts(letter,ops[i]))))fail('Combinazione di operandi non ammessa per '+known.name+'.');
@@ -352,10 +387,14 @@ export function assemble(source){
   const data=new Uint8Array(sections.data.size);
   for(const chunk of sections.data.chunks){
     line=chunk.line;parent=chunk.parent;
-    try{data.set(chunk.write(DATA+BigInt(chunk.at)),chunk.at);}catch(e){errors.push({line,message:e.message});if(errors.length>=20)break;}
+    try{
+      const bytes=chunk.write(DATA+BigInt(chunk.at));
+      if(chunk.zero&&bytes.some(Boolean))fail('La sezione .bss contiene soltanto spazio a zero, da riservare con '+(gnu?'.zero':'resb, resw, resd o resq')+'. I valori iniziali vanno nella sezione .data.');
+      data.set(bytes,chunk.at);
+    }catch(e){errors.push({line,message:e.message});if(errors.length>=20)break;}
   }
   if(errors.length)return {errors:errors.sort((a,b)=>a.line-b.line)};
   if(!instructions.length)return {errors:[{line:1,message:'Il programma non contiene istruzioni.'}]};
   const entry=symbols.get('_start')??symbols.get('main')??TEXT;
-  return {errors:[],instructions,data,symbols,entry,gnu,hasStart:symbols.has('_start')||symbols.has('main'),uninitialised:MASK};
+  return {errors:[],instructions,data,symbols,cells,readonly,entry,gnu,hasStart:symbols.has('_start')||symbols.has('main'),uninitialised:MASK};
 }

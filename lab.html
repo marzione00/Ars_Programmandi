@@ -18,8 +18,8 @@ from text, no site except this one and, for the packages of Python, the distribu
 <script src="assets/theme.js" integrity="sha384-4vsUfm17SZEwgOstH2m81z2/5r8vL5Stv5Av4cL9CqHLjNe9qmFRBPUJuM+AjbtG"></script>
 <link rel="stylesheet" href="assets/fonts.css" integrity="sha384-2fe4Cal4MPdVH6d2bqchMKDV4eU/t0CMkeVirBX6k7rpBObot8IEVi80UyNzCnbP">
 <link rel="stylesheet" href="assets/theme.css" integrity="sha384-nMAQZXvvwK5rtbakgfZcvQc8Qu7AQefyWqIjHrm3r1VPJ6BjvzuW9w9iknzko1t/">
-<link rel="stylesheet" href="assets/lab/lab.css" integrity="sha384-X8QO99JMfgcwfMjW7nBwQCKKwAYC1lk29KZPptfVbyhPTmcR4nIO0/4Yc+qYe4nb">
-<script type="module" src="assets/lab/app.mjs" integrity="sha384-nylrlcbjiDyxnUK9odHenNYeoywHdeFVuCRNLzejnpXYdfQhHnXN1m+xegliGVyA"></script>
+<link rel="stylesheet" href="assets/lab/lab.css" integrity="sha384-G3Ny9gCnhBu6zTlqO4bl4GDxlqer4FA3fA0LUgbNZYU7OCJiKQ1nUgZkR4a3TYoP">
+<script type="module" src="assets/lab/app.mjs" integrity="sha384-PTD292U3XBsh+Pozr+CyKkwGVqE03nGpLCiha9HsoaBVNPxtT38cahpXlXghKlDF"></script>
 </head>
 <body>
 <a class="skip" href="#editor">Vai all’editor</a>
@@ -29,7 +29,7 @@ from text, no site except this one and, for the packages of Python, the distribu
   <nav id="languages" class="languages" aria-label="Linguaggio"></nav>
   <button type="button" id="theme" class="quiet">Tema chiaro</button>
 </header>
-<p id="elsewhere" class="notice" role="alert" hidden>Questo laboratorio è aperto anche in un’altra scheda, che sta salvando il lavoro. Qui le modifiche non vengono salvate. <button type="button" id="save-here">Salva da questa scheda</button></p>
+<p id="elsewhere" class="notice" role="alert" hidden><span id="elsewhere-text">Questo laboratorio è aperto anche in un’altra scheda, che sta salvando il lavoro. Qui le modifiche non vengono salvate.</span> <button type="button" id="save-here">Salva da questa scheda</button> <button type="button" id="keep-here" hidden>Conserva questa copia</button></p>
 <p id="frame-notice" class="notice" hidden></p>
 <main id="lab" data-area="study">
   <section id="study" class="area" aria-label="Studio">
@@ -84,7 +84,7 @@ from text, no site except this one and, for the packages of Python, the distribu
       <button type="button" role="tab" id="tab-inspector" aria-controls="panel-inspector" aria-selected="false" tabindex="-1" hidden>Variabili</button>
       <button type="button" role="tab" id="tab-input" aria-controls="panel-input" aria-selected="false" tabindex="-1">Ingresso</button>
       </div>
-      <button type="button" id="clear" class="quiet">Pulisci</button>
+      <div class="tools"><button type="button" id="stop-here" hidden>Ferma</button><button type="button" id="clear" class="quiet">Pulisci</button></div>
     </div>
     <p id="status" class="status" role="status">Caricamento del laboratorio…</p>
     <div id="panel-output" class="panel" role="tabpanel" aria-labelledby="tab-output">

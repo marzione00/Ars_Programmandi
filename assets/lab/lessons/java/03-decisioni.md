@@ -194,6 +194,9 @@ parola errata
 ```prova nome="Un altro nome con la parola giusta." ingresso="alan\n1815\n"
 utente sconosciuto
 ```
+```prova nome="Un altro nome con una parola errata." ingresso="alan\n1234\n"
+utente sconosciuto
+```
 ```suggerimento
 I testi si confrontano con `equals`, per esempio `nome.equals("ada")`.
 ```

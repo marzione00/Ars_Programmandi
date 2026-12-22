@@ -67,3 +67,34 @@ test('a function is called with its arguments and must give back the stack',asyn
   assert.equal(result.status,'ok');assert.equal(result.registers.rax,42n);assert.equal(result.stackBalanced,true);
   assert.equal((await run(source,{call:'manca'})).status,'compile');
 });
+
+test('the forms of NASM met in textbooks are accepted',async()=>{
+  const source=`%define VOLTE 3
+section .data
+testo: db "ciao", 10
+lung: equ $ - testo
+maschera equ ~0 & 0xff
+quarto equ (17 // 4) + (17 %% 5)
+section .bss
+spazio: resq 2
+section .text
+global _start
+_start:
+    mov rcx, VOLTE
+.giro:
+    dec rcx
+    jnz .giro
+    mov rax, 1
+    mov rdi, 1
+    mov rsi, testo
+    mov rdx, lung
+    syscall
+    mov rdi, maschera
+    sub rdi, 255 - quarto
+    mov rax, 60
+    syscall
+`;
+  let output='';
+  const result=await run(source,{handlers:{output:(_,text)=>{output+=text;}}});
+  assert.equal(output,'ciao\n');assert.equal(result.exit,6);
+});

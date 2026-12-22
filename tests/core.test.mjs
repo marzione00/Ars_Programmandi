@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {rQuote,validPath,safeFilename,scriptName,packageNames,selectedCode,tokenize} from '../assets/core.mjs';
 import {makeZip,readZip,crc32} from '../assets/zip.mjs';
 const enc=new TextEncoder(),dec=new TextDecoder();
+test('quote R: control and direction characters are written as escapes',()=>assert.equal(rQuote('a\x01b\u202ec\u2066'), '"a\\u0001b\\u202ec\\u2066"'));
 test('quote R: quotes, slash, newlines',()=>assert.equal(rQuote('a"\\b\n'), '"a\\"\\\\b\\n"'));
 test('paths and package names',()=>{for(const p of ['../x','x/../y','/x','a\\b','a//b','a:','x\0'])assert.equal(validPath(p),false);assert.equal(validPath('dati/caffè.csv'),true);assert.equal(safeFilename('x/y'),false);assert.equal(scriptName('abc'),'abc.R');assert.deepEqual(packageNames('ggplot2, dplyr ggplot2'),['ggplot2','dplyr']);assert.throws(()=>packageNames('foo;bar'));});
 test('source selection and lossless syntax highlighting',()=>{const x='x <- 1\n# test\nprint("<x>")\n';assert.equal(selectedCode(x,11,11),'# test');assert.equal(selectedCode(x,0,6),'x <- 1');assert.equal(tokenize(x).map(a=>a[1]).join(''),x);assert.ok(tokenize(x).some(a=>a[0]==='comment'));assert.ok(tokenize(x).some(a=>a[0]==='string'));});

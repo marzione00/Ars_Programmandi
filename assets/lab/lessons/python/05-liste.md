@@ -20,7 +20,7 @@ print(misure)
 [12.1, 11.7, 12.4, 12.0, 11.9]
 ```
 
-L’indice `-1` indica l’ultimo elemento. In una lista di quattro elementi gli indici validi vanno da 0 a 3: chiedere `misure[4]` produce un `IndexError`.
+L’indice `-1` indica l’ultimo elemento. Dopo `append` la lista ha cinque elementi e gli indici validi vanno da 0 a 4: chiedere `misure[5]` produce un `IndexError`.
 
 ## Scorrere una lista
 

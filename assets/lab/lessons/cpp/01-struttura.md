@@ -56,7 +56,7 @@ Il secondo risultato merita attenzione: la divisione fra due numeri interi dà u
 
 ## Leggere un errore di compilazione
 
-Togli un punto e virgola dal primo esempio ed esegui. Il messaggio indica il file, la riga e la colonna in cui il compilatore ha trovato qualcosa di inatteso; il punto da correggere è spesso alla fine della riga precedente.
+Togli un punto e virgola dal primo esempio ed esegui. Il messaggio indica il file, la riga e la colonna in cui il compilatore ha trovato qualcosa di inatteso; per un punto e virgola mancante la freccia indica la fine dell’istruzione che non lo ha.
 
 ## Esercizio: Due righe {#due_righe}
 Scrivi un programma che stampa `Risultato:` nella prima riga e il prodotto di 123 e 45, calcolato dal programma, nella seconda.
@@ -91,7 +91,7 @@ int main() {
 Risultato:
 5535
 ```
-```regola vieta="\b5535\b"
+```regola vieta="5535" ovunque=si
 Il prodotto deve essere calcolato dal programma: scrivi l’operazione, non il risultato già pronto.
 ```
 ```suggerimento
@@ -127,6 +127,9 @@ int main() {
 ```
 ```prova
 2 ore e 17 minuti
+```
+```regola vieta="\b17\b" ovunque=si
+I minuti devono essere calcolati dal programma: scrivi l’operazione, non il risultato già pronto.
 ```
 ```regola richiede="%"
 I minuti rimanenti sono il resto della divisione per 60, che si calcola con l’operatore %.

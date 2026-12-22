@@ -2,7 +2,7 @@
 titolo: Struttura di un programma
 obiettivo: Compilare, eseguire e scrivere sullo schermo.
 ---
-In Java ogni istruzione appartiene a un metodo e ogni metodo a una classe. Il programma comincia dal metodo `main` di una classe pubblica, che deve trovarsi in un file con lo stesso nome della classe: `Main` sta in `Main.java`.
+In Java ogni istruzione appartiene a un metodo e ogni metodo a una classe. Il programma comincia dal metodo `main`. Una classe pubblica si trova in un file con il suo stesso nome: `Main` sta in `Main.java`.
 
 ```esempio
 public class Main {
@@ -53,7 +53,7 @@ Somma: 75
 Somma: 12
 ```
 
-Due risultati meritano attenzione. La divisione fra interi scarta la parte decimale. Nella quinta riga il calcolo procede da sinistra: `"Somma: " + 7` è già un testo, a cui viene unito il 5; le parentesi impongono di eseguire prima l’addizione.
+Due risultati meritano attenzione. La divisione fra interi scarta la parte decimale. Nella quarta riga dell’uscita il calcolo procede da sinistra: `"Somma: " + 7` è già un testo, a cui viene unito il 5; le parentesi impongono di eseguire prima l’addizione.
 
 ## Esercizio: Due righe {#due_righe}
 Scrivi un programma che stampa `Risultato:` nella prima riga e il prodotto di 123 e 45, calcolato dal programma, nella seconda.
@@ -85,7 +85,7 @@ public class Main {
 Risultato:
 5535
 ```
-```regola vieta="\b5535\b"
+```regola vieta="5535" ovunque=si
 Il prodotto deve essere calcolato dal programma: scrivi l’operazione, non il risultato già pronto.
 ```
 ```suggerimento
@@ -118,6 +118,9 @@ public class Main {
 ```
 ```prova
 2 ore e 17 minuti
+```
+```regola vieta="\b17\b" ovunque=si
+I minuti devono essere calcolati dal programma: scrivi l’operazione, non il risultato già pronto.
 ```
 ```regola richiede="%"
 I minuti rimanenti sono il resto della divisione per 60, che si calcola con l’operatore %.

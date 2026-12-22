@@ -71,11 +71,15 @@ print("Risultato:", 123 * 45)
 print("Risultato:")
 print("123 * 45")
 ```
+```sbagliata
+print("Risultato:")
+print("5535")
+```
 ```prova
 Risultato:
 5535
 ```
-```regola vieta="\b5535\b"
+```regola vieta="5535" ovunque=si
 Il prodotto deve essere calcolato dal programma: scrivi l’operazione, non il risultato già pronto.
 ```
 ```suggerimento
@@ -98,8 +102,16 @@ print(137 // 60, "ore e", 137 % 60, "minuti")
 ```sbagliata
 print(137 / 60, "ore e", 137 % 60, "minuti")
 ```
+```sbagliata
+ore = 137 // 60
+resto = 137 % 60
+print("2 ore e 17 minuti")
+```
 ```prova
 2 ore e 17 minuti
+```
+```regola vieta="\b17\b" ovunque=si
+I minuti devono essere calcolati dal programma: scrivi l’operazione, non il risultato già pronto.
 ```
 ```regola richiede="//"
 Per ottenere le ore intere serve la divisione intera, che si scrive con due barre.

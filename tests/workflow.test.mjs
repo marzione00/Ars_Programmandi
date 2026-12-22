@@ -5,7 +5,7 @@ import vm from 'node:vm';
 import {cleanIde,cleanRegistry,validTitle} from '../assets/advanced.mjs';
 import {scriptName} from '../assets/core.mjs';
 import {checkScript,checkedState,boundedText} from '../assets/security.mjs';
-import {MAX_NOTEBOOK_IMAGES,missingPackage} from '../assets/workspace.mjs';
+import {MAX_NOTEBOOK_IMAGES,MAX_CELL_IMAGES,MAX_IMAGE,missingPackage} from '../assets/workspace.mjs';
 import {MAX_RMD_CELL,chunkInfo,cellHead,headInner,chunkHead,defaultYaml} from '../assets/rmd.mjs';
 
 // Run the actual application functions with controllable storage/R promises.
@@ -43,7 +43,7 @@ function harness({write,commit,execute}={}) {
   const terminal=new Element();
   terminal.inert=false;
   const ctx=vm.createContext({
-    console,Map,Promise,Error,cleanIde,cleanRegistry,validTitle,scriptName,checkScript,checkedState,boundedText,MAX_NOTEBOOK_IMAGES,
+    console,Map,Promise,Error,cleanIde,cleanRegistry,validTitle,scriptName,checkScript,checkedState,boundedText,MAX_NOTEBOOK_IMAGES,MAX_CELL_IMAGES,MAX_IMAGE,WeakMap,omittedFigures:new WeakMap(),
     MAX_RMD_CELL,chunkInfo,cellHead,headInner,chunkHead,defaultYaml,missingPackage,
     installed:[],exclusive:async(label,fn)=>{try{await fn();}catch(error){logs.push(['install',error.message]);}},install:async()=>{},
     $,editor:{value:'x <- 1'},name:{value:'analisi.R'},

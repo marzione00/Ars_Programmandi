@@ -62,7 +62,7 @@ print(conteggi)
 {'b': 1, 'a': 3, 'n': 2}
 ```
 
-## Esercizio: Parole più usate {#parole}
+## Esercizio: Conteggio delle parole {#parole}
 Leggi una frase e conta quante volte compare ciascuna parola, senza distinguere fra maiuscole e minuscole. Stampa le parole in ordine alfabetico, una per riga, nel formato `parola: conteggio`.
 
 ```inizio

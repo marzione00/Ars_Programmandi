@@ -45,5 +45,19 @@ export function highlight(code,grammar){
   if(plain)out.push(['',plain]);
   return out;
 }
-// The code without comments and strings, for the rules about how an exercise is solved.
-export const bare=(code,grammar)=>highlight(code,grammar).map(([kind,text])=>kind==='comment'||kind==='string'?text.replace(/[^\n]/g,' '):text).join('');
+// The code without comments and strings, for the rules about how an exercise is solved. The expressions
+// between braces in an f-string of Python are code. texts: the strings stay, only the comments go.
+const spaces=text=>text.replace(/[^\n]/g,' ');
+function formatted(text){
+  let out='',depth=0,format=false;
+  for(let i=0;i<text.length;i++){
+    const c=text[i];
+    if(!depth&&(c==='{'||c==='}')&&text[i+1]===c){out+='  ';i++;continue;}
+    if(c==='{'&&(!depth||format)){depth++;format=false;out+=' ';continue;}
+    if(c==='}'&&depth){depth--;format=depth>0;out+=' ';continue;}
+    if(depth&&c===':'&&!format)format=true;
+    out+=depth&&!format||c==='\n'?c:' ';
+  }
+  return out;
+}
+export const bare=(code,grammar,texts=false)=>highlight(code,grammar).map(([kind,text])=>kind==='comment'?spaces(text):kind!=='string'||texts?text:grammar==='python'&&/^[a-z]*[ft][a-z]*["']/i.test(text)?formatted(text):spaces(text)).join('');

@@ -208,6 +208,23 @@ int main() {
     return 0;
 }
 ```
+```sbagliata
+#include <iostream>
+#include <string>
+
+int main() {
+    std::string parola;
+    std::cin >> parola;
+    bool uguale = true;
+    int n = parola.size();
+    for (int i = 0; i < n / 2; i++) {
+        if (parola[i] == parola[n - 1 - i]) uguale = true;
+        else uguale = false;
+    }
+    std::cout << (uguale ? "si" : "no") << "\n";
+    return 0;
+}
+```
 ```prova ingresso="anna\n"
 si
 ```
@@ -216,6 +233,15 @@ si
 ```
 ```prova nome="Uguali soltanto la prima e l’ultima lettera." ingresso="alta\n"
 no
+```
+```prova nome="Le lettere centrali sono uguali, le altre no." ingresso="bcca\n"
+no
+```
+```prova nome="È diversa soltanto la coppia centrale." ingresso="abcdba\n"
+no
+```
+```prova nome="Una sola lettera." ingresso="a\n"
+si
 ```
 ```suggerimento
 Il carattere che corrisponde a `parola[i]` partendo dal fondo è `parola[n - 1 - i]`.

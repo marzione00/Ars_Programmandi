@@ -132,7 +132,7 @@ public class Main {
 35
 ```
 
-## Esercizio: Parole più usate {#parole}
+## Esercizio: Conteggio delle parole {#parole}
 Leggi una riga e conta quante volte compare ciascuna parola, senza distinguere fra maiuscole e minuscole. Stampa le parole in ordine alfabetico, una per riga, nel formato `parola: conteggio`.
 
 ```inizio
@@ -261,6 +261,11 @@ public class Verifica {
 ```verifica nome="Nessun numero valido" uscita="0"
 public class Verifica {
     public static void main(String[] args) { System.out.println(Main.somma("uno 2.5 x")); }
+}
+```
+```verifica nome="Anche i numeri negativi: -5 x 3 -10" uscita="-12"
+public class Verifica {
+    public static void main(String[] args) { System.out.println(Main.somma("-5 x 3 -10")); }
 }
 ```
 ```suggerimento

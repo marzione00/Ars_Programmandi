@@ -1,7 +1,7 @@
 import {csvReferences} from './notebook-csv.mjs';
-import {completionContext,completionExpression,completionText,searchScripts,dataPageExpression,parseDataPage,dataExportExpression,MAX_NOTEBOOK_IMAGES,missingPackage,siteOrigin} from './workspace.mjs';
+import {completionContext,completionExpression,completionText,searchScripts,dataPageExpression,parseDataPage,dataExportExpression,MAX_NOTEBOOK_IMAGES,MAX_CELL_IMAGES,MAX_IMAGE,missingPackage,siteOrigin} from './workspace.mjs';
 import {ROOT,BASE,VERSION,MAX_FILE,MAX_PROJECT,EXAMPLES,rQuote,validPath,safeFilename,scriptName,packageNames,selectedCode,tokenize} from './core.mjs';
-import {indentLines,statementExpression,parseStatement,inputCalls} from './editing.mjs';
+import {indentLines,closeBrace,statementExpression,parseStatement,inputCalls} from './editing.mjs';
 import {makeZip,readZip} from './zip.mjs';
 import {yamlTitle,RMD_EXT,MAX_RMD_CELL,cellsFromRmd,rmdFromCells,chunkInfo,cellHead,headInner,chunkHead,rmdName,defaultYaml} from './rmd.mjs';
 import {getLocal,setLocal,setBatch,stopStorage,purgeStorage,STATE_KEY,PURGE_KEY} from './storage.mjs';
@@ -49,9 +49,14 @@ function stopWatch(){clearTimeout(watchTimer);$('watchdog').hidden=true;}
 function notebookStructureLocked() {
   return purging || busy || starting || projectChanging || notebookRunning;
 }
+// On an origin shared with other sites R starts only when the user asks: any command that runs code does it.
+const canStart=()=>!ready&&!starting&&!purging&&initialized&&!$('origin-warning').hidden;
+async function readyToRun(){if(canStart())await startR();return ready;}
 function ui() {
   const locked = notebookStructureLocked();
   document.querySelectorAll('[data-ready]').forEach(x=>x.disabled=locked||!ready||x.dataset.unavailable==='true');
+  if(canStart()){$('run-all').disabled=$('run-selection').disabled=locked;}
+  $('run-all').textContent=starting?'Avvio di R…':canStart()?'▶ Avvia R ed esegui':'▶ Esegui tutto';
   document.querySelectorAll('[data-file]').forEach(x=>x.disabled=locked||!filesReady);
   document.querySelectorAll('[data-notebook-edit]').forEach(x=>x.disabled=locked);
   for (const id of ['add-text-cell','add-r-cell','project-select','project-new','project-duplicate','project-rename','project-delete']) $(id).disabled=locked;
@@ -61,14 +66,13 @@ function ui() {
   $('notebook-start').disabled=locked||!initialized;
   $('notebook-start').textContent=starting?'Avvio R…':'Avvia R';
   $('notebook-close').disabled=locked;
-  const canStart=!ready&&initialized&&!$('origin-warning').hidden;
   if($('panel-notebook').hidden===false){
-    $('quick-run').textContent=starting?'Avvio di R…':canStart?'▶ Avvia R ed esegui':'▶ Esegui notebook';
-    $('quick-run').disabled=locked||(!ready&&!canStart);
-    if(canStart)for(const control of document.querySelectorAll('[data-run-cell]'))control.disabled=locked;
+    $('quick-run').textContent=starting?'Avvio di R…':canStart()?'▶ Avvia R ed esegui':'▶ Esegui notebook';
+    $('quick-run').disabled=locked||(!ready&&!canStart());
+    if(canStart())for(const control of document.querySelectorAll('[data-run-cell]'))control.disabled=locked;
   }else{
-    $('quick-run').textContent=starting?'Avvio di R…':canStart?'▶ Avvia R ed esegui':'▶ Esegui';
-    $('quick-run').disabled=locked||(!ready&&!canStart);
+    $('quick-run').textContent=starting?'Avvio di R…':canStart()?'▶ Avvia R ed esegui':'▶ Esegui';
+    $('quick-run').disabled=locked||(!ready&&!canStart());
   }
 
   $('reinstall-packages').disabled=locked||!ready||!restoredPackages.length;
@@ -228,7 +232,7 @@ editor.addEventListener('keydown',e=>{
     else if(editor.value.slice(editor.selectionStart,editor.selectionEnd).includes('\n'))shiftLines(false);
     else insert('  ');
   }
-  if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();runSelected();}
+  if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();if(!e.repeat)runSelected();}
 });
 editor.addEventListener('blur',()=>{leaveEditor=false;});
 $('new-script').onclick=()=>replaceEditor('# Nuovo script R\n','analisi.R');$('save-script').onclick=()=>{try{download(editor.value,scriptName(name.value).split('/').at(-1),'text/plain;charset=utf-8');persistState();saveIde();}catch(e){status(errText(e),true);}};// Names of files chosen on the device, in composed form (NFC): macOS can give accented letters as a
@@ -244,7 +248,7 @@ function keepFocus(){
     if(target&&target!==document.body&&!target.disabled)target.focus({preventScroll:true});
   };
 }
-async function exclusive(label,fn){const restore=keepFocus();if(purging||!ready||busy||starting||projectChanging){status(ready?'Attendi la conclusione del calcolo o usa Reset sessione.':'Il motore R non è pronto.',true);return;}busy=true;status(label);ui();startWatch(label);try{const result=await fn();if(!purging&&result!==false)status('Sessione R pronta.');}catch(e){log(errText(e),'error');if(!purging)status(boundedText(errText(e)),true);}finally{stopWatch();busy=false;ui();restore();}}
+async function exclusive(label,fn){const restore=keepFocus();if(purging||!ready||busy||starting||projectChanging){status(ready?'Attendi la conclusione del calcolo o usa Reset sessione.':'Il motore R non è pronto.',true);return;}busy=true;status(label);ui();startWatch(label);try{const result=await fn();if(!purging&&result!==false)status('Sessione R pronta.');return result;}catch(e){log(errText(e),'error');if(!purging)status(boundedText(errText(e)),true);return false;}finally{stopWatch();busy=false;ui();restore();}}
 // Code of the laboratory finds the functions of R even when the user has defined others with the same
 // names, such as paste <- function(...): the enclosure of baseenv() is the empty environment.
 const inner=code=>`base::local({${code}\n},envir=base::new.env(parent=base::baseenv()))`;
@@ -734,15 +738,48 @@ $('package-filter').oninput=renderPackages;$('refresh-packages').onclick=()=>exc
 $('package-form').onsubmit=e=>{e.preventDefault();try{const names=packageNames($('package-name').value);exclusive('Download e installazione dei pacchetti…',()=>install(names));}catch(e){status(errText(e),true);}};$('reinstall-packages').onclick=()=>exclusive('Ripristino pacchetti compatibili…',()=>install(restoredPackages));
 $('help-form').onsubmit=e=>{e.preventDefault();const topic=$('help-topic').value.trim().slice(0,200);exclusive('Ricerca documentazione R…',async()=>{$('help-output').textContent=boundedText(await r.evalRString(inner(`h<-utils::help((${rQuote(topic)}),try.all.packages=TRUE); if(!length(h)) 'Argomento non trovato nei pacchetti installati.' else paste(utils::capture.output(tools::Rd2txt(utils:::.getHelpFile(h[1]),options=list(underline_titles=FALSE))),collapse='\\n')`)),100000);});};
 function renderPlot(){const el=$('plot-container');if(plotIndex<0||!plots.length){empty(el,'Nessun grafico. Prova hist(rnorm(100)).');}else el.replaceChildren(plots[plotIndex]);$('plot-count').textContent=`${plotIndex+1} / ${plots.length}`;$('prev-plot').disabled=plotIndex<=0;$('next-plot').disabled=plotIndex>=plots.length-1;$('save-plot').disabled=plotIndex<0;$('expand-plot').disabled=plotIndex<0;}
-function addPlots(images,keepFigures=false){const figures=[];if(purging){for(const img of images??[])img.close?.();return;}let count=0;for(const img of images??[]){try{if(count>=MAX_PLOTS||!plotAllowed(img.width,img.height))continue;const c=document.createElement('canvas');const scale=Math.min(1,profile().width/Math.max(img.width,img.height));c.width=Math.max(1,Math.round(img.width*scale));c.height=Math.max(1,Math.round(img.height*scale));c.setAttribute('aria-label','Grafico prodotto da R');c.getContext('2d').drawImage(img,0,0,c.width,c.height);if(keepFigures&&figures.length<4){const png=c.toDataURL('image/png');if(png.length<=512*1024)figures.push(png);else log('Figura oltre 512 KiB: disponibile nei Grafici, omessa dal notebook.','warning');}plots.push(c);plotPixels+=c.width*c.height;count++;while(plots.length>profile().plots||plotPixels>profile().pixels){const old=plots.shift();plotPixels-=old.width*old.height;old.width=old.height=0;}}finally{img.close?.();}}if(count){plotIndex=plots.length-1;renderPlot();log(`${count} grafico/i conservato/i — scheda Grafici.`,'info');}if((images?.length??0)>count)log('Alcuni grafici superano i limiti di visualizzazione.','warning');return figures;}
-$('prev-plot').onclick=()=>{plotIndex=Math.max(0,plotIndex-1);renderPlot();};$('next-plot').onclick=()=>{plotIndex=Math.min(plots.length-1,plotIndex+1);renderPlot();};$('clear-plots').onclick=()=>{for(const c of plots)c.width=c.height=0;plots=[];plotPixels=0;plotIndex=-1;renderPlot();};$('save-plot').onclick=()=>plots[plotIndex]?.toBlob(blob=>{if(blob)download(blob,`grafico-${plotIndex+1}.png`);},'image/png');$('clear-console').onclick=()=>{$('console-output').replaceChildren();logChars=0;};
+// The plot that the next statement of the console can go on drawing: a canvas of the gallery.
+let openPlot=null;
+// After «Svuota» the next statement starts from an empty page.
+function plotsCleared(){if(ready&&!busy)r.evalRVoid('base::getOption("lab.grafici")$dimentica()').catch(()=>{});}
+const parses=async code=>(await raw(`as.character(!inherits(tryCatch(parse(text=${rQuote(code)}),error=function(e) e),'error'))`))[0]==='TRUE';
+function drawn(img){
+  const c=document.createElement('canvas'),scale=Math.min(1,profile().width/Math.max(img.width,img.height));
+  c.width=Math.max(1,Math.round(img.width*scale));c.height=Math.max(1,Math.round(img.height*scale));
+  c.setAttribute('aria-label','Grafico prodotto da R');c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+  return c;
+}
+// The first image is the last plot drawn again, with what the statement added: it takes its place.
+function continuePlot([first,...others]){
+  if(!openPlot||!plotAllowed(first.width,first.height)){first.close?.();return others;}
+  const next=drawn(first),pixels=canvas=>new Uint32Array(canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data.buffer);
+  first.close?.();
+  const a=pixels(next),b=next.width===openPlot.width&&next.height===openPlot.height?pixels(openPlot):null;
+  if(b&&a.every((value,i)=>value===b[i]))return others;
+  const at=plots.indexOf(openPlot);
+  plotPixels+=next.width*next.height-openPlot.width*openPlot.height;
+  openPlot.width=openPlot.height=0;plots[at]=openPlot=next;plotIndex=at;renderPlot();
+  log('Grafico aggiornato: si trova nella scheda Grafici.','info');
+  return others;
+}
+// A figure of a notebook is stored with the document: a smaller copy, enough for the width of the page.
+function figureData(c){
+  const small=document.createElement('canvas'),scale=Math.min(1,760/c.width);
+  small.width=Math.round(c.width*scale);small.height=Math.round(c.height*scale);
+  const pen=small.getContext('2d');pen.imageSmoothingQuality='high';pen.drawImage(c,0,0,small.width,small.height);
+  return small.toDataURL('image/png');
+}
+function addPlots(images,keepFigures=false){const figures=[];if(purging){for(const img of images??[])img.close?.();return;}let count=0;for(const img of images??[]){try{if(count>=MAX_PLOTS||!plotAllowed(img.width,img.height))continue;const c=drawn(img);if(keepFigures)figures.push(figureData(c));plots.push(c);plotPixels+=c.width*c.height;count++;while(plots.length>profile().plots||plotPixels>profile().pixels){const old=plots.shift();plotPixels-=old.width*old.height;old.width=old.height=0;}}finally{img.close?.();}}if(count){plotIndex=plots.length-1;renderPlot();const kept=Math.min(count,plots.length);log(count===1?'Un grafico: si trova nella scheda Grafici.':kept===count?`${count} grafici: si trovano nella scheda Grafici.`:`${count} grafici: la scheda Grafici conserva gli ultimi ${kept}. Il profilo Avanzato, nelle preferenze, ne conserva di più.`,'info');}if((images?.length??0)>count)log('Alcuni grafici superano i limiti di visualizzazione.','warning');return figures;}
+$('prev-plot').onclick=()=>{plotIndex=Math.max(0,plotIndex-1);renderPlot();};$('next-plot').onclick=()=>{plotIndex=Math.min(plots.length-1,plotIndex+1);renderPlot();};$('clear-plots').onclick=()=>{for(const c of plots)c.width=c.height=0;plots=[];plotPixels=0;plotIndex=-1;openPlot=null;plotsCleared();renderPlot();};$('save-plot').onclick=()=>plots[plotIndex]?.toBlob(blob=>{if(blob)download(blob,`grafico-${plotIndex+1}.png`);},'image/png');$('clear-console').onclick=()=>{$('console-output').replaceChildren();logChars=0;};
 async function conditionMessage(data){if(typeof data==='string')return data;try{const m=await data.get('message');const js=await m.toJs();return (js.values??[]).join(' ');}catch{return String(data);}}
 // ?mean and help(mean) open the documentation panel: R would send the page to a pager it does not have here.
 const HELP_CALL=/^\s*(?:\?\s*|help\(\s*)["'`]?([A-Za-z.][\w.]*)["'`]?\s*\)?\s*$/;
 // Text of a cell after a run: the output first and the error last, as in the console; the error is never cut.
 function resultText(captured,error,limit=12000){
-  if(error===null)return captured.join('\n');
-  const last=LOG_MARK.error+error,before=captured.join('\n').slice(0,Math.max(0,limit-last.length-1));
+  // Beyond the limit the middle is left out: the end holds the results.
+  const cut=(text,max)=>{const end=Math.min(3000,max>>1),mark='\n[…]\n';return text.length<=max?text:text.slice(0,Math.max(0,max-end-mark.length))+mark+text.slice(-end);};
+  if(error===null)return cut(captured.join('\n'),limit);
+  const last=LOG_MARK.error+error,before=cut(captured.join('\n'),Math.max(20,limit-last.length-1));
   return before?before+'\n'+last:last;
 }
 // Each panel is updated on its own: one that fails must not stop the others, nor the saving.
@@ -782,35 +819,52 @@ async function checkpointFiles(){
   if(changed||next.size!==localFiles.size){localFiles=checkLocalFiles([...next]);await persistFiles();}
   updateSaveStatus();
 }
-async function execute(code,opts={}){if(purging||projectChanging||(notebookRunning&&!opts.notebook)||!code.trim())return;try{checkScript(code);}catch(e){status(errText(e),true);return;}const hidden=bidiControls(code);if(hidden.length&&!confirm(`Il codice contiene caratteri invisibili di direzione del testo (${hidden.join(', ')}), che possono farlo apparire diverso da ciò che viene eseguito. Eseguirlo comunque?`)){const note=`Esecuzione annullata: il codice contiene caratteri di direzione del testo (${hidden.join(', ')}).`;status(note,true);opts.onResult?.(note,false,[]);return;}const topic=opts.onResult?undefined:HELP_CALL.exec(code)?.[1];if(topic&&ready&&!busy){log('> '+code.trim(),'command');$('help-topic').value=topic;showTab('help');$('help-form').requestSubmit();return;}if(!opts.stay)showTab('console');if(!opts.onResult){for(const cell of ide.cells)if(cell.type==='r')cell.stale=true;renderResults();}await exclusive('R / esecuzione in corso…',async()=>{refusedSites.clear();log('> '+code,'command');const asked=inputCalls(code);if(asked.length)log(asked.join(', ')+': il laboratorio non può attendere una risposta dalla tastiera e la funzione prosegue senza. Assegna il valore nel codice, per esempio n <- 5.','warning');let shelter,previousDirectory;let error=null, captured=[],figures=[];
+async function execute(code,opts={}){if(purging||projectChanging||(notebookRunning&&!opts.notebook)||!code.trim())return;try{checkScript(code);}catch(e){status(errText(e),true);return;}const hidden=bidiControls(code);if(hidden.length&&!confirm(`Il codice contiene caratteri invisibili di direzione del testo (${hidden.join(', ')}), che possono farlo apparire diverso da ciò che viene eseguito. Eseguirlo comunque?`)){const note=`Esecuzione annullata: il codice contiene caratteri di direzione del testo (${hidden.join(', ')}).`;status(note,true);opts.onResult?.(note,false,[]);return;}const topic=opts.onResult?undefined:HELP_CALL.exec(code)?.[1];if(topic&&ready&&!busy){log('> '+code.trim(),'command');$('help-topic').value=topic;showTab('help');$('help-form').requestSubmit();return;}if(!opts.stay)showTab('console');if(!opts.onResult){for(const cell of ide.cells)if(cell.type==='r')cell.stale=true;renderResults();}return exclusive('R / esecuzione in corso…',async()=>{refusedSites.clear();log('> '+code,'command');const asked=inputCalls(code);if(asked.length)log(asked.join(', ')+': il laboratorio non può attendere una risposta dalla tastiera e la funzione prosegue senza. Assegna il valore nel codice, per esempio n <- 5.','warning');let shelter,previousDirectory;let error=null, captured=[],figures=[];
     try{
       if(opts.document){
         const directory=opts.document.name?.split('/').slice(0,-1).join('/')||'';
         if(directory)await assertNoLinks(directory);
         previousDirectory=await r.evalRString('base::setwd('+rQuote(directory?absPath(directory):ROOT)+')');
       }
-      shelter=await new r.Shelter();const cap=await shelter.captureR(code,{withAutoprint:true,captureConditions:true,captureStreams:true,captureGraphics:true,throwJsException:false});
+      // The console and the single statements go on with the last plot, as in RStudio: lines() after plot().
+      const framed=!opts.onResult&&await parses(code),resume=framed&&Boolean(opts.statement)&&(!openPlot||plots.includes(openPlot));
+      if(framed&&!resume)openPlot=null;
+      shelter=await new r.Shelter();const cap=await shelter.captureR(framed?`base::getOption("lab.grafici")$inizia(${resume?'TRUE':'FALSE'})\n${code}\nbase::getOption("lab.grafici")$conserva()`:code,{withAutoprint:true,captureConditions:true,captureStreams:true,captureGraphics:true,throwJsException:false});
       const output = cap.output ?? [];
       const failure = output.find(item => item.type === 'error');
       if (failure) error = boundedText(await conditionMessage(failure.data)) || 'Errore R';
-      let emitted = 0, capturedLength = 0;
-      for (const [i,item] of output.entries()) {
-        if (i >= MAX_LOG_ROWS || emitted >= MAX_OUTPUT) {
-          log('Output aggiuntivo omesso dal visualizzatore.','warning');
+      // A long output keeps its beginning and its end, where the results usually are. The error is always
+      // reported, even beyond the display limit.
+      const items = output.filter(item => item !== failure), tail = items.length > MAX_LOG_ROWS - 20 ? 100 : 0;
+      const shown = tail ? [...items.slice(0,MAX_LOG_ROWS - 20 - tail),null,...items.slice(-tail)] : items;
+      let emitted = 0;
+      for (const [i,item] of shown.entries()) {
+        const late = i >= shown.length - tail;
+        if (!item || !late && emitted >= MAX_OUTPUT * (tail ? .7 : 1)) {
+          if (item && tail) continue;
+          const note = tail ? `[${items.length - shown.length + 1} o più righe intermedie omesse: per vederle tutte, scrivile in un file]` : 'Output aggiuntivo omesso dal visualizzatore.';
+          log(note,'warning');captured.push(note);
+          if (!item) continue;
           break;
         }
-        if (item === failure) continue; // The error is always reported, even beyond the display limit.
         const message = boundedText(await conditionMessage(item.data));
         log(message,item.type);
         emitted += message.length;
-        if (capturedLength < 12000) {
-          const part = message.slice(0,12000 - capturedLength);
-          captured.push(part);
-          capturedLength += part.length + 1;
-        }
+        captured.push(message);
       }
       if (failure) log(error,'error');
-      figures=addPlots(cap.images,Boolean(opts.onResult))??[];}catch(e){error=errText(e);log(error,'error');}finally{
+      let images=cap.images??[];
+      if(framed){
+        const [resumed,drawn]=await raw('base::getOption("lab.grafici")$stato()');
+        // Without a plot in the gallery R has drawn again only the parameters of par(): every image is new.
+        if(resumed==='TRUE'&&openPlot&&images.length)images=continuePlot(images);
+        const from=plots.at(-1);
+        figures=addPlots(images)??[];
+        const added=plots.at(-1)!==from;
+        if(!failure){if(added)openPlot=plots.at(-1);else if(drawn!=='TRUE')openPlot=null;}
+        // After an error the last plot is still open only if the statement did not begin another one.
+        else if(added){openPlot=null;await r.evalRVoid('base::getOption("lab.grafici")$dimentica()');}
+      }else figures=addPlots(images,true)??[];}catch(e){error=errText(e);log(error,'error');}finally{
       if(shelter)try{await shelter.purge();}catch{}
       if(previousDirectory && r)try{await r.evalRVoid('base::setwd('+rQuote(previousDirectory)+')');}
       catch(e){log('Ripristino della cartella di lavoro non riuscito. '+errText(e),'warning');}
@@ -847,15 +901,41 @@ async function runStatement(area,run){
   let found;
   try{found=await statementAt(area);}finally{locating=false;}
   const {code,next}=found;
-  if(!code.trim()){status('Nessuna istruzione da eseguire da questa riga in poi.');return;}
+  if(!code.trim()){status('Nessuna istruzione da eseguire da questa riga in poi.');return false;}
   if(next)moveToLine(area,next);
   return run(code);
 }
-function runSelected(){
-  if(!notebookActive)return runStatement(editor,execute);
+// The command given again while a statement is running asks for one more statement when it ends, as in
+// RStudio. An error leaves out those still waiting.
+let stepping=false,waiting=0;
+async function runSelected(){
+  if(notebookActive)return;
+  if(stepping){waiting=Math.min(waiting+1,50);return;}
+  stepping=true;
+  try{
+    if(!await readyToRun())return;
+    do{
+      if(busy){status('Attendi la conclusione del calcolo o usa Reset sessione.',true);return;}
+      if(await runStatement(editor,code=>execute(code,{statement:true}))===false)return;
+      showConsole();
+    }while(waiting-->0&&ready&&!purging&&!notebookActive);
+  }finally{stepping=false;waiting=0;}
 }
-$('run-all').onclick=()=>notebookActive?runNotebook():execute(editor.value);
-$('run-selection').onclick=runSelected;$('console-form').onsubmit=e=>{e.preventDefault();if(!ready||busy)return;const code=consoleInput.value;if(!code.trim())return;if(code.length<=MAX_SCRIPT){history.push(code);while(history.length>100||history.reduce((s,x)=>s+x.length,0)>500000)history.shift();}historyIndex=history.length;consoleInput.value='';execute(code);};consoleInput.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('console-form').requestSubmit();}else if(e.key==='ArrowUp'&&!consoleInput.value.includes('\n')){e.preventDefault();historyIndex=Math.max(0,historyIndex-1);consoleInput.value=history[historyIndex]??'';}else if(e.key==='ArrowDown'&&!consoleInput.value.includes('\n')){e.preventDefault();historyIndex=Math.min(history.length,historyIndex+1);consoleInput.value=history[historyIndex]??'';}});
+async function runAll(){
+  if(notebookActive)return ready?runNotebook():withNotebookR(()=>runNotebook());
+  if(!await readyToRun())return;
+  await execute(editor.value);
+  // On a phone the results are below the editor, out of sight.
+  if(matchMedia('(max-width:900px)').matches)$('quick-results').click();else showConsole();
+}
+// The page scrolls to the commands above the editor when the last lines of the console would stay hidden.
+function showConsole(){
+  if(matchMedia('(max-width:900px)').matches||$('panel-console').hidden)return;
+  const {bottom}=$('console-output').getBoundingClientRect();
+  if(bottom>innerHeight)document.querySelector('.quick-nav').scrollIntoView({block:'start'});
+}
+$('run-all').onclick=runAll;
+$('run-selection').onclick=runSelected;$('console-form').onsubmit=async e=>{e.preventDefault();if(busy||!consoleInput.value.trim()||!await readyToRun())return;const code=consoleInput.value;if(code.length<=MAX_SCRIPT){history.push(code);while(history.length>100||history.reduce((s,x)=>s+x.length,0)>500000)history.shift();}historyIndex=history.length;consoleInput.value='';execute(code,{statement:true});};consoleInput.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('console-form').requestSubmit();}else if(e.key==='ArrowUp'&&!consoleInput.value.includes('\n')){e.preventDefault();historyIndex=Math.max(0,historyIndex-1);consoleInput.value=history[historyIndex]??'';}else if(e.key==='ArrowDown'&&!consoleInput.value.includes('\n')){e.preventDefault();historyIndex=Math.min(history.length,historyIndex+1);consoleInput.value=history[historyIndex]??'';}});
 async function exportProject(){
   const snapshot=await projectSnapshot();
   const file=await r.evalRString("base::tempfile(pattern='lab-r-export-',fileext='.RData')");
@@ -989,6 +1069,52 @@ function freezeLocalSession(){purging=true;saveFailures.clear();saveAttempts.cle
 window.addEventListener('storage',e=>{if(e.key===PURGE_KEY&&e.newValue&&!purging){freezeLocalSession();status('Cancellazione richiesta da un’altra scheda. Chiudi questa scheda; non riaprirla prima della conferma.');closeRuntime();}});
 $('purge-data').onclick=async()=>{if(purging||!confirm('Cancellare script, file e dati locali di Lab_R e chiudere la sessione R? Scarica prima il lavoro. I file già scaricati non verranno cancellati.'))return;freezeLocalSession();let storageOK=true;try{localStorage.setItem(PURGE_KEY,`${Date.now()}-${Math.random()}`);localStorage.removeItem(STATE_KEY);localStorage.removeItem(TAB_KEY);localStorage.removeItem(PURGE_KEY);sessionStorage.setItem('lab-r-session-only','1');}catch{storageOK=false;}status('Cancellazione dei dati locali…');try{await purgeStorage();await deleteLibraryCacheDB();if('caches' in window){const prefix='lab-r-shell-'+new URL('./',location.href).pathname+':';for(const k of await caches.keys())if(k.startsWith(prefix))await caches.delete(k);}if(!storageOK)throw new Error('Non è stato possibile verificare la cancellazione di localStorage. Usa le impostazioni del browser.');closeRuntime();status('Dati locali di Lab_R cancellati. Chiudi questa scheda o ricarica per una nuova sessione senza salvataggio.');}catch(e){status('Cancellazione non confermata: '+errText(e)+' Cancella i dati del sito dal browser se necessario.',true);closeRuntime();}};
 let runtimeAttempt = 0;
+// The last plot of the console, kept with its display list so that the next statement can add to it. With no
+// plot yet, the parameters set with par() are kept instead. A file opened with pdf() receives the plots of the
+// following statements until dev.off().
+const PLOTS=`base::options(lab.grafici=base::local({
+  plot <- NULL; setting <- NULL; device <- NULL; other <- NULL; resumed <- FALSE; drawn <- FALSE
+  list(
+    inizia=function(resume) {
+      device <<- grDevices::dev.cur(); resumed <<- FALSE; drawn <<- FALSE
+      grDevices::dev.control(displaylist='enable')
+      if (!resume) { plot <<- NULL; setting <<- NULL; other <<- NULL }
+      else if (!is.null(plot)) resumed <<- !inherits(try(grDevices::replayPlot(plot),silent=TRUE),'try-error')
+      else if (!is.null(setting)) try(graphics::par(setting),silent=TRUE)
+      if (length(other) && other %in% grDevices::dev.list()) grDevices::dev.set(other)
+      invisible(NULL)
+    },
+    conserva=function() {
+      current <- grDevices::dev.cur()
+      other <<- if (current != device && !identical(names(current),'canvas') && current != 2L) current
+      if (device %in% grDevices::dev.list()) {
+        grDevices::dev.set(device)
+        now <- tryCatch(grDevices::recordPlot(),error=function(e) NULL)
+        if (length(now) && length(now[[1]])) { plot <<- now; setting <<- NULL; drawn <<- TRUE }
+        else { all <- graphics::par(no.readonly=TRUE); setting <<- all[c('mfrow','mar','oma','mgp','las','cex','pch','lwd','lty','col','bg','fg','family','xpd','pty')] }
+        grDevices::dev.set(current)
+      } else { plot <<- NULL; setting <<- NULL }
+      invisible(NULL)
+    },
+    stato=function() as.character(c(resumed,drawn)),
+    dimentica=function() { plot <<- NULL; setting <<- NULL; invisible(NULL) }
+  )
+},envir=base::new.env(parent=base::baseenv())))`;
+// The functions of webR look for a missing package in its repository. When it is not there either, they
+// return without a word and the program goes on: here the answer is the one of R.
+const LIBRARY=`base::local({
+  shims <- as.environment('webr_shims'); fetch <- shims$library
+  for (kind in c('library','require')) base::local({
+    kind <- kind; found <- function(name) length(find.package(name,quiet=TRUE)) > 0
+    assign(kind,function(package,...,character.only=FALSE) {
+      original <- get(kind,envir=baseenv())
+      if (missing(package)) return(original(...))
+      name <- if (character.only) package else as.character(substitute(package))
+      if (!found(name)) try(do.call(fetch,list(as.name(name),...)),silent=TRUE)
+      original(name,character.only=TRUE,...)
+    },envir=shims)
+  })
+},envir=base::new.env(parent=base::baseenv()))`;
 async function boot() {
   if (purging || starting || ready || busy) return;
   starting = true;
@@ -1012,6 +1138,8 @@ async function boot() {
     // webR reselects the previous graphics device after each capture; with none open, R would start its
     // default device and leave Rplots.pdf among the project files. A device without a file avoids that.
     await r.evalRVoid(`dir.create(${rQuote(ROOT)},recursive=TRUE,showWarnings=FALSE);setwd(${rQuote(ROOT)});webr::shim_install();options(webr.show_menu=FALSE,device=function(...) grDevices::pdf(NULL))`);
+    await r.evalRVoid(PLOTS);
+    await r.evalRVoid(LIBRARY);
     // q() would stop the engine under the page, which could not start another in its place.
     await r.evalRVoid(`base::local({
       base <- baseenv(); close <- function(...) stop('Per chiudere la sessione di R usa «Reset sessione».',call.=FALSE)
@@ -1166,14 +1294,7 @@ async function initializeIde(){try{registry=cleanRegistry(await getLocal('regist
 $('work-mode').onclick=()=>{const v=document.body.dataset.workspace==='compact'?'full':'compact';document.body.dataset.workspace=v;$('work-mode').setAttribute('aria-pressed',String(v==='compact'));$('work-mode').textContent=v==='compact'?'Vista completa':'Modalità lavoro';};
 $('quick-editor').onclick=()=>{selectSource(false);if(document.body.dataset.focus==='results')toggleFocus('results');document.querySelector('.source-panel').scrollIntoView({block:'start'});editor.focus({preventScroll:true});};
 $('quick-results').onclick=()=>{if(document.body.dataset.focus==='editor')toggleFocus('editor');document.querySelector('.inspection-panel').scrollIntoView({block:'start'});};
-$('quick-run').onclick=async()=>{
-  if(notebookActive)return withNotebookR(()=>runNotebook());
-  if(!ready)await startR();
-  if(!ready)return;
-  await execute(editor.value);
-  // On a phone the results are below the editor, out of sight.
-  if(matchMedia('(max-width:900px)').matches)$('quick-results').click();
-};$('quick-line').onclick=runSelected;
+$('quick-run').onclick=()=>notebookActive?withNotebookR(()=>runNotebook()):runAll();$('quick-line').onclick=runSelected;
 $('quick-files').onclick=()=>{showTab('files');$('quick-results').click();};$('quick-notebook').onclick=goNotebook;
 if(window.visualViewport){const check=()=>{document.body.dataset.keyboard=String(window.innerHeight-window.visualViewport.height>130);};window.visualViewport.addEventListener('resize',check);check();}
 function applyPreferences(){document.body.dataset.layout=ide.layout;applySplit();if(!document.body.dataset.workspace&&matchMedia('(min-width:1180px)').matches){document.body.dataset.workspace='compact';$('work-mode').setAttribute('aria-pressed','true');$('work-mode').textContent='Vista completa';}updateWorkbenchLayout();document.body.dataset.editorFont=String(ide.font);document.body.dataset.width=ide.width;$('layout-mode').value=ide.layout;$('performance-profile').value=ide.profile;$('editor-font').value=String(ide.font);$('panel-width').value=ide.width;}
@@ -1236,11 +1357,21 @@ async function complete(){
   for(const word of words){const b=button(word,()=>{if(editor.value!==source){el.hidden=true;return;}editor.setSelectionRange(context.start,position);insert(completionText(word,context.kind));el.hidden=true;},false);b.addEventListener('pointerdown',e=>e.preventDefault());el.append(b);}
   el.hidden=!words.length;if(!words.length)status('Nessun completamento disponibile per questo contesto.');
 }
-$('complete-code').onclick=complete;editor.addEventListener('keydown',e=>{if(e.ctrlKey&&e.code==='Space'){e.preventDefault();complete();}if(e.key==='Escape')$('completion-list').hidden=true;if(e.key==='Enter'&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.isComposing){const line=editor.value.slice(0,editor.selectionStart).split('\n').at(-1);e.preventDefault();insert('\n'+(line.match(/^\s*/)?.[0]??'')+(/[({]\s*$/.test(line)?'  ':''));}
+$('complete-code').onclick=complete;editor.addEventListener('keydown',e=>{if(e.ctrlKey&&e.code==='Space'){e.preventDefault();complete();}if(e.key==='Escape')$('completion-list').hidden=true;if(e.key==='Enter'&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.isComposing){const line=editor.value.slice(0,editor.selectionStart).split('\n').at(-1);e.preventDefault();const space=line.match(/^\s*/)?.[0]??'';
+    // Between the braces of a new block the closing one goes on its own line.
+    if(/\{\s*$/.test(line)&&editor.value[editor.selectionEnd]==='}'){insert('\n'+space+'  \n'+space);const at=editor.selectionStart-space.length-1;editor.setSelectionRange(at,at);cursor();}
+    else insert('\n'+space+(/[({]\s*$/.test(line)?'  ':''));}
   if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
   const pairs = {'(':')','[':']','{':'}','"':'"',"'":"'"};
   if (!Object.hasOwn(pairs,e.key) && ![')',']','}'].includes(e.key)) return;
   const start = editor.selectionStart, end = editor.selectionEnd;
+  const brace = e.key === '}' && start === end && editor.value[start] !== '}' ? closeBrace(editor.value,start) : null;
+  if (brace) {
+    e.preventDefault();
+    editor.setSelectionRange(brace.from,brace.to);typeText(brace.text);
+    editor.setSelectionRange(brace.cursor,brace.cursor);cursor();
+    return;
+  }
   if (start === end) {
     // A sentinel after the prefix is tokenised along with an open string/comment.
     const prefix = editor.value.slice(0,start);
@@ -1489,8 +1620,11 @@ function notebookEditButton(label,action,accessibleName) {
 }
 function chunkTitle(cell,i){const label=cell.type==='r'?chunkInfo(cell).label:'';return `${String(i+1).padStart(2,'0')} / ${cell.type==='r'?'Codice R'+(label?' · '+label:''):cell.yaml?'Intestazione YAML':'Testo / Markdown e LaTeX'}`;}
 const STALE='Risultati da aggiornare: codice o celle precedenti modificati.';
+// Figures left out of a cell because the document would become too large.
+const omittedFigures=new WeakMap();
 function fillResults(article,cell,i){
-  article.querySelector('.cell-stale').textContent=cell.stale?STALE:'';
+  const omitted=cell.stale?0:omittedFigures.get(cell)??0;
+  article.querySelector('.cell-stale').textContent=[cell.stale?STALE:'',omitted?`${omitted===1?'Una figura non è stata conservata':omitted+' figure non sono state conservate'} nel notebook per la dimensione. ${omitted===1?'Si trova':'Le ultime si trovano'} nella scheda Grafici.`:''].filter(Boolean).join(' ');
   article.querySelector('.cell-output').textContent=cell.output||(cell.ran?'Eseguita senza output testuale.':'Non eseguita');
   const host=article.querySelector('.cell-figures'),images=cell.images??[];
   if(host.children.length===images.length&&images.every((src,j)=>host.children[j].firstChild.src===src))return;
@@ -1601,7 +1735,7 @@ async function runCell(i,sequence=false,retried=false) {
     const at=ide.cells.indexOf(cell);
     if (!purging&&at>=0&&installed.some(p=>p.name===needed)) return runCell(at,sequence,true);
   }
-  if (cell.source===code && ide.cells.includes(cell)) {cell.output=boundedText(text,12000);cell.stale=false;cell.ran=true;let used=ide.cells.filter(c=>c!==cell).reduce((n,c)=>n+(c.images??[]).reduce((m,x)=>m+x.length,0),0);cell.images=figures.filter(src=>{if(used+src.length>MAX_NOTEBOOK_IMAGES){log('Limite figure notebook raggiunto: esporta le figure dal pannello Grafici.','warning');return false;}used+=src.length;return true;});for(const following of ide.cells.slice(ide.cells.indexOf(cell)+1))if(following.type==='r')following.stale=true;}
+  if (cell.source===code && ide.cells.includes(cell)) {cell.output=boundedText(text,12000);cell.stale=false;cell.ran=true;let used=ide.cells.filter(c=>c!==cell).reduce((n,c)=>n+(c.images??[]).reduce((m,x)=>m+x.length,0),0);cell.images=figures.filter((src,i)=>{if(i>=MAX_CELL_IMAGES||src.length>MAX_IMAGE||used+src.length>MAX_NOTEBOOK_IMAGES)return false;used+=src.length;return true;});omittedFigures.set(cell,figures.length-cell.images.length);for(const following of ide.cells.slice(ide.cells.indexOf(cell)+1))if(following.type==='r')following.stale=true;}
   renderResults();
   saveIde();
   if(!sequence)notebookProgress(ok?'Blocco eseguito. Il risultato è sotto il codice.':'Errore nel blocco R. Consulta il messaggio sotto il codice.',!ok);
@@ -1628,7 +1762,8 @@ async function runNotebook(until=ide.cells.length) {
       }
       completed++;
     }
-    notebookProgress(completed?'Blocchi eseguiti · '+completed+' su '+sequence.length+'. Risultati sotto ciascun blocco.':'Nessun blocco R da eseguire.');
+    const omitted=sequence.reduce((n,cell)=>n+(omittedFigures.get(cell)??0),0);
+    notebookProgress(completed?'Blocchi eseguiti · '+completed+' su '+sequence.length+'. Risultati sotto ciascun blocco.'+(omitted?` Figure non conservate nel documento: ${omitted}.`:''):'Nessun blocco R da eseguire.',omitted>0);
   } finally {
     notebookRunning=false;
     ui();
@@ -1667,7 +1802,7 @@ $('save-rmd').onclick=()=>fileOperation('Salvataggio notebook…',async()=>{
   log('Notebook salvato nel progetto: '+file+'. Gli output restano nel progetto, fuori dal file.','info');
 });
 $('download-rmd').onclick=()=>{try{const file=notebookName();download(rmdFromCells(documentCells(file),{eol:ide.doc?.eol}),file.split('/').at(-1),'text/markdown;charset=utf-8');}catch(e){status(errText(e),true);}};
-const exercises={descriptive:{text:'Statistica descrittiva. Calcola media, deviazione standard e istogramma di x. Salva la media in m.',code:'x <- c(12, 15, 18, 21, 24)\n# Completa qui\n',test:'exists("m") && isTRUE(all.equal(m, 18))'},regression:{text:'Stima la regressione lineare mpg ~ wt su mtcars. Conserva il modello in fit e interpreta il coefficiente.',code:'data(mtcars)\n# fit <- ...\n',test:'exists("fit") && inherits(fit, "lm") && isTRUE(all.equal(unname(coef(fit)[2]), unname(coef(lm(mpg ~ wt, data=mtcars))[2])))'},custom:{text:'',code:'',test:''}};
+const exercises={descriptive:{text:'Statistica descrittiva. Calcola media, deviazione standard e istogramma di x. Salva la media in m.',code:'x <- c(12, 15, 18, 21, 24)\n# Completa qui\n',test:'if (!exists("m")) stop("m non esiste ancora: completa lo script ed eseguilo") else isTRUE(all.equal(m, 18))'},regression:{text:'Stima la regressione lineare mpg ~ wt su mtcars. Conserva il modello in fit e interpreta il coefficiente.',code:'data(mtcars)\n# fit <- ...\n',test:'if (!exists("fit")) stop("fit non esiste ancora: completa lo script ed eseguilo") else inherits(fit, "lm") && isTRUE(all.equal(unname(coef(fit)[2]), unname(coef(lm(mpg ~ wt, data=mtcars))[2])))'},custom:{text:'',code:'',test:''}};
 function loadExercise(key){const x=exercises[key]??exercises.custom;$('exercise-text').value=x.text;$('exercise-code').value=x.code;$('exercise-test').value=x.test;$('exercise-result').textContent='';}
 function exerciseSnapshot(){return {format:'Lab_R-exercise',version:1,text:$('exercise-text').value.slice(0,12000),code:checkScript($('exercise-code').value.slice(0,50000)),test:checkScript($('exercise-test').value.slice(0,10000))};}
 $('exercise-select').onchange=e=>loadExercise(e.target.value);$('exercise-start').onclick=()=>openTab($('exercise-code').value,'esercizio.R');$('exercise-check').onclick=()=>{const t=$('exercise-test').value;if(!t.trim())return;if(!confirm('Eseguire il test R? Usa solo esercizi fidati.'))return;exclusive('Autovalutazione locale…',async()=>{const result=await r.evalRString(`base::tryCatch(if(base::isTRUE(base::eval(base::parse(text=${rQuote(t)}),envir=.GlobalEnv))) 'PASS — criterio soddisfatto' else 'Rivedi il criterio',error=function(e) paste('Errore:',conditionMessage(e)))`);$('exercise-result').textContent=boundedText(result,4000);});};$('exercise-export').onclick=()=>download(JSON.stringify(exerciseSnapshot(),null,2),'esercizio.json','application/json');$('exercise-import').onclick=()=>$('exercise-picker').click();$('exercise-picker').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{if(f.size>262144)throw Error('Esercizio troppo grande.');const x=JSON.parse(await f.text());if(x.format!=='Lab_R-exercise'||x.version!==1||typeof x.text!=='string'||x.text.length>12000||typeof x.code!=='string'||x.code.length>50000||typeof x.test!=='string'||x.test.length>10000)throw Error('Esercizio non valido.');$('exercise-select').value='custom';$('exercise-text').value=x.text;$('exercise-code').value=checkScript(x.code);$('exercise-test').value=checkScript(x.test);$('exercise-result').textContent='Esercizio caricato, nessun codice eseguito.';}catch(e){status(errText(e),true);}};

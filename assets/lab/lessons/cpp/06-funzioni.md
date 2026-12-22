@@ -174,6 +174,20 @@ int main() {
     return 0;
 }
 ```
+```verifica nome="Il quadrato di un primo: 49, 121, 169" uscita="0 0 0"
+#include <iostream>
+int main() {
+    std::cout << primo(49) << " " << primo(121) << " " << primo(169) << "\n";
+    return 0;
+}
+```
+```verifica nome="Numeri più grandi: 97, 7919, 7917" uscita="1 1 0"
+#include <iostream>
+int main() {
+    std::cout << primo(97) << " " << primo(7919) << " " << primo(7917) << "\n";
+    return 0;
+}
+```
 ```suggerimento
 Tratta prima i numeri minori di 2, poi cerca un divisore.
 ```
@@ -243,7 +257,7 @@ int main() {
     return 0;
 }
 ```
-```regola vieta="\bswap\b"
+```regola vieta="\bstd\s*::\s*swap|^(?![\s\S]*\bvoid\s+swap\s*\()[\s\S]*(?<![\w:.])swap\s*\("
 Scrivi lo scambio con una variabile di appoggio, senza std::swap.
 ```
 ```suggerimento

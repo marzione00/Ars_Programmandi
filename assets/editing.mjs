@@ -14,6 +14,22 @@ export function indentLines(value,start,end,outdent=false,indent=INDENT){
   return text===value.slice(from,to)?null:{from,to,text,start:from,end:from+text.length};
 }
 
+// A closing brace typed on an empty line goes under the line that opened the block. When the brace the editor
+// had added is already on the next line, the cursor moves past it. Returns the range to replace, its text
+// and the position of the cursor; null when the brace is an ordinary character.
+export function closeBrace(value,at){
+  const from=value.lastIndexOf('\n',at-1)+1;
+  if(!from||value.slice(from,at).trim())return null;
+  const code=value.replace(/"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|#[^\n]*|\/\/[^\n]*/g,text=>' '.repeat(text.length)),count=mark=>code.split(mark).length;
+  const next=/^[ \t]*\n[ \t]*\}/.exec(value.slice(at));
+  if(next&&count('{')<=count('}'))return {from:from-1,to:at,text:'',cursor:from-1+next[0].length};
+  let open=from,depth=1;
+  while(depth&&--open>=0)depth+=code[open]==='}'?1:code[open]==='{'?-1:0;
+  if(depth)return null;
+  const indent=/^[ \t]*/.exec(value.slice(value.lastIndexOf('\n',open)+1))[0];
+  return {from,to:at,text:indent+'}',cursor:from+indent.length+1};
+}
+
 // Lines of the statement at the cursor and line of the next one, found by the parser of R. When the code
 // has an error further down, parse(n = k) still gives the statements that come before it.
 const STATEMENT=`function(code,line) {

@@ -220,6 +220,15 @@ public class Verifica {
     }
 }
 ```
+```verifica nome="Un sensore che cambia lettura" uscita="1.5 2.5"
+public class Verifica {
+    public static void main(String[] args) {
+        double[] conta = {0};
+        Sensore corretto = new Corretto(() -> ++conta[0], 0.5);
+        System.out.println(corretto.leggi() + " " + corretto.leggi());
+    }
+}
+```
 ```suggerimento
 `Corretto` conserva in un campo di tipo `Sensore` l’altro sensore, di qualunque classe sia.
 ```

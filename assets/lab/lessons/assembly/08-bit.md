@@ -33,7 +33,7 @@ r12 = 0b11010111
 r13 = 0b00101001
 ```
 
-`xor rax, rax` azzera il registro ed è la forma più usata nei programmi reali, perché occupa meno byte di `mov rax, 0`.
+`xor eax, eax` azzera tutto `rax`, perché scrivere la metà bassa azzera quella alta. È la forma più usata nei programmi reali: occupa meno byte di `mov rax, 0`.
 
 ## Spostare i bit
 
@@ -155,6 +155,8 @@ _start:
 ```
 ```prova nome="Tutti i bit a 1" chiama=conta rdi=-1 atteso-rax=64
 ```
+```prova nome="Il registro rbx deve tornare come era" chiama=conta rdi=0x8000000000000001 rbx=777 atteso-rax=2 atteso-rbx=777
+```
 ```regola vieta="\bpopcnt\b"
 Scrivi il conteggio con un ciclo, senza popcnt.
 ```
@@ -231,6 +233,10 @@ _start:
 ```prova chiama=potenza2 rdi=1 atteso-rax=1
 ```
 ```prova nome="Lo zero non è una potenza di 2" chiama=potenza2 rdi=0 atteso-rax=0
+```
+```prova nome="La potenza più grande" chiama=potenza2 rdi=0x8000000000000000 atteso-rax=1
+```
+```prova nome="Due bit lontani" chiama=potenza2 rdi=0x8000000000000001 rbx=777 atteso-rax=0 atteso-rbx=777
 ```
 ```suggerimento
 Tratta a parte il caso dello zero, poi usa `test` fra il numero e il numero diminuito di uno.

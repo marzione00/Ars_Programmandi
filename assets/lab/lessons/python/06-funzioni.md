@@ -150,6 +150,15 @@ def primo(n):
             return False
     return True
 ```
+```sbagliata
+def primo(n):
+    if n < 2:
+        return False
+    for d in (2, 3, 5, 7):
+        if n % d == 0 and n != d:
+            return False
+    return True
+```
 ```verifica nome="I numeri primi fino a 30" uscita="[2, 3, 5, 7, 11, 13, 17, 19, 23, 29]"
 from @MODULO@ import primo
 print([n for n in range(2, 31) if primo(n)])
@@ -158,9 +167,17 @@ print([n for n in range(2, 31) if primo(n)])
 from @MODULO@ import primo
 print(primo(0), primo(1))
 ```
-```verifica nome="Il quadrato di un primo: 49" uscita="False"
+```verifica nome="Il quadrato di un primo: 49, 121, 169" uscita="False False False"
 from @MODULO@ import primo
-print(primo(49))
+print(primo(49), primo(121), primo(169))
+```
+```verifica nome="Numeri più grandi: 97, 7919, 7917" uscita="True True False"
+from @MODULO@ import primo
+print(primo(97), primo(7919), primo(7917))
+```
+```verifica nome="Un numero negativo" uscita="False"
+from @MODULO@ import primo
+print(primo(-7))
 ```
 ```suggerimento
 Cerca un divisore fra 2 e `n - 1`: se ne trovi uno puoi restituire subito `False`.

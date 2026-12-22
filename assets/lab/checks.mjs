@@ -10,9 +10,12 @@ export function firstDifference(expected,actual){
   for(let i=0;i<Math.max(a.length,b.length);i++)if(a[i]!==b[i])return {line:i+1,expected:a[i]??null,actual:b[i]??null};
   return null;
 }
+// The whole answer is there, with something more around it.
+const surplus=(expected,actual)=>Boolean(tidy(expected))&&tidy(actual)!==tidy(expected)&&(tidy(actual).startsWith(tidy(expected)+'\n')||tidy(actual).endsWith(tidy(expected))&&!/[\w.,-]$/.test(tidy(actual).slice(0,-tidy(expected).length)));
 export function sourceProblem(exercise,code,grammar){
-  const text=bare(code,grammar);
-  for(const {need,forbid,message} of exercise.rules??[]){
+  const plain=bare(code,grammar),full=bare(code,grammar,true);
+  for(const {need,forbid,whole,message} of exercise.rules??[]){
+    const text=whole?full:plain;
     if(need&&!need.test(text))return message;
     if(forbid&&forbid.test(text))return message;
   }
@@ -29,6 +32,8 @@ export async function evaluate({exercise,files,entry,grammar,run,progress=()=>{}
   const problem=sourceProblem(exercise,code,grammar);
   if(problem)return {passed:false,kind:'source',message:problem};
   let build;
+  // Messages written to the stream of the errors help the student and do not count as output.
+  const said=result=>result.printed??result.output;
   for(const [i,check] of exercise.checks.entries()){
     progress(i,exercise.checks.length);
     const extra=Object.entries(check.files??{}).map(([path,text])=>[path,encode(text.replaceAll('@PROGRAMMA@',entry).replaceAll('@MODULO@',entry.replace(/\.\w+$/,'')).replaceAll('@SORGENTE@',()=>code))]);
@@ -39,8 +44,8 @@ export async function evaluate({exercise,files,entry,grammar,run,progress=()=>{}
     if(result.status==='compile')return {passed:false,kind:'compile',check,messages:ownMessages(result.messages,check.entry),message:check.compile??'Il programma non si compila: correggi gli errori e riprova.'};
     if(result.status==='limit'||result.status==='time')return {passed:false,kind:'limit',check,message:result.error};
     if(shared)build=result.build;
-    if(result.status==='error'&&check.status!=='error')return {passed:false,kind:'error',check,message:'Il programma si è interrotto con un errore.',output:result.output};
-    if(check.output!==undefined&&!sameOutput(check.output,result.output))return {passed:false,kind:'output',check,message:'Il risultato è diverso da quello atteso.',output:result.output,difference:firstDifference(check.output,result.output)};
+    if(result.status==='error'&&check.status!=='error')return {passed:false,kind:'error',check,message:'Il programma si è interrotto con un errore.',output:result.output,errors:(result.errors??result.output??'')+'\n'+(result.error??''),line:result.line};
+    if(check.output!==undefined&&!sameOutput(check.output,said(result)))return {passed:false,kind:'output',check,message:surplus(check.output,said(result))?'Il risultato c’è, ma il programma scrive anche altro testo: togli le domande e i messaggi che l’esercizio non chiede.':'Il risultato è diverso da quello atteso.',output:said(result),difference:firstDifference(check.output,said(result))};
     if(check.exit!==undefined&&result.exit!==check.exit)return {passed:false,kind:'exit',check,message:`Il programma doveva terminare con il codice ${check.exit}, invece ha restituito ${result.exit}.`};
     for(const [register,value] of Object.entries(check.expect??{})){
       const actual=BigInt.asUintN(64,result.registers[register]),expected=BigInt.asUintN(64,BigInt(value));

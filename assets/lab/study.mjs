@@ -8,7 +8,7 @@ async function text(path){const answer=await fetch(BASE+path);if(!answer.ok)thro
 
 export class Study{
   // options: host, language, openExample(lesson,number,example), openExercise(lesson,exercise,restart),
-  // check(lesson,exercise), solved: Set of the exercises solved since the page was opened
+  // check(lesson,exercise), stop(), solved: Set of the exercises solved since the page was opened
   constructor(options){Object.assign(this,options);
     scrollable(this.host);
     this.lessons=null;this.cache=new Map();this.solved=new Set();this.current=null;}
@@ -73,8 +73,8 @@ export class Study{
     return section;
   }
   async verify(lesson,exercise,view=exercise.view){
-    view.className='check-result';view.replaceChildren(el('p',{},'Verifica in corso…'));
-    const report=await this.check(lesson,exercise,(done,total)=>view.replaceChildren(el('p',{},`Verifica in corso, prova ${done+1} di ${total}…`)));
+    view.className='check-result';view.replaceChildren(el('p',{},'Verifica in corso…'),button('Ferma la verifica',()=>this.stop()));
+    const report=await this.check(lesson,exercise,(done,total)=>view.replaceChildren(el('p',{},`Verifica in corso, prova ${done+1} di ${total}…`),button('Ferma la verifica',()=>this.stop())));
     if(report)this.report(lesson,exercise,view,report);else view.replaceChildren();
     view.scrollIntoView({block:'nearest'});
   }
@@ -85,6 +85,7 @@ export class Study{
       return;
     }
     const {check,difference}=report,call=check?.call&&check.call[0]!=='_'&&`${check.call}(${Object.entries(check.registers??{}).map(([name,value])=>name+' = '+value).join(', ')})`;
+    const told=(report.messages||report.errors||report.output||'').trim();
     const pair=(title,value)=>el('div',{},el('p',{class:'caption'},title),el('pre',{class:'sample'},value===''?'(niente)':value));
     view.replaceChildren(...[el('p',{class:'failed'},report.message),
       check?.label?el('p',{},check.label):null,call?el('p',{},'Chiamata: ',el('code',{},call)):null,
@@ -92,6 +93,6 @@ export class Study{
       report.kind==='output'&&difference&&(check.output+report.output).split('\n').length>4?el('p',{},`La prima differenza è alla riga ${difference.line}.`):null,
       report.kind==='error'&&check.input?pair('Ingresso',check.input.trimEnd()):null,
       report.explanation?el('p',{},el('strong',{},report.explanation.title+'. '),report.explanation.text):null,
-      (report.kind==='error'||report.kind==='compile')&&(report.messages||report.output)?pair('Messaggio',(report.messages||report.output).trim().slice(-1500)):null].filter(Boolean));
+      (report.kind==='error'||report.kind==='compile')&&told?pair('Messaggio'+(report.line?', riga '+report.line:''),told.slice(-1500)):null].filter(Boolean));
   }
 }

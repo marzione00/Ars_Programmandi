@@ -160,6 +160,8 @@ _start:
 ```
 ```prova chiama=assoluto rdi=0 atteso-rax=0
 ```
+```prova nome="Un numero che non entra in 32 bit" chiama=assoluto rdi=-5000000000 atteso-rax=5000000000
+```
 ```suggerimento
 Se il numero è maggiore o uguale a zero salta l’istruzione `neg`.
 ```
@@ -235,6 +237,10 @@ _start:
 ```prova nome="Il valore è sotto il minimo" chiama=limita rdi=-7 rsi=0 rdx=100 atteso-rax=0
 ```
 ```prova nome="Il valore è nell’intervallo" chiama=limita rdi=42 rsi=0 rdx=100 atteso-rax=42
+```
+```prova nome="Il minimo è diverso da zero" chiama=limita rdi=5 rsi=10 rdx=20 atteso-rax=10
+```
+```prova nome="Un intervallo di numeri negativi" chiama=limita rdi=-50 rsi=-100 rdx=-60 atteso-rax=-60
 ```
 ```suggerimento
 Sono due decisioni una dopo l’altra: prima il confronto con il minimo, poi quello con il massimo.

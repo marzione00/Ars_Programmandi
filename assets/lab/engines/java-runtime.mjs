@@ -226,18 +226,19 @@ export async function stringBuiltins(){
 }
 
 // source: bytes or a compiled module. options: console {read(),out(char),err(char)}, clock(), files (teavmFile
-// imports), deobfuscate(module) => function of stack addresses.
+// imports), deobfuscate(module) => function of stack addresses, resume(action): runs a part of the program
+// that starts again after a pause, replaying(): the program is repeating what it has already done.
 export async function loadJava(source,options={}){
   const native=await stringBuiltins();
   const module=source instanceof WebAssembly.Module?source:await WebAssembly.compile(source,{builtins:['js-string']});
   const context={exports:null,userExports:{},deobfuscate:options.deobfuscate?.(module)};
-  const clock=options.clock??(()=>Date.now());
+  const clock=options.clock??(()=>Date.now()),resume=options.resume??(action=>action());
   const imports={
     ...(native?{}:{'wasm:js-string':stringImports()}),
     ...memoryImports(module),
     teavm:coreImports(context),teavmDate:dateImports(clock),teavmMath:options.random?Object.assign(Object.create(Math),mathFunctions(),{random:options.random}):Math,
     teavmConsole:{readStdin:()=>options.console?.read()??-1,putcharStdout:c=>options.console?.out(c&65535),putcharStderr:c=>options.console?.err(c&65535)},
-    teavmAsync:{offer:(argument,run,time)=>setTimeout(()=>run(argument),Math.max(0,time-clock())),kill:id=>clearTimeout(id)},
+    teavmAsync:{offer:(argument,run,time)=>{const again=options.replaying?.(),wait=Math.max(0,time-clock());return setTimeout(()=>resume(()=>run(argument)),again?0:wait);},kill:id=>clearTimeout(id)},
     teavmJso:interopImports(context,native,libraryFunctions(options.files)),
   };
   if(options.files)imports.teavmFile=options.files;

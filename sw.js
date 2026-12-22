@@ -1,7 +1,7 @@
 // Cache only the fixed shell. R, packages and user files have their own lifecycles.
 const scope = self.registration.scope;
 const prefix = 'lab-r-shell-' + new URL(scope).pathname + ':';
-const cacheName = prefix + '3.0.0';
+const cacheName = prefix + '3.1.0';
 // Keep aggiorna.html and its script outside the shell, including for future updates.
 const paths = [
   './', 'index.html', 'assets/entry.js', 'assets/entry.mjs', 'assets/entry.css', 'assets/theme.js', 'assets/theme.css', 'assets/background.js', 'assets/symbols.svg', 'assets/fonts.css',
@@ -48,6 +48,24 @@ self.addEventListener('message', event => {
   if (page.href === new URL('aggiorna.html', scope).href) {
     event.ports[0]?.postMessage(scope);
   }
+});
+
+// A page opened before this worker existed asks to keep its own files: the next ones pass from here.
+async function keepLaboratory(urls) {
+  const cache = await caches.open(laboratories);
+  await self.clients.claim();
+  await Promise.all(urls.filter(url => typeof url === 'string').slice(0, 200).map(async url => {
+    const address = new URL(url);
+    address.hash = '';
+    if (address.pathname === new URL('lab.html', scope).pathname) address.search = '';
+    if (!address.href.startsWith(scope) || await cache.match(address.href)) return;
+    const answer = await fetch(address.href);
+    if (answer.status === 200) await cache.put(address.href, answer);
+  }));
+}
+self.addEventListener('message', event => {
+  if (event.data?.type !== 'lab-r:keep' || !Array.isArray(event.data.urls) || !event.source?.url?.startsWith(new URL('lab.html', scope).href)) return;
+  event.waitUntil(keepLaboratory(event.data.urls).catch(() => {}));
 });
 
 // The address in the shell: without the fragment and, for the page itself, without the query. A link
