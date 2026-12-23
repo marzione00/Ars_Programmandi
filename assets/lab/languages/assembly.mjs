@@ -1,10 +1,12 @@
 import {AssemblyEngine} from '../engines/assembly.mjs';
 import processor from '../x86/processor.mjs';
 import {INSTRUCTIONS,instruction} from '../x86/isa.mjs';
+import {NAMES,vector} from '../x86/vector.mjs';
 
 const GROUPS=['Trasferimento','Aritmetica','Bit','Confronto e salti','Stack','Funzioni','Stringhe','Altro'];
 const JUMPS=['je','jne','jl','jle','jg','jge','jb','jbe','ja','jae','js','jns','sete','cmovl'];
 const reference=GROUPS.map(group=>[group,[...Object.entries(INSTRUCTIONS).filter(([name,item])=>item.group===group&&(!item.string||name.endsWith('b'))),...(group==='Confronto e salti'?JUMPS.map(name=>[name,instruction(name)]):[])].map(([name,item])=>[name,item.text])]);
+reference.splice(-1,0,['Virgola mobile',NAMES.map(name=>[name,vector(name,true).text])]);
 
 export default {
   id:'assembly',name:'Assembly x86',mark:'86',file:'programma.asm',extensions:['asm','s'],grammar:'assembly',comment:'; ',indent:'    ',
@@ -19,7 +21,7 @@ export default {
   errors:[],
   places(text){return [...text.matchAll(/^([^\s:]+):(\d+):/gm)].map(m=>({path:m[1],line:Number(m[2])}));},
   summary:text=>text,
-  describe:name=>instruction(name)?.text??'',
+  describe:(name,operands)=>instruction(name,operands)?.text??'',
   reference,
   guide:[
     ['Vedere l’esecuzione','Fetch · Decode · Execute · Memory · Write back · PC','Al rallentatore mostra, per qualunque programma, che cosa si muove fra RAM, CPU e schermo. Le fasi di un’istruzione si riaprono premendone il nome; la barra del tempo riporta a un’istruzione già eseguita. Ogni fase del ciclo di von Neumann ha un colore: giallo Fetch, viola Decode, rosa Execute, azzurro Memory, verde Write back, avorio PC. A istruzione conclusa restano visibili tutti i percorsi; una fase tratteggiata non serve a quell’istruzione. Programma e dati stanno nella stessa RAM e percorrono lo stesso bus. Un processore reale sovrappone le fasi di molte istruzioni e tiene copie della RAM nelle cache: qui si seguono una alla volta.'],
@@ -30,7 +32,11 @@ export default {
     ['Decidere','cmp rax, 10\njl minore','cmp prepara i flag, il salto li legge. jl e jg valgono per numeri con segno, jb e ja senza segno.'],
     ['Ripetere','    mov rcx, 5\n.giro:\n    dec rcx\n    jnz .giro','Le etichette che cominciano con un punto valgono dentro l’ultima etichetta principale.'],
     ['Funzioni','    mov rdi, 3\n    call quadrato\n\nquadrato:\n    mov rax, rdi\n    imul rax, rdi\n    ret','Gli argomenti vanno in rdi, rsi, rdx, rcx, r8, r9; il risultato in rax. rbx, rbp, r12-r15 vanno restituiti come erano.'],
-    ['Sistema operativo','mov rax, 60\nmov rdi, 0\nsyscall','0 legge, 1 scrive, 60 termina. Numero del servizio in rax, argomenti in rdi, rsi, rdx.'],
+    ['Sistema operativo','mov rax, 60\nmov rdi, 0\nsyscall','0 legge, 1 scrive, 60 termina. Numero del servizio in rax, argomenti in rdi, rsi, rdx. Ci sono anche 2 (open), 3 (close), 8 (lseek) sui file del progetto, 9 (mmap) e 12 (brk) per lo heap, 201 (time), 318 (getrandom). int 0x80 risponde ai numeri dei programmi a 32 bit.'],
+    ['Libreria C','extern printf\nsection .data\n    f db "%d", 10, 0\nsection .text\nglobal main\nmain:\n    push rbx\n    mov rdi, f\n    mov esi, 42\n    xor eax, eax\n    call printf\n    pop rbx\n    xor eax, eax\n    ret','printf, scanf, puts, malloc, free, strlen, atoi, sqrt e molte altre si chiamano dopo extern. Con numeri con la virgola al contiene quanti sono. Il programma comincia da main.'],
+    ['Numeri con la virgola','x dq 1.5\n\nmovsd xmm0, [x]\naddsd xmm0, xmm0\ncvttsd2si eax, xmm0\nucomisd xmm0, xmm1\nja maggiore','I registri xmm0–xmm15 contengono numeri a precisione doppia (sd) o singola (ss). Dopo un confronto si usano ja, jb, je.'],
+    ['Macro e file','%macro scrivi 2\n    mov rsi, %1\n    mov rdx, %2\n%endmacro\n%include "comune.inc"','%macro, %rep, %if, %define, %assign e %include funzionano come in NASM; .macro, .rept, .if e .include come nell’assembler GNU. I file inclusi stanno nel progetto.'],
+    ['Sintassi AT&T','movq $5, %rax\nmovl -4(%rbp), %eax','Se i registri hanno davanti % il programma viene letto nella sintassi di gcc: prima l’origine, poi la destinazione. Si può incollare ciò che produce gcc -S.'],
   ],
-  limits:'Il simulatore esegue le istruzioni intere più usate di x86-64, confrontate con un processore reale. Legge la sintassi Intel di NASM e quella dell’assembler GNU con .intel_syntax noprefix. Le istruzioni in virgola mobile e vettoriali non sono disponibili. Il codice macchina di ogni istruzione è quello che produce NASM.',
+  limits:'Il simulatore esegue le istruzioni di x86-64 più usate, intere e SSE2, confrontate con un processore reale. Legge NASM e l’assembler GNU, con sintassi Intel o AT&T. Non esegue i programmi a 32 bit, quelli per Windows e DOS, le istruzioni x87 e AVX, i thread. Delle funzioni di libreria si vede l’effetto, non le istruzioni. Il codice macchina di ogni istruzione è quello che produce NASM.',
 };

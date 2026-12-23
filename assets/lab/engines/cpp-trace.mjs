@@ -1,6 +1,7 @@
 // Follows a C++ program step by step: the prepared text is compiled beside the original, and the calls that
 // it makes while it runs become the recording.
 import {instrument} from './cpp-observe.mjs';
+import {gently} from './gently.mjs';
 import {State} from './cpp-state.mjs';
 import {Steps} from './steps.mjs';
 import {trap} from './trap.mjs';
@@ -9,33 +10,36 @@ const encoder=new TextEncoder(),decoder=new TextDecoder();
 export class Enough extends Error{}
 
 // compile(sources, files, options, target): the compiler, which gives {built, text, messages}. sources: the
-// files that make the program. known: the text that lists the headers already analysed. header, memory: the
-// text of observe.h and observe-memory.cpp. Returns null if the program cannot be followed.
+// files that make the program. known: the text that lists the headers already analysed, empty if the program does
+// not go with them (it has a function called log2, for example). header, memory: the
+// text of observe.h and observe-memory.cpp. If the program cannot be followed there is no wasm in what it returns.
 export async function prepare({files,sources,compile,known,header,memory}){
   const texts=new Map(files),read=path=>decoder.decode(texts.get(path)),included=text=>[...text.matchAll(/^[ \t]*#[ \t]*include[ \t]*(<[^>\n]+>)/gm)].map(match=>match[1]);
   // The tree of the program must not contain the library: what is not among the headers already analysed is
   // analysed now, once, and the tree then holds only what the program declares.
   const usual=new Set(included(known)),others=[...new Set(files.flatMap(([path])=>included(read(path))))].filter(name=>!usual.has(name));let extra=[],options=[];
   if(others.length){
-    const list=[['lab_altre.h',encoder.encode(others.map(name=>'#include '+name+'\n').join(''))]],{built}=await compile(['lab_altre.h'],list,['-x','c++-header','-w'],'lab_altre.pch');
-    if(!built)return null;
+    // One that is not there belongs to another system, inside a condition that is false here.
+    const list=[['lab_altre.h',encoder.encode(others.map(name=>`#if __has_include(${name})\n#include ${name}\n#endif\n`).join(''))]],{built}=await compile(['lab_altre.h'],list,['-x','c++-header','-w'],'lab_altre.pch');
+    if(!built)return {};
     extra=[...list,['lab_altre.pch',built]];options=['-include-pch','lab_altre.pch'];
   }
   const trees=[];
   for(const path of sources){
     const {text,messages}=await compile([path],[...files,...extra],['-fsyntax-only','-w','-Xclang','-ast-dump=json',...options]);
-    if(!text||messages.includes('error:'))return null;
-    try{trees.push([path,JSON.parse(text)]);}catch{return null;}
+    if(!text||messages.includes('error:'))return {refused:messages};
+    try{trees.push([path,JSON.parse(text)]);}catch{return {reason:'È troppo grande.'};}
   }
   const main=sources.find(path=>trees.find(([entry])=>entry===path)[1].inner?.some(node=>node.kind==='FunctionDecl'&&node.name==='main'&&node.inner?.some(({kind})=>kind==='CompoundStmt')));
-  if(!main||sources.some(path=>/\boperator\s+(?:new|delete)\b/.test(read(path))))return null;
-  // If a value that passes through a function changes the program, only the statements are followed.
-  for(const expressions of [true,false]){
-    const program=instrument(texts,trees,{expressions}),prepared=[...program.files].map(([path,bytes])=>[path,path===main?encoder.encode(decoder.decode(bytes)+'\n'+memory):bytes]);
-    const {built}=await compile(sources,[...prepared,['lab_observe/observe.h',encoder.encode(header)]],['-w','-Wno-c++11-narrowing','-include','lab_observe/observe.h'],'programma.wasm');
-    if(built)return {wasm:built,program};
-  }
-  return null;
+  if(!main)return {};
+  if(sources.some(path=>/\boperator\s+(?:new|delete)\b/.test(read(path))))return {reason:'Ridefinisce new e delete, le funzioni che il laboratorio usa per osservare lo heap.'};
+  // Where a value that passes through a function changes the program, only the statements are followed; what the
+  // compiler refuses even so runs without telling its steps.
+  return gently(options=>instrument(texts,trees,options),async program=>{
+    const prepared=[...program.files].map(([path,bytes])=>[path,path===main?encoder.encode(decoder.decode(bytes)+'\n'+memory):bytes]);
+    const {built,messages}=await compile(sources,[...prepared,['lab_observe/observe.h',encoder.encode(header)]],['-w','-Wno-c++11-narrowing','-include','lab_observe/observe.h'],'programma.wasm');
+    return {wasm:built,messages};
+  });
 }
 
 const EVENTS=['riga','giro','entra','torna','esce',null,'riga'];

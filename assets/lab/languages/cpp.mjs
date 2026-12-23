@@ -21,7 +21,6 @@ const ERRORS=[
   [/wasm-ld: error: .*undefined symbol: (fork|popen|exec\w*|signal|raise|pthread\w*|socket|connect|tmpfile|getpid|sigaction)\b/,'Funzione non disponibile',m=>`${m[1]} chiede un servizio del sistema operativo che nel browser non esiste.`],
   [/wasm-ld: error: .*undefined symbol: (.+)/,'Funzione dichiarata e mai scritta',m=>`${m[1]} è stata dichiarata, ma nessun file .cpp contiene il suo corpo.`],
   [/wasm-ld: error: duplicate symbol: (.+)/,'Definizione ripetuta',m=>`${m[1]} è definita in più di un file .cpp.`],
-  [/'(bits\/stdc\+\+\.h)' file not found/,'Intestazione di un altro compilatore','<bits/stdc++.h> esiste soltanto in GCC. Includi le intestazioni che servono, per esempio <iostream>, <string>, <vector> e <algorithm>.'],
   [/'((?:windows|conio|dos|graphics|unistd|pthread|sys\/\w+|curses|ncurses|SDL\w*\/?\w*)\.h)' file not found/i,'Intestazione non disponibile',m=>`<${m[1]}> appartiene a un sistema operativo o a una libreria esterna: nel laboratorio c’è soltanto la libreria standard di C++.`],
   [/'(generator|flat_map|flat_set|mdspan|stacktrace|spanstream|linalg)' file not found/,'Intestazione non disponibile',m=>`<${m[1]}> fa parte dello standard, ma il compilatore del laboratorio non la contiene ancora.`],
   [/file not found/,'File non trovato','Il nome scritto in #include non corrisponde a nessun file. Le intestazioni del progetto vanno fra virgolette, quelle della libreria fra < e >.'],

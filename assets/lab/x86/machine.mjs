@@ -1,17 +1,24 @@
 // An x86-64 processor with memory, stack and the few Linux services a first program needs. It executes
 // the instructions of assembler.mjs; nothing here touches the page or the network.
 import {REGISTER_NAMES,RSP} from './isa.mjs';
+import {functionAt} from '../asm/library.mjs';
+import {execute as executeVector} from './vector.mjs';
 import {Computer,Fault,hex,signed,M64,MASK,SIGN,STACK_TOP,EXIT} from '../asm/computer.mjs';
 
-const RAX=0,RCX=1,RDX=2,RBP=5,RSI=6,RDI=7;
-const ARCH={registers:16,sp:RSP,result:RAX,overrun:'ci sono più pop che push',exitCall:'syscall',services:{0:'read',1:'write',39:'pid',60:'exit',231:'exit'},
-  call:[RAX,RDI,RSI,RDX,RAX],names:['rax','rdi','rsi','rdx'],offered:'0 (read), 1 (write) e 60 (exit)'};
+const RAX=0,RCX=1,RDX=2,RBX=3,RBP=5,RSI=6,RDI=7;
+const ARCH={registers:32,floats:16,given:[RDI,RSI,RDX,RCX,8,9],spare:[RAX,RCX,RDX,RSI,RDI,8,9,10,11],stack:'rsp',sp:RSP,result:RAX,overrun:'ci sono più pop che push',said:'syscall',
+  services:{0:'read',1:'write',2:'open',3:'close',8:'lseek',9:'mmap',11:'munmap',12:'brk',16:'ioctl',35:'nanosleep',39:'getpid',60:'exit',85:'creat',87:'unlink',96:'gettimeofday',201:'time',228:'clock_gettime',230:'clock_nanosleep',231:'exit_group',257:'openat',318:'getrandom'},
+  call:[RAX,RDI,RSI,RDX,10,8,9,RAX],names:['rax','rdi','rsi','rdx','r10','r8','r9'],offered:'fra gli altri 0 (read), 1 (write), 2 (open), 12 (brk) e 60 (exit)'};
+// The services of 32-bit programs, which 64-bit Linux still answers: other numbers, other registers.
+export const OLD={said:'int 0x80',width:4,services:{1:'exit',3:'read',4:'write',5:'open',6:'close',8:'creat',10:'unlink',13:'time',19:'lseek',20:'getpid',45:'brk',54:'ioctl',78:'gettimeofday',91:'munmap',162:'nanosleep',252:'exit_group',265:'clock_gettime',355:'getrandom'},
+  call:[RAX,RBX,RCX,RDX,RSI,RDI,RBP,RAX],names:['eax','ebx','ecx','edx','esi','edi','ebp'],offered:'fra gli altri 1 (exit), 3 (read), 4 (write) e 45 (brk)'};
 
 export class Machine extends Computer{
   constructor(program,options={}){
     super(program,options,ARCH);
     this.cf=this.pf=this.af=this.zf=this.sf=this.of=this.df=false;
     if(this.called)this.push(EXIT,8);else this.start();
+    if(!options.call&&this.called)[this.regs[RDI],this.regs[RSI]]=this.given();
     for(const [register,value] of Object.entries(options.registers??{}))this.regs[REGISTER_NAMES.indexOf(register)]=BigInt.asUintN(64,BigInt(value));
     this.instruction=this.at(this.pc);
   }
@@ -20,7 +27,7 @@ export class Machine extends Computer{
   lost(){
     if(this.executed?.name==='ret'&&this.program.hasStart&&this.program.symbols.has('_start')&&this.regs[RSP]===STACK_TOP-56n)return 'Il programma comincia da _start, che nessuno ha chiamato: ret non trova un punto a cui tornare. Per terminare serve la syscall exit: mov rax, 60, poi il codice in rdi, poi syscall.';
     return this.pc===this.program.end?'L’esecuzione ha superato l’ultima istruzione. Un programma termina con la syscall exit (rax = 60), una funzione con ret.'
-      :`L’esecuzione è saltata a ${hex(this.pc)}, che non è l’indirizzo di un’istruzione. Se è successo con ret, lo stack non era nello stato di partenza: ogni push deve avere la sua pop.`;
+      :this.amongData()??`L’esecuzione è saltata a ${hex(this.pc)}, che non è l’indirizzo di un’istruzione. Se è successo con ret, lo stack non era nello stato di partenza: ogni push deve avere la sua pop.`;
   }
   push(value,size=8){const address=BigInt.asUintN(64,this.regs[RSP]-BigInt(size));this.store(address,size,value);this.regs[RSP]=address;}
   pop(size=8){const value=this.load(this.regs[RSP],size);this.regs[RSP]+=BigInt(size);return value;}
@@ -79,6 +86,7 @@ export class Machine extends Computer{
     if(i.family==='set'){this.write(a,this.condition(i.condition)?1n:0n,1);return;}
     if(i.family==='cmov'){const value=this.read(b);this.write(a,this.condition(i.condition)?value:this.read(a));return;}
     if(i.string){this.string(i);return;}
+    if(i.family==='vector'){executeVector(this,i);return;}
     switch(i.name){
       case 'mov':this.write(a,b.kind==='imm'?b.value&MASK[size]:this.read(b));break;
       case 'movzx':this.write(a,this.read(b));break;
@@ -131,20 +139,23 @@ export class Machine extends Computer{
       }
       case 'popcnt':{const value=this.read(b);let n=0n;for(let v=value;v;v&=v-1n)n++;this.write(a,n);this.cf=this.of=this.sf=this.af=this.pf=false;this.zf=value===0n;break;}
       case 'bswap':{let value=this.read(a),out=0n;for(let k=0;k<size;k++){out=out<<8n|value&0xffn;value>>=8n;}this.write(a,out);break;}
-      case 'jmp':this.jump(a.kind==='imm'?a.value:this.read(a));break;
-      case 'call':{const target=a.kind==='imm'?a.value:this.read(a);this.push(this.pc);this.jump(target);break;}
+      case 'jmp':{const target=this.target(a);if(!functionAt(target))this.jump(target);else if(this.external(target,1)&&this.status==='pronto')this.jump(this.pop());break;}
+      case 'call':{const target=this.target(a);if(functionAt(target))this.external(target);else{this.push(this.pc);this.jump(target);}break;}
       case 'ret':this.jump(this.pop());break;
       case 'leave':this.regs[RSP]=this.regs[RBP];this.regs[RBP]=this.pop();break;
       case 'loop':this.regs[RCX]-=1n;if(this.regs[RCX])this.jump(a.value);break;
       case 'jrcxz':if(!this.regs[RCX])this.jump(a.value);break;
       case 'clc':this.cf=false;break;case 'stc':this.cf=true;break;case 'cmc':this.cf=!this.cf;break;
       case 'cld':this.df=false;break;case 'std':this.df=true;break;
-      case 'nop':break;
+      case 'nop':case 'endbr64':break;
       case 'hlt':this.finish(0);break;
+      case 'int':if(a.value===3n)throw new Fault('trap','int 3 ferma il programma: Linux invia al processo il segnale SIGTRAP. Senza un debugger il programma termina.');if(a.value!==0x80n)throw new Fault('segfault',`int ${hex(a.value)} non è permesso a un programma: su Linux esiste soltanto int 0x80.`);this.serve(OLD);break;
       case 'syscall':if(this.serve()!==null){this.regs[RCX]=this.pc;this.regs[11]=this.flagsWord();}break;
       default:throw new Fault('illegal','Istruzione non disponibile nel simulatore: '+i.name+'.');
     }
   }
+  // Where a jump leads. A place of the table of the library stands for its function.
+  target(a){if(a.kind==='imm')return a.value;const at=a.kind==='mem'?this.address(a):0n;return functionAt(at)?at:this.read(a);}
   multiply(factor,size,withSign){
     const a=this.getReg(RAX,size),bits=BigInt(size*8);
     const product=withSign?signed(a,size)*signed(factor,size):a*factor,wide=BigInt.asUintN(size*16,product);

@@ -162,3 +162,16 @@ Su Chrome, Firefox e Safari per computer, su un iPhone, un iPad e un telefono An
 5. Nella scheda delle lezioni raggiungere «Come funziona un calcolatore» e «Codice sicuro» con i pulsanti in alto e aprire una lezione di ciascun percorso.
 6. Aprire `…/R_Lab/vendor/webr/index.html`: GitHub deve rispondere che la pagina non esiste.
 7. Con la 3.8.1 già visitata aprire il sito aggiornato: programmi, progetti e tema devono essere ancora presenti.
+
+## Programmi di chiunque 4.1.0
+
+1. In **Java** aprire «Più lavori insieme», caricare il programma con due thread e premere **Al rallentatore**: quando il lavoro passa da uno all’altro compare la fase **Cambia** e il riquadro dello stack porta il nome del thread. Il contatore vale 11; con `synchronized` vale 12.
+2. In **Assembly x86** incollare l’uscita di `gcc -S -O1` di un piccolo programma con `printf`: si esegue e si segue. `call printf` è un passaggio solo, con il testo che arriva sullo schermo.
+3. In **Assembly ARM** ripetere con l’uscita di `clang --target=aarch64-linux-gnu -S -O1`.
+4. In entrambi scrivere una macro e metterla in un secondo file, incluso con `%include` o `.include`; togliere il file e controllare il messaggio.
+5. In **Python** eseguire e seguire un programma con `asyncio.run` e due attività che aspettano: si alternano nell’ordine delle attese.
+6. In **R** seguire uno script con `write.csv`, un vettore di testi con `NA` e una funzione che riceve un blocco fra graffe.
+7. In **C++** e **Java** usare nomi con lettere accentate, anche in un metodo che lancia un’eccezione: il messaggio li riporta.
+8. In **Java** seguire un programma con `Executors.newFixedThreadPool(2)`: ogni compito compare nel riquadro del suo thread. Togliere `shutdown()`: alla fine la pagina spiega che i thread rimasti aspettano altri compiti. Con due thread che chiudono due oggetti in ordine opposto il messaggio nomina il deadlock.
+9. In **C++** scrivere un programma con un oggetto globale: si vedono il suo costruttore, poi `main` fino alla fine. Provare anche `#include <bits/stdc++.h>`.
+10. Cercare un programma che il laboratorio esegue e non riesce a seguire: la pagina deve dirlo e l’uscita deve essere la stessa.

@@ -1,6 +1,7 @@
 // The machine code of AArch64: every instruction is a word of 32 bits, stored with the lowest byte first. What
 // does not fit in the word is refused here, with the way to write it.
 import {CONDITION,opposite} from './isa.mjs';
+import {encode as encodeVector,memoryBits,FIRST} from './vector.mjs';
 
 const wide=size=>size===8?1:0,bitsOf=size=>BigInt(size*8),low=(value,size)=>BigInt.asUintN(size*8,value);
 const SHIFTS={lsl:0,lsr:1,asr:2,ror:3},EXTENDS={uxtb:0,uxth:1,uxtw:2,uxtx:3,sxtb:4,sxth:5,sxtw:6,sxtx:7};
@@ -82,6 +83,8 @@ export function encode(i){
     case 'adc':case 'adcs':case 'sbc':case 'sbcs':return word([sf,31],[name.startsWith('s')?1:0,30],[name.length===4?1:0,29],[0b11010000,21],[c.reg,16],[b.reg,5],[a.reg,0]);
     case 'mul':return data3(0,0,b.reg,c.reg,31,a.reg);case 'mneg':return data3(0,1,b.reg,c.reg,31,a.reg);
     case 'madd':return data3(0,0,b.reg,c.reg,d.reg,a.reg);case 'msub':return data3(0,1,b.reg,c.reg,d.reg,a.reg);
+    case 'smaddl':return data3(1,0,b.reg,c.reg,d.reg,a.reg);case 'smsubl':return data3(1,1,b.reg,c.reg,d.reg,a.reg);case 'umaddl':return data3(5,0,b.reg,c.reg,d.reg,a.reg);case 'umsubl':return data3(5,1,b.reg,c.reg,d.reg,a.reg);
+    case 'smnegl':return data3(1,1,b.reg,c.reg,31,a.reg);case 'umnegl':return data3(5,1,b.reg,c.reg,31,a.reg);
     case 'smull':return data3(1,0,b.reg,c.reg,31,a.reg);case 'umull':return data3(5,0,b.reg,c.reg,31,a.reg);
     case 'smulh':return data3(2,0,b.reg,c.reg,31,a.reg);case 'umulh':return data3(6,0,b.reg,c.reg,31,a.reg);
     case 'udiv':return data2(2,b.reg,c.reg,a.reg);case 'sdiv':return data2(3,b.reg,c.reg,a.reg);
@@ -108,15 +111,18 @@ export function encode(i){
     case 'svc':return word([0xd4000001,0],[a.value,5]);case 'brk':return word([0xd4200000,0],[a.value,5]);
   }
   if(i.family==='b')return word([0b01010100,24],[branch(19),5],[CONDITION.get(i.condition).code,0]);
+  if(i.family==='vector')return encodeVector(i,word,condition);
   if(name==='ldp'||name==='stp'){
     const scale=size,n=c.disp/BigInt(scale);if(c.disp%BigInt(scale))refuse(`La distanza di ${name} deve essere un multiplo di ${scale}.`);
     if(n<-64n||n>63n)refuse(`La distanza di ${name} va da ${-64*scale} a ${63*scale}.`);
+    if(a.vector)return word(...memoryBits(name,size,true),[0b101,27],[{post:1,offset:2,pre:3}[c.mode],23],[name==='ldp'?1:0,22],[BigInt.asUintN(7,n),15],[b.reg-FIRST,10],[c.base.reg,5],[a.reg-FIRST,0]);
     return word([size===8?2:0,30],[0b101,27],[{post:1,offset:2,pre:3}[c.mode],23],[name==='ldp'?1:0,22],[BigInt.asUintN(7,n),15],[b.reg,10],[c.base.reg,5],[a.reg,0]);
   }
   if(Object.hasOwn(LOADS,name)){
     const [bytes,kind]=LOADS[name],scale=name==='ldr'||name==='str'?size:bytes,sizeField={1:0,2:1,4:2,8:3}[scale],opc=kind===2?size===8?2:3:kind;
-    if(b.kind==='literal')return word([size===8?1:0,30],[0b011000,24],[rel(b.address,19,4,'La costante è troppo lontana.'),5],[a.reg,0]);
-    const base=word([sizeField,30],[0b111,27],[opc,22],[b.base.reg,5],[a.reg,0]);
+    if(b.kind==='literal'&&a.vector)return word([{4:0,8:1,16:2}[size],30],[0b011100,24],[rel(b.address,19,4,'La costante è troppo lontana.'),5],[a.reg-FIRST,0]);
+    if(b.kind==='literal')return word([name==='ldrsw'?2:size===8?1:0,30],[0b011000,24],[rel(b.address,19,4,'La costante è troppo lontana.'),5],[a.reg,0]);
+    const base=a.vector?word(...memoryBits(name,size,false),[0b111,27],[size===16?opc|2:opc,22],[b.base.reg,5],[a.reg-FIRST,0]):word([sizeField,30],[0b111,27],[opc,22],[b.base.reg,5],[a.reg,0]);
     if(b.index){const amount=Number(b.extend?.amount??0n);if(amount&&1<<amount!==scale)refuse(`L’indice si può moltiplicare soltanto per la dimensione del dato: qui ${scale===1?'nessuno spostamento':'#'+Math.log2(scale)}.`);
       return word([base,0],[1,21],[b.index.reg,16],[b.extend?EXTENDS[b.extend.name==='lsl'?'uxtx':b.extend.name]:3,13],[amount?1:b.extend?.shown&&scale===1?1:0,12],[2,10]);}
     if(b.mode!=='offset'){if(b.disp<-256n||b.disp>255n)refuse('Quando la base cambia, la distanza va da −256 a 255.');return word([base,0],[BigInt.asUintN(9,b.disp),12],[b.mode==='post'?1:3,10]);}

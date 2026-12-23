@@ -234,8 +234,36 @@ Il compilatore le inserisce da sé, quando le ottimizzazioni sono attive e il ci
 :::java
 La macchina virtuale le inserisce da sé nei cicli semplici ed eseguiti molte volte.
 :::
-:::assembly arm
-Il simulatore non le comprende: nei processori reali hanno registri e nomi propri.
+:::assembly
+In x86 lavorano sui registri `xmm`, larghi 16 byte: `paddd` li considera quattro interi di 32 bit e li somma tutti insieme.
+
+```esempio vista="perche"
+section .data
+align 16
+a dd 1, 2, 3, 4
+b dd 10, 20, 30, 40
+
+section .text
+global _start
+
+_start:
+    movdqa xmm0, [a]        ; quattro numeri con una lettura
+    paddd xmm0, [b]         ; quattro somme con un'istruzione
+    movdqa [a], xmm0
+    mov ebx, [a]            ; il primo
+    mov r12d, [a+12]        ; il quarto
+
+    mov rax, 60
+    mov rdi, 0
+    syscall
+```
+```registri
+rbx = 11
+r12 = 44
+```
+:::
+:::arm
+Su ARM lavorano sui registri da `v0` a `v31`, larghi 16 byte: `add v0.4s, v0.4s, v1.4s` li considera quattro interi di 32 bit e li somma tutti insieme. Il simulatore comprende gli stessi registri usati per un numero solo, con i nomi `d0` e `s0`, e non queste istruzioni.
 :::
 ## Un effetto inatteso
 

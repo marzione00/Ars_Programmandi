@@ -3,7 +3,7 @@
 // time; the caller decides how much of the scene has passed.
 import {DATA,TEXT} from './asm/text.mjs';
 import {STACK_TOP,EXIT} from './asm/computer.mjs';
-import {hex,place,short} from './asm/values.mjs';
+import {hex,place,real,short} from './asm/values.mjs';
 import {s,line,round,plane,face,prism,cut,plate as sheet,colour,COLOURS,Packet,COS,SLOPE,MONO} from './draw.mjs';
 
 export const PHASES=['Fetch','Decode','Execute','Memory','Write back','PC'];
@@ -228,7 +228,7 @@ export class Scene{
       if(cell===1){let text='';while(k<end&&text.length<room-3){const code=byte(machine.dataView,k);if(k===target)mark=text.length;k++;text+=code>=32&&code<127?String.fromCharCode(code):'·';}text=(skip?'…"':'"')+text+(k<end?'"…':'"');this.row(row,mark<0||end-start===1?name+' '+text:[name+' '+text.slice(0,mark+(skip?2:1)),text[mark+(skip?2:1)],text.slice(mark+(skip?3:2))],'','');}
       else{
         if(skip)parts.push('…');
-        while(k+cell<=end){const text=short(program,word(machine.dataView,k,cell),cell);if(used+text.length>room-1){parts.push('…');break;}if(target>=k&&target<k+cell)mark=parts.length;parts.push(text);used+=text.length+1;k+=cell;}
+        while(k+cell<=end){const bits=word(machine.dataView,k,cell),text=program.points?.has(k)?real(BigInt(bits),cell):short(program,bits,cell);if(used+text.length>room-1){parts.push('…');break;}if(target>=k&&target<k+cell)mark=parts.length;parts.push(text);used+=text.length+1;k+=cell;}
         this.row(row,mark<0||parts.length<2?name+' '+parts.join(' '):[[name,...parts.slice(0,mark)].join(' ')+' ',parts[mark],' '+parts.slice(mark+1).join(' ')],'','');
       }
       this.dataShown.push([at,DATA+BigInt(end)]);

@@ -232,7 +232,7 @@ function finish(result,unit){
   }
   if(result.variables)machineView.outcome(variables(result.variables));
   describe(result,text,unit,bad);
-  if(!bad&&language.advice&&project.files.has(state.source))for(const note of language.advice(decode(project.files.get(state.source))??'',unitFiles(project.files,state.source)))output.line('warn',note);
+  if(!bad&&language.advice&&project.files.has(state.source))for(const note of language.advice(decode(project.files.get(state.source))??'',unitFiles(project.files,state.source),state.source))output.line('warn',note);
   if(!result.messages&&/warning:/.test(text)===false&&!bad&&!result.output&&!result.changed?.length)output.line('note','Il programma è terminato senza scrivere nulla.');
   if(result.missing)offerPackage(result.missing);
   if(result.note)output.line('note',result.note);

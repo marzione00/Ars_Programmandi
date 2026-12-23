@@ -144,7 +144,9 @@ test('data that is not a recording gives an empty one',()=>{
   }
 });
 
-import {instrument,Watcher as JavaWatcher,followable} from '../assets/lab/engines/java-trace.mjs';
+import {instrument,Watcher as JavaWatcher,unfollowable} from '../assets/lab/engines/java-trace.mjs';
+import {gently,halfway} from '../assets/lab/engines/gently.mjs';
+import {namesInBytes} from '../assets/lab/engines/java-runtime.mjs';
 import {plainTypes} from '../assets/lab/engines/java-tree.mjs';
 const JAVA=`class Punto { int x; static int quanti = 0; Punto(int x) { this.x = x; quanti++; } int doppio() { return x * 2; } }
 public class Main {
@@ -189,8 +191,8 @@ test('the calls that follow a Java program go between its characters, without mo
   assert.ok(program.nodes.some(node=>said(node)==='"è " + s'));assert.ok(program.nodes.some(node=>said(node)==='p.doppio()'));
 });
 
-test('programs with threads are not followed, and the messages of the others become a recording',()=>{
-  assert.equal(followable('new Thread(r).start();'),false);assert.equal(followable(JAVA),true);
+test('programs that use the names of the laboratory are not followed, and the messages of the others become a recording',()=>{
+  assert.match(unfollowable('int lab$x;'),/riservati/);assert.equal(unfollowable(JAVA),'');
   const program=instrument(new Map([['Main.java',JAVA]]),{main:'Main'}),watcher=new JavaWatcher(program,{written:()=>0,empty:()=>true}),decl=program.statements.findIndex(([,line,,,,kind])=>line===4&&kind==='Decl'),p=program.methods[2].names.indexOf('p');
   assert.equal(watcher.answer('piano').split('\n').length,9);assert.equal(watcher.answer('vuoto'),'si');
   const state=vars=>({stack:[[1,2,vars,0]],hidden:0,heap:vars.length?[[7,'campi','Punto',1,[['x','3',0]]]]:[]});
@@ -199,4 +201,68 @@ test('programs with threads are not followed, and the messages of the others bec
   assert.equal(recording.last,2);assert.deepEqual(recording.state(1).stack[0].vars[0].label,'p');
   assert.match(told.scenes(1).map(({text})=>text).join(' '),/Nello heap nasce un oggetto Punto\. p riceve un riferimento al nuovo oggetto Punto\./);
   assert.match(told.scenes(2).map(({text})=>text).join(' '),/Viene lanciata RuntimeException: x/);
+});
+
+test('forms of Java that the small parser does not know keep their statements, and what is added stays outside',()=>{
+  const made=code=>instrument(new Map([['Main.java',code]]),{main:'Main'}),plain=text=>text.replace(/labtrace\.LabTrace\./g,'§');
+  const inside=body=>plain(made(`class Main{static int f(int n){return n;}\npublic static void main(String[] a){\n${body}\n}}`).files.get('Main.java')).split('\n').slice(2,-1).join('\n');
+  assert.match(inside('int[][][] m=new int[f(2)][f(3)][];int k=1;'),/int\[\]\[\]\[\] m=§v\(\d+,new int\[§v\(\d+,f\(2\)\)\]\[f\(3\)\]\[\]\);§l\(1,m\);§s\(\d+\);int k=1;§l\(2,k\);/);
+  assert.match(inside('final int to=3,with=to;int[][][] t={{{1,to},{}},{{2}}};'),/§l\(1,to\);§l\(2,with\);.*§l\(3,t\);/);
+  // The condition of a loop is always computed: a variable that receives a value there can be used after it.
+  assert.match(inside('String r;while((r=next())!=null&&r.length()>1)f(1);f(r.length());'),/while\(\(§n\(\d+\)\|\(§v\(\d+,\(§l\(1,r=§v\(\d+,next\(\)\)\)\)!=null\)\)\)&&§v\(/);
+  assert.match(inside('String r;do{f(1);}while((r=next())==null);'),/while\(\(§n\(\d+\)\|\(/);
+  assert.match(inside('for(String r;(r=next())!=null;)f(1);'),/;\(.*\)\?true:\(§c\(\d+,false\)&&false\);/);
+  // The two values of a ? : stay as they are, or an Integer and an int would become something else.
+  assert.match(inside('Integer b=3;int k=b>2?0:b;'),/int k=§v\(\d+,§v\(\d+,§v\(\d+,b\)>2\)\?0:b\);/);
+  // A method without statements, one that ends where its last loop does, a comment after return, a class with its own name as parent.
+  const whole=plain(made('class Main{Main(){}\nstatic int g(){return // uno\n2;}\nstatic class Stack extends java.util.Stack<String>{Stack(){super();}}\npublic static void main(String[] a){for(int i=0;i<2;i++)for(int j=0;j<2;j++){f(j);}}}').files.get('Main.java'));
+  assert.match(whole,/Main\(\)\{§enter\(\d+\);try\{§l\(0,this\);\}catch\(Throwable lab\$t\)\{§fail\(lab\$t\);throw lab\$t;\}finally\{§leave\(\);\}\}/);
+  assert.match(whole,/f\(§v\(\d+,j\)\);\}\}\}catch\(Throwable lab\$t\)/);assert.match(whole,/return \/\/ uno\n§r\(\(int\)\(2\)\);/);assert.doesNotMatch(whole,/super\.lab\$show/);
+  assert.equal(made('class A extends B{} class B extends A{int x;void m(){y=1;}} class Main{public static void main(String[] a){}}').left.length,0);
+});
+
+test('when the compiler refuses the prepared text, only the function that it refuses loses its steps',async()=>{
+  const code='class Main{\nstatic void a(){\nint x=1;\n}\npublic static void main(String[] s){\na();\n}\n}\n',seen=[];
+  const make=options=>instrument(new Map([['Main.java',code]]),{main:'Main',...options});
+  const until=wanted=>async program=>{const text=program.files.get('Main.java').split('\n')[2];seen.push(text);return wanted(text)?{wasm:'fatto'}:{messages:'Main.java:3: error: ambiguo\n'};};
+  const half=await gently(make,until(text=>!text.includes('LabTrace.s(')));
+  assert.equal(half.wasm,'fatto');assert.deepEqual(half.program.left,['a()']);assert.equal(seen.at(-1),'int x=1;');assert.ok(half.program.methods.some(({name})=>name==='main()'));
+  assert.match(halfway(half.program.left),/^Il laboratorio non mostra i passaggi di a\(\): viene eseguita tutta insieme/);assert.equal(halfway([]),undefined);
+  // An error in the text of the laboratory is found through the notes that follow it.
+  let turns=0;const noted=await gently(make,async()=>++turns<3?{messages:'lab_observe/observe.h:12:3: error: no\nMain.java:3:1: note: requested here\n'}:{wasm:1});assert.deepEqual(noted.program.left,['a()']);
+  // Without a place, first only the statements of all, then nothing; the same when it is main that cannot be followed.
+  assert.equal((await gently(make,async()=>({messages:'guasto'}))).refused,'guasto');
+  assert.equal((await gently(make,async()=>({messages:'Main.java:6: error: no\n'}))).wasm,undefined);
+});
+
+test('a program with several threads shows the stack of the one that works, and says when it changes',()=>{
+  const code='class Main{\npublic static void main(String[] a){\nnew Thread(()->{\nint x=1;\n}).start();\n}\n}\n',program=instrument(new Map([['Main.java',code]]),{main:'Main'}),watcher=new JavaWatcher(program,{written:()=>0,empty:()=>true});
+  const line=n=>program.statements.findIndex(([,at,,,,kind])=>at===n&&kind!=='FunctionDecl'),work=program.methods.findIndex(({name})=>name==='lambda()'),main=program.main,stack=(method,thread)=>({stack:[[method+1,method,[],0,...(thread?[thread]:[])]],hidden:0,heap:[]});
+  watcher.receive(JSON.stringify([['F',0],['S',stack(main)],['B','s',line(3)],['S',stack(main)],['B','p',line(4),'Thread-0'],['S',stack(work,'Thread-0')],['B','s',line(4)],['S',stack(work,'Thread-0')]]));watcher.finish();
+  const recording=new Recording(watcher.report(),new Map([['Main.java',code]])),told=new Tale(recording,VOICES.java);
+  assert.equal(recording.state(2).stack.at(-1).name,'Thread-0 · lambda()');
+  const [scene]=told.scenes(2);assert.equal(scene.phase,'Cambia');assert.match(scene.text,/Ora lavora il thread Thread-0/);
+});
+
+test('the names of a Java program with accented letters are counted in bytes',()=>{
+  const text=value=>new TextEncoder().encode(value),section=(name,...strings)=>{const body=[name.length,...text(name),...strings.flatMap(one=>[one.length,...text(one)])];return [0,body.length,...body];},head=[0,97,115,109,1,0,0,0];
+  const plain=Uint8Array.from([...head,...section('teavm_str','Main','uno'),...section('altro','x')]);assert.equal(namesInBytes(plain),plain);
+  const made=namesInBytes(Uint8Array.from([...head,...section('teavm_str','Città','è😀','uno'),...section('altro','x')]));
+  assert.deepEqual([...made],[...head,0,28,9,...text('teavm_str'),6,...text('Città'),6,...text('è😀'),3,...text('uno'),...section('altro','x')]);
+  assert.ok(WebAssembly.validate(made));
+});
+test('le classi aggiunte a Java si reggono da sole',async()=>{
+  const [{SUPPORT_FILES,ON_REQUEST},{MORE},{libraryFor,borrowed,THREADS}]=await Promise.all(['java-support','java-classfile','java-library'].map(name=>import(`../assets/lab/engines/${name}.mjs`)));
+  // A class compiled only with some programs names none that could be missing.
+  const always=new Set(Object.keys(SUPPORT_FILES).map(path=>path.replace('.java','')));
+  for(const [path,[,text]] of Object.entries(ON_REQUEST))for(const name of text.match(/\bLab[A-Z]\w*/g)??[])assert.ok(always.has(name)||path===name+'.java'||new RegExp(`class ${name}\\b`).test(text),`${path} usa ${name}`);
+  // Every method that TeaVM does not have is in one of them.
+  const all=Object.values(ON_REQUEST).map(([,text])=>text).join('\n');
+  for(const {name} of Object.values(MORE).flat())assert.match(all,new RegExp(`static [\\w.<>, \\[\\]]+ ${name==='sequential'?'parallel':name}\\(`),name);
+  // The names move to the package of the laboratory without changing the length of the text.
+  const code='import java.util.concurrent.locks.ReentrantLock;\nclass A{java.util.concurrent.Semaphore s;java.util.List<String> l;}',chosen=libraryFor([code]);
+  assert.deepEqual([...chosen.keys()].sort(),['labj/util/concurrent/Semaphore','labj/util/concurrent/locks/Condition','labj/util/concurrent/locks/Lock','labj/util/concurrent/locks/ReentrantLock',THREADS,'labj/lang/IllegalThreadStateException'].sort());
+  assert.equal(borrowed(code,code,chosen),code.replace('java.util.concurrent.locks','labj.util.concurrent.locks').replace('java.util.concurrent.Semaphore','labj.util.concurrent.Semaphore'));
+  assert.equal(borrowed('import java.util.concurrent.*;','import java.util.concurrent.*;',libraryFor(['import java.util.concurrent.*; Semaphore'])),'import java.util.concurrent.*;import labj.util.concurrent.*;');
+  assert.equal(libraryFor(['import java.util.*; class Semaphore{}']).size,0);
 });

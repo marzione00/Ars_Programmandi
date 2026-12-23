@@ -17,9 +17,19 @@ public final class LabTrace {
     Frame(int id, int method, int size) { this.id = id; this.method = method; values = new Object[size]; Arrays.fill(values, NONE); }
   }
   private static final Object NONE = new Object();
+  // Each thread has calls in progress of its own. flow: the one that is working; shown: the one of the last state.
+  private static final class Flow {
+    final Thread thread;
+    final ArrayList<Frame> stack = new ArrayList<>();
+    Frame top;
+    final String name;
+    Flow(Thread thread, int order) { this.thread = thread; String given = thread.getName(); name = given != null && !given.isEmpty() ? given : order == 0 ? "main" : "Thread-" + (order - 1); }
+  }
   private static final int DEEP = 12, OBJECTS = 60, ITEMS = 40, TEXT = 60, VALUES = 60;
 
-  private static final ArrayList<Frame> stack = new ArrayList<>();
+  private static ArrayList<Frame> stack;
+  private static final ArrayList<Flow> flows = new ArrayList<>();
+  private static Flow flow, shown;
   private static final ArrayList<Runnable> known = new ArrayList<>();
   private static final IdentityHashMap<Object, Integer> numbers = new IdentityHashMap<>();
   private static final StringBuilder out = new StringBuilder();
@@ -73,6 +83,16 @@ public final class LabTrace {
     for (int k : list(plan[7])) { stops[k] = true; waiting = true; }
   }
 
+  private static void here() {
+    Thread thread = Thread.currentThread();
+    if (flow != null && flow.thread == thread) return;
+    if (flow != null) flow.top = top;
+    Flow next = null;
+    for (Flow one : flows) if (one.thread == thread) next = one;
+    if (next == null) flows.add(next = new Flow(thread, flows.size()));
+    flow = next; stack = next.stack; top = next.top;
+  }
+
   // ---- Messages
   private static void quote(StringBuilder to, String text) {
     to.append('"');
@@ -107,11 +127,27 @@ public final class LabTrace {
     return name.isEmpty() || Character.isDigit(name.charAt(0)) ? "classe anonima" : name;
   }
   private static boolean library(Object value) { String name = value.getClass().getName(); return name.startsWith("java.") || name.startsWith("org.teavm."); }
+  // What a date, a path or a lock says of itself: these classes keep no object of the program, whose toString could
+  // change something. The class and the address, which others say too, are left out.
+  private static final String[] TELLING = {"java.time.", "java.nio.file.", "java.util.concurrent.", "java.util.UUID", "java.util.Date", "java.util.Locale", "java.util.regex.Pattern", "java.io.File"};
+  private static String said(Object value) {
+    String name = value.getClass().getName();
+    boolean tells = false;
+    for (String start : TELLING) tells |= name.startsWith(start);
+    if (!tells) return null;
+    String text = String.valueOf(value);
+    if (!text.startsWith(name + "@")) return text;
+    int at = text.indexOf('[');
+    return at < 0 ? null : text.substring(at);
+  }
+  // A text to be written as it is, without quotation marks.
+  private interface Sign { String text(); }
   private static boolean plain(Object value) {
-    return value == null || value instanceof String || value instanceof Number && library(value) || value instanceof Boolean || value instanceof Character || value instanceof Enum || !(value instanceof LabShown) && name(value).equals("funzione");
+    return value == null || value instanceof String || value instanceof Sign || value instanceof Number && library(value) || value instanceof Boolean || value instanceof Character || value instanceof Enum || !(value instanceof LabShown) && name(value).equals("funzione");
   }
   private static String brief(Object value) {
     if (value == null) return "null";
+    if (value instanceof Sign) return cut(((Sign) value).text(), TEXT);
     if (value instanceof String) return '"' + cut((String) value, TEXT).replace("\n", "\\n") + '"';
     if (value instanceof Character) return "'" + value + "'";
     if (value instanceof Enum) return ((Enum<?>) value).name();
@@ -217,6 +253,9 @@ public final class LabTrace {
     } else if (value instanceof StringBuilder) { row("testo", value.toString()); size = 1; }
     else if (value instanceof Map.Entry && library(value)) { row("chiave", ((Map.Entry<?, ?>) value).getKey()); row("valore", ((Map.Entry<?, ?>) value).getValue()); size = 2; }
     else if (value instanceof Throwable) { row("messaggio", ((Throwable) value).getMessage()); size = 1; }
+    else if (value instanceof java.util.Optional) { if (((java.util.Optional<?>) value).isPresent()) { row("valore", ((java.util.Optional<?>) value).get()); size = 1; } }
+    else if (value instanceof java.util.concurrent.atomic.AtomicReference) { row("valore", ((java.util.concurrent.atomic.AtomicReference<?>) value).get()); size = 1; }
+    else if (library(value)) { String text = said(value); if (text != null) { row(text.startsWith("[") ? "stato" : "valore", (Sign) () -> text.startsWith("[") ? text.substring(1, text.length() - 1) : text); size = 1; } }
     if (size < 0) { size = 0; for (int i = 0, depth = 0; i < rows.length(); i++) if (rows.charAt(i) == '[' && (i == 0 || rows.charAt(i - 1) == ',' && rows.charAt(i + 1) == '"')) size++; }
     to.append('[').append(number(value)).append(",\"").append(form).append("\",");
     quote(to, title);
@@ -244,6 +283,8 @@ public final class LabTrace {
     rows = new StringBuilder();
     for (Runnable fields : known) fields.run();
     if (rows.length() > 0) { text.append("[0,-1,[").append(rows).append("],0]"); between = ","; }
+    ArrayList<Frame> stack = shown.stack;
+    String thread = shown == flows.get(0) ? null : shown.name;
     int size = stack.size(), hidden = Math.max(0, size - DEEP);
     for (int i = 0; i < size; i++) {
       if (hidden > 0 && i > 0 && i <= hidden) continue;
@@ -259,7 +300,9 @@ public final class LabTrace {
       }
       String seenRows = rows.toString();
       for (Object value : frame.held) reference(value);
-      text.append(between).append('[').append(frame.id).append(',').append(frame.method).append(",[").append(seenRows).append("],0]");
+      text.append(between).append('[').append(frame.id).append(',').append(frame.method).append(",[").append(seenRows).append("],0");
+      if (i == 0 && thread != null) { text.append(','); quote(text, thread); }
+      text.append(']');
       between = ",";
     }
     text.append("],\"hidden\":").append(hidden).append(",\"heap\":[");
@@ -269,8 +312,25 @@ public final class LabTrace {
   }
 
   // ---- Steps. The state is noted when a step ends, which is when the next one begins.
+  // When another thread goes on, that is a step as well: the first state is the one of the thread that stops.
+  private static void turn() {
+    if (shown == flow) return;
+    if (shown == null) { shown = flow; return; }
+    if (!waiting && count >= first) {
+      if (!recording) { recording = true; message('F').append(',').append(first).append(']'); state('S'); }
+      else if (open) state('S');
+      message('B').append(",\"p\",").append(top.now < 0 ? declared[top.method] : top.now).append(',');
+      quote(out, flow.name);
+      out.append(']');
+      open = true; values = 0;
+      send();
+    }
+    shown = flow;
+    count++;
+  }
   private static void event(char kind, int statement, String more) {
     if (busy) return;
+    turn();
     if (waiting && count >= first && (kind == 's' || kind == 'g') && stops[statement]) { waiting = false; first = count; }
     if (!waiting && count >= first) {
       if (!recording) { recording = true; message('F').append(',').append(first).append(']'); state('S'); }
@@ -282,7 +342,9 @@ public final class LabTrace {
     count++;
   }
   private static void at(char kind, int statement, boolean within) {
-    if (busy || top == null) return;
+    if (busy) return;
+    here();
+    if (top == null) return;
     top.now = statement; top.inner = within;
     if (!top.held.isEmpty()) top.held.clear();
     event(kind, statement, "");
@@ -290,9 +352,11 @@ public final class LabTrace {
   public static void s(int statement) { at('s', statement, false); }
   public static int g(int statement) { at('g', statement, true); return 0; }
   public static boolean w(int statement) { at('w', statement, false); return true; }
+  // The same before a condition: a | b, unlike a && b, lets the compiler know that b is always computed.
+  public static boolean n(int statement) { at('w', statement, false); return false; }
   // The test of a for: when it fails, the last values of its variables are seen before they end.
   public static boolean c(int statement, boolean value) {
-    if (!value && open && !busy) { top.inner = true; state('M'); }
+    if (!value && open && !busy && flow == shown) { top.inner = true; state('M'); }
     return value;
   }
   private static String told(Throwable error) {
@@ -305,7 +369,9 @@ public final class LabTrace {
     if (open) { message('E').append(','); quote(out, told(error)); out.append(']'); }
   }
   public static void x(int statement, Throwable error) {
-    if (busy || top == null) return;
+    if (busy) return;
+    here();
+    if (top == null) return;
     born(error);
     top.now = statement; top.inner = false; last = null;
     StringBuilder more = new StringBuilder(",");
@@ -315,16 +381,20 @@ public final class LabTrace {
   public static void enter(int method) {
     if (busy) return;
     if (!ready) prepare();
+    here();
     if (!stack.isEmpty()) event('e', declared[method], "," + method);
     top = new Frame(++ids, method, sizes[method]);
     stack.add(top);
   }
   private static void hold(Frame caller, Object value) { if (value != NONE && !plain(value) && caller.held.size() < 20) caller.held.add(value); }
-  public static void fail(Throwable error) { if (busy || top == null) return; born(error); top.failing = true; }
+  public static void fail(Throwable error) { if (busy) return; here(); if (top == null) return; born(error); top.failing = true; }
   public static void leave() {
-    if (busy || top == null) return;
+    if (busy) return;
+    here();
+    if (top == null) return;
     Frame ending = top;
     if (stack.size() == 1) {
+      turn();
       // Without a recording, the end of the program is the only state.
       if (!recording && ending.method == main) { recording = true; message('F').append(',').append(count).append(']'); state('S'); send(); }
       else if (open) { state('S'); open = false; send(); }
@@ -342,21 +412,23 @@ public final class LabTrace {
   // The next character for the program. When there is none yet, the state is noted before the question.
   private static boolean fresh = true;
   public static int read() throws java.io.IOException {
-    if (fresh && !recording && ready && top != null && ask("vuoto").equals("si")) { message('W').append(',').append(count).append(']'); state('S'); recording = true; send(); }
+    if (fresh && !recording && ready && top != null && ask("vuoto").equals("si")) { if (shown == null) shown = flow; message('W').append(',').append(count).append(']'); state('S'); recording = true; send(); }
     int c = System.in.read();
     fresh = c == '\n';
     return c;
   }
 
   // ---- Variables and values: each function gives back what it receives.
-  private static void put(int index, Object value) { if (!busy && top != null && index >= 0) top.values[index] = value; }
+  private static void put(int index, Object value) { if (busy) return; here(); if (top != null && index >= 0) top.values[index] = value; }
   private static void tell(int node, Object value) {
-    if (!open || busy || values++ >= VALUES) return;
+    if (!open || busy) return;
+    here();
+    if (flow != shown || values++ >= VALUES) return;
     message('V').append(',').append(node).append(',');
     quote(out, brief(value));
     out.append(',').append(plain(value) ? 0 : number(value)).append(typed(value)).append(']');
   }
-  private static void result(Object value) { if (!busy && top != null) top.result = value; }
+  private static void result(Object value) { if (busy) return; here(); if (top != null) top.result = value; }
   public static int l(int index, int value) { put(index, value); return value; }
   public static int v(int node, int value) { if (open) tell(node, value); return value; }
   public static int r(int value) { result(value); return value; }

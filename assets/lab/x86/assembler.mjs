@@ -3,60 +3,72 @@
 import {REGISTERS,instruction,MNEMONICS} from './isa.mjs';
 import {encode,lengthOf,near} from './encoder.mjs';
 import {TEXT,number as numberOf,nearest} from '../asm/text.mjs';
-import {readSource} from '../asm/source.mjs';
+import {readSource,image} from '../asm/source.mjs';
+import {isAtt,translate} from './att.mjs';
+import {check as check128} from './vector.mjs';
 
-const SIZES={byte:1,word:2,dword:4,qword:8};
-const GNU=/^[ \t]*\.(?:intel_syntax|globa?l|text|data|bss|section|quad|byte|ascii|asciz|string|long|int|word|zero|skip|space|equ|set)\b(?!\s*:)/m;
+const SIZES={byte:1,word:2,dword:4,qword:8,oword:16,xmmword:16,dqword:16,real4:4,real8:8};
+// The words with which a program for another assembler begins.
+const OTHERS=[['MASM',/^[ \t]*(?:\.code|\.model|\.586|\.686|option[ \t]+casemap|include[ \t]+\S*\.inc|includelib)\b/im],['FASM',/^[ \t]*format[ \t]+(?:PE|ELF|MZ|COFF|binary)/im]];
+const GNU=/^[ \t]*\.(?:intel_syntax|globa?l|text|data|bss|section|quad|byte|ascii|asciz|string|long|int|word|zero|skip|space|equ|set|macro|rept|irpc?|include|align|p2align|comm|fill)\b(?!\s*:)/m;
 const COMMON={
   isRegister:name=>REGISTERS.has(name),make:operands,
-  define:{db:1,dw:2,dd:4,dq:8,'.byte':1,'.word':2,'.short':2,'.value':2,'.long':4,'.int':4,'.quad':8,'.8byte':8,'.4byte':4,'.2byte':2},reserve:{resb:1,resw:2,resd:4,resq:8},
+  define:{db:1,dw:2,dd:4,dq:8,'.byte':1,'.word':2,'.short':2,'.value':2,'.long':4,'.int':4,'.quad':8,'.8byte':8,'.4byte':4,'.2byte':2,'.float':4,'.single':4,'.double':8},reserve:{resb:1,resw:2,resd:4,resq:8},
 };
-const NASM={...COMMON,style:'nasm',zeros:'resb, resw, resd o resq'},GAS={...COMMON,style:'gas',zeros:'.zero'};
-const FLOATING=/^(?:[xyz]mm\d+|st\d?)$/,FLOATING_NAMES=/^(?:mov|add|sub|mul|div|sqrt|max|min|ucomi|comi|cvt\w*)(?:ss|sd|ps|pd|si2ss|si2sd)$|^v?(?:movap|movup|movdq|p(?:add|sub|mul|xor|or|and)[bwdq]?)|^f(?:ld|st|add|sub|mul|div|sqrt)/;
+const padding=size=>new Uint8Array(size).fill(0x90);
+const NASM={...COMMON,style:'nasm',mark:';',padding,zeros:'resb, resw, resd o resq'},GAS={...COMMON,style:'gas',mark:'#|\\/\\/',padding,zeros:'.zero'},ATT={...GAS,att:true};
+const FLOATING=/^(?:[yz]mm\d+|st\d?)$/,FLOATING_NAMES=/^(?:mov|add|sub|mul|div|sqrt|max|min|ucomi|comi|cvt\w*)(?:ss|sd|ps|pd|si2ss|si2sd)$|^v?(?:movap|movup|movdq|p(?:add|sub|mul|xor|or|and)[bwdq]?)|^f(?:ld|st|add|sub|mul|div|sqrt)/;
 
+function foreign(source){
+  for(const [name,mark] of OTHERS){const found=mark.exec(source);if(found)return {errors:[{line:source.slice(0,found.index).split('\n').length+/^\s*\n/.test(found[0]),message:`Il programma è scritto per ${name}, che ha parole proprie e lavora quasi sempre con le funzioni di Windows. Il laboratorio legge NASM e l’assembler GNU: le istruzioni sono le stesse, cambiano le sezioni, i dati e il modo di chiedere un servizio.`}]};}
+  return null;
+}
 // The addresses of the instructions depend on how many bytes each of them takes, and the length of a jump on
 // how far it goes: the program is read again until nothing moves. A jump that has become long stays long.
-export function assemble(source){
-  const far=new Set(),dialect=GNU.test(source)?GAS:NASM;let places=null;
-  for(;;){
-    const program=readSource(source,places,dialect);if(program.errors.length)return program;
+// files: the other files of the project, for %include and .include.
+export function assemble(source,files){
+  const far=new Set(),dialect=isAtt(source)?ATT:GNU.test(source)?GAS:NASM;let places=null;
+  for(let turn=0;;turn++){
+    if(turn>60)return {errors:[{line:1,message:'Gli indirizzi del programma non si stabilizzano: una dimensione dipende da sé stessa.'}]};
+    const program=readSource(source,places,dialect,files);if(program.errors.length)return foreign(source)??program;
     const next=[0];
-    for(const [k,i] of program.instructions.entries()){
-      i.index=k;i.fields=encode(i,far.has(k));
+    program.instructions.forEach((i,k)=>{i.index=k;});
+    for(const [k,i] of program.items.entries()){
+      if(!i.name){next.push(next[k]+i.size);continue;}
+      i.fields=encode(i,far.has(k));
       if(places&&!far.has(k)&&!near(i,lengthOf(i.fields))){far.add(k);i.fields=encode(i,true);}
       next.push(next[k]+lengthOf(i.fields));i.next=i.address+BigInt(next[k+1]-next[k]);
     }
     if(places&&next.every((at,k)=>at===places[k])){
       const lost=program.instructions.find(({name,fields,address,next:end,ops})=>['loop','jrcxz'].includes(name)&&BigInt.asIntN(8,BigInt(fields.at(-1)[1][0]))!==ops[0].value-end);
       if(lost)return {errors:[{line:lost.line,message:lost.name+' raggiunge soltanto le istruzioni vicine, entro 128 byte. '+(lost.name==='loop'?'Al suo posto usa dec rcx e poi jnz.':'Al suo posto usa test rcx, rcx e poi jz.')}]};
-      return {...program,at:new Map(program.instructions.map(i=>[i.address,i])),end:TEXT+BigInt(next.at(-1))};
+      const end=TEXT+BigInt(next.at(-1));
+      return {...program,at:new Map(program.instructions.map(i=>[i.address,i])),end,image:image(program,end,i=>i.fields.flatMap(([,bytes])=>bytes))};
     }
     places=next;
   }
 }
 // The operands of x86-64: which ones an instruction accepts, and how large they are.
-function operands({gnu,symbols,fail,split,value,moves}){
+function operands({gnu,att,symbols,fail,split,value,moves}){
   let relative=false;
   function directive(word,rest){
     if(word==='default')relative=rest[0]?.t?.toLowerCase()==='rel';
     if(word==='bits'&&rest[0]?.t!=='64')fail('Il simulatore esegue soltanto codice a 64 bit.');
-    if(word==='.att_syntax')fail('Il simulatore legge la sintassi Intel. Scrivi .intel_syntax noprefix.');
-    return ['bits','default','cpu','.intel_syntax'].includes(word);
+    return ['bits','default','cpu','.intel_syntax','.att_syntax','use64'].includes(word);
   }
   function statement(word,rest,list){
     let prefix='',name=word,operands=rest;
-    if(['rep','repe','repz','repne','repnz','lock'].includes(word)){prefix=word;name=rest[0]?.t?.toLowerCase()??'';operands=rest.slice(1);}
+    if(['rep','repe','repz','repne','repnz','lock','notrack','bnd'].includes(word)){prefix=word;name=rest[0]?.t?.toLowerCase()??'';operands=rest.slice(1);}
     if(name==='retn')name='ret';
-    const known=instruction(name);
-    if(rest.some(t=>/^%(?:[re]?[a-ds][xipl]|r\d)/i.test(t.t??'')))fail('Questa è la sintassi AT&T, con % davanti ai registri. Il simulatore legge quella Intel: prima la destinazione, poi l’origine, per esempio mov rax, 5.');
+    let parts=split(operands);if(att)[name,parts]=translate(name,parts,fail);
+    let known=instruction(name==='movabs'?'mov':name,parts.length>0);
     if(!known){
-      if(name==='int')fail('int 0x80 chiama i servizi di Linux a 32 bit. Nel codice a 64 bit si usa syscall, con il numero del servizio in rax: 1 per scrivere, 60 per terminare.');
-      if(FLOATING_NAMES.test(name)||rest.some(t=>FLOATING.test((t.t??'').toLowerCase())))fail('Le istruzioni in virgola mobile e vettoriali non sono disponibili nel simulatore.');
+      if(FLOATING_NAMES.test(name)||rest.some(t=>FLOATING.test((t.t??'').toLowerCase())))fail('Questa istruzione vettoriale non è disponibile nel simulatore, che conosce quelle più usate dei registri xmm (SSE2). Le istruzioni x87, come fld, sono state sostituite da quelle.');
       const similar=nearest(name,MNEMONICS);
       fail('Istruzione sconosciuta: '+(name||word)+'.'+(similar?' Intendevi «'+similar+'»?':'')+(list.length===1?' Se è un’etichetta, aggiungi i due punti.':''));
     }
-    if(prefix&&prefix!=='lock'&&!known.string)fail(prefix+' si usa soltanto con le istruzioni sulle stringhe, per esempio rep movsb.');
-    return {known,prefix,operands:split(operands)};
+    if(prefix&&!['lock','notrack','bnd'].includes(prefix)&&!known.string)fail(prefix+' si usa soltanto con le istruzioni sulle stringhe, per esempio rep movsb.');
+    return {known,prefix,operands:parts};
   }
   function operand(list,known,index,total){
     let size=0,items=list.slice();
@@ -68,7 +80,9 @@ function operands({gnu,symbols,fail,split,value,moves}){
     if(items.length===1&&REGISTERS.has(first()))return REGISTERS.get(first());
     let isOffset=false;
     if(first()==='offset'){isOffset=true;items.shift();}
-    const open=items.findIndex(t=>t.t==='['),apart=t=>t&&(t.t==='string'||t.t==='['||/^[\w.$@?]/.test(t.t));
+    // gcc writes an indirect call as [QWORD PTR 8[rbx]]: the outer parentheses say nothing more.
+    if(items[0]?.t==='['&&items.at(-1)?.t===']'&&items.filter(t=>t.t==='[').length===2)return operand(items.slice(1,-1),known,index,total);
+    const open=items.findIndex(t=>t.t==='['),apart=t=>t&&(t.t==='\"'||t.t==='['||/^[\w.$@?]/.test(t.t));
     if(open!==1&&REGISTERS.has(first())&&apart(items[1]))fail('Manca una virgola fra gli operandi, dopo '+items[0].t+'.');
     if(open>=0){
       const close=items.findIndex(t=>t.t===']');
@@ -82,7 +96,7 @@ function operands({gnu,symbols,fail,split,value,moves}){
     }
     if(!items.length)fail('Manca un operando.');
     const number=()=>value(items);
-    const named=items.some(t=>/^[A-Za-z_.@?~]/.test(t.t)&&t.t!=='string'&&numberOf(t.t)===null&&!/^\d+[bf]$/.test(t.t));
+    const named=items.some(t=>/^[A-Za-z_.@?~]/.test(t.t)&&t.t!=='\"'&&numberOf(t.t)===null&&!/^\d+[bf]$/.test(t.t));
     // In the GNU dialect a bare name is the content of memory at that address, unless offset is written.
     if(gnu&&named&&!isOffset&&!branch&&known.name!=='push'){
       const constant=items.length===1&&symbols.has(items[0].t)&&symbols.get(items[0].t)<TEXT;
@@ -109,6 +123,7 @@ function operands({gnu,symbols,fail,split,value,moves}){
       const name=term[at].t.toLowerCase();
       if(name==='rip'){if(term.length>1)fail('rip può soltanto essere sommato a un’etichetta.');out.rip=true;continue;}
       const reg=REGISTERS.get(name);
+      if(reg.vector)fail(name+' non può stare in un indirizzo.');
       if(reg.size!==8)fail('Negli indirizzi si usano registri a 64 bit: scrivi '+[...REGISTERS.values()].find(r=>r.reg===reg.reg&&r.size===8).name+' al posto di '+name+'.');
       if(termSign<0)fail('In un indirizzo un registro si può sommare, non sottrarre.');
       if(term.length===1){
@@ -145,6 +160,7 @@ function operands({gnu,symbols,fail,split,value,moves}){
     if(known.string)return known.string;
     if(!ops.length)return 8;
     if(known.operands.startsWith('l')&&(a.kind==='imm'))return 8;
+    if(name==='int')return 4;
     if(name==='jmp'||name==='call'){if(a.size&&a.size!==8)fail('L’indirizzo di destinazione occupa 64 bit.');return 8;}
     if(name==='push'||name==='pop'){
       if(a.kind==='reg'&&a.size!==8&&a.size!==2||a.size===4||a.size===1)fail(name+' lavora con registri a 64 bit: usa '+(a.kind==='reg'?[...REGISTERS.values()].find(r=>r.reg===a.reg&&r.size===8).name:'qword')+'.');
@@ -155,7 +171,6 @@ function operands({gnu,symbols,fail,split,value,moves}){
       if(!b.size)fail('Indica quanti byte leggere: byte, word'+(name==='movsxd'?' o dword':'')+' davanti all’indirizzo.');
       if(b.size>=a.size)fail(name+' copia da una dimensione minore a una maggiore: qui '+b.size*8+' bit vanno in '+a.size*8+'.');
       if(b.size===4&&name==='movzx')fail('Per estendere con zeri da 32 a 64 bit basta mov su un registro a 32 bit, per esempio mov eax, ebx.');
-      if(b.size===4)known.name==='movsx'&&fail('Per estendere il segno da 32 a 64 bit si usa movsxd.');
       return a.size;
     }
     if(['shl','sal','shr','sar','rol','ror'].includes(name)){if(!a.size)fail('Dimensione ambigua: scrivi byte, word, dword o qword davanti all’indirizzo.');return a.size;}
@@ -180,12 +195,14 @@ function operands({gnu,symbols,fail,split,value,moves}){
   }
   function build(item){
     const known=item.known,ops=item.operands.map((o,i)=>operand(o,known,i,item.operands.length));
+    if(known.family==='vector'){const {size,shape}=check128(known,ops,fail);return {name:known.name,family:'vector',known,size,shape,ops,prefix:''};}
+    if(ops.some(o=>o.vector))fail(`${known.name} non lavora con i registri xmm. Per i numeri con la virgola ci sono movsd, addsd, mulsd e altre: si trovano nella guida.`);
     if(['shl','sal','shr','sar','rol','ror'].includes(known.name)&&ops[1]?.kind==='reg'&&ops[1].name!=='cl')fail('Il numero di posti può essere una costante o il registro cl.');
     check(known,ops);
     const size=sizes(known,ops);
     for(const o of ops)if(o.kind==='mem'&&!o.size&&known.name!=='lea')o.size=size;
     if(ops.some(o=>o.kind==='reg'&&o.high)&&ops.some(o=>o.kind==='reg'&&(o.size===8||o.reg>7||o.size===1&&!o.high&&o.reg>=4)))fail('ah, bh, ch e dh non si combinano con i registri a 64 bit o con r8-r15.');
-    return {name:known.name==='sal'?'shl':known.name,family:known.family,condition:known.condition,string:known.string??0,prefix:item.prefix,size,ops:ops.map(o=>immediate(known,o,size,ops))};
+    return {name:known.name==='sal'?'shl':known.name==='movsx'&&ops[1].size===4?'movsxd':known.name,family:known.family,condition:known.condition,string:known.string??0,prefix:item.prefix,size,ops:ops.map(o=>immediate(known,o,size,ops))};
   }
   return {directive,statement,build,knows:name=>Boolean(instruction(name))};
 }

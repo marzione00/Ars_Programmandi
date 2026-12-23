@@ -73,7 +73,7 @@ A ogni aggiornamento di un motore:
 - [ ] per Pyodide cambiare insieme la versione in `vendor/pyodide/`, `REPOSITORY` in `assets/lab/engines/python.worker.mjs` e `connect-src` in `lab.html`;
 - [ ] per Clang ricostruire librerie e intestazioni con `tools/cpp/build.mjs`: le intestazioni precompilate valgono soltanto per il compilatore e per le opzioni con cui sono state create;
 - [ ] per Java controllare in `assets/lab/engines/java-runtime.mjs` che le funzioni richieste dal nuovo motore siano nell'elenco `BODIES`; un testo assente interrompe l'avvio. Leggere ogni testo nuovo prima di aggiungerlo;
-- [ ] eseguire `python3 tools/check.py --browser` e, su un computer x86-64 con `nasm`, `node tests/x86_real.mjs 1 50`.
+- [ ] eseguire `python3 tools/check.py --browser` e, su un computer x86-64 con `nasm`, `node tests/x86_real.mjs 1 50` e `node tests/x86_points.mjs 1 2000`; con un JDK, `python3 tests/java_real.py`.
 
 Non aggiungere `'unsafe-eval'`, `'unsafe-inline'` o altri siti alla politica di `lab.html`.
 

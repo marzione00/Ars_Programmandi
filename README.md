@@ -1,4 +1,4 @@
-# Ars Programmandi 4.0.0
+# Ars Programmandi 4.1.0
 
 Laboratorio per imparare a programmare e per lavorare direttamente nel browser, su computer, tablet e telefono, in **R, Python, C++, Java, assembly x86 e assembly ARM**. La pagina iniziale chiede quale linguaggio usare. I programmi vengono eseguiti sul dispositivo: non servono account, installazioni o server di calcolo.
 
@@ -25,14 +25,16 @@ I cinque laboratori hanno la stessa pagina e gli stessi comandi.
 - **File.** Più file per programma, cartelle con ingresso proprio, caricamento dal dispositivo, anteprima dei file di dati, file scritti dal programma, progetto in ZIP. Si aprono anche gli archivi creati da altri programmi.
 - **Python.** Console interattiva e pannello delle variabili. Il comando **Al rallentatore** disegna, per qualunque programma, i nomi e gli oggetti che indicano, le funzioni in corso, le espressioni con i loro valori e lo schermo, una fase alla volta (Legge, Valuta, Chiama, Crea, Assegna, Stampa). La barra del tempo riporta a ogni passaggio; i punti di arresto valgono anche nei moduli del progetto. NumPy è incluso; matplotlib, pandas e gli altri pacchetti di Pyodide si scaricano dopo una conferma.
 - **C++.** Lo stesso comando mostra la memoria: variabili dello stack con il loro indirizzo, array e contenitori, blocchi chiesti con `new`, puntatori, riferimenti, costruttori e distruttori.
-- **Java.** Il disegno mostra lo stack dei metodi e lo heap: oggetti con i loro campi, array e raccolte, riferimenti condivisi, il metodo scelto dalla classe dell’oggetto, le eccezioni che risalgono da un metodo all’altro, gli oggetti che nessuno indica più.
+- **Java.** Il disegno mostra lo stack dei metodi e lo heap: oggetti con i loro campi, array e raccolte, riferimenti condivisi, il metodo scelto dalla classe dell’oggetto, le eccezioni che risalgono da un metodo all’altro, gli oggetti che nessuno indica più, il passaggio da un thread all’altro.
 - **R.** Lo script viene eseguito una volta nell’ambiente di lavoro e poi raccontato un’istruzione alla volta nella scheda **Passo passo**: operazioni su interi vettori elemento per elemento, riciclo, filtri, riassunti, copie fatte solo quando servono, liste e tabelle, funzioni con gli argomenti calcolati al momento dell’uso.
-- **Assembly.** Il comando **Al rallentatore** disegna, per qualunque programma, ciò che si muove fra RAM, CPU, ALU, registri, stack e schermo, una fase alla volta e ciascuna con un colore proprio (Fetch, Decode, Execute, Memory, Write back, PC); una barra del tempo riporta a ogni istruzione già eseguita. Restano l’esecuzione passo per passo, avanti e indietro, e i punti di arresto. Per x86-64 la sintassi è quella Intel, nella forma di NASM e in quella dell’assembler GNU; per ARM quella dell’assembler GNU. I due simulatori condividono disegno, viste e comandi, così lo stesso calcolo si può confrontare sulle due famiglie.
+- **Assembly.** Il comando **Al rallentatore** disegna, per qualunque programma, ciò che si muove fra RAM, CPU, ALU, registri, stack e schermo, una fase alla volta e ciascuna con un colore proprio (Fetch, Decode, Execute, Memory, Write back, PC); una barra del tempo riporta a ogni istruzione già eseguita. Restano l’esecuzione passo per passo, avanti e indietro, e i punti di arresto. Per x86-64 la sintassi è quella Intel, nella forma di NASM e in quella dell’assembler GNU, oppure AT&T; per ARM quella dell’assembler GNU. Si può incollare ciò che producono gcc e clang: macro, file inclusi, numeri con la virgola, funzioni della libreria C e servizi di Linux sono compresi. I due simulatori condividono disegno, viste e comandi, così lo stesso calcolo si può confrontare sulle due famiglie.
 - **Sotto il programma.** In tutti i linguaggi, e per qualunque programma, una fascia mostra la differenza fra uno script, che un interprete esegue una riga alla volta, e un programma tradotto prima della partenza. Accanto al disegno si aprono sei viste: **Perché** (il motivo di ogni fase), **Istruzioni** (bytecode di Python, Java e R, WebAssembly per C++, byte x86-64, parole di 32 bit ARM), **Bit**, **Cache** (L1, L2, L3 e RAM), **Sistema operativo** (chiamate di sistema, kernel, eccezioni), **Lavoro**.
 
 Le lezioni sono file Markdown in `assets/lab/lessons/`. [LEGGIMI.md](assets/lab/lessons/LEGGIMI.md) spiega come correggerle o aggiungerne; il controllo automatico esegue ogni esempio, ogni soluzione e ogni risposta sbagliata.
 
-Limiti: un solo processo, senza thread, socket e librerie native esterne. Java richiede un browser con WebAssembly GC (Chrome 119, Firefox 120, Safari 18.2 o successivi). Le istruzioni in virgola mobile e vettoriali non sono disponibili nei simulatori di assembly.
+Il disegno segue i programmi scritti da chi usa il laboratorio, non soltanto gli esempi. `tests/corpus.py` segue raccolte pubbliche di programmi scritti da altri e conta quelli che non si riescono a seguire: gli esiti sono in [REPORT.md](tests/REPORT.md). Se il compilatore rifiuta una funzione con gli annunci aggiunti, quella sola funzione viene eseguita tutta insieme, e la pagina lo dice (`assets/lab/engines/gently.mjs`).
+
+Limiti: un solo processo, senza socket e librerie native esterne. I thread, da soli o in un `ExecutorService`, funzionano e si seguono in Java; Python, C++ e R hanno un solo filo di esecuzione. Java richiede un browser con WebAssembly GC (Chrome 119, Firefox 120, Safari 18.2 o successivi) e non ha tutte le classi di un JDK: quelle di `java.util.concurrent` e `MessageDigest` vengono da `assets/lab/engines/java-library.mjs`, mentre mancano le finestre grafiche, i processi e la serializzazione. I simulatori di assembly non eseguono programmi a 32 bit, programmi per Windows e DOS, istruzioni x87 e AVX e, su ARM, quelle che lavorano su più numeri insieme.
 
 ## Struttura
 
@@ -64,7 +66,7 @@ assets/lab/checks.mjs       verifica degli esercizi
 assets/lab/session.mjs      esecuzione con ingresso dalla tastiera
 assets/lab/languages/       un file per linguaggio: comandi, messaggi spiegati, guida
 assets/lab/engines/         un motore per linguaggio, dietro la stessa interfaccia
-assets/lab/asm/             parti comuni ai due simulatori: sorgente, memoria, sistema, racconto delle fasi
+assets/lab/asm/             parti comuni ai due simulatori: sorgente e macro, memoria, servizi di Linux, funzioni della libreria C, racconto delle fasi
 assets/lab/x86/             x86-64: assemblatore, codice macchina, esecuzione, racconto (story.mjs), descrizione (processor.mjs)
 assets/lab/arm/             AArch64: le stesse parti
 assets/lab/lessons/         lezioni, divise per linguaggio; calcolatore/ e sicurezza/ contengono quelle comuni
@@ -151,6 +153,8 @@ python3 tools/check.py
 Il controllo esegue test Node e verifica SHA-256/SRI. Per le quindici suite browser, installare le dipendenze di `tests/requirements.txt` e Chromium in un ambiente di test, quindi usare `python3 tools/check.py --browser`. Servono anche OpenSSL e `pdftotext`. Il comando segnala errore se il browser manca; non installa software automaticamente.
 
 [Esiti e limiti del collaudo](tests/REPORT.md) · [Protocollo manuale](tests/COLLAUDO.md) · [Revisione correttiva 2.0.2](REVISIONE_2.0.2.md)
+
+La 4.1.0 estende l’esecuzione al rallentatore a programmi scritti da chiunque. È nata da una prova su più di quattromila programmi di raccolte pubbliche, con la correzione dei difetti trovati in tutti i linguaggi. `assets/lab/asm/lines.mjs` legge macro e file inclusi, `library.mjs` contiene le funzioni della libreria C, `system.mjs` i servizi di Linux, `x86/att.mjs` la sintassi AT&T, `x86/vector.mjs` e `arm/vector.mjs` i numeri con la virgola. `engines/java-library.mjs` aggiunge le classi di Java che TeaVM non ha, scritte in Java e tradotte la prima volta che un programma le nomina. Per i programmi C++ scritti per GCC ci sono `<bits/stdc++.h>` e i nomi che lo standard ha tolto. `tests/java_real.py` confronta le eccezioni di Java con un JDK, `tests/x86_points.mjs` i numeri con la virgola con un processore reale.
 
 La 4.0.0 porta l’autore e la licenza in fondo a ogni pagina, irrobustisce il sito e ne moltiplica i contenuti. Ogni pagina ammette soltanto testo passato dalle regole di `assets/guard.js`; il service worker consegna una copia conservata soltanto se la sua impronta è quella pubblicata; la console dimostrativa di webR, che eseguiva codice ricevuto da un collegamento, non viene più pubblicata. Nuovi sono il laboratorio di assembly ARM, nove lezioni di «Come funziona un calcolatore», il percorso «Codice sicuro» e le raccolte di esempi. `tests/arm_real.py` confronta il simulatore ARM con Keystone e Unicorn.
 

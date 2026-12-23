@@ -4,12 +4,27 @@
 // machine does: a mistake stops the module without an exception, or goes unnoticed. This pass adds the
 // checks to the bytecode, as calls to the methods of LabRuntime (java-support.mjs), so that a program
 // throws, and can catch, the same exceptions as with an ordinary Java.
-const SUPPORT='LabRuntime',INPUT='LabInput',REPLACED={'java/util/Scanner':'LabScanner','java/nio/file/Files':'LabFiles','java/util/StringJoiner':'LabStringJoiner','java/util/MissingFormatArgumentException':'LabMissingFormatArgumentException'};
+const SUPPORT='LabRuntime',INPUT='LabInput',REPLACED={'java/util/Scanner':'LabScanner','java/io/Console':'LabTerminal','java/nio/file/Files':'LabFiles','java/util/StringJoiner':'LabStringJoiner','java/util/MissingFormatArgumentException':'LabMissingFormatArgumentException'};
 // Classes the program creates through a class of the laboratory that extends them.
-const EXTENDED={'java/util/Random':'LabRandom','java/io/PrintWriter':'LabPrintWriter','java/io/OutputStreamWriter':'LabOutputStreamWriter'};
+const PARENTS={'java/lang/Thread':'LabThread'};
+const EXTENDED={...PARENTS,'java/util/Random':'LabRandom','java/io/PrintWriter':'LabPrintWriter','java/io/OutputStreamWriter':'LabOutputStreamWriter'};
 // Methods of the library that the laboratory computes by itself. The object of the call becomes the first
 // argument of a static method; ! marks the methods that are already static.
 const S='Ljava/lang/String;',V='[Ljava/lang/Object;',LOCALE='Ljava/util/Locale;',FILE='java/io/File.';
+// Methods that TeaVM does not have, by class: javac needs their declaration, and the calls go to LabMore.
+const STREAMS=['Int','Long','Double'].map(kind=>`java/util/stream/${kind}Stream`),OF='Ljava/util/function/';
+export const MORE={
+  ...Object.fromEntries(STREAMS.map(owner=>[owner,['parallel','sequential'].map(name=>({access:0x0401,name,type:`()L${owner};`}))])),
+  // Not abstract, or every collection of a program would have to write it.
+  'java/util/Collection':[{access:0x0001,name:'parallelStream',type:'()Ljava/util/stream/Stream;',generic:'()Ljava/util/stream/Stream<TE;>;'}],
+  'java/io/File':[{access:0x0101,name:'toPath',type:'()Ljava/nio/file/Path;'}],
+  'java/math/BigDecimal':[{access:0x0101,name:'sqrt',type:'(Ljava/math/MathContext;)Ljava/math/BigDecimal;'}],
+  'java/lang/System':[{access:0x0109,name:'getenv',type:'()Ljava/util/Map;',generic:`()Ljava/util/Map<${S}${S}>;`}],
+  'java/lang/Thread':[{access:0x0109,name:'startVirtualThread',type:'(Ljava/lang/Runnable;)Ljava/lang/Thread;'}],
+  'java/lang/Integer':[`(${S})I`,`(${S}I)I`].map(type=>({access:0x0109,name:'parseUnsignedInt',type})),
+  'java/lang/Long':[`(${S})J`,`(${S}I)J`].map(type=>({access:0x0109,name:'parseUnsignedLong',type})),
+  'java/util/Arrays':[...['[I','[J','[D','[C',['[Ljava/lang/Comparable;','<T::Ljava/lang/Comparable<-TT;>;>([TT;)V'],['[Ljava/lang/Object;Ljava/util/Comparator;','<T:Ljava/lang/Object;>([TT;Ljava/util/Comparator<-TT;>;)V']].map(given=>['parallelSort',...[given].flat()]),['parallelSetAll',`[I${OF}IntUnaryOperator;`],['parallelPrefix',`[I${OF}IntBinaryOperator;`],['parallelPrefix',`[J${OF}LongBinaryOperator;`]].map(([name,given,generic])=>({access:0x0109,name,type:`(${given})V`,generic})),
+};
 const METHODS=new Map(Object.entries({
   ['!java/lang/String.format('+S+V+')'+S]:['LabFormat','format'],['!java/lang/String.format('+LOCALE+S+V+')'+S]:['LabFormat','format'],
   ['java/lang/String.formatted('+V+')'+S]:['LabFormat','format'],
@@ -17,8 +32,9 @@ const METHODS=new Map(Object.entries({
   'java/io/PrintStream.println([C)V':['LabFormat','println'],
   ...Object.fromEntries(['java/io/PrintStream','java/io/PrintWriter'].flatMap(owner=>['printf','format'].flatMap(name=>[S+V,LOCALE+S+V].map(given=>[`${owner}.${name}(${given})L${owner};`,['LabFormat','printf']])))),
   ...Object.fromEntries(['Math','StrictMath'].flatMap(owner=>[['round','(D)J'],['round','(F)I'],['rint','(D)D'],['log10','(D)D'],['cbrt','(D)D'],['hypot','(DD)D'],['tanh','(D)D'],['ulp','(D)D'],['IEEEremainder','(DD)D','remainder']].map(([name,type,own=name])=>[`!java/lang/${owner}.${name}${type}`,['LabMath',own]]))),
-  '!java/lang/System.nanoTime()J':[SUPPORT,'nanoTime'],'!java/lang/System.exit(I)V':[SUPPORT,'exit'],
-  '!java/lang/Long.hashCode(J)I':[SUPPORT,'hash'],['!java/lang/Character.toString(I)'+S]:[SUPPORT,'text'],
+  '!java/lang/System.console()LLabTerminal;':['LabTerminal','get'],'!java/lang/System.nanoTime()J':[SUPPORT,'nanoTime'],'!java/lang/System.exit(I)V':[SUPPORT,'exit'],
+  'java/lang/Thread.isAlive()Z':['LabThread','alive'],...Object.fromEntries(Object.entries(MORE).flatMap(([owner,methods])=>methods.map(({access,name,type})=>[`${access&8?'!':''}${owner}.${name}${type}`,[{sqrt:'LabRoot',startVirtualThread:'LabThread'}[name]??'LabMore',name==='sequential'?'parallel':name]]))),
+'!java/lang/Long.hashCode(J)I':[SUPPORT,'hash'],['!java/lang/Character.toString(I)'+S]:[SUPPORT,'text'],
   ['!java/lang/Integer.parseInt('+S+')I']:[SUPPORT,'parseInt'],['!java/lang/Integer.valueOf('+S+')Ljava/lang/Integer;']:[SUPPORT,'valueOf'],
   ['!java/lang/Long.parseLong('+S+')J']:[SUPPORT,'parseLong'],['!java/lang/Double.parseDouble('+S+')D']:[SUPPORT,'parseDouble'],
   'java/lang/String.charAt(I)C':[SUPPORT,'charAt'],['java/lang/String.substring(I)'+S]:[SUPPORT,'substring'],['java/lang/String.substring(II)'+S]:[SUPPORT,'substring'],
@@ -26,7 +42,11 @@ const METHODS=new Map(Object.entries({
   ...Object.fromEntries(['java/util/List','java/util/ArrayList'].flatMap(owner=>[['get','(I)Ljava/lang/Object;'],['set','(ILjava/lang/Object;)Ljava/lang/Object;'],['remove','(I)Ljava/lang/Object;']].map(([name,type])=>[owner+'.'+name+type,[SUPPORT,name,'java/util/List']]))),
   ...Object.fromEntries(['exists()Z','isFile()Z','isDirectory()Z','canRead()Z','length()J','delete()Z','mkdir()Z','mkdirs()Z','createNewFile()Z','renameTo(Ljava/io/File;)Z','list()['+S,'listFiles()[Ljava/io/File;'].map(item=>[FILE+item,['LabFile',item.slice(0,item.indexOf('('))]])),
 }));
-const UTF8=1,INTEGER=3,FLOAT=4,LONG=5,DOUBLE=6,CLASS=7,STRING=8,FIELD=9,METHOD=10,INTERFACE_METHOD=11,NAME_TYPE=12;
+// Exceptions made from another one: TeaVM forgets that their message is the description of the other.
+const CAUSED=new Map([...['Throwable','Exception','RuntimeException','Error','IllegalArgumentException','IllegalStateException','InternalError','ReflectiveOperationException','SecurityException','UnsupportedOperationException','VirtualMachineError'].map(name=>'java/lang/'+name),
+  'java/io/IOException','java/security/GeneralSecurityException','java/security/NoSuchAlgorithmException','java/util/ConcurrentModificationException','java/util/NoSuchElementException','java/util/concurrent/ExecutionException'].map(name=>[name+'(Ljava/lang/Throwable;)V','Ljava/lang/Throwable;']).concat([['java/io/UncheckedIOException(Ljava/io/IOException;)V','Ljava/io/IOException;']]));
+const CALL=3; // the length of the call to a static method
+const UTF8=1,INTEGER=3,FLOAT=4,LONG=5,DOUBLE=6,CLASS=7,STRING=8,FIELD=9,METHOD=10,INTERFACE_METHOD=11,NAME_TYPE=12,HANDLE=15;
 const SIZES={[INTEGER]:4,[FLOAT]:4,[LONG]:8,[DOUBLE]:8,[CLASS]:2,[STRING]:2,[FIELD]:4,[METHOD]:4,[INTERFACE_METHOD]:4,[NAME_TYPE]:4,15:3,16:2,17:4,18:4,19:2,20:2};
 const decoder=new TextDecoder(),encoder=new TextEncoder();
 
@@ -73,6 +93,17 @@ export class Pool{
   rename(from,to){
     this.known.clear();
     for(const entry of this.entries)if(entry?.tag===UTF8){const text=decoder.decode(entry.data);if(text===from||text.includes('L'+from+';'))entry.data=encoder.encode(text===from?to:text.replaceAll('L'+from+';','L'+to+';'));}
+  }
+  // The calls to the methods `name` of a class go to another class.
+  retarget(from,name,to){
+    this.entries.forEach((entry,i)=>{if(entry?.tag!==METHOD)return;const {owner,name:own}=this.member(i);if(owner===from&&own===name){const at=this.class(to);entry.data=Uint8Array.from([at>>8,at&255,...entry.data.subarray(2)]);}});
+  }
+  // A method named without calling it, as in String::charAt: the same change as for the calls, METHODS.
+  references(){
+    for(const entry of [...this.entries])if(entry?.tag===HANDLE&&/[5-9]/.test(entry.data[0])){
+      const {owner,name,type}=this.member(this.index(this.entries.indexOf(entry),1)),fixed=entry.data[0]===6,own=METHODS.get((fixed?'!':'')+owner+'.'+name+type);
+      if(own){const at=this.method(own[0],own[1],fixed?type:'(L'+(own[2]??owner)+';'+type.slice(1));entry.data=Uint8Array.of(6,at>>8,at&255);}
+    }
   }
   utf8(text){return this.add(UTF8,encoder.encode(text));}
   pair(tag,...indexes){return this.add(tag,Uint8Array.from(indexes.flatMap(i=>[i>>8,i&255])));}
@@ -133,16 +164,16 @@ function rewrite(pool,code,locals,isConstructor,handlers,type){
   const list=decode(code),ending=ENDINGS[type[type.indexOf(')')+1]]??[3,172];
   // A loop that never ends makes TeaVM write a function without an end: it gets a way out that is never taken.
   const endless=({at,op,target})=>op===167&&target<=at&&!list.some(item=>item.at>=target&&item.at<=at&&(item.op>=172&&item.op<=177||item.op===191||[item.target,item.fallback,...item.targets??[],...item.pairs?.map(([,to])=>to)??[]].some(to=>to!==undefined&&(to<target||to>at))));
-  // An exception thrown inside a catch block does not reach the try that encloses both in the same method:
-  // TeaVM finds the way only when a method throws it and the code goes on. Here is where it would go on, after
-  // the enclosing try, for a throw in that position; undefined for every other throw.
-  const rethrown=at=>{
-    const outer=handlers.find(([start,end])=>at>=start&&at<end);if(!outer)return undefined;
-    const inner=handlers.filter(([start,end,handler])=>handler<=at&&start>=outer[0]&&end<=outer[1]&&handler>=outer[0]&&handler<outer[1]);if(!inner.length)return undefined;
-    // The block of a try ends with a jump over its handlers, unless it never ends.
-    for(const [,,handler] of [...inner,outer]){const last=list[list.findIndex(item=>item.at===handler)-1];if(last?.op===167&&last.target>handler)return last.target;}
-    return undefined;
-  };
+  // An exception thrown inside a try or a catch that another try encloses: TeaVM finds the way when a method throws
+  // it, and not always when the instruction does. What follows the call is the end of the method, never reached.
+  const enclosed=at=>handlers.some(([start,end])=>at>=start&&at<end);
+  // Tries that begin at the same point, such as the one of a finally around the one of its catch: TeaVM opens and
+  // closes them together, takes the outer one for still open when it writes the catch, and an exception thrown
+  // there gets lost. A call before each one, outside it, gives each its own beginning. level: how many calls come
+  // before this one at the same point; a catch begins by itself.
+  const encloses=([start,end,handler],[from,to,inner])=>start<=from&&to<=end&&handler!==inner&&handlers.some(([a,b,same])=>same===handler&&inner>=a&&inner<b);
+  const level=entry=>handlers.some(([,,handler])=>handler===entry[0])?0:1+new Set(handlers.filter(other=>other[0]===entry[0]&&encloses(other,entry)).map(([,,handler])=>handler)).size;
+  const levels=new Map(handlers.map(entry=>[entry.join(),level(entry)])),deepest=at=>Math.max(0,...handlers.filter(([start])=>start===at).map(entry=>levels.get(entry.join())));
   let extra=0;const made={};
   const u2=i=>[i>>8,i&255],call=(name,type)=>[184,...u2(pool.method(SUPPORT,name,type))];
   const text=value=>[19,...u2(pool.string(value))]; // ldc_w
@@ -171,7 +202,7 @@ function rewrite(pool,code,locals,isConstructor,handlers,type){
     if(op>=46&&op<=53)before=[...under(['i'],array(`Cannot load from ${ELEMENTS[op-46]} array`)),...index];
     else if(op>=79&&op<=86)before=under(['i',{79:'i',80:'l',81:'f',82:'d',83:'a',84:'i',85:'i',86:'i'}[op]],array(`Cannot store to ${ELEMENTS[op-79]} array`),['i'],index);
     else if(op===190)before=array('Cannot read the array length');
-    else if(op===191){const after=rethrown(item.at);if(after===undefined)before=notNull('Cannot throw exception');else{before=call('raise','(Ljava/lang/Throwable;)V');item.op=167;item.target=after;}}
+    else if(op===191){before=enclosed(item.at)?[89,...call('raise','(Ljava/lang/Throwable;)V')]:notNull('Cannot throw exception');}
     else if(op===194)before=notNull('Cannot enter synchronized block');
     else if(op===188||op===189)before=[89,...call('size','(I)V')];
     else if(op===180||op===181){
@@ -179,7 +210,7 @@ function rewrite(pool,code,locals,isConstructor,handlers,type){
       if(op===180&&!onThis)before=notNull(`Cannot read field "${field.name}"`);
       if(op===181&&!isConstructor){const kind={J:'l',F:'f',D:'d',L:'a','[':'a'}[field.type[0]]??'i';before=under([kind],notNull(`Cannot assign field "${field.name}"`));}
     }else if(op===182||op===185){
-      const reference=raw[0]<<8|raw[1],method=pool.member(reference),own=METHODS.get(method.owner+'.'+method.name+method.type);
+      const reference=raw[0]<<8|raw[1],method=pool.member(reference),own=METHODS.get(method.owner+'.'+method.name+method.type)??(/^java\//.test(method.owner)&&method.name==='parallelStream'?['LabMore','parallelStream','java/util/Collection']:null);
       if(own){item.op=184;item.raw=Uint8Array.from(u2(pool.method(own[0],own[1],'(L'+(own[2]??method.owner)+';'+method.type.slice(1))));}
       // Methods of Object called through an interface: TeaVM 0.14.1 looks them up in the wrong table.
       if(op===185&&OBJECT_METHODS.has(method.name+method.type)){item.op=182;item.raw=Uint8Array.from(u2(pool.method('java/lang/Object',method.name,method.type)));}
@@ -198,7 +229,9 @@ function rewrite(pool,code,locals,isConstructor,handlers,type){
     }else if(op===183){
       const method=pool.member(raw[0]<<8|raw[1]);
       // Without a matching «new» this is the call of super() in a class that extends the one of the library.
-      if(method.name==='<init>'&&made[method.owner]){made[method.owner]--;item.raw=Uint8Array.from(u2(pool.method(EXTENDED[method.owner],'<init>',method.type)));}
+      const cause=method.name==='<init>'&&CAUSED.get(method.owner+method.type);
+      if(cause){before=[89,...call('told','(Ljava/lang/Throwable;)Ljava/lang/String;'),95];item.raw=Uint8Array.from(u2(pool.method(method.owner,'<init>',`(Ljava/lang/String;${cause})V`)));}
+      else if(method.name==='<init>'&&made[method.owner]){made[method.owner]--;item.raw=Uint8Array.from(u2(pool.method(EXTENDED[method.owner],'<init>',method.type)));}
     }else if(op===114||op===115){
       const kind=op===114?'F':'D';
       item.op=184;item.raw=Uint8Array.from(u2(pool.method(SUPPORT,'remainder',`(${kind}${kind})${kind}`)));
@@ -209,7 +242,7 @@ function rewrite(pool,code,locals,isConstructor,handlers,type){
       const type=pool.className(raw[0]<<8|raw[1]);
       before=[89,89,...(type.startsWith('[')?call('some','(Ljava/lang/Object;)Ljava/lang/Object;'):[]),193,...raw,...text(readable(type)),...call('cast','(Ljava/lang/Object;ZLjava/lang/String;)V')];
     }
-    item.before=Uint8Array.from(before??[]);
+    item.before=Uint8Array.from([...Array.from({length:deepest(item.at)},()=>call('inside','()V')).flat(),...before??[]]);
   });
   // Positions: a jump to an instruction reaches its checks. The padding of a switch depends on where it
   // falls, so the positions are computed until they no longer change.
@@ -241,14 +274,16 @@ function rewrite(pool,code,locals,isConstructor,handlers,type){
     }else{if(item.op===196)writer.u1(item.wide);writer.bytes(item.raw);}
   }
   if(size>65535)throw Error('Metodo troppo lungo per i controlli aggiunti.');
-  return {code:writer.done(),place,extra};
+  return {code:writer.done(),place,extra,levels};
 }
 
 function codeAttribute(pool,bytes,isConstructor,type){
-  const reader=new Reader(bytes),stack=reader.u2(),locals=reader.u2(),code=reader.take(reader.u4()),table=Array.from({length:reader.u2()},()=>[reader.u2(),reader.u2(),reader.u2(),reader.u2()]);
-  const {code:changed,place,extra}=rewrite(pool,code,locals,isConstructor,table,type);
+  const reader=new Reader(bytes),stack=reader.u2(),locals=reader.u2(),code=reader.take(reader.u4()),given=Array.from({length:reader.u2()},()=>[reader.u2(),reader.u2(),reader.u2(),reader.u2()]);
+  // javac lets the block of a finally protect its own first instruction, which cannot fail; TeaVM loses its way.
+  const table=given.map(([start,end,handler,type])=>[start,start<handler&&handler<end?handler:end,handler,type]).filter(([start,,handler])=>start!==handler);
+  const {code:changed,place,extra,levels}=rewrite(pool,code,locals,isConstructor,table,type);
   const writer=new Writer().u2(Math.min(65535,stack+6),locals+extra).u4(changed.length).bytes(changed);
-  writer.u2(table.length);for(const [start,end,handler,type] of table)writer.u2(place.get(start),place.get(end),place.get(handler),type);
+  writer.u2(table.length);for(const entry of table){const [start,end,handler,type]=entry;writer.u2(place.get(start)+CALL*levels.get(entry.join()),place.get(end),place.get(handler),type);}
   // Line numbers and names of the variables follow the code; the other tables describe the old positions
   // and TeaVM does not read them.
   const kept=[];
@@ -280,7 +315,12 @@ export function transformClass(bytes,{instrument=true,addMethods=[]}={}){
   const reader=new Reader(bytes);
   const head=[reader.u4(),reader.u2(),reader.u2()],pool=new Pool(reader),body=new Writer();
   if(instrument)for(const [from,to] of Object.entries(REPLACED))pool.rename(from,to);
-  body.u2(reader.u2(),reader.u2(),reader.u2());
+  if(instrument)pool.references();
+  body.u2(reader.u2(),reader.u2());
+  // A class that extends one of those that the laboratory replaces extends the class of the laboratory.
+  const parent=reader.u2(),above=instrument&&parent?PARENTS[pool.className(parent)]:undefined;
+  if(above)pool.retarget(pool.className(parent),'<init>',above);
+  body.u2(above?pool.class(above):parent);
   const interfaces=reader.u2();body.u2(interfaces);for(let i=0;i<interfaces;i++)body.u2(reader.u2());
   function attributes(isMethod,name,type){
     const count=reader.u2();body.u2(count);
@@ -293,7 +333,7 @@ export function transformClass(bytes,{instrument=true,addMethods=[]}={}){
   for(const isMethod of [false,true]){
     const count=reader.u2();body.u2(count+(isMethod?addMethods.length:0));
     for(let i=0;i<count;i++){const access=reader.u2(),name=reader.u2(),type=reader.u2();body.u2(access,name,type);attributes(isMethod,pool.text(name),pool.text(type));}
-    if(isMethod)for(const {access,name,type} of addMethods)body.u2(access,pool.utf8(name),pool.utf8(type),0);
+    if(isMethod)for(const {access,name,type,generic} of addMethods){body.u2(access,pool.utf8(name),pool.utf8(type),generic?1:0);if(generic)body.u2(pool.utf8('Signature')).u4(2).u2(pool.utf8(generic));}
   }
   attributes(false,'');
   const writer=new Writer().u4(head[0]).u2(head[1],head[2]);

@@ -238,7 +238,7 @@ export async function loadJava(source,options={}){
     ...memoryImports(module),
     teavm:coreImports(context),teavmDate:dateImports(clock),teavmMath:options.random?Object.assign(Object.create(Math),mathFunctions(),{random:options.random}):Math,
     teavmConsole:{readStdin:()=>options.console?.read()??-1,putcharStdout:c=>options.console?.out(c&65535),putcharStderr:c=>options.console?.err(c&65535)},
-    teavmAsync:{offer:(argument,run,time)=>{const again=options.replaying?.(),wait=Math.max(0,time-clock());return setTimeout(()=>resume(()=>run(argument)),again?0:wait);},kill:id=>clearTimeout(id)},
+    teavmAsync:{offer:(argument,run,time)=>{const again=options.replaying?.(),wait=Math.max(0,time-clock());return (options.wait??setTimeout)(()=>resume(()=>run(argument)),again&&wait<1e12?0:wait);},kill:id=>(options.forget??clearTimeout)(id)},
     teavmJso:interopImports(context,native,libraryFunctions(options.files)),
   };
   if(options.files)imports.teavmFile=options.files;
@@ -250,8 +250,34 @@ export async function loadJava(source,options={}){
 // WebAssembly takes own properties of the import object: the functions of Math, copied by name.
 function mathFunctions(){return Object.fromEntries(Object.getOwnPropertyNames(Math).filter(k=>typeof Math[k]==='function').map(k=>[k,Math[k]]));}
 
+// TeaVM writes the names of a program after their length in characters, while who reads them expects bytes: with
+// an accented letter in a name, all the others are lost. Here the lengths become those in bytes.
+export function namesInBytes(module){
+  let at=8;const number=()=>{let n=0,shift=0,byte;do{byte=module[at++];n|=(byte&127)<<shift;shift+=7;}while(byte&128);return n>>>0;},written=n=>{const out=[];do{out.push(n>127?n&127|128:n);n>>>=7;}while(n);return out;};
+  while(at<module.length){
+    const from=at,id=module[at++],size=number(),end=at+size;
+    if(id===0){
+      const length=number(),name=new TextDecoder().decode(module.subarray(at,at+length));
+      if(name==='teavm_str'){
+        const header=module.subarray(at-written(length).length,at+length),parts=[];let changed=false;at+=length;
+        while(at<end){
+          let count=number();const start=at;
+          for(;count>0&&at<end;count--){const byte=module[at];if(byte>127)changed=true;if(byte>=240)count--;at+=byte<128?1:byte<224?2:byte<240?3:4;}
+          parts.push(Uint8Array.from(written(at-start)),module.subarray(start,at));
+        }
+        if(!changed||at!==end)return module;
+        const total=header.length+parts.reduce((n,part)=>n+part.length,0),pieces=[module.subarray(0,from),Uint8Array.from([0,...written(total)]),header,...parts,module.subarray(end)];
+        const out=new Uint8Array(pieces.reduce((n,part)=>n+part.length,0));let place=0;for(const part of pieces){out.set(part,place);place+=part.length;}
+        return out;
+      }
+    }
+    at=end;
+  }
+  return module;
+}
+
 // Turns the addresses of a stack into Java classes, methods and lines, with the module TeaVM provides for it.
 export async function loadDeobfuscator(bytes){
   const tool=await loadJava(bytes);
-  return module=>{const reader=tool.exports.createForModule(module);return addresses=>reader?reader.deobfuscate(addresses):null;};
+  return module=>{let reader=null;try{reader=tool.exports.createForModule(module);}catch{/* the program runs all the same, with fewer names in the stack */}return addresses=>reader?reader.deobfuscate(addresses):null;};
 }

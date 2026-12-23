@@ -178,7 +178,66 @@ Una lista che cresce o un testo di lunghezza variabile non hanno una dimensione 
 :::assembly arm
 ## I dati e lo heap
 
-La sezione `.data` contiene valori noti in anticipo. Quando la quantità di dati si conosce soltanto durante l’esecuzione, un programma chiede altra memoria al sistema operativo, con i servizi `brk` o `mmap`, e la divide in blocchi: questa zona è lo heap. Il simulatore non ha questi servizi, che i linguaggi ad alto livello usano al posto del programmatore.
+La sezione `.data` contiene valori noti in anticipo. Quando la quantità di dati si conosce soltanto durante l’esecuzione, un programma chiede altra memoria al sistema operativo, con i servizi `brk` o `mmap`, e la divide in blocchi: questa zona è lo heap. I linguaggi ad alto livello lo fanno al posto del programmatore.
+
+Il servizio `brk` sposta la fine dello heap. Con l’argomento 0 risponde soltanto dove si trova adesso; con un indirizzo più alto, la memoria fra la vecchia fine e la nuova diventa utilizzabile.
+:::
+:::assembly
+```esempio vista="cache"
+section .text
+global _start
+
+_start:
+    mov rax, 12             ; brk
+    mov rdi, 0
+    syscall                 ; in rax la fine attuale
+    mov r13, rax
+
+    lea rdi, [r13+16]       ; 16 byte in più
+    mov rax, 12
+    syscall
+
+    mov qword [r13], 40     ; la memoria nuova si usa come l'altra
+    add qword [r13], 2
+    mov rbx, [r13]
+
+    mov rax, 60
+    mov rdi, 0
+    syscall
+```
+```registri
+rbx = 42
+```
+:::
+:::arm
+```esempio vista="cache"
+.text
+.global _start
+
+_start:
+    mov x8, #214                // brk
+    mov x0, #0
+    svc #0                      // in x0 la fine attuale
+    mov x20, x0
+
+    add x0, x20, #16            // 16 byte in più
+    mov x8, #214
+    svc #0
+
+    mov x1, #40
+    str x1, [x20]               // la memoria nuova si usa come l'altra
+    ldr x2, [x20]
+    add x2, x2, #2
+    str x2, [x20]
+    ldr x19, [x20]
+
+    mov x0, #0
+    mov x8, #93
+    svc #0
+```
+```registri
+x19 = 42
+```
 :::
 
 :::python

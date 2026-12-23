@@ -1,7 +1,8 @@
 // The structure of a Java program, read by the small parser in vendor/java. It reads the declaration of a
 // variable such as Map<String, List<Integer>> as a comparison followed by a shift; the arguments inside the
 // arguments of a type say nothing to those who look for statements, so in that case they become spaces. The
-// same happens with the parameters of a class or of a method, such as <T extends Comparable<T>>.
+// same happens with the parameters of a class or of a method, such as <T extends Comparable<T>>, and with other
+// forms that the parser does not know.
 import {parser} from '../../../vendor/java/lezer-java.mjs';
 
 const errors=tree=>{let count=0;tree.iterate({enter({type}){if(type.isError)count++;}});return count;};
@@ -36,5 +37,17 @@ export function plainTypes(text){
     const nested=[],end=read(index+start.length,nested);
     if(end)for(const [from,to] of nested)for(let i=from;i<to;i++)if(text[i]!=='\n')out[i]=' ';
   }
+  // Words that have a meaning only in the description of a module; elsewhere they are names like any other.
+  for(const {index,0:word} of code.matchAll(/\b(?:open|module|requires|transitive|exports|opens|to|provides|with|uses)\b/g))out[index+word.length-1]='_';
+  // new char[rows][columns * 2]: the parser knows only the first dimension with a number in it, so the others
+  // become part of its space.
+  const closing=at=>{let depth=1;for(;at<code.length&&depth;at++){if(code[at]==='[')depth++;if(code[at]===']')depth--;}return at;};
+  for(const {index,0:start} of code.matchAll(/\bnew\s{1,40}[\w.$]{1,200}\s{0,40}(?:<[^<>()[\];{}]{0,200}>\s{0,40})?\[/g)){
+    const first=closing(index+start.length),more=/\s*\[/y;let at=first;
+    for(;;){more.lastIndex=at;if(!more.test(code))break;at=closing(more.lastIndex);}
+    if(at>first&&!/^\s*\{/.test(code.slice(at,at+200)))for(let i=first-1;i<at-1;i++)if(text[i]!=='\n')out[i]=' ';
+  }
+  // int[][][] means, for those who look for statements, the same as int[].
+  for(const {index,0:start} of code.matchAll(/\[ {0,9}\](?= {0,9}\[ {0,9}\])/g))for(let i=index;i<index+start.length;i++)out[i]=' ';
   return out.join('');
 }

@@ -2,16 +2,17 @@
 // than one way to write the same instruction, this module chooses the one of NASM. The bytes are divided in
 // fields, so that the page can say what each of them is for.
 import {CONDITION} from './isa.mjs';
+import {encode as encodeVector} from './vector.mjs';
 
 const REX={w:8,r:4,x:2,b:1};
 const ARITHMETIC=['add','or','adc','sbb','and','sub','xor','cmp'],SHIFTS={rol:0,ror:1,shl:4,shr:5,sar:7};
 // The condition codes, in the order of their number.
 const CODES=['o','no','b','ae','e','ne','be','a','s','ns','p','np','l','ge','le','g'];
 // Instructions that are always the same: operation bytes and, for the first ones, the size they work on.
-const FIXED={cbw:[0x98,2],cwde:[0x98,4],cdqe:[0x98,8],cwd:[0x99,2],cdq:[0x99,4],cqo:[0x99,8],ret:[0xc3],leave:[0xc9],nop:[0x90],hlt:[0xf4],clc:[0xf8],stc:[0xf9],cmc:[0xf5],cld:[0xfc],std:[0xfd],syscall:[[0x0f,0x05]]};
+const FIXED={cbw:[0x98,2],cwde:[0x98,4],cdqe:[0x98,8],cwd:[0x99,2],cdq:[0x99,4],cqo:[0x99,8],ret:[0xc3],leave:[0xc9],nop:[0x90],endbr64:[[0xf3,0x0f,0x1e,0xfa]],hlt:[0xf4],clc:[0xf8],stc:[0xf9],cmc:[0xf5],cld:[0xfc],std:[0xfd],syscall:[[0x0f,0x05]]};
 const STRINGS={movs:0xa4,cmps:0xa6,stos:0xaa,lods:0xac,scas:0xae};
 const UNARY={not:[0xf6,2],neg:[0xf6,3],mul:[0xf6,4],imul:[0xf6,5],div:[0xf6,6],idiv:[0xf6,7],inc:[0xfe,0],dec:[0xfe,1]};
-const PREFIXES={rep:0xf3,repe:0xf3,repz:0xf3,repne:0xf2,repnz:0xf2,lock:0xf0};
+const PREFIXES={rep:0xf3,repe:0xf3,repz:0xf3,repne:0xf2,repnz:0xf2,lock:0xf0,notrack:0x3e,bnd:0xf2};
 
 const signed=(value,bits)=>BigInt.asIntN(bits,value),fits=(value,bits)=>signed(value,bits)===value;
 const little=(value,size)=>Array.from({length:size},(_,k)=>Number(BigInt.asUintN(64,value)>>BigInt(8*k)&255n));
@@ -58,6 +59,7 @@ export function encode(i,far=false){
   // A register beside a register or a memory place, with the byte operation at `code` and the others after it.
   const pair=(code,x,r)=>write(code|wide(size),{x,reg:number(r)});
 
+  if(i.family==='vector')return encodeVector(i,write,little);
   if(FIXED[name])return write(FIXED[name][0],{size:FIXED[name][1]??0});
   if(i.string)return write(STRINGS[name.slice(0,-1)]|wide(i.string),{size:i.string});
   if(i.family==='j'||['jmp','call','loop','jrcxz'].includes(name)&&a.kind==='imm'){
@@ -68,6 +70,7 @@ export function encode(i,far=false){
   }
   if(i.family==='set')return write([0x0f,0x90|CODES.indexOf(CONDITION.get(name.slice(3)).test)],{x:a});
   if(i.family==='cmov')return write([0x0f,0x40|CODES.indexOf(CONDITION.get(name.slice(4)).test)],{x:b,reg:a.reg});
+  if(name==='int')return write(a.value===3n?0xcc:0xcd,{size:4,value:a.value===3n?[]:little(a.value,1)});
   if(name==='jmp'||name==='call')return write(0xff,{x:a,reg:name==='jmp'?4:2,narrow:true});
   if(name==='push'||name==='pop'){
     if(a.kind==='reg')return write(name==='push'?0x50:0x58,{plus:a.reg,narrow:true});

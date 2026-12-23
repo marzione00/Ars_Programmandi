@@ -108,6 +108,7 @@ template <class T> requires requires(const T& x) { typename T::element_type; x.g
 // The container inside a stack or a queue is protected: a class derived from it can see it.
 template <class A> struct Inside : A { static const auto& of(const A& a) { return a.*&Inside::c; } };
 
+inline void text(Out& o, std::string_view shown) { o.put("{\"t\":"); o.quote(shown); o.put("}"); }
 template <class T> void items(Out& o, std::string_view form, const T& x, std::size_t count) {
   o.put("{\"c\":"); o.quote(type_name<T>());
   o.put(",\"k\":"); o.quote(form);
@@ -125,18 +126,29 @@ template <class T> void items(Out& o, std::string_view form, const T& x, std::si
       tell(o, it->first); o.put(","); o.address(std::addressof(it->second)); o.put(","); tell(o, it->second);
     } else if constexpr (std::is_reference_v<decltype(*it)>) {
       o.put("0,"); o.address(std::addressof(*it)); o.put(","); tell(o, *it);
-    } else { o.put("0,0,"); tell(o, static_cast<bool>(*it)); }
+    } else if constexpr (std::is_same_v<typename T::value_type, bool>) { o.put("0,0,"); tell(o, static_cast<bool>(*it)); }
+    else if constexpr (std::is_same_v<std::remove_cvref_t<decltype(*it)>, T>) { o.put("0,0,"); text(o, "…"); }
+    else { o.put("0,0,"); const auto own = *it; tell(o, own); }
     o.put("]");
   }
   o.depth--;
   o.put("]}");
 }
-inline void text(Out& o, std::string_view shown) { o.put("{\"t\":"); o.quote(shown); o.put("}"); }
 // A number with the way it stands in memory, when it is not the usual one: int or double.
 inline void number_of(Out& o, const char* shown, char family, std::size_t size, bool usual) {
   o.put("{\"t\":\""); o.put(shown);
   if (!usual) { char kind[8]; o.put("\",\"y\":\""); o.put({kind, static_cast<std::size_t>(std::snprintf(kind, sizeof kind, "%c%d", family, static_cast<int>(size * 8)))}); }
   o.put("\"}");
+}
+
+// Two values with a name, inside an object that does not hold them in a place of their own.
+template <class T, class A, class B> void parts(Out& o, const char* one, const A& a, const char* two, const B& b) {
+  o.put("{\"c\":"); o.quote(type_name<T>()); o.put(",\"f\":[");
+  const bool first = o.first;
+  o.first = true; o.depth++;
+  o.bits(one, a); o.bits(two, b);
+  o.first = first; o.depth--;
+  o.put("]}");
 }
 
 template <class T> void tell(Out& o, const T& x) {
@@ -204,6 +216,18 @@ template <class T> void tell(Out& o, const T& x) {
   } else if constexpr (made_from<T, std::optional>) { if (x) tell(o, *x); else text(o, "vuoto"); }
   else if constexpr (is_variant<T>) { if (x.valueless_by_exception()) text(o, "vuoto"); else std::visit([&](const auto& own) { tell(o, own); }, x); }
   else if constexpr (is_function<T>) text(o, x ? "una funzione" : "vuota");
+  // The other types of the library that have a simple way to be shown: a set of bits, a path, a complex number,
+  // a duration, the result of a function that can fail, a reference, a position inside a vector.
+  else if constexpr (requires { { x.to_string() } -> std::same_as<std::string>; x.size(); }) { const std::string shown = x.to_string(); text(o, std::string_view(shown).substr(0, 80)); }
+  else if constexpr (requires { typename T::string_type; x.root_directory(); { x.string() } -> std::same_as<std::string>; }) { const std::string shown = x.string(); o.put("{\"s\":"); o.quote(std::string_view(shown).substr(0, 80)); o.put(",\"n\":"); o.number(static_cast<long long>(shown.size())); o.put("}"); }
+  else if constexpr (requires { typename T::value_type; x.real(); x.imag(); }) parts<T>(o, "reale", x.real(), "immaginaria", x.imag());
+  else if constexpr (requires { typename T::rep; typename T::period; x.count(); }) tell(o, x.count());
+  else if constexpr (requires { typename T::error_type; x.has_value(); x.error(); }) {
+    if (!x.has_value()) { o.put("{\"c\":"); o.quote(type_name<T>()); o.put(",\"f\":["); const bool first = o.first; o.first = true; o.depth++; o.field("errore", x.error()); o.first = first; o.depth--; o.put("]}"); }
+    else if constexpr (std::is_void_v<typename T::value_type>) text(o, "riuscito");
+    else tell(o, *x);
+  } else if constexpr (made_from<T, std::reference_wrapper>) { o.put("{\"p\":"); o.address(std::addressof(x.get())); o.put("}"); }
+  else if constexpr (std::contiguous_iterator<T>) { o.put("{\"p\":"); o.address(std::to_address(x)); o.put(",\"z\":"); o.number(sizeof(std::iter_value_t<T>)); o.put("}"); }
   else if constexpr (requires { x.first; x.second; }) {
     o.put("{\"c\":"); o.quote(type_name<T>()); o.put(",\"f\":[");
     const bool first = o.first;
@@ -253,7 +277,7 @@ inline Block* blocks = nullptr;
 inline std::size_t last_array = 0;
 
 struct Call {
-  const char* title; int id, statement; Name* names = nullptr; Name dying{}; bool leaving = false, returning = false; int errors = std::uncaught_exceptions(); Call* below;
+  const char* title; int id, statement; Name* names = nullptr; Name dying{}; bool leaving = false, returning = false, first = false; int errors = std::uncaught_exceptions(); Call* below;
   Call(int k, const char* t);
   ~Call();
 };
@@ -334,7 +358,8 @@ inline Call::~Call() {
   dying.name = nullptr;
   event(thrown ? 4 : 3, statement, title);
   top = below;
-  if (!below) { event(7, -1); over = true; }
+  // The program ends with main: before it, the constructors of the global variables may have run.
+  if (first) { event(7, -1); over = true; }
 }
 struct Var : Name {
   Call* owner;

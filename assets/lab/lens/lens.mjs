@@ -11,11 +11,11 @@ import {MemoryWork,LEVELS,areaOf} from './levels.mjs';
 import {ProgramCalls,MachineCalls} from './calls.mjs';
 import {CacheDrawing} from './cache.mjs';
 import {SystemDrawing} from './system.mjs';
-import {place} from '../asm/values.mjs';
+import {place,real} from '../asm/values.mjs';
 
 const VIEWS=[['perche','Perché'],['istruzioni','Istruzioni'],['bit','Bit'],['cache','Cache'],['sistema','Sistema operativo'],['lavoro','Lavoro']];
 const METHODS={perche:'why',istruzioni:'code',bit:'bits',cache:'memory',sistema:'system',lavoro:'work'};
-const ORDER=['Errore','Chiama','Ritorna','Libera','Crea','Assegna','Filtra','Ricicla','Valuta','Stampa','Disegna','Legge'],ROWS=40;
+const ORDER=['Errore','Cambia','Chiama','Ritorna','Libera','Crea','Assegna','Filtra','Ricicla','Valuta','Stampa','Disegna','Legge'],ROWS=40;
 const count=(n,one,many)=>n===1?one:`${n.toLocaleString('it-IT')} ${many}`,cut=(text,length)=>text.length>length?text.slice(0,length-1)+'…':text;
 // 2^−4 is written with its exponent above.
 const powers=text=>text.split(/(\d+\^−?\d+)/).map(part=>{const found=/^(\d+)\^(−?\d+)$/.exec(part);return found?[found[1],el('sup',{},found[2])]:part;}).flat();
@@ -115,8 +115,8 @@ export class Lens{
   // What can be looked at now: [name, item, title of the sequence that contains it], the ones of the step first.
   values(){
     if(this.machine){
-      const {machine,processor}=this,past=machine.last?.regs,changed=processor.names.filter((_,r)=>past&&past[r]!==machine.regs[r]&&r!==processor.sp),names=[...changed,...processor.names.filter(name=>!changed.includes(name))];
-      return {fresh:changed,all:names.map(name=>[name,{register:machine.regs[processor.names.indexOf(name)]}])};
+      const {machine,processor}=this,past=machine.last?.regs,{floats}=machine.arch,there=processor.names.filter((_,r)=>r<floats||machine.program.floating),place=name=>processor.names.indexOf(name),changed=there.filter(name=>past&&past[place(name)]!==machine.regs[place(name)]&&place(name)!==processor.sp),names=[...changed,...there.filter(name=>!changed.includes(name))];
+      return {fresh:changed,all:names.map(name=>{const r=place(name);return [name,{register:machine.regs[r],...(r>=floats?{point:machine.wide[r-floats]===4?4:8}:{})}];})};
     }
     const {recording,n}=this.view,state=recording.state(n),before=n>recording.first?recording.state(n-1):null,all=[],fresh=[];
     const top=state.stack.at(-1),frames=[top,...state.stack.filter(frame=>frame!==top&&frame.kind==='file')].filter(Boolean),can=(item,title)=>represent(item,this.language,title);
@@ -139,14 +139,15 @@ export class Lens{
     // Without a choice, the value that has just changed; otherwise the last one seen.
     const known=name=>all.some(item=>item[0]===name),name=this.value&&known(this.value)?this.value:fresh.find(known)??(known(this.seen)?this.seen:all[0][0]);this.seen=name;
     const [,item,title]=all.find(item=>item[0]===name),select=el('select',{'aria-label':'Valore da osservare',onchange:()=>{this.value=select.value;this.fill();this.body.querySelector('select')?.focus();}},el('option',{value:'',selected:!this.value},'segui il programma'),...all.map(([label])=>el('option',{value:label,selected:label===this.value},label)));
-    const chosen=item.register===undefined?represent(item,this.language,title):{kind:'intero',size:64,signed:true,type:'registro a 64 bit',bits:item.register,value:BigInt.asIntN(64,item.register)};
-    const head=el('div',{class:'lens-choice'},this.title(name),el('label',{},'Mostra ',select)),seen=item.exact||item.text;
+    const chosen=item.point?represent({text:real(item.register,item.point).replace('−','-').replace('∞','Infinity'),type:item.point===4?'f32':'f64'},'cpp'):item.register===undefined?represent(item,this.language,title):{kind:'intero',size:64,signed:true,type:'registro a 64 bit',bits:item.register,value:BigInt.asIntN(64,item.register)};
+    const head=el('div',{class:'lens-choice'},this.title(name),el('label',{},'Mostra ',select)),seen=item.point?real(item.register,item.point):item.exact||item.text;
     if(chosen.kind==='testo')return [head,this.facts([['Tipo',chosen.type]]),el('p',{},...powers(meaning(chosen))),chosen.characters.length?el('table',{class:'data under'},el('thead',{},el('tr',{},...['Carattere','Numero','Byte in UTF-8'].map(text=>el('th',{scope:'col'},text)))),el('tbody',{},...chosen.characters.slice(0,24).map(({char,code,bytes})=>el('tr',{},el('th',{scope:'row'},char.trim()?char:{' ':'spazio','\n':'a capo','\t':'tabulazione'}[char]??'invisibile'),el('td',{},`${code} (U+${code.toString(16).toUpperCase().padStart(4,'0')})`),el('td',{class:'value'},bytes.map(byte=>byte.toString(2).padStart(8,'0')).join(' ')))))):null];
     if(chosen.kind==='libero'){const text=(chosen.value<0n?-chosen.value:chosen.value).toString(2),wide=text.padStart(Math.ceil(text.length/8)*8,'0');return [head,this.facts([['Tipo','int'],['Valore',seen],['Esadecimale',(chosen.value<0n?'−':'')+'0x'+(chosen.value<0n?-chosen.value:chosen.value).toString(16).toUpperCase()],['Cifre binarie',String(text.length)]]),chosen.value<0n?el('p',{class:'lens-note'},'Le cifre sono quelle del numero senza segno: il segno è conservato a parte.'):null,this.grid([['valore',wide]],wide.length),el('p',{},...powers(meaning(chosen)))];}
     const bytes=chosen.size/8,order=Array.from({length:bytes},(_,k)=>(chosen.bits>>BigInt(8*k)&255n).toString(16).padStart(2,'0').toUpperCase()).join(' ');
-    return [head,this.facts([['Tipo',`${chosen.type}, ${bytes===1?'un byte':bytes+' byte'}`],...(item.register===undefined?[['Valore',seen]]:this.readings(item.register)),['Esadecimale',hex(chosen.bits,chosen.size)],...(bytes>1&&(this.language==='cpp'||this.machine)?[['Byte in memoria',order]]:[])]),
+    return [head,this.facts([['Tipo',`${chosen.type}, ${bytes===1?'un byte':bytes+' byte'}`],...(item.register===undefined||item.point?[['Valore',seen]]:this.readings(item.register)),['Esadecimale',hex(chosen.bits,chosen.size)],...(bytes>1&&(this.language==='cpp'||this.machine)?[['Byte in memoria',order]]:[])]),
       this.grid(groups(chosen),chosen.size),chosen.kind==='reale'?el('ul',{class:'bit-key'},...[['segno','segno'],['esponente','esponente'],['mantissa','mantissa']].map(([key,text])=>el('li',{class:'bits-'+key},text))):null,
-      el('p',{},...powers(item.register===undefined?meaning(chosen,seen):this.registerText(chosen,name))),
+      el('p',{},...powers(item.register===undefined||item.point?meaning(chosen,seen):this.registerText(chosen,name))),
+      item.point?el('p',{class:'lens-note'},this.registerText({value:0n},name)):null,
       bytes>1&&(this.language==='cpp'||this.machine)?el('p',{class:'lens-note'},'In memoria i byte cominciano dal meno significativo: è l’ordine detto little endian.'):null];
   }
   facts(rows){return el('dl',{class:'bit-facts'},...rows.flatMap(([name,value])=>[el('dt',{},name),el('dd',{},value)]));}

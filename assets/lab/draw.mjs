@@ -21,7 +21,7 @@ export const plate=(x,y,w,h)=>s('path',{class:'plate',d:line([[x,y],[x+w-10,y],[
 // what they resemble in the other languages: a value that is read, computed, created, written.
 const OF={
   Fetch:'fetch',Decode:'decode',Execute:'execute',Memory:'memory','Write back':'write',PC:'pc',Errore:'error',
-  Legge:'fetch',Valuta:'execute',Chiama:'decode',Ritorna:'decode',Crea:'memory',Libera:'memory',Assegna:'write',Stampa:'pc',
+  Legge:'fetch',Valuta:'execute',Chiama:'decode',Ritorna:'decode',Cambia:'decode',Crea:'memory',Libera:'memory',Assegna:'write',Stampa:'pc',
   Ricicla:'decode',Filtra:'memory',Disegna:'pc',
 };
 export const colour=phase=>'ph-'+OF[phase];
