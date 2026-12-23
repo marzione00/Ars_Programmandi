@@ -10,7 +10,7 @@ const WORDS={
   r:{i32:'integer',f64:'numeric',lgl:'logical'},
 };
 
-export function realBits(value,size){const view=new DataView(new ArrayBuffer(8));if(size===32){view.setFloat32(0,value);return BigInt(view.getUint32(0));}view.setFloat64(0,value);return view.getBigUint64(0);}
+function realBits(value,size){const view=new DataView(new ArrayBuffer(8));if(size===32){view.setFloat32(0,value);return BigInt(view.getUint32(0));}view.setFloat64(0,value);return view.getBigUint64(0);}
 // The number that the bits write, with all its decimal digits.
 export function exactly(bits,size=64,most=60){
   const [wide,narrow,bias]=size===32?[8,23,127]:[11,52,1023],negative=bits>>BigInt(size-1)&1n,power=Number(bits>>BigInt(narrow)&M(wide)),part=bits&M(narrow);

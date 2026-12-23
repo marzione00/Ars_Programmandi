@@ -88,17 +88,27 @@ export function instrument(sources,{main='',expressions=true}={}){
     function method(item,owner){
       const block=item.getChild('Block');if(!block)return;
       const words=item.getChild('Modifiers')?said(item.getChild('Modifiers')):'',name=said(item.getChild('Definition')),fixed=/\bstatic\b/.test(words),result=item.getChild('PrimitiveType');
-      body(block,owner,{name:(fixed&&owner.name===main||!owner.name||name==='main'?'':owner.name+'.')+name+'()',header:item,own:!fixed,result:result?said(result):''});
+      body(block,owner,{name:(fixed&&owner.name===main||!owner.name||name==='main'?'':owner.name+'.')+name+'()',header:item,own:!fixed,result:result?said(result):'',apart:leavesResources(block)?{fixed,item}:null});
     }
     function parametersOf(item){return (item?.getChild('FormalParameters')?children(item.getChild('FormalParameters')):[]).filter(({name})=>/Parameter$|^Definition$|^Identifier$/.test(name)).map(part=>said(part.name==='SpreadParameter'?part.getChild('VariableDeclarator').getChild('Definition'):part.getChild('Definition')??part));}
-    // The code of a method, between its arrival and its end, however it ends.
-    function body(block,owner,{name,header,own=false,result='',parameters=null,outer=null}){
+    // Whether a return is inside a try that closes something by itself: the compiler cannot put another try
+    // around it.
+    function leavesResources(item,within=false){
+      if(within&&item.name==='ReturnStatement')return true;if(/^(?:LambdaExpression|ClassBody)$/.test(item.name))return false;
+      return children(item).some(child=>leavesResources(child,within||item.name==='TryWithResourcesStatement'));
+    }
+    // The code of a method, between its arrival and its end, however it ends. apart: the code goes in a method of
+    // its own, called from there.
+    function body(block,owner,{name,header,own=false,result='',parameters=null,outer=null,apart=null}){
       const declared=statement(header.from,block.from,'FunctionDecl',[name]),index=methods.push({name,owner:owner.name,statement:declared,names:[],first:0})-1,ctx=context(index,owner,outer?.scope.map(([label])=>[label,-1])??[]);ctx.result=result;
       const given=[...(own&&owner.name?['this']:[]),...(parameters??parametersOf(header))].map(label=>`${T}l(${declare(ctx,label)},${label});`).join('');methods[index].first=methods[index].names.length;
       const list=statementsOf(block),skip=list[0]?.name==='ExplicitConstructorInvocation'?list.shift():null;
-      opens(skip?skip.to:block.from+1,`${T}enter(${index});try{${given}`);
+      const begin=`${T}enter(${index});try{${given}`,end=`}catch(Throwable lab$t){${T}fail(lab$t);throw lab$t;}finally{${T}leave();}`;
+      if(apart){
+        const {item,fixed}=apart,word=item.getChild('Definition'),kind=text.slice(item.getChild('Modifiers')?.to??item.from,word.from);
+        opens(block.from+1,`${begin}${/\bvoid\s*$/.test(kind)?'':'return '}lab$${index}(${parametersOf(item).join(',')});${end}}private ${fixed?'static ':''}${kind}lab$${index}${text.slice(word.to,block.from)}{`);
+      }else{opens(skip?skip.to:block.from+1,begin);closes(block.to-1,end);}
       for(const item of list)run(item,ctx);
-      closes(block.to-1,`}catch(Throwable lab$t){${T}fail(lab$t);throw lab$t;}finally{${T}leave();}`);
     }
 
     // ---- Statements

@@ -187,7 +187,7 @@ export class Lens{
     const listed=[...counts].map(([name,n])=>`${name} ${n.toLocaleString('it-IT')}`),total=[...counts.values()].reduce((sum,n)=>sum+n,0);
     return [this.drawings.sistema.node,el('div',{class:'lens-text'},this.title(title),
       ...events.flatMap(({line,before,said,type,name,message})=>[line?el('p',{class:'call-line'},el('code',{},line)):type==='errore'?el('p',{class:'call-line'},el('code',{},[name,cut(message,80)].filter(Boolean).join(': '))):null,el('p',{},before?before+' ':'',said)]),
-      total?el('p',{class:'lens-note'},`Chiamate di sistema fin qui: ${listed.join(', ')}. Le righe sono scritte come le elenca strace su Linux; nel laboratorio il ruolo del kernel è svolto dal browser.`):null,this.link('sistema'))];
+      total?el('p',{class:'lens-note'},`Chiamate di sistema fin qui: ${listed.join(', ')}. Le righe sono scritte come le elenca strace su Linux, con un processore x86-64; nel laboratorio il ruolo del kernel è svolto dal browser.`):null,this.link('sistema'))];
   }
   link(lesson){return this.lesson?button('Leggi la lezione',()=>this.lesson(LESSONS[lesson]+'.md'),{class:'quiet'}):null;}
   meter(share,name){const bar=el('span',{class:'meter-bar'+(name?' '+name:'')});bar.style.width=(share?Math.max(2,100*share):0)+'%';return el('span',{class:'meter','aria-hidden':'true'},bar);}

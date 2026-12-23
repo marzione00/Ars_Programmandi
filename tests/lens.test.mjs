@@ -59,6 +59,22 @@ test('La libreria di Python aspetta la fine della riga, la macchina virtuale di 
   assert.equal(at('python',2).events[0].line,'write(1, "ab\\n", 3) = 3');assert.deepEqual(names(at('python',3)),['exit_group']);
   assert.deepEqual(names(at('java',1)),['write']);assert.equal(at('java',2).events[0].line,'write(1, "b\\n", 2) = 2');
 });
+test('Un file resta aperto finché serve: il kernel riceve apertura, lettura, scrittura e chiusura',()=>{
+  // Each statement: its line, its last line and its kind.
+  const file=(language,source,statements,more={})=>{
+    const recording=new Recording({statements:statements.map(([line,end,kind])=>['p',line,0,end,source.split('\n')[end-1].length,kind,[[],''],[]]),nodes:[],frames:[['programma',language==='python'?'file':'funzione',[],0],...(more.frames??[])],objects:[],before:{stack:[[1,0]],heap:[],out:0},
+      steps:statements.map((_,k)=>({event:'riga',at:k,values:[],stack:[[1,more.at?.[k]??0]],heap:[],out:0,...(more.error?.[k]?{error:more.error[k]}:{})})),first:0,pending:-1},new Map([['p',source]]),'');
+    const calls=new ProgramCalls(language);return statements.map((_,k)=>calls.at(recording,k+1,{status:'pronto'}).events.map(({type,line=''})=>type==='chiamata'?/^\w+/.exec(line)[0]+(/= (-?\d+)/.exec(line)?' '+/= (-?\d+)/.exec(line)[1]:''):type));
+  };
+  assert.deepEqual(file('python','with open("a.txt", "w") as f:\n    f.write("x")\nwith open("a.txt") as f:\n    a = f.readline()\n    b = f.readline()\nx = 1',[[1,2,'With'],[2,2,'Expr'],[3,5,'With'],[4,4,'Assign'],[5,5,'Assign'],[6,6,'Assign']]),
+    [['openat 3'],['attesa','write','close 0'],['openat 3'],['read'],['close 0'],['niente']]);
+  // In C++ the variable ends with its block; a file that does not exist is not an exception.
+  const seen=[['programma','funzione',[['uscita','',0]],0]];
+  assert.deepEqual(file('cpp','std::ofstream uscita("a.txt");\nuscita << 1;\nuscita << 2 << std::endl;\nstd::ifstream g("b.txt");\ng >> x;',[[1,1,'Decl'],[2,2,'Expr'],[3,3,'Expr'],[4,4,'Decl'],[5,5,'Expr']],{frames:seen,at:[1,1,1,0,0]}),
+    [['openat 3'],['attesa'],['write'],['openat -1','close 0'],['niente']]);
+  assert.deepEqual(file('java','Scanner s = new Scanner(new File("a.txt"));\nint n = s.nextInt();\ns.close();\nint k = new Scanner(System.in).nextInt();',[[1,1,'Decl'],[2,2,'Decl'],[3,3,'Expr'],[4,4,'Decl']]),[['openat 3'],['read'],['close 0'],['read']]);
+  assert.deepEqual(file('python','f = open("b.txt")',[[1,1,'Assign']],{error:['FileNotFoundError: manca']}),[['openat -1','errore']]);
+});
 test('Il processo che nasce è l’interprete per uno script, il programma per C++',()=>{
   const first=language=>new ProgramCalls(language).at(program('x',['']),0,{status:'pronto'}).events.map(({line})=>line);
   assert.deepEqual(first('python'),['execve("python3", ["python3", "programma.py"], …) = 0','openat(AT_FDCWD, "programma.py", O_RDONLY) = 3']);

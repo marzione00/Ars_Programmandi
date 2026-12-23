@@ -24,7 +24,7 @@ export class ProgramWork extends Work{
       work.deepest=Math.max(work.deepest,after.stack.filter(({kind})=>kind!=='file').length+after.hidden);
       // What the step reads: the names and the elements, not the results that it computes.
       for(const item of step.values)if(['Name','Subscript','Attribute','Deref','Member','DeclRefExpr'].includes(item.kind))work.kind('letture');else work.kind(item.kind==='Call'?'chiamate':'calcoli');
-      for(const {name} of step.reads??[]){void name;work.kind('letture');}
+      work.kind('letture',step.reads?.length??0);
       if(step.sums)work.kind('calcoli',step.sums.length);
       const old=new Map(before.stack.map(frame=>[frame.id,frame]));
       for(const frame of after.stack)for(const item of frame.vars){const past=old.get(frame.id)?.vars.find(({label})=>label===item.label);if(past&&past.text===item.text&&past.ref===item.ref||item.own||item.head)continue;if(!past&&step.event==='entra'&&!item.at)continue;work.kind('scritture');}

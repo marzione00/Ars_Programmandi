@@ -2,7 +2,7 @@
 // it is asked for the assembly of a program.
 
 // A name as the compiler writes it, for example _ZNSt3__16vectorIiE9push_backEOi, as the program calls it.
-export function plainName(name){
+function plainName(name){
   if(!name.startsWith('_Z'))return {__original_main:'main'}[name]??name;
   const parts=[];let at=name.startsWith('_ZN')?3:2;const nested=at===3;
   for(;at<name.length;){

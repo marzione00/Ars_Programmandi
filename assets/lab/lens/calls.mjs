@@ -1,6 +1,8 @@
 // What a program asks of the operating system, step by step, and where an exception goes: the one of the
 // processor through the kernel, the one of the language back along the calls. The requests are those that the
 // same program makes under Linux on x86-64, written as strace lists them.
+import {OpenFiles,opened} from './files.mjs';
+
 const encoder=new TextEncoder(),bytes=text=>encoder.encode(text).length,cut=(text,length)=>text.length>length?text.slice(0,length-1)+'…':text;
 const quoted=text=>'"'+cut(text,26).replace(/\\/g,'\\\\').replace(/"/g,'\\"').replace(/\n/g,'\\n').replace(/\t/g,'\\t')+'"',many=n=>n===1?'un byte':`${n.toLocaleString('it-IT')} byte`;
 export const DEVICES=['schermo','tastiera','file','memoria','processi'];
@@ -23,12 +25,14 @@ const PROCESS={
 };
 // The expressions that ask something of the operating system, besides those that write on the screen.
 const INPUT={python:/\binput\s*\(|\bstdin\b/,cpp:/\bcin\b|\bgetline\s*\(/,java:/\.(?:next(?:Int|Line|Double|Long|Boolean)|readLine)\s*\(/,r:/\breadline\s*\(|\bstdin\b/};
+// The functions that open a file, use it and close it: those that write, then those that read. For the files
+// that stay open see files.mjs.
 const FILES={
-  python:[[/\bopen\s*\(/,['openat']]],cpp:[[/\b[io]?fstream\s+\w+\s*[({]/,['openat']]],
-  java:[[/\bFiles\s*\.\s*(?:write|writeString|newBufferedWriter|createFile)\b|\bnew\s+(?:FileWriter|PrintWriter|FileOutputStream)\b/,['openat','write','close']],[/\bFiles\s*\.\s*(?:read\w*|lines|newBufferedReader)\b|\bnew\s+(?:FileReader|FileInputStream)\b/,['openat','read','close']]],
-  r:[[/\b(?:write\.csv2?|write\.table|saveRDS|writeLines|sink)\s*\(/,['openat','write','close']],[/\b(?:read\.csv2?|read\.table|read\.delim|readLines|readRDS|scan)\s*\(/,['openat','read','close']]],
+  python:[/\.(?:write_(?:text|bytes)|to_csv)\s*\(|\bsave(?:txt)?\s*\(\s*["']/,/\.read_(?:text|bytes)\s*\(|\bread_csv\s*\(|\b(?:loadtxt|genfromtxt|load)\s*\(\s*["']/],cpp:[],
+  java:[/\bFiles\s*\.\s*write(?:String)?\s*\(/,/\bFiles\s*\.\s*(?:read\w*|lines)\s*\(/],
+  r:[/\b(?:write\.csv2?|write\.table|saveRDS|writeLines)\s*\(/,/\b(?:read\.csv2?|read\.table|read\.delim|readLines|readRDS|scan)\s*\(/],
 };
-const WRITES=/["'][wax]b?["']|\bofstream\b|\bWriter\b|\bwrite|OutputStream|saveRDS|sink/,SLEEP=/\b(?:time\.sleep|Thread\.sleep|Sys\.sleep|sleep_for)\s*\(/,NOT_A_FILE=/\btext\s*=|textConnection/;
+const SLEEP=/\b(?:time\.sleep|Thread\.sleep|Sys\.sleep|sleep_for)\s*\(/,NOT_A_FILE=/\btext\s*=|textConnection/;
 const BLOCKS=['For','ForRange','While','DoWhile','If','With','Try','TryStar','Match','Switch'],DEFINITIONS=['FunctionDef','FunctionDecl','ClassDef','AsyncFunctionDef'];
 
 const call=(name,device,line,said,more={})=>({type:'chiamata',name,device,line:`${name}(${line}`,said,...more});
@@ -37,12 +41,19 @@ const told=(text,{between})=>({...writes(2,text),report:true,said:`Nessuno ha ra
 const ends=code=>call('exit_group','processi',`${code}) = ?`,`Il kernel chiude il processo: riprende la memoria, chiude i file rimasti aperti e conserva il codice di uscita, ${code}, per chi ha avviato il programma. Da questa chiamata non si torna.`,{asks:'codice '+code,over:true});
 const aborts=(why,lost)=>call('tgkill','processi','pid, tid, SIGABRT) = 0',`${why} La libreria chiama abort, che chiede al kernel di inviare al processo il segnale SIGABRT: il kernel lo chiude.${lost?' Il testo rimasto nel buffer non raggiunge lo schermo; il laboratorio lo mostra ugualmente.':''}`,{asks:'SIGABRT',over:true});
 const starts=([name,file,rest],language)=>name==='execve'
-  ?call(name,'processi',`"${file}", ["${rest}"], …) = 0`,'Il kernel crea il processo: gli assegna una memoria tutta sua, vi copia le istruzioni dal disco, prepara lo stack e scrive in rip l’indirizzo da cui cominciare. '+PROCESS[language],{asks:file,answers:'processo pronto',start:true})
+  ?call(name,'processi',`"${file}", ["${rest}"], …) = 0`,'Il kernel prepara il processo: gli assegna una memoria tutta sua, vi copia le istruzioni dal disco, prepara lo stack e scrive in rip l’indirizzo da cui cominciare. '+PROCESS[language],{asks:file,answers:'processo pronto',start:true})
   :call(name,'file',`AT_FDCWD, "${file}", O_RDONLY) = 3`,'Il kernel apre il file e risponde con un numero, il descrittore, che lo identificherà nelle richieste seguenti.',{asks:file,answers:'descrittore 3',start:true});
-function onFile(name,file,writing){
-  if(name==='openat')return call(name,'file',`AT_FDCWD, ${file?`"${cut(file,24)}"`:'…'}, ${writing?'O_WRONLY|O_CREAT|O_TRUNC, 0666':'O_RDONLY'}) = 3`,`Il kernel cerca il file nella cartella, controlla che il programma abbia il permesso di ${writing?'scriverlo':'leggerlo'} e risponde con un numero, il descrittore, che lo identificherà nelle richieste seguenti.`,{asks:cut(file||'nome del file',18),answers:'descrittore 3'});
-  if(name==='close')return call(name,'file','3) = 0','Il file non serve più: il kernel libera il descrittore. Se il file è stato scritto, i dati arrivano al disco poco dopo.',{asks:'descrittore 3',answers:'0'});
-  return call(name,'file',name==='read'?'3, …, 4096) = numero di byte letti':'3, …) = numero di byte scritti',name==='read'?'Il kernel copia i byte dal disco alla memoria del programma. Se il file è stato usato da poco ne ha già una copia nella RAM, e il disco non serve.':'Il kernel copia i byte dalla memoria del programma alla propria, e più tardi li scrive sul disco.',{asks:'descrittore 3',answers:'byte'});
+function onFile({name,file='',writing=false,number=3,before='',missing=false}){
+  if(missing)return refuses(file,'La libreria lo annota nella variabile, che da questo momento vale falso in una condizione, e il programma prosegue.');
+  return {...fileCall(name,file,writing,number),...(before?{before}:{})};
+}
+const refuses=(file,then)=>call('openat','file',`AT_FDCWD, ${file?`"${cut(file,24)}"`:'…'}, …) = -1 ENOENT`,`Il kernel cerca il file nella cartella e non lo trova: risponde con un numero negativo, che indica il motivo. ${then}`,{asks:cut(file||'nome del file',18),answers:'−1',refused:true});
+// The exceptions with which a library tells that the kernel has not found a file.
+const NOT_FOUND=/FileNotFoundError|FileNotFoundException|NoSuchFileException|cannot open (?:the connection|file)/;
+function fileCall(name,file,writing,number){
+  if(name==='openat')return call(name,'file',`AT_FDCWD, ${file?`"${cut(file,24)}"`:'…'}, ${writing?`O_WRONLY|O_CREAT|${writing==='a'?'O_APPEND':'O_TRUNC'}, 0666`:'O_RDONLY'}) = ${number}`,`Il kernel cerca il file nella cartella${writing?writing==='a'?': se manca lo crea, se esiste ne conserva il contenuto e scriverà alla fine. Controlla':': se manca lo crea, se esiste lo svuota. Controlla':', controlla'} che il programma abbia il permesso di ${writing?'scriverlo':'leggerlo'} e risponde con un numero, il descrittore, che lo identificherà nelle richieste seguenti.`,{asks:cut(file||'nome del file',18),answers:'descrittore '+number});
+  if(name==='close')return call(name,'file',number+') = 0','Il file non serve più: il kernel libera il descrittore.'+(writing?' I dati scritti arrivano al disco poco dopo.':''),{asks:'descrittore '+number,answers:'0'});
+  return call(name,'file',number+(name==='read'?', …, 4096) = numero di byte letti':', …) = numero di byte scritti'),name==='read'?'Il kernel copia i byte dal disco alla memoria del programma. Se il file è stato usato da poco ne ha già una copia nella RAM, e il disco non serve.':'Il kernel copia i byte dalla memoria del programma alla propria, e più tardi li scrive sul disco.',{asks:'descrittore '+number,answers:'byte'});
 }
 // The exceptions of the processor: their name, their number in the table, and the signal of Linux.
 const TRAPS={
@@ -58,7 +69,7 @@ const nothing=()=>({type:'niente',said:'Questo passaggio usa soltanto il process
 // ---- A recorded program. It goes along the steps, because the text waits in the buffer of the library.
 export class ProgramCalls{
   constructor(language){this.language=language;this.host=HOSTS[language];}
-  #reset(recording){this.key=recording;this.n=recording.first;this.waiting='';this.flight=null;this.events=null;this.counts=new Map();if(!recording.first)for(const [name] of this.host.start)this.#count(this.counts,name);}
+  #reset(recording){this.key=recording;this.n=recording.first;this.waiting='';this.files=new OpenFiles(this.language,recording.sources.keys());this.flight=null;this.events=null;this.counts=new Map();if(!recording.first)for(const [name] of this.host.start)this.#count(this.counts,name);}
   #count(counts,name){counts.set(name,(counts.get(name)??0)+1);}
   // status and exit: how the program is after the step.
   at(recording,n,{status,exit=0}){
@@ -66,8 +77,9 @@ export class ProgramCalls{
     while(this.n<n){this.events=this.#step(recording,++this.n);for(const {type,name} of this.events)if(type==='chiamata')this.#count(this.counts,name);}
     const events=n===recording.first?recording.first?[nothing()]:this.host.start.map(item=>starts(item,this.language)):[...this.events],counts=new Map(this.counts);let {waiting}=this;
     if(n===recording.last&&(status==='finito'||status==='errore')){
-      const last=[],killed=events.some(({type,name})=>type==='eccezione'||type==='controllo'||name==='tgkill'),fails=status==='errore'&&this.language==='cpp'&&!killed;
+      const left=this.files.end(),last=[],killed=events.some(({type,name})=>type==='eccezione'||type==='controllo'||name==='tgkill'),fails=status==='errore'&&this.language==='cpp'&&!killed;
       if(waiting&&!killed&&!fails){last.push(writes(1,waiting));waiting='';}
+      last.push(...left.map(onFile));if(left.lost)last.push({type:'attesa',buffer:'testo perduto',said:'Il programma finisce senza aver chiuso il file: il testo rimasto nel buffer della libreria va perduto e il file resta vuoto o incompleto.'});
       const asked=/^SystemExit(?:: ([\s\S]*))?$/.exec(recording.step(n)?.error??''),code=asked?/^\d+$/.test(asked[1])?Number(asked[1]):asked[1]?1:0:undefined;
       if(status==='errore'&&!killed&&code===undefined){
         if(fails)last.push(aborts('Nessuna funzione ha raccolto l’eccezione.',waiting));
@@ -81,7 +93,15 @@ export class ProgramCalls{
     const {language,host}=this,step=recording.step(n),before=recording.state(n-1),after=recording.state(n),statement=recording.statement(step.at),kind=statement?.kind??'',out=[];
     const own=['riga','giro'].includes(step.event)&&statement&&!DEFINITIONS.includes(kind),source=!own?'':BLOCKS.includes(kind)||statement.endLine-statement.line>6?recording.source(statement):recording.slice(statement.path,statement.line,statement.column,statement.endLine,statement.endColumn);
     // The last words of a program that an error has stopped are the message of the error.
-    const words=recording.printed(before.out,after.out),report=n===recording.last&&(step.error||step.event==='esce')?words:'',printed=report?'':words,asks=INPUT[language].test(source)&&step.event==='riga'&&!step.error,direct=!host.waits||/\bcerr\b|\bflush\b|\bendl\b|\bstderr\b/.test(source);
+    const words=recording.printed(before.out,after.out),report=n===recording.last&&(step.error||step.event==='esce')?words:'',printed=report?'':words,runs=own&&step.event==='riga'&&!step.error,held=this.files.named(source).length>0,asks=INPUT[language].test(source)&&runs&&!held,direct=!host.waits||/\bcerr\b|\bflush\b|\bendl\b|\bstderr\b/.test(source);
+    // The files first: what a line prints may come from there. Those that close by themselves close at the end.
+    const wanted=this.files.step({statement,source,text:(recording.sources.get(statement?.path)??'').split('\n').slice(0,statement?.line).join('\n'),after,next:recording.following(n),runs});
+    if(wanted.waits)out.push({type:'attesa',buffer:'per il file',said:'Il testo resta nel buffer della libreria, cioè nella memoria del programma: sul disco non è ancora cambiato nulla. Raggiunge il kernel quando il buffer è pieno o quando il file si chiude.'});
+    out.push(...wanted.filter(({late})=>!late).map(onFile));
+    if(runs&&!held&&!wanted.length){
+      const file=/["']([^"'\n]*\.\w{1,8})["']/.exec(source)?.[1]??'',found=FILES[language].findIndex(pattern=>pattern.test(source));
+      if(found>=0&&!NOT_A_FILE.test(source)&&(language!=='r'||file||!printed))out.push(...['openat',found?'read':'write','close'].map(name=>onFile({name,file,writing:!found})));
+    }
     // The text for the screen: with a library that waits, it leaves at the end of a line.
     if(printed||asks&&this.waiting){
       const all=this.waiting+printed,to=direct||asks?all.length:all.lastIndexOf('\n')+1,gone=all.slice(0,to);this.waiting=all.slice(to);
@@ -92,16 +112,13 @@ export class ProgramCalls{
       const value=step.values.find(item=>item.kind==='Call'&&/^input\s*\(/.test(recording.slice(statement.path,item.line,item.column,item.endLine,item.endColumn))),text=/^(['"])(.*)\1$/.exec(value?.text??'')?.[2];
       out.push(call('read','tastiera',text===undefined?'0, …, 4096) = numero di byte letti':`0, ${quoted(text+'\n')}, 4096) = ${bytes(text)+1}`,'Finché non si preme Invio il kernel tiene fermo il programma e dà il processore ad altri. Poi copia i caratteri nella memoria del programma e lo fa ripartire.',{asks:'una riga',answers:text===undefined?'i caratteri':many(bytes(text)+1)}));
     }
-    if(own&&step.event==='riga'&&!step.error){
-      const file=/["']([^"'\n]*\.\w{1,8})["']/.exec(source)?.[1]??'',found=FILES[language].find(([pattern])=>pattern.test(source))?.[1];
-      if(found&&!NOT_A_FILE.test(source)&&(language!=='r'||file||!printed))out.push(...found.map(name=>onFile(name,file,WRITES.test(source)&&!found.includes('read'))));
-      if(SLEEP.test(source))out.push(call('clock_nanosleep','processi','CLOCK_REALTIME, 0, …) = 0','Il programma chiede di aspettare. Il kernel lo mette da parte e lo risveglia quando il tempo è passato: nel frattempo il processore lavora per altri.',{asks:'una pausa',answers:'0'}));
-    }
+    if(runs&&SLEEP.test(source))out.push(call('clock_nanosleep','processi','CLOCK_REALTIME, 0, …) = 0','Il programma chiede di aspettare. Il kernel lo mette da parte e lo risveglia quando il tempo è passato: nel frattempo il processore lavora per altri.',{asks:'una pausa',answers:'0'}));
+    out.push(...wanted.filter(({late})=>late).map(onFile));
     out.push(...this.#exception(recording,step,before,after,statement,kind));
     // The checks of C++ write their message before they stop the program.
     if(report&&language==='cpp'){if(!out.some(({type})=>type==='eccezione'||type==='controllo'))out.splice(-1,0,writes(2,report));}else if(report)out.push(told(report,host));
     if(!out.length&&[...after.heap].some(([id,{where}])=>!before.heap.has(id)&&(language!=='cpp'||where==='nello heap'))&&!DEFINITIONS.includes(kind))out.push({type:'memoria',said:'Il gestore della memoria prende il posto da una zona che il kernel ha già assegnato al programma, quindi il kernel non interviene. Quando la zona finisce il gestore ne chiede un’altra, grande, con mmap o brk.'});
-    return out.length?out:[nothing()];
+    return out.length?out:[wanted.known?{type:'niente',said:'Il contenuto del file è già nel buffer della libreria, che la prima volta ne ha letto un blocco intero: il kernel non interviene.'}:nothing()];
   }
   // ---- An exception of the language: where it is born, the calls that it goes through, who takes it.
   #exception(recording,step,before,after,statement,kind){
@@ -117,7 +134,9 @@ export class ProgramCalls{
     if(error&&step.event!=='esce'||raised){
       const [,type,message]=/^([\w.$]*(?:Error|Exception|Interrupt|Exit|Warning)|[\w.$]+)(?:: ([\s\S]*))?$/.exec(error)??[null,'',error],source=recording.source(statement);
       this.flight={type,gone:[],name:language==='r'?'errore':raised?/throw\s+([\w:]+)/.exec(source)?.[1]?.replace(/^std::/,'')??'eccezione':cpp?'eccezione':(type||'errore').replace(/^.*[.$]/,''),message:language==='r'?error:raised?/"([^"]*)"/.exec(source)?.[1]??'':message??''};
-      const state=step.event==='torna'?after:before;return [this.#flying('nasce',names(state),state.hidden)];
+      const state=step.event==='torna'?after:before,refused=!cpp&&NOT_FOUND.test(error)&&step.event==='riga';this.flight.refused=refused;
+      const file=refused?opened(language,source,source)[0]?.file||(/["']([^"'\n]*\.\w{1,8})["']/.exec(source)?.[1]??''):'';
+      return [...(refused?[refuses(file,'La libreria trasforma la risposta in un’eccezione del linguaggio.')]:[]),this.#flying('nasce',names(state),state.hidden)];
     }
     if(step.event==='esce'){
       this.flight??={gone:[],name:(error||'eccezione').split(':')[0].replace(/^.*[.$]/,''),message:''};
@@ -134,9 +153,9 @@ export class ProgramCalls{
   #flying(phase,open,hidden){
     const {name,message,gone}=this.flight,here=open.at(-1),from=gone[0]?.name??'La funzione',subject={eccezione:'L’eccezione',errore:'L’errore'}[name]??name,object={eccezione:'l’eccezione',errore:'l’errore'}[name]??name,into=!here?'nel programma':here.file?'nello script':'in '+here.name,taker=!here?'il programma':here.file?'lo script':here.name;
     return {type:'errore',phase,name,message,frames:[...open,...gone],at:open.length-1,hidden,said:{
-      nasce:`${subject} nasce ${into}: è un oggetto del linguaggio, che descrive il problema. L’istruzione si interrompe e si cerca, nella funzione stessa e poi in quelle che l’hanno chiamata, chi sappia gestirlo. Il kernel non ne sa nulla.`,
+      nasce:`${subject} nasce ${into}: è un oggetto del linguaggio, che descrive il problema. L’istruzione si interrompe e si cerca, nella funzione stessa e poi in quelle che l’hanno chiamata, chi sappia gestirlo. ${this.flight.refused?'Il kernel ha dato soltanto la risposta: del percorso dell’eccezione non sa nulla':'Il kernel non ne sa nulla'}.`,
       risale:`${from} non gestisce ${object}: il suo riquadro viene tolto dallo stack e l’eccezione passa a chi aspettava il risultato, ${taker}.`,
-      raccolta:`${here&&!here.file?taker:taker[0].toUpperCase()+taker.slice(1)} raccoglie ${object}: il programma prosegue dal blocco che gestisce l’errore, come se la chiamata avesse avuto un altro esito. Il kernel non è mai intervenuto.`}[phase]};
+      raccolta:`${here&&!here.file?taker:taker[0].toUpperCase()+taker.slice(1)} raccoglie ${object}: il programma prosegue dal blocco che gestisce l’errore, come se la chiamata avesse avuto un altro esito.${this.flight.refused?'':' In questo percorso il kernel non è intervenuto.'}`}[phase]};
   }
 }
 

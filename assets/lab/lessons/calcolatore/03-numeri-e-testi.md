@@ -100,7 +100,7 @@ La vista **Bit** segue il registro appena modificato; dal menu se ne può scegli
 
 ## I numeri con la virgola
 
-I numeri con la virgola si scrivono come in notazione scientifica, con la base 2: un segno, una mantissa e un esponente. Lo standard IEEE 754 assegna loro 64 bit: uno per il segno, undici per l’esponente, 52 per la mantissa.
+I numeri con la virgola si scrivono come in notazione scientifica, con la base 2: un segno, una mantissa e un esponente. Il formato più usato, stabilito dallo standard IEEE 754, occupa 64 bit: uno per il segno, undici per l’esponente, 52 per la mantissa. La prima cifra della mantissa vale quasi sempre 1, quindi non viene scritta: le cifre significative sono 53.
 
 Un numero come 0,1 in base due è periodico, come 1/3 in base dieci, quindi viene arrotondato alla cifra più vicina. L’errore è minuscolo, meno di una parte su un milione di miliardi, però può comparire nei confronti.
 
@@ -196,7 +196,7 @@ Per questo motivo due numeri con la virgola si confrontano ammettendo una piccol
 
 ## I testi
 
-Un testo è una sequenza di numeri, uno per carattere. La tabella Unicode assegna un numero a ogni carattere delle lingue scritte: 65 ad A, 224 ad à, 8364 a €. La codifica UTF-8 stabilisce come scrivere quel numero in byte: uno per le lettere inglesi, due per le lettere accentate, da tre a quattro per gli altri segni.
+Un testo è una sequenza di numeri, uno per carattere. La tabella Unicode assegna un numero a ogni carattere delle lingue scritte: 65 ad A, 224 ad à, 8364 a €. La codifica UTF-8 stabilisce come scrivere quel numero in byte: uno per le lettere inglesi, due per le lettere accentate e per alfabeti come il greco, il cirillico e l’arabo, tre o quattro per gli altri segni.
 
 :::python
 ```esempio vista=bit

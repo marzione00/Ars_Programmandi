@@ -23,7 +23,7 @@ export class SystemDrawing extends Sketch{
     this.write(mine,program,event.start&&event.name==='execve'?[[0,''],[.86,'pronto a partire']]:kill?[[0,view.source],[.97,'processo chiuso']]:view.source||'non ancora partito');
     let library=null;
     if(!alone){
-      const last=this.index===this.parts-1,text=event.type==='attesa'||last&&view.waiting?`buffer: ${view.waiting.replace(/\n/g,'↵')}`:event.type==='memoria'?'gestore della memoria':'';
+      const last=this.index===this.parts-1,text=event.buffer?'buffer: '+event.buffer:event.type==='attesa'||last&&view.waiting?`buffer: ${view.waiting.replace(/\n/g,'↵')}`:event.type==='memoria'?'gestore della memoria':'';
       library=this.sheet(BETWEEN,host.between);this.write(library,BETWEEN,text);
     }
     const kernel=this.sheet(KERNEL,'Kernel',call?event.name:event.type==='eccezione'?`${event.vector}, voce ${event.number}`:'',calm?'over':''),centre=ROOM/2+device*ROOM+4;

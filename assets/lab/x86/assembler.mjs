@@ -11,7 +11,7 @@ const RESERVE={resb:1,resw:2,resd:4,resq:8};
 const GNU=/^\s*\.(?:intel_syntax|globa?l|text|data|bss|section|quad|byte|ascii|asciz|string|long|int|word|zero|skip|space|equ|set)\b(?!\s*:)/m;
 const MAX_LINES=20000,MAX_DATA=1<<20;
 
-export class AssemblyError extends Error{constructor(message,line){super(message);this.line=line;}}
+class AssemblyError extends Error{constructor(message,line){super(message);this.line=line;}}
 
 const ESCAPES={n:10,t:9,r:13,0:0,a:7,b:8,f:12,v:11,e:27};
 const utf8=new TextEncoder();

@@ -2,13 +2,13 @@
 titolo: Dal testo all’esecuzione
 obiettivo: Seguire una riga di programma fino alle istruzioni che la macchina esegue.
 ---
-Un programma è un testo, mentre il processore riconosce soltanto numeri: il codice macchina. Fra i due c’è sempre una traduzione. I linguaggi si distinguono per chi la compie, per il momento in cui avviene e per il risultato.
+Un programma è un testo, mentre il processore riconosce soltanto numeri: il codice macchina. Fra i due serve quindi un altro programma: un compilatore, che traduce il testo una volta per tutte, oppure un interprete, che lo legge e compie le operazioni descritte. I linguaggi si distinguono per chi fa questo lavoro, per il momento in cui avviene e per il risultato.
 
-| Linguaggio | Chi traduce | Quando | Risultato |
+| Linguaggio | Chi legge il testo | Quando | Risultato |
 |---|---|---|---|
 | Assembly | l’assemblatore | prima dell’esecuzione | codice macchina, un’istruzione per riga |
 | C++ | il compilatore | prima dell’esecuzione | codice macchina |
-| Java | il compilatore, poi la macchina virtuale | prima e durante | bytecode, poi codice macchina |
+| Java | il compilatore | prima dell’esecuzione | bytecode, che la macchina virtuale traduce in codice macchina mentre lavora |
 | Python | l’interprete | all’avvio | bytecode, eseguito dall’interprete |
 | R | l’interprete | durante l’esecuzione | la struttura della riga; bytecode per cicli e funzioni ripetute |
 
@@ -134,7 +134,7 @@ Un linguaggio di programmazione è un insieme di regole per descrivere un calcol
 | Che cosa si esegue | il testo, letto da un interprete | il file prodotto dal compilatore |
 | Da dove si comincia | dalla prima riga | da un punto stabilito, `main` o `_start` |
 | Quando si scopre un nome sbagliato | arrivando alla riga che lo usa | durante la compilazione, prima di partire |
-| Che cosa serve per eseguirlo | l’interprete installato | il solo file, per lo stesso tipo di computer |
+| Che cosa serve per eseguirlo | l’interprete installato | il solo file, con lo stesso tipo di processore e di sistema operativo |
 | Quando conviene | prove, analisi di dati, operazioni da automatizzare | programmi lunghi, usati spesso, in cui conta la velocità |
 
 La distinzione riguarda il modo di eseguire più del linguaggio in sé. Python e R si usano quasi sempre come script, C++ e assembly si compilano, Java sta nel mezzo: il compilatore produce bytecode e una macchina virtuale lo esegue.
@@ -218,7 +218,7 @@ Un programma usa parti scritte da altri: `print`, la radice quadrata, la lettura
 In C++ un ultimo passaggio, il collegamento, unisce il codice del programma con quello delle librerie e sostituisce ogni nome di funzione con un indirizzo. Un errore come «undefined symbol» nasce qui: il testo è corretto, però nessun pezzo contiene la funzione richiesta.
 :::
 :::java
-La macchina virtuale carica una classe la prima volta che il programma la usa e sostituisce allora i nomi con gli indirizzi. Un errore come `ClassNotFoundException` nasce in questo momento, a programma già avviato.
+La macchina virtuale carica una classe la prima volta che il programma la usa e sostituisce allora i nomi con gli indirizzi. Se il file della classe manca, l’errore `NoClassDefFoundError` nasce in questo momento, a programma già avviato.
 :::
 :::python
 Python carica un modulo quando incontra `import`: ne esegue il codice una volta e conserva il risultato. Molti moduli per il calcolo, come NumPy, contengono codice macchina prodotto da un compilatore, e questo spiega la loro velocità.
@@ -232,4 +232,4 @@ Quando un programma è diviso in più file, un ultimo passaggio, il collegamento
 
 ## Che cosa cambia per chi scrive
 
-Una traduzione completa prima dell’esecuzione permette di trovare in anticipo molti errori e di produrre codice veloce. Una traduzione durante l’esecuzione permette di provare una riga e vederne subito l’effetto, e di usare lo stesso programma su computer diversi. Il significato del programma resta lo stesso; cambiano il momento in cui si scopre un errore e il tempo richiesto.
+Una traduzione completa prima dell’esecuzione permette di trovare in anticipo molti errori e di produrre codice veloce. Un interprete permette di provare una riga e vederne subito l’effetto, e di usare lo stesso testo su computer diversi. Il significato del programma resta lo stesso; cambiano il momento in cui si scopre un errore e il tempo richiesto.

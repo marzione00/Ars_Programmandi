@@ -97,7 +97,7 @@ export const VOICE={
 };
 const object_=object=>object.title+measure(object);
 
-export class ScriptTale extends Tale{
+class ScriptTale extends Tale{
   constructor(recording){super(recording,VOICE);}
   statementScenes(step,n){
     const {before,after,statement,recording}=this,{kind='',names:own=[]}=statement??{},say=(...parts)=>parts.filter(Boolean).join(' ');

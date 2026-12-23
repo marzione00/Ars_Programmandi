@@ -2,6 +2,33 @@
 // meaning of an operation, modules, input. Each one must behave as in an ordinary run.
 export const PROGRAMS={
   python:[
+    {name:"file aperti in piu modi",code:`from pathlib import Path
+
+def scrivi(nome, righe):
+    with open(nome, "w") as f:
+        for r in righe:
+            print(r, file=f)
+
+def conta(nome):
+    f = open(nome)
+    n = 0
+    for r in f:
+        n += 1
+    f.close()
+    return n
+
+scrivi("a.txt", ["uno", "due"])
+print(conta("a.txt"))
+with open("a.txt") as ingresso, open("b.txt", "w") as uscita:
+    for riga in ingresso:
+        uscita.write(riga.upper())
+print(Path("b.txt").read_text())
+try:
+    with open("manca.txt") as f:
+        print(f.read())
+except FileNotFoundError:
+    print("manca")
+`},
     {name:"err div",code:`def f(a, b):
     return a / b
 
@@ -409,6 +436,34 @@ print(a, b, m, a[1].sum())
 `},
   ],
   cpp:[
+    {name:"file aperti in piu modi",code:`#include <fstream>
+#include <iostream>
+#include <string>
+
+int righe(const std::string& nome) {
+    std::ifstream f(nome);
+    std::string r;
+    int n = 0;
+    while (std::getline(f, r)) {
+        n++;
+    }
+    return n;
+}
+
+int main() {
+    std::ofstream f;
+    f.open("a.txt");
+    f << "uno\\n";
+    f << "due\\n" << std::flush;
+    f.close();
+    std::cout << righe("a.txt") << "\\n";
+    std::ifstream g("manca.txt");
+    if (!g) {
+        std::cout << "manca\\n";
+    }
+    return 0;
+}
+`},
     {name:"copie",code:`#include <iostream>
 #include <string>
 #include <vector>
@@ -684,6 +739,52 @@ int main() { auto v = pari(5); primo(v) = 9; niente(1); std::cout << saluta("Ada
 `},
   ],
   java:[
+    {name:"file in un metodo",code:`import java.io.*;
+import java.util.*;
+
+public class Main {
+    static int leggi(String nome) throws IOException {
+        try (Scanner s = new Scanner(new File(nome))) {
+            return s.nextInt();
+        }
+    }
+    static class Conto {
+        int n = 3;
+        void stampa(String... a) throws IOException {
+            try (StringReader s = new StringReader("abc")) {
+                if (a.length > 1) { System.out.println("tanti"); return; }
+                System.out.println(a[0] + n + (char) s.read());
+            }
+        }
+    }
+    static class Altro extends Conto {
+        @Override void stampa(String... a) throws IOException {
+            try (StringReader s = new StringReader("x")) { if (a.length == 0) return; }
+            super.stampa(a);
+        }
+    }
+    static <X> X preso(List<X> v, final int k) {
+        while (true) {
+            try (StringReader s = new StringReader("x")) { return v.get(k); }
+        }
+    }
+    public static void main(String[] args) throws IOException {
+        try (PrintWriter w = new PrintWriter(new FileWriter("numeri.txt"))) {
+            w.println(41);
+            w.println(42);
+        }
+        System.out.println(leggi("numeri.txt"));
+        try {
+            System.out.println(leggi("manca.txt"));
+        } catch (IOException e) {
+            System.out.println("manca");
+        }
+        new Altro().stampa("uno");
+        new Altro().stampa("uno", "due");
+        System.out.println(preso(List.of("a", "b"), 1));
+    }
+}
+`},
     {name:"oggetti e metodi",code:`import java.util.*;
 public class Main {
     static class Conto {

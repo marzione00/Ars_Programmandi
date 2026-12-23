@@ -1,4 +1,4 @@
-# Ars Programmandi 3.8.0
+# Ars Programmandi 3.8.1
 
 Laboratorio per imparare a programmare e per lavorare direttamente nel browser, su computer, tablet e telefono, in **R, Python, C++, Java e assembly x86**. La pagina iniziale chiede quale linguaggio usare. I programmi vengono eseguiti sul dispositivo: non servono account, installazioni o server di calcolo.
 
@@ -52,6 +52,7 @@ assets/lab/draw.mjs         solidi, colori delle fasi e valori in movimento
 assets/lab/inspector.mjs    processore e tabella delle variabili
 assets/lab/scene.mjs        disegno di RAM, CPU e schermo
 assets/lab/trace/           esecuzione registrata: passaggi, racconto, disegno di nomi e oggetti
+assets/lab/lens/            fascia e viste accanto al disegno: perché, istruzioni, bit, cache, sistema operativo, lavoro
 assets/lab/lesson.mjs       lettura delle lezioni
 assets/lab/study.mjs        percorso ed esercizi
 assets/lab/checks.mjs       verifica degli esercizi
@@ -59,7 +60,7 @@ assets/lab/session.mjs      esecuzione con ingresso dalla tastiera
 assets/lab/languages/       un file per linguaggio: comandi, messaggi spiegati, guida
 assets/lab/engines/         un motore per linguaggio, dietro la stessa interfaccia
 assets/lab/x86/             assemblatore, simulatore x86-64 e racconto delle fasi (story.mjs)
-assets/lab/lessons/         lezioni, divise per linguaggio
+assets/lab/lessons/         lezioni, divise per linguaggio; calcolatore/ contiene quelle comuni
 vendor/                     motori, ciascuno con provenienza e licenza
 ```
 
@@ -141,6 +142,8 @@ python3 tools/check.py
 Il controllo esegue test Node e verifica SHA-256/SRI. Per le quattordici suite browser, installare le dipendenze di `tests/requirements.txt` e Chromium in un ambiente di test, quindi usare `python3 tools/check.py --browser`. Servono anche OpenSSL e `pdftotext`. Il comando segnala errore se il browser manca; non installa software automaticamente.
 
 [Esiti e limiti del collaudo](tests/REPORT.md) · [Protocollo manuale](tests/COLLAUDO.md) · [Revisione correttiva 2.0.2](REVISIONE_2.0.2.md)
+
+La 3.8.1 è la revisione didattica della 3.8.0: spiegazioni e lezioni sono state confrontate con ciò che fanno Linux, i compilatori e le macchine virtuali. `assets/lab/lens/files.mjs` segue ogni file aperto fino alla chiusura.
 
 La 3.8.0 mostra che cosa accade sotto il programma. `assets/lab/lens/` contiene la fascia (`road.mjs`) e le sei viste; i modelli sono separati dai disegni: `levels.mjs` per le cache, `calls.mjs` per chiamate di sistema ed eccezioni, `bits.mjs` per la rappresentazione dei valori, `code.mjs` per le istruzioni. Tutto si ricava dal passaggio registrato, senza esempi preparati. `assets/lab/x86/encoder.mjs` produce il codice macchina di ogni istruzione, identico a quello di NASM.
 
