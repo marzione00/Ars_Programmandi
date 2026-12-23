@@ -79,7 +79,7 @@ class Places{
 
 // What each step reads and writes: {what, address, size, write, count}. tale: the one that tells the recording,
 // which knows where every value comes from. C++ gives the address of everything; for the others see Places.
-export class Accesses{
+class Accesses{
   constructor(recording,tale,language){this.recording=recording;this.tale=tale;this.language=language;this.places=language==='cpp'?null:new Places(language);}
   of(n){
     const step=this.recording.step(n);this.step=step;this.n=n;this.before=this.recording.state(n-1);this.after=this.recording.state(n);this.list=[];

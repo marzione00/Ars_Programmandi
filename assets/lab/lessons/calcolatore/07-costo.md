@@ -6,7 +6,7 @@ Due programmi corretti possono dare lo stesso risultato in un millesimo di secon
 
 ## Contare le operazioni
 
-Il primo fattore pesa più degli altri quando i dati crescono. Per cercare un doppione in una sequenza si può confrontare ogni elemento con tutti i precedenti: con 10 elementi servono al più 45 confronti, con 1000 quasi mezzo milione. Raddoppiando i dati il lavoro quadruplica.
+Il primo fattore pesa più degli altri quando i dati crescono. Per cercare un doppione in una sequenza si può confrontare ogni elemento con tutti i precedenti: con 10 elementi servono 45 confronti, con 1000 quasi mezzo milione. Raddoppiando i dati il lavoro quadruplica.
 
 :::python
 ```esempio vista=lavoro
@@ -22,7 +22,7 @@ print(doppione)
 3
 ```
 
-La vista **Lavoro** conta quante volte viene eseguita ogni riga: il confronto nel ciclo interno è la più frequente. Con un insieme basta un solo passaggio, perché `in` trova un valore calcolandone la posizione.
+La vista **Lavoro** conta quante volte viene eseguita ogni riga: in testa si trovano il ciclo interno e il suo confronto. Con un insieme basta un solo passaggio, perché `in` trova un valore calcolandone la posizione.
 
 ```esempio vista=lavoro
 codici = [7, 3, 9, 4, 3]
@@ -60,7 +60,7 @@ int main() {
 3
 ```
 
-La vista **Lavoro** conta quante volte viene eseguita ogni riga: il confronto nel ciclo interno è fra le più frequenti. Con un contenitore come `std::unordered_set` basta un solo passaggio, perché trova un valore calcolandone la posizione.
+La vista **Lavoro** conta quante volte viene eseguita ogni riga: in testa si trovano il ciclo interno e il suo confronto. Con un contenitore come `std::unordered_set` basta un solo passaggio, perché trova un valore calcolandone la posizione.
 :::
 :::java
 ```esempio vista=lavoro
@@ -83,7 +83,7 @@ public class Main {
 3
 ```
 
-La vista **Lavoro** conta quante volte viene eseguita ogni riga: il confronto nel ciclo interno è fra le più frequenti. Con un `HashSet` basta un solo passaggio, perché trova un valore calcolandone la posizione.
+La vista **Lavoro** conta quante volte viene eseguita ogni riga: in testa si trovano il ciclo interno e il suo confronto. Con un `HashSet` basta un solo passaggio, perché trova un valore calcolandone la posizione.
 :::
 :::r
 ```esempio vista=lavoro
@@ -102,7 +102,7 @@ print(doppione)
 [1] 3
 ```
 
-La vista **Lavoro** conta quante volte viene eseguita ogni riga: il confronto nel ciclo interno è fra le più frequenti. La funzione `duplicated` compie un solo passaggio, perché ricorda i valori già visti e ne calcola la posizione.
+La vista **Lavoro** conta quante volte viene eseguita ogni riga: in testa si trovano il ciclo interno e il suo confronto. La funzione `duplicated` compie un solo passaggio, perché ricorda i valori già visti e ne calcola la posizione.
 :::
 :::assembly
 ```esempio vista=lavoro
@@ -137,7 +137,7 @@ interno:
 rbx = 3
 ```
 
-La vista **Lavoro** conta quante volte viene eseguita ogni riga: quelle del ciclo interno sono le più frequenti. Una sola istruzione tolta da quel ciclo vale più di dieci tolte dall’inizio del programma.
+La vista **Lavoro** conta quante volte viene eseguita ogni riga: quelle del ciclo interno sono le più frequenti. Il ciclo interno compie dieci giri: un’istruzione tolta da lì ne risparmia dieci, e con più dati molte di più.
 :::
 
 ## Il peso di ciascuna operazione

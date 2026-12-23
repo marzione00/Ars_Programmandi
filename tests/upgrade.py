@@ -71,7 +71,7 @@ def check(playwright, folder, version):
         deploy(folder)
         current = context.new_page()
         current.goto(url + 'aggiorna.html', wait_until='commit')
-        current.wait_for_url(url + 'r.html?notebook=1&v=3.8.0', timeout=25000)
+        current.wait_for_url(url + 'r.html?notebook=1&v=3.8.1', timeout=25000)
         expect(current.locator('#open-rmd')).to_be_visible()
         expect(current.locator('#open-rmd')).to_be_enabled()
         expect(current.locator('#notebook-csv')).to_be_visible()

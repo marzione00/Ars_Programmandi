@@ -69,6 +69,8 @@ print("Totale:", totale)
 Carico i dati...
 Totale: 42
 ```
+
+Verso lo schermo il buffer parte alla fine di ogni riga, quindi le prime due istruzioni producono una sola chiamata.
 :::
 :::cpp
 ```esempio vista=sistema
@@ -87,7 +89,7 @@ Carico i dati...
 Totale: 42
 ```
 
-`std::endl` va a capo e consegna subito il buffer, `"\n"` va soltanto a capo. In un ciclo che stampa migliaia di righe la seconda forma è più veloce.
+Verso lo schermo il buffer parte alla fine di ogni riga, quindi le prime due istruzioni producono una sola chiamata. Verso un file parte quando è pieno: `std::endl` lo consegna ogni volta, `"\n"` si limita ad andare a capo, e con migliaia di righe la seconda forma è molto più veloce.
 :::
 :::java
 ```esempio vista=sistema
@@ -104,6 +106,8 @@ public class Main {
 Carico i dati...
 Totale: 42
 ```
+
+`System.out` consegna il testo alla fine di ogni istruzione, anche quando la riga non è completa: qui le chiamate sono tre. Un programma che stampa migliaia di righe le raccoglie prima in uno `StringBuilder` e le consegna insieme.
 :::
 :::r
 ```esempio vista=sistema
@@ -116,6 +120,8 @@ cat("Totale:", totale, "\n")
 Carico i dati...
 Totale: 42 
 ```
+
+R non aspetta la fine della riga: ogni `cat` consegna subito il proprio testo.
 :::
 
 :::python cpp java r
@@ -124,7 +130,7 @@ Il buffer esiste perché ogni chiamata di sistema costa centinaia di volte più 
 
 ## I file
 
-Un file è una sequenza di byte sul disco, con un nome in una cartella. Per usarlo si chiede al kernel di aprirlo; in cambio si riceve un numero, il descrittore, che identifica il file nelle richieste seguenti. Alla fine lo si chiude, così ciò che era nel buffer raggiunge il disco. Tre descrittori esistono dall’inizio: 0 per la tastiera, 1 per lo schermo, 2 per i messaggi di errore.
+Un file è una sequenza di byte sul disco, con un nome in una cartella. Per usarlo si chiede al kernel di aprirlo; in cambio si riceve un numero, il descrittore, che identifica il file nelle richieste seguenti. Anche qui la libreria usa un buffer: alla prima lettura chiede un blocco intero, mentre ciò che si scrive si accumula. Quando il file si chiude, quello che restava nel buffer viene consegnato al kernel, che lo scrive sul disco. Tre descrittori esistono dall’inizio: 0 per la tastiera, 1 per lo schermo, 2 per i messaggi di errore.
 
 :::python
 ```esempio vista=sistema
@@ -211,7 +217,7 @@ La stessa parola indica due meccanismi diversi, che si incontrano spesso insieme
 | Chi la gestisce | il kernel | il primo blocco adatto, `except` o `catch` |
 | Se nessuno la gestisce | il processo riceve un segnale e viene chiuso | il programma termina con un messaggio |
 
-Un indirizzo che non appartiene al programma e una divisione fra interi con divisore zero fanno scattare un’eccezione del processore. «Segmentation fault» è il nome che Linux dà al primo caso. Alcune eccezioni del processore fanno parte del funzionamento normale: quando un programma usa per la prima volta una pagina di memoria, cioè 4096 byte, la CPU segnala che manca, il kernel la assegna e l’istruzione riparte da capo.
+Un indirizzo che non appartiene al programma fa scattare un’eccezione del processore, che Linux chiama «segmentation fault». Su x86-64 lo stesso accade con una divisione fra interi per zero; un processore ARM, come quello di un telefono, dà invece 0 e prosegue. Alcune eccezioni del processore fanno parte del funzionamento normale: quando un programma usa per la prima volta una pagina di memoria, di solito 4096 byte, la CPU segnala che manca, il kernel la assegna e l’istruzione riparte da capo.
 
 :::python
 Python controlla indici e divisori prima di usarli, quindi l’errore diventa un’eccezione del linguaggio, con un messaggio che indica la riga.
@@ -265,7 +271,7 @@ int main() {
 nessun voto
 ```
 
-L’eccezione nasce in `media`, che non la gestisce, e raggiunge `main`, dove `catch` la raccoglie. Togliendo il controllo su `quanti` la divisione arriverebbe al processore: l’eccezione passerebbe dal kernel, che chiuderebbe il processo, e `catch` non servirebbe.
+L’eccezione nasce in `media`, che non la gestisce, e raggiunge `main`, dove `catch` la raccoglie. Togliendo il controllo su `quanti` la divisione arriverebbe al processore: su x86-64 l’eccezione passerebbe dal kernel, che chiuderebbe il processo, e `catch` non servirebbe.
 :::
 :::java
 La macchina virtuale controlla indici, divisori e riferimenti prima di usarli, quindi l’errore diventa un’eccezione del linguaggio, con un messaggio che indica la riga.
@@ -331,6 +337,13 @@ _start:
 ```
 
 `idiv` non può essere completata. La CPU legge la voce 0 della tabella preparata dal kernel, quella delle divisioni, e vi trova l’indirizzo da cui proseguire in modalità kernel. Linux invia al processo il segnale SIGFPE e lo chiude; il simulatore si ferma nello stesso punto con una spiegazione. Chi scrive in assembly controlla quindi il divisore prima di dividere.
+:::
+
+:::python java r
+Le due parti si incontrano quando un programma apre un file che non esiste. Il kernel risponde con un numero negativo, che indica il motivo; la libreria lo riceve e lo trasforma in un’eccezione del linguaggio.
+:::
+:::cpp
+Le due parti si incontrano quando un programma apre un file che non esiste. Il kernel risponde con un numero negativo, che indica il motivo; la libreria lo annota nella variabile, che da quel momento vale falso. Per questo dopo l’apertura si scrive `if (!ingresso)`.
 :::
 
 ## Come termina un processo

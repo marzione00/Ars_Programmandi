@@ -119,10 +119,10 @@ _start:
 rbx = 6
 ```
 
-Il registro `rsp` indica la cima dello stack, `rbp` l’inizio del riquadro in uso. Sopra `rbp` si trovano il valore precedente di `rbp` e l’indirizzo di ritorno depositato da `call`; sotto, le variabili locali.
+Il registro `rsp` indica la cima dello stack, `rbp` l’inizio del riquadro in uso. All’indirizzo contenuto in `rbp` si trova il valore precedente di `rbp`, otto byte più avanti l’indirizzo di ritorno depositato da `call`; le variabili locali occupano gli indirizzi che precedono. Lo stack cresce infatti verso gli indirizzi più bassi.
 :::
 
-Fermando l’esecuzione quando `n` vale 1 si vedono tre riquadri, ciascuno con il proprio `n`. Se la condizione di arresto manca, i riquadri aumentano fino a riempire lo spazio disponibile: è l’errore di stack esaurito.
+Fermando l’esecuzione quando `n` vale 1 si vedono tre riquadri di `fattoriale`, ciascuno con il proprio `n`. Se la condizione di arresto manca, i riquadri aumentano fino a riempire lo spazio disponibile: è l’errore di stack esaurito.
 
 :::cpp
 Lo stesso riquadro contiene variabili e indirizzo di ritorno, uno vicino all’altra. Un programma che scrive oltre la fine di un array può quindi modificare quell’indirizzo e far proseguire l’esecuzione altrove: su questo errore, il buffer overflow, si basano molti attacchi informatici.
