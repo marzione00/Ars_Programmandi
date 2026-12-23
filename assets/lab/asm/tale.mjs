@@ -5,7 +5,12 @@
 //
 // This module holds what is the same for every processor; the story of each one says what its instructions do.
 import {EXIT} from './computer.mjs';
-import {place,short,long,hex,list,bytesText} from './values.mjs';
+import {place,short,long,real,hex,list,bytesText} from './values.mjs';
+import {SERVICES,REFUSED} from './system.mjs';
+import {PURPOSE} from './library.mjs';
+
+// How many arguments of a function are worth saying, when they are not two.
+const TAKES={puts:1,putchar:1,getchar:0,exit:1,malloc:1,free:1,strlen:1,atoi:1,rand:0,srand:1,time:1,abs:1,sqrt:0,pow:0,abort:0,memcpy:3,memset:3,fgets:3,toupper:1,tolower:1};
 
 // words: {names: the registers, flags: {key: name}, pc: how the processor calls the address of the next
 // instruction}. Returns null when nothing has happened yet.
@@ -13,20 +18,20 @@ export function begin(machine,{names,flags:FLAGS,pc}){
   const failed=machine.status==='errore',before=failed?null:machine.last,i=failed?machine.instruction:before?.instruction,scenes=[];
   if(!i)return null;
   const {program}=machine,regs=before?.regs??machine.regs,after=machine.regs,flags=before?.flags??machine.flags(),now=machine.flags(),reads=before?.reads??[],writes=(before?.writes??[]).map(([,,old,address,value])=>({address,value,size:old.length,old}));
-  const S=(value,n=8)=>short(program,value,n),L=(value,n=8)=>long(program,value,n),reg=r=>'reg:'+r,called=r=>names[r],areaOf=address=>place(program,address)?.area??'dati',spot=address=>areaOf(address)+':'+address;
+  const S=(value,n=8)=>short(program,value,n),L=(value,n=8)=>long(program,value,n),reg=r=>'reg:'+r,called=r=>names[r],worth=(r,when)=>r>=machine.arch.floats?real(when.regs[r],when.wide[r-machine.arch.floats]):null,areaOf=address=>place(program,address)?.area??'dati',spot=address=>areaOf(address)+':'+address;
   const changed=Object.keys(FLAGS).filter(key=>now[key]!==flags[key]),lights=()=>changed.map(key=>'scritto:flag:'+key);
   const flagText=()=>' '+(changed.length?`Flag modificati: ${list(changed.map(key=>`${FLAGS[key]} = ${Number(now[key])}`))}.`:'I flag non cambiano.');
   const scene=(phase,text,{moves=[],lit=[],alu='',done=[],tags=[]}={})=>scenes.push({phase,text,moves,lit,alu,done,tags});
   return {
-    failed,before,i,scenes,program,regs,after,flags,now,reads,writes,service:before?.service,S,L,reg,called,areaOf,changed,lights,flagText,scene,
+    failed,before,i,scenes,program,regs,after,flags,now,reads,writes,service:before?.service,outside:before?.outside,worth,S,L,reg,called,areaOf,changed,lights,flagText,scene,
     fetch(){
       scene('Fetch',`${pc} contiene ${hex(i.address)}, l’indirizzo della prossima istruzione. La CPU lo invia alla RAM e riceve l’istruzione della riga ${i.line}.`,
         {moves:[{from:'controllo',to:'istruzioni',tag:hex(i.address),kind:'address',at:[0,.45]},{from:'istruzioni',to:'controllo',tag:i.name,kind:'code',at:[.5,1]}],lit:['istruzioni','controllo']});
     },
     // Decode: the registers that will be read, with the value they hold now. reading: register → {shown, value, n}.
     decode(reading,text){
-      const values=[...reading.values()].map(({shown,value,n})=>`${shown} = ${L(value,n)}`);
-      scene('Decode',`${text||i.name}${values.length?` Legge ${list(values)}.`:''}`,{lit:['controllo',...[...reading.keys()].map(reg)],tags:[...reading].map(([r,{value,n}])=>({at:reg(r),text:S(value,n)}))});
+      const values=[...reading.values()].map(({shown,value,n,text:own})=>`${shown} = ${own??L(value,n)}`);
+      scene('Decode',`${text||i.name}${values.length?` Legge ${list(values)}.`:''}`,{lit:['controllo',...[...reading.keys()].map(reg)],tags:[...reading].map(([r,{value,n,text:own}])=>({at:reg(r),text:own??S(value,n)}))});
     },
     // kind: where the instruction has failed.
     failure(where){scene('Errore',machine.fault.message,{lit:['errore:'+where]});return scenes;},
@@ -42,9 +47,9 @@ export function begin(machine,{names,flags:FLAGS,pc}){
     },
     // Write back: the registers that receive a value, even when it is the one they already had.
     writeBack(items){
-      const changes=items.map(({r})=>regs[r]===after[r]?`${called(r)} resta ${L(after[r])}`:`${called(r)} passa da ${L(regs[r])} a ${L(after[r])}`);
+      const shown=(r,when)=>worth(r,when)??L(when.regs[r]),was=before??machine,changes=items.map(({r})=>regs[r]===after[r]?`${called(r)} resta ${shown(r,machine)}`:`${called(r)} passa da ${shown(r,was)} a ${shown(r,machine)}`);
       scene('Write back',changes.length>1?list(changes)+'.':`Il valore entra nel registro: ${changes[0]}.`,
-        {moves:items.filter(({from})=>from).map(({r,from,tag})=>({from,to:reg(r),tag:tag??S(after[r]),kind:'value',at:[0,.85]})),lit:items.map(({r})=>'scritto:'+reg(r)),done:items.map(({r})=>reg(r)),tags:items.map(({r})=>({at:reg(r),text:S(after[r]),done:true}))});
+        {moves:items.filter(({from})=>from).map(({r,from,tag})=>({from,to:reg(r),tag:tag??worth(r,machine)??S(after[r]),kind:'value',at:[0,.85]})),lit:items.map(({r})=>'scritto:'+reg(r)),done:items.map(({r})=>reg(r)),tags:items.map(({r})=>({at:reg(r),text:worth(r,machine)??S(after[r]),done:true}))});
     },
     // Execute, in the ALU.
     compute(formula,inputs,text,{withFlags=true}={}){
@@ -56,21 +61,38 @@ export function begin(machine,{names,flags:FLAGS,pc}){
         {moves:looked.map(key=>({from:'flag:'+key,to:'controllo',tag:`${FLAGS[key]} ${Number(flags[key])}`,kind:'value',at:[0,.7]})),lit:looked.map(key=>'flag:'+key)});
       return holds;
     },
-    // Execute and Memory of a request to the operating system. number: the register that says which one; asked:
-    // what it is; buffer: where the bytes are; code: the register of the exit code.
-    system({number,asked,reading,buffer,code}){
-      const {service}=before,area=regs[buffer]&&spot(regs[buffer]),text=service.bytes&&JSON.stringify(new TextDecoder().decode(service.bytes)).slice(1,-1),tag=text&&text.length>12?text.slice(0,11)+'…':text;
-      scene('Execute',`La CPU sospende il programma e passa il controllo al sistema operativo. In ${number} c’è ${service.number}: ${asked}.`,{moves:[...reading].slice(0,2).map(([r,{value}])=>({from:reg(r),to:'controllo',tag:S(value),kind:'value',at:[0,.7]})),lit:['controllo']});
-      if(service.kind==='write'&&service.bytes)scene('Memory',`Il sistema operativo legge dalla RAM ${service.bytes.length} byte a partire da ${L(regs[buffer])} e li scrive sullo schermo: «${text.slice(0,60)}${text.length>60?'…':''}».`,{moves:[{from:area,to:'schermo',tag:tag||'0 byte',kind:'value',at:[0,.9]}],lit:[area,'schermo'],done:['screen']});
-      else if(service.kind==='read'&&service.bytes)scene('Memory',service.bytes.length?`Il sistema operativo copia nella RAM, a partire da ${L(regs[buffer])}, i ${service.bytes.length} byte arrivati dalla tastiera: «${text.slice(0,60)}».`:'L’ingresso è finito: non arriva alcun byte.',{moves:service.bytes.length?[{from:'schermo',to:area,tag,kind:'value',at:[0,.9]}]:[],lit:['schermo',...(service.bytes.length?['scritto:'+area]:[])],done:['memory']});
-      if(machine.status!=='finito')return true;
+    // Execute and Memory of a request to the operating system. number: the register that says which one; code:
+    // the register of the exit code.
+    system({number,reading,code}){
+      const {service}=before,{name,kind,bytes,device,path,way}=service,[,buffer]=way.call.slice(1).map(r=>regs[r]),near=place(program,buffer),area=near&&spot(buffer),text=bytes&&JSON.stringify(new TextDecoder().decode(bytes)).slice(1,-1),tag=text&&text.length>12?text.slice(0,11)+'…':text,cut=text?.slice(0,60)+(text?.length>60?'…':'');
+      const file=path?`del file ${path}`:'',told=SERVICES[name]?.[0],refused=service.answer!==null&&service.answer<0n;
+      scene('Execute',`La CPU sospende il programma e passa il controllo al sistema operativo. In ${number} c’è ${service.number}: ${name?`${name}, ${told}${path&&device==='disco'?` (${path})`:''}`:'un servizio non disponibile'}.`,{moves:[...reading].slice(0,2).map(([r,{value}])=>({from:reg(r),to:'controllo',tag:S(value),kind:'value',at:[0,.7]})),lit:['controllo']});
+      if(kind==='write'&&bytes)scene('Memory',device==='disco'?`Il sistema operativo legge dalla RAM ${bytesText(bytes.length)} a partire da ${L(buffer)} e li scrive nel file ${path}: «${cut}».`:`Il sistema operativo legge dalla RAM ${bytes.length} byte a partire da ${L(buffer)} e li scrive sullo schermo: «${cut}».`,{moves:area?[{from:area,to:device==='disco'?'controllo':'schermo',tag:tag||'0 byte',kind:'value',at:[0,.9]}]:[],lit:[...(area?[area]:[]),...(device==='disco'?['controllo']:['schermo'])],done:['screen']});
+      else if(kind==='read'&&bytes)scene('Memory',bytes.length?`Il sistema operativo copia nella RAM, a partire da ${L(buffer)}, i ${bytes.length} byte arrivati ${device==='disco'?'dal file '+path:'dalla tastiera'}: «${cut}».`:device==='disco'?`La lettura ${file} è finita: non arriva alcun byte.`:'L’ingresso è finito: non arriva alcun byte.',{moves:bytes.length&&area?[{from:device==='disco'?'controllo':'schermo',to:area,tag,kind:'value',at:[0,.9]}]:[],lit:[device==='disco'?'controllo':'schermo',...(bytes.length&&area?['scritto:'+area]:[])],done:['memory']});
+      else if(writes.length)scene('Memory',`Il sistema operativo scrive la risposta nella RAM, a partire da ${L(writes[0].address)}.`,{lit:['scritto:'+spot(writes[0].address)],done:['memory']});
+      if(machine.status!=='finito'){
+        if(refused)scene('Memory',`Il sistema operativo rifiuta la richiesta e risponde ${String(service.answer).replace('-','−')}: ${REFUSED[service.answer]??'un errore'}. Il programma prosegue, e sta a lui controllare la risposta.`,{lit:['controllo']});
+        else if(['brk','mmap'].includes(kind))scene('Memory',`Il sistema operativo assegna al programma altra memoria, che ora appartiene allo heap: la risposta è l’indirizzo ${hex(service.answer)}.`,{lit:['controllo']});
+        return true;
+      }
       scene('Memory',`Il sistema operativo chiude il programma e ne libera la memoria. Il codice di uscita è ${machine.exitCode}, preso da ${called(code)}.`,{moves:[{from:reg(code),to:'schermo',tag:'codice '+machine.exitCode,kind:'value',at:[0,.8]}],lit:['schermo']});
       return false;
+    },
+    // A call to a function of the library of C, which is a single step. by: the name of the instruction.
+    external(by){
+      const {name,arguments:given,answer,real:point,bytes,typed}=before.outside,{result,given:places,floats,spare}=machine.arch,text=bytes&&JSON.stringify(new TextDecoder().decode(bytes)).slice(1,-1),cut=(words,n=60)=>words.length>n?words.slice(0,n-1)+'…':words,used=TAKES[name]??2,first=places.slice(0,used);
+      scene('Execute',`${by} chiama ${name}, una funzione della libreria C${PURPOSE[name]?', che '+PURPOSE[name]:''}.${used?` I primi argomenti sono ${list(first.map((r,k)=>`${called(r)} = ${L(given[k]??regs[r])}`))}.`:''} Le sue istruzioni non fanno parte del programma: qui si vede soltanto l’effetto.`,{moves:first.slice(0,2).map((r,k)=>({from:reg(r),to:'controllo',tag:S(given[k]??regs[r]),kind:'value',at:[0,.7]})),lit:['controllo',...first.map(reg)]});
+      if(typed!==null)scene('Memory',typed?`${name} riceve dalla tastiera «${cut(JSON.stringify(typed).slice(1,-1))}»${writes.length?` e scrive il risultato nella RAM, a partire da ${L(writes[0].address)}`:''}.`:'L’ingresso è finito: non arriva alcun carattere.',{moves:typed&&writes.length&&place(program,writes[0].address)?[{from:'schermo',to:spot(writes[0].address),tag:cut(typed.trim(),12),kind:'value',at:[0,.9]}]:[],lit:['schermo',...(writes.length?['scritto:'+spot(writes[0].address)]:[])],done:['memory','screen']});
+      else if(writes.length)scene('Memory',`${name} scrive nella RAM ${bytesText(writes.reduce((sum,{size})=>sum+size,0))}, a partire da ${L(writes[0].address)}.`,{moves:[{from:'controllo',to:spot(writes[0].address),tag:S(writes[0].value,writes[0].size),kind:'value',at:[0,.9]}],lit:['scritto:'+spot(writes[0].address)],done:['memory']});
+      if(bytes)scene('Memory',`Sullo schermo compare «${cut(text)}».`,{moves:[{from:'controllo',to:'schermo',tag:cut(text,12)||'nulla',kind:'value',at:[0,.9]}],lit:['schermo'],done:['screen']});
+      if(machine.status==='finito'){scene('Memory',`Il programma termina con il codice ${machine.exitCode}.`,{lit:['schermo']});return;}
+      const back=point===null?result:floats;
+      scene('Write back',`${name} ha finito: ${point===null?`il risultato è in ${called(result)}, ${L(answer??0n)}`:`il risultato è in ${called(floats)}, ${point}`}. ${list(spare.filter(r=>r!==back).slice(0,3).map(called))} e gli altri registri che una funzione può usare non hanno più il valore di prima.`,{moves:[{from:'controllo',to:reg(back),tag:point===null?S(answer??0n):String(point),kind:'value',at:[0,.85]}],lit:['scritto:'+reg(back)],done:spare.map(reg)});
     },
     // The next instruction. may: the instruction jumps only in some cases; jumps: it can jump.
     end({may,jumps}){
       if(machine.status!=='finito'||before.next===EXIT){
-        const next=before.next,to=place(program,next),straight=next===i.next,back=!straight&&next<i.address;
+        const next=before.next,to=place(program,next),straight=before.straight,back=!straight&&next<i.address;
         scene('PC',next===EXIT?'L’indirizzo di ritorno conduce alla fine del programma.'
           :straight?`${may?'Il salto non avviene: ':''}${pc} avanza a ${hex(next)}, l’istruzione che segue${to?`, ${to.name.replace(/^.*, /,'')}`:''}.`
           :`${jumps?'Il salto avviene: ':''}${pc} prende l’indirizzo ${hex(next)}${to?` e l’esecuzione ${back?'torna':'passa'} a ${to.name}`:''}.`,{lit:['controllo'],done:['pc'],tags:[{at:'controllo',text:pc+' '+hex(next),done:true}]});

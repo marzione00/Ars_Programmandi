@@ -1,11 +1,15 @@
 // The part of x86-64 the simulator knows: registers, instructions, and what each instruction does in words.
+import {VECTORS,NAMES as VECTOR_NAMES,vector} from './vector.mjs';
+
 const NAMES=[['rax','eax','ax','al'],['rcx','ecx','cx','cl'],['rdx','edx','dx','dl'],['rbx','ebx','bx','bl'],
   ['rsp','esp','sp','spl'],['rbp','ebp','bp','bpl'],['rsi','esi','si','sil'],['rdi','edi','di','dil'],
   ...Array.from({length:8},(_,i)=>['r'+(i+8),'r'+(i+8)+'d','r'+(i+8)+'w','r'+(i+8)+'b'])];
 export const REGISTERS=new Map();
 NAMES.forEach((names,r)=>names.forEach((name,i)=>REGISTERS.set(name,{kind:'reg',reg:r,size:[8,4,2,1][i],high:false,name})));
 ['ah','ch','dh','bh'].forEach((name,r)=>REGISTERS.set(name,{kind:'reg',reg:r,size:1,high:true,name}));
-export const REGISTER_NAMES=NAMES.map(names=>names[0]);
+for(const [name,register] of VECTORS)REGISTERS.set(name,register);
+// The registers with the point follow the others.
+export const REGISTER_NAMES=[...NAMES.map(names=>names[0]),...VECTORS.keys()];
 export const RSP=4;
 
 // Conditions of jumps, set and cmov. Aliases share the test; the text completes "salta se …".
@@ -72,6 +76,8 @@ export const INSTRUCTIONS={
   ret:I('Funzioni','','Toglie dallo stack l’indirizzo di ritorno e riprende da lì.'),
   leave:I('Funzioni','','Chiude il record di attivazione: rsp torna a rbp e rbp viene ripristinato dallo stack.'),
   nop:I('Altro','','Non fa nulla.'),
+  endbr64:I('Altro','','Segna un punto in cui un salto può arrivare. Non fa altro: serve a riconoscere i salti provocati da un attacco.'),
+  int:I('Altro','i','int 0x80 chiede un servizio a Linux nel modo dei programmi a 32 bit: il numero è in eax, gli argomenti in ebx, ecx, edx.'),
   syscall:I('Altro','','Chiede un servizio al sistema operativo: il numero è in rax, gli argomenti in rdi, rsi, rdx. Modifica rcx e r11.'),
   hlt:I('Altro','','Nel laboratorio termina il programma. In un sistema reale un programma ordinario non può eseguirla.'),
   clc:I('Altro','','Azzera CF.'),stc:I('Altro','','Mette CF a 1.'),cmc:I('Altro','','Inverte CF.'),
@@ -86,7 +92,9 @@ for(const [suffix,size,bytes] of [['b',1,'un byte'],['w',2,'due byte'],['d',4,'q
     ['cmps'+suffix]:{...I('Stringhe','',`Confronta ${bytes} in [rsi] con quelli in [rdi] e fa avanzare entrambi.`),string:size},
   });
 }
-export function instruction(name){
+// operands: whether the instruction has any; it tells movsd on strings from the one on numbers.
+export function instruction(name,operands=false){
+  const special=vector(name,operands);if(special)return {...special,operands:special.shape,name};
   if(Object.hasOwn(INSTRUCTIONS,name))return {name,...INSTRUCTIONS[name]};
   for(const [prefix,family,operands,text] of [
     ['cmov','cmov','rx','Copia il secondo operando nel primo soltanto se '],['set','set','x','Scrive 1 nel byte se la condizione è vera, altrimenti 0. La condizione: '],['j','j','l','Salta all’etichetta se '],
@@ -96,4 +104,4 @@ export function instruction(name){
   }
   return null;
 }
-export const MNEMONICS=[...Object.keys(INSTRUCTIONS),...[...CONDITION.keys()].flatMap(c=>['j'+c,'set'+c,'cmov'+c])];
+export const MNEMONICS=[...VECTOR_NAMES,...Object.keys(INSTRUCTIONS),...[...CONDITION.keys()].flatMap(c=>['j'+c,'set'+c,'cmov'+c])];

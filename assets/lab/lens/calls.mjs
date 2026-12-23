@@ -1,6 +1,7 @@
 // What a program asks of the operating system, step by step, and where an exception goes: the one of the
 // processor through the kernel, the one of the language back along the calls. The requests are those that the
 // same program makes under Linux on x86-64, written as strace lists them.
+import {SERVICES,REFUSED} from '../asm/system.mjs';
 import {OpenFiles,opened} from './files.mjs';
 
 const encoder=new TextEncoder(),bytes=text=>encoder.encode(text).length,cut=(text,length)=>text.length>length?text.slice(0,length-1)+'…':text;
@@ -161,25 +162,37 @@ export class ProgramCalls{
 }
 
 // ---- The simulator of the processor.
-const ANSWERS={'-9':'EBADF, il descrittore non è aperto','-14':'EFAULT, l’indirizzo non appartiene al programma','-38':'ENOSYS, il servizio non esiste'};
 export class MachineCalls{
   constructor(processor){this.processor=processor;}
   at(machine){
-    const {names,pc,system:{names:services,entering:enters,traps,looks}}=this.processor,{status,last,fault,exitCode,arch:{call:[number,first,second,third,back]}}=machine,host=HOSTS.processore,counts=new Map([['execve',1]]);
-    for(const {service} of machine.history)if(service){const [name]=services[service.number]??['altro'];counts.set(name,(counts.get(name)??0)+1);}
+    const {pc,system:{entering:enters,looks}}=this.processor,traps=this.processor.system.traps??TRAPS,{status,last,fault,exitCode}=machine,host=HOSTS.processore,counts=new Map([['execve',1]]);
+    const count=name=>counts.set(name,(counts.get(name)??0)+1);
+    for(const {service,outside} of machine.history){if(service)count(service.name??'altro');if(outside?.bytes)count('write');if(outside?.typed!=null)count('read');}
     let events;
-    if(status==='errore')events=(traps??TRAPS)[fault.kind]?[trap(fault.kind,'',traps??TRAPS,looks)]:[nothing()];
+    if(status==='errore')events=fault.kind==='abort'?[aborts(fault.message)]:traps[fault.kind]?[trap(fault.kind,'',traps,looks)]:[nothing()];
     else if(!last)events=host.start.map(item=>starts(item,'processore',pc));
-    else if(!last.service)events=[nothing()];
-    else{
-      const {number:asked,kind,bytes:list,answer}=last.service,[name,device]=services[asked]??[null,'processi'],text=list?new TextDecoder().decode(list):'',size=list?.length??0,register=r=>last.regs[r],entering=`In ${names[number]} c’è ${asked}, il numero di ${name??'un servizio'}. ${enters} `;
-      if(kind==='exit')events=[{...ends(exitCode),name,line:`${name}(${exitCode}) = ?`,before:entering}];
-      else if(answer<0n)events=[call(name??'syscall',device,name?`${register(first)}, 0x${register(second).toString(16)}, ${register(third)}) = ${answer}`:`${asked}) = ${answer}`,`Il kernel rifiuta la richiesta e lascia in ${names[back]} ${answer}: ${ANSWERS[answer]??'un errore'}. Il programma prosegue, e sta a lui controllare la risposta.`,{asks:'servizio '+asked,answers:String(answer),before:entering,refused:true})];
-      else if(kind==='write')events=[{...writes(Number(register(first)),text),before:entering}];
-      else if(kind==='read')events=[call('read','tastiera',`0, ${quoted(text)}, ${register(third)}) = ${size}`,`Il kernel copia i caratteri nella memoria del programma e lascia in ${names[back]} il loro numero, ${size}. Finché non si preme Invio il programma resta fermo e il processore lavora per altri.`,{asks:`${register(third)} byte al massimo`,answers:String(size),before:entering})];
-      else if(kind==='pid')events=[call('getpid','processi',`) = ${answer}`,`Il kernel risponde con il numero che identifica il processo, ${answer}, e lo lascia in ${names[back]}.`,{asks:'numero del processo',answers:String(answer),before:entering})];
-      else events=[nothing()];
-    }
+    else if(last.service)events=[this.#service(last.service,exitCode,enters)];
+    else if(last.outside)events=this.#library(last.outside,status,exitCode);
+    else events=[nothing()];
     return {events,counts,waiting:'',host};
+  }
+  #service({number:asked,name,kind,device='processi',bytes:list,answer,arguments:given,path,way},exitCode,enters){
+    const text=list?new TextDecoder().decode(list):'',size=list?.length??0,back=way.names[0],before=`In ${way.names[0]} c’è ${asked}, il numero di ${name??'un servizio'}. ${way.width===4?'int salva rip e i flag sullo stack del kernel e salta alla voce 128 della tabella delle eccezioni.':enters} `,named=path?`"${path}", …`:given.slice(0,3).map(value=>value<4096n?String(value):'0x'+value.toString(16)).join(', ');
+    if(kind==='exit')return {...ends(exitCode),name,line:`${name}(${exitCode}) = ?`,before};
+    if(answer<0n)return call(name??way.said,device,`${name?named:asked}) = ${answer}`,`Il kernel rifiuta la richiesta e lascia in ${back} ${answer}: ${REFUSED[answer]??'un errore'}. Il programma prosegue, e sta a lui controllare la risposta.`,{asks:'servizio '+asked,answers:String(answer),before,refused:true});
+    if(kind==='write')return device==='disco'?call(name,'file',`${given[0]}, ${quoted(text)}, ${size}) = ${size}`,`Il kernel copia i byte in una memoria propria e li porta sul disco più tardi, insieme ad altri. Risponde quanti ne ha accettati: ${size}.`,{asks:many(size),answers:String(size),before}):{...writes(Number(given[0]),text),before};
+    if(kind==='read')return device==='disco'?call(name,'file',`${given[0]}, ${quoted(text)}, ${given[2]}) = ${size}`,size?`Il kernel copia nella memoria del programma ${many(size)} del file e ricorda fin dove è arrivato.`:'Il file è finito: la risposta è 0.',{asks:`${given[2]} byte al massimo`,answers:String(size),before})
+      :call('read','tastiera',`0, ${quoted(text)}, ${given[2]}) = ${size}`,`Il kernel copia i caratteri nella memoria del programma e lascia in ${back} il loro numero, ${size}. Finché non si preme Invio il programma resta fermo e il processore lavora per altri.`,{asks:`${given[2]} byte al massimo`,answers:String(size),before});
+    const shown=answer>=4096n?'0x'+answer.toString(16):String(answer),said={open:`Il kernel cerca il file, controlla i permessi e risponde con un descrittore, ${shown}: il programma lo userà per leggere e scrivere.`,close:'Il kernel dimentica il descrittore: quel numero può servire per un altro file.',
+      brk:`Il kernel sposta la fine dello heap: la risposta, ${shown}, è l’indirizzo in cui finisce ora.`,mmap:`Il kernel aggiunge pagine alla tabella del processo e risponde con l’indirizzo della prima, ${shown}.`,getpid:`Il kernel risponde con il numero che identifica il processo, ${shown}.`,getrandom:'Il kernel copia nella memoria del programma byte che nessuno può prevedere.',nanosleep:'Il kernel toglie il processore al programma per il tempo richiesto. Il simulatore non aspetta.'}[kind]??`Il kernel risponde ${shown} e lo lascia in ${back}.`;
+    return call(name,device==='disco'?'file':device,`${named}) = ${shown}`,said,{asks:SERVICES[name]?.[0]??'servizio '+asked,answers:shown,before});
+  }
+  // What a function of the library asks for on behalf of the program.
+  #library({name,bytes,typed},status,exitCode){
+    const before=`${name} è una funzione della libreria: gira in modalità utente e chiede lei il servizio. `,events=[];
+    if(typed!=null)events.push(call('read','tastiera',`0, ${quoted(typed)}, 1024) = ${new TextEncoder().encode(typed).length}`,'Il kernel consegna la riga scritta sulla tastiera alla libreria, che ne prende ciò che serve e conserva il resto.',{asks:'una riga',answers:many(new TextEncoder().encode(typed).length),before}));
+    if(bytes?.length)events.push({...writes(1,new TextDecoder().decode(bytes)),before});
+    if(status==='finito')events.push({...ends(exitCode),before});
+    return events.length?events:[nothing()];
   }
 }

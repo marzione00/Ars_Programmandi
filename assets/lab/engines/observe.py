@@ -8,7 +8,9 @@ user, which could have effects of their own.
 import collections
 import enum
 import json
+import opcode
 import time
+import warnings
 
 LIMIT = 2000  # steps of a recording: to go further it starts again from there
 SECONDS = 12
@@ -17,10 +19,18 @@ ITEMS = 40
 NAMES = 30
 FRAMES = 6
 VALUES = 60
+SEND = opcode.opmap['SEND']
 
 SPOKEN = (ast.Name, ast.Attribute, ast.Subscript, ast.BinOp, ast.UnaryOp, ast.BoolOp, ast.Compare, ast.Call, ast.IfExp, ast.JoinedStr, ast.NamedExpr)
 WHOLE = (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp, ast.Lambda)
 FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
+
+
+def again(*given, **options):
+    """compile(), for a text whose warnings have already been given."""
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        return compile(*given, **options)
 
 
 class Instrument(ast.NodeTransformer):
@@ -387,7 +397,7 @@ class Observer:
     # The program
     def compile(self, text, path):
         compile(text, path, 'exec', dont_inherit=True)  # any error is the one of an ordinary run
-        tree = compile(text, path, 'exec', ast.PyCF_ONLY_AST, dont_inherit=True)
+        tree = again(text, path, 'exec', ast.PyCF_ONLY_AST, dont_inherit=True)
         full = path if path.startswith('/') else os.path.join(HOME, path)
         name = os.path.relpath(full, HOME)
         self.names[path] = name
@@ -395,7 +405,7 @@ class Observer:
         # A breakpoint on an empty line or on a comment counts for the next statement.
         rows = sorted(line for file, line, *_ in self.statements if file == name)
         self.stops |= {(name, next((row for row in rows if row >= line), 0)) for file, line in self.stops if file == name}
-        return compile(tree, path, 'exec', dont_inherit=True)
+        return again(tree, path, 'exec', dont_inherit=True)
 
     def load(self, loader, name):
         """In place of the loader of the modules, for those that belong to the project."""
@@ -488,6 +498,8 @@ class Observer:
             return
         if is_a(error, StopIteration) and not step.get('loop', (0, '', 0, True))[3]:
             return  # the end of a for, which is not an error
+        if is_a(error, StopIteration) and code.co_code[offset] == SEND:
+            return  # the result of what an await was waiting for
         step['error'] = failure(error)
 
     def near(self, frame):

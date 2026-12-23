@@ -49,7 +49,7 @@ test('messages name the line and what to change, also for those who come from x8
   for(const [body,message] of [
     ['    mov x0',/operandi/],['    muv x0, #1',/Intendevi «mov»/],['    add x0, w1, x2',/dimensioni diverse/],['    b altrove',/altrove/],['    add x0, x1',/3 operandi/],
     ['    push x0',/x86.*str x0/],['    syscall',/svc #0/],['    ldr x0, x1',/parentesi quadre/],['    add x0, x1, [x2]',/ldr/],['    mov x0, #0x12345',/movk/],['    and x0, x0, #5',/registro/],
-    ['    str x0, [w1]',/64 bit/],['    fadd d0, d1, d2',/virgola mobile/],['    ldr x0, [x0], #8',/registro diverso/],['a:\na:\n    nop',/a/],['    lsl x0, x1, #64',/63/],
+    ['    str x0, [w1]',/64 bit/],['    fadd v0.4s, v1.4s, v2.4s',/./],['    fadd d0, d1, s2',/./],['    fadd d0, x1, d2',/./],['    ldr x0, [x0], #8',/registro diverso/],['a:\na:\n    nop',/a/],['    lsl x0, x1, #64',/63/],
   ]){
     const {errors}=assemble(program(body));assert.ok(errors[0]?.line>=4,body);assert.match(errors[0].message,message,body);
   }

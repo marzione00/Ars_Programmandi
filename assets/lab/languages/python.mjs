@@ -43,6 +43,7 @@ const ERRORS=[
   [/FileExistsError/,'Esiste già','Il file o la cartella che il programma vuole creare esistono già. Con os.makedirs(nome, exist_ok=True) la cartella esistente viene accettata.'],
   [/FileNotFoundError/,'File non trovato','Il file deve trovarsi nella stessa cartella del programma. Il pannello File mostra quelli presenti.'],
   [/ModuleNotFoundError: No module named '(.+?)'/,'Modulo assente',m=>`${m[1]} non fa parte della libreria standard, oppure il nome è scritto in modo diverso.`],
+  [/can't start new thread/,'Thread non disponibili','Nel laboratorio il programma ha un solo filo di esecuzione: threading, multiprocessing e concurrent.futures non possono avviarne altri. Con asyncio si possono alternare più attività in un filo solo.'],
   [/RecursionError/,'Ricorsione senza fine','La funzione richiama se stessa troppe volte. Serve un caso in cui restituisce un valore senza richiamarsi.'],
   [/EOFError/,'Ingresso terminato','Il programma ha chiesto un altro valore ma l’ingresso era finito.'],
   [/AssertionError/,'Condizione non rispettata','Una istruzione assert ha trovato falsa la condizione che controlla.'],

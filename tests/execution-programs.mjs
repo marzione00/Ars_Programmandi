@@ -434,6 +434,173 @@ b[0, 1] = 7
 m = b.mean(axis=0)
 print(a, b, m, a[1].sum())
 `},
+    {name:"oggetti che non rispondono",code:`class A:
+    def __repr__(self): raise ValueError("no")
+class B:
+    def __len__(self): raise ValueError("no")
+    def __eq__(self,o): raise ValueError("no")
+    __hash__=None
+class C:
+    def __getattr__(self,n): raise RuntimeError(n)
+class D:
+    __slots__=("x","y")
+    def __init__(self): self.x=1
+class E(dict): 
+    def __iter__(self): raise RuntimeError
+class F(list):
+    def __getitem__(self,i): raise RuntimeError
+class G:
+    @property
+    def __class__(self): return int
+class H:
+    def __getattribute__(self,n): raise RuntimeError("mai")
+a=A();b=B();c=C();d=D();e=E(a=1);f=F([1,2]);g=G();h=H()
+l=[a,b,c,d,e,f,g,h]
+s={1:a,(1,2):b}
+l.append(l);s["s"]=s
+print(len(l))
+`,expected:`9
+`},
+    {name:"avvisi",code:`x=1000
+print("\\W", x is 1000)
+`},
+    {name:"tipi della libreria",code:`import enum,dataclasses,collections,datetime,decimal,fractions,array,io,re,types,typing,functools,itertools,weakref,uuid,random,string,math
+class Colore(enum.Enum): ROSSO=1; BLU="b"
+class Fl(enum.Flag): A=1; B=2
+@dataclasses.dataclass
+class P: x:int=0; y:list=dataclasses.field(default_factory=list)
+@dataclasses.dataclass(frozen=True,slots=True)
+class Q: z:float=1.5
+N=collections.namedtuple("N","a b");T=typing.NamedTuple("T",[("u",int)])
+v=[Colore.ROSSO,Fl.A|Fl.B,P(1,[2]),Q(),N(1,2),T(3)]
+c=collections.Counter("banana");dd=collections.defaultdict(list,{1:[2]});od=collections.OrderedDict(a=1);dq=collections.deque([1,2],maxlen=3);cm=collections.ChainMap({1:2},{3:4})
+dt=datetime.datetime(2024,1,2);td=datetime.timedelta(days=1);de=decimal.Decimal("1.10");fr=fractions.Fraction(1,3)
+ar=array.array("d",[1.5,2.5]);by=b"ab\\x00";ba=bytearray(by);mv=memoryview(ba);ios=io.StringIO("x");rx=re.compile("a+");m=rx.match("aab")
+co=1+2j;big=2**200;neg=-0.0;inf=float("inf");nan=float("nan");fs=frozenset({1,2});r=range(10**12);sl=slice(1,None,2);el=...;ni=NotImplemented
+g=(i for i in range(3));it=iter([1,2]);z=zip([1],[2]);en=enumerate("ab");mp=map(str,[1]);next(g)
+f=lambda x,*a,k=1,**kw:x;pf=functools.partial(f,1);mt="".join;bu=len;ty=int;mo=math;w=weakref.ref(P)
+def gen():
+    x=yield 1
+    print("ricevuto",x)
+    yield from range(2)
+k=gen();next(k);k.send(5);list(k)
+print(c.most_common(1),dt+td,de*2,fr+1,co*co,big%97,[*r[:3]],m.group(),sorted(fs))
+`},
+    {name:"costruzioni",code:`import contextlib,asyncio,sys
+@contextlib.contextmanager
+def ctx(n):
+    print("dentro",n)
+    try: yield n*2
+    finally: print("fuori")
+with ctx(1) as a, ctx(2) as b: print(a+b)
+def m(x):
+    match x:
+        case 0: return "zero"
+        case [a,*resto] if a>0: return resto
+        case {"k":v}: return v
+        case str() as s: return s.upper()
+        case _: return None
+print([m(x) for x in (0,[1,2,3],{"k":9},"ciao",3.5)])
+if (n:=len("abc"))>2: print(n)
+x,*y,(z,w)=1,2,3,(4,5);print(x,y,z,w)
+i=0
+while i<3:
+    i+=1
+    if i==2: continue
+else: print("fine while")
+for j in range(2):
+    if j==5: break
+else: print("fine for")
+try:
+    try: 1/0
+    except ZeroDivisionError as e: raise KeyError("k") from e
+    finally: print("f")
+except (KeyError,ValueError) as e: print(type(e).__name__,e.__cause__)
+try: raise ExceptionGroup("g",[ValueError(1),TypeError(2)])
+except* ValueError as eg: print("V",eg.exceptions)
+except* TypeError: print("T")
+def out():
+    c=0
+    def inn():
+        nonlocal c
+        c+=1
+        return c
+    return inn
+q=out();q();print(q())
+class M(type):
+    def __new__(m,n,b,d): d["nato"]=n; return super().__new__(m,n,b,d)
+class K(metaclass=M):
+    cont=0
+    def __init__(self): K.cont+=1; self._v=1
+    @property
+    def v(self): return self._v
+    @v.setter
+    def v(self,n): self._v=n
+    @staticmethod
+    def st(): return "st"
+    @classmethod
+    def cl(cls): return cls.nato
+    def __add__(self,o): return self._v+o._v
+    def __enter__(self): return self
+    def __exit__(self,*a): return True
+o=K();o.v=5;print(o.v,K.st(),K.cl(),o+o,K.cont)
+with o: raise ValueError
+exec("zz=1");print(eval("zz+1"));del zz
+async def main():
+    await asyncio.sleep(0)
+    async def g():
+        for i in range(2): yield i
+    print([i async for i in g()])
+    r=await asyncio.gather(asyncio.sleep(0,1),asyncio.sleep(0,2));print(r)
+asyncio.run(main())
+print(f"{3.14159:.2f} {'a'!r:>5} {n=}",*map(str,range(3)),sep="|",end="!\\n")
+type Alias=list[int]
+def gg[T](x:T)->T: return x
+print(gg(3),[a for a in range(5) if a%2],{a:a*a for a in range(3)},{*"aab"})
+a=b=[1];a+=[2];b[0]=9;a[1:]=[7,8];del a[0];print(a,b)
+assert True,"no"
+lam=(lambda x:(lambda y:x+y));print(lam(1)(2))
+global_=1
+def ff():
+    global global_
+    global_+=1
+ff();print(global_)
+print("a" "b", 1 if 0 else 2, not 1, 3<4<5, 7//-2, 7%-2, 2**-1, 1_000, 0x1f, "\\N{BULLET}")
+`},
+    {name:"coroutine",code:`import asyncio,time
+async def passo(n,t):
+    print("comincia",n)
+    await asyncio.sleep(t)
+    print("finisce",n)
+    return n*2
+async def main():
+    a=asyncio.create_task(passo(1,.02));b=asyncio.create_task(passo(2,.01))
+    print(await a,await b)
+    async with asyncio.TaskGroup() as g:
+        for i in range(3): g.create_task(passo(i,.001*i))
+    q=asyncio.Queue()
+    async def prod():
+        for i in range(3): await q.put(i)
+        await q.put(None)
+    async def cons():
+        s=0
+        while (x:=await q.get()) is not None: s+=x
+        return s
+    print(await asyncio.gather(prod(),cons()))
+    try: await asyncio.wait_for(asyncio.sleep(1),.01)
+    except TimeoutError: print("tempo scaduto")
+    print(await asyncio.to_thread(sum,[1,2]))
+asyncio.run(main())
+loop=asyncio.new_event_loop();print(loop.run_until_complete(passo(7,0)));loop.close()
+grande=list(range(10**6));d={i:i for i in range(1000)};r=range(10**12);r2=range(10,0,-3)
+`},
+    {name:"lettere accentate",code:`class Città:
+    def __init__(sé, età): sé.età = età
+    def più(sé): return sé.età + 1
+perché = Città(3); quantità = [1, 2]
+for però in quantità: perché.età += però
+print(perché.più(), {"è": "😀"}, f"{perché.età=}")
+`},
   ],
   cpp:[
     {name:"file aperti in piu modi",code:`#include <fstream>
@@ -622,6 +789,66 @@ int main() { std::cout << fatt(10) << " " << fib(7) << "\\n"; hanoi(3, 'A', 'B',
     {name:"infinita",code:`int f(int n) { return f(n + 1) + 1; }
 int main() { return f(0); }
 `},
+    {name:"oggetti globali",code:`#include <iostream>
+#include <vector>
+struct Punto { int x; Punto(int x): x(x) { } ~Punto() { std::cout << "via " << x << "\\n"; } };
+Punto origine(1);
+int raddoppia(int n) { return 2 * n; }
+int base = raddoppia(4);
+int main() {
+  int y = base + origine.x;
+  y = raddoppia(y);
+  std::cout << y << "\\n";
+}
+`,expected:`18
+via 1
+`},
+    {name:"intestazioni di altri sistemi",code:`#include <iostream>
+#ifdef _WIN32
+#include <windows.h>
+#else
+#include <unistd.h>
+#endif
+#ifdef _OPENMP
+#include <omp.h>
+#endif
+int main() {
+#ifdef _WIN32
+  Sleep(1);
+#else
+  int n = 1;
+#endif
+  std::cout << n << "\\n";
+}
+`,expected:`1
+`},
+    {name:"intestazione di GCC",code:`#include <bits/stdc++.h>
+using namespace std;
+int main() {
+  vector<int> v{3, 1, 2};
+  sort(v.begin(), v.end());
+  complex<double> z(1, 2);
+  regex r("a+");
+  cout << v[0] << " " << norm(z) << " " << regex_match("aaa", r) << endl;
+}
+`,expected:`1 5 1
+`},
+    {name:"nomi tolti dallo standard",code:`#include <algorithm>
+#include <functional>
+#include <iostream>
+#include <memory>
+#include <vector>
+int main() {
+  std::vector<int> v{1, 2, 3, 4};
+  std::random_shuffle(v.begin(), v.end());
+  std::auto_ptr<int> p(new int(5));
+  register int n = 0;
+  uint u = 7;
+  for (std::size_t i = 0; i < v.size(); i++) n += v[i];
+  std::cout << n + *p + u << " " << std::count_if(v.begin(), v.end(), std::bind2nd(std::greater<int>(), 2)) << "\\n";
+}
+`,expected:`22 2
+`},
     {name:"globali",code:`#include <iostream>
 #include <string>
 #include <vector>
@@ -736,6 +963,73 @@ void niente(int) { return; }
 auto coppia() { return std::pair{1, 2.5}; }
 int& primo(std::vector<int>& v) { return v[0]; }
 int main() { auto v = pari(5); primo(v) = 9; niente(1); std::cout << saluta("Ada") << v.size() << v[0] << brevi() << coppia().second << "\\n"; }
+`},
+    {name:"tipi della libreria",code:`#include <bitset>
+#include <chrono>
+#include <complex>
+#include <expected>
+#include <filesystem>
+#include <iostream>
+#include <list>
+#include <ranges>
+#include <span>
+#include <vector>
+#include <any>
+#include <thread>
+#include <coroutine>
+#include <map>
+#include <mutex>
+#include <regex>
+using namespace std;
+expected<int,string> half(int n){if(n%2)return unexpected("dispari");return n/2;}
+struct Naturali{struct It{int n;int operator*()const{return n;}It& operator++(){++n;return *this;}bool operator!=(const It& o)const{return n!=o.n;}};using value_type=int;int m;It begin()const{return {0};}It end()const{return {m};}};
+union Doppio{int a;float b;};
+template<class T> struct Nodo{T valore;unique_ptr<Nodo> dopo;};
+struct Privato{private:int x=3;friend int legge(const Privato&);public:virtual ~Privato()=default;};
+int legge(const Privato& p){return p.x;}
+struct Figlio:private Privato{int y=4;};
+struct SenzaCopia{SenzaCopia()=default;SenzaCopia(const SenzaCopia&)=delete;int z=1;};
+#define QUADRATO(x) ((x)*(x))
+int main(){
+  bitset<8> b(37);b.flip(0);
+  complex<double> z(1,2);z*=z;
+  auto d=chrono::milliseconds(1500);
+  auto r=half(10),q=half(3);
+  filesystem::path p="casa/file.txt";
+  vector<int> v{4,5,6};auto it=v.begin();++it;*it=9;
+  list<int> l{1,2};auto k=l.begin();
+  span<int> s(v);
+  auto pari=v|views::filter([](int x){return x%2==0;});
+  for(int x:pari)cout<<x<<' ';
+  Naturali n{4};for(int x:n)cout<<x;
+  Doppio u{3};u.b=1.5f;
+  vector<bool> bb{true,false};
+  any a=5;reference_wrapper<int> w=v[0];
+  map<string,vector<pair<int,double>>> m;m["a"].push_back({1,2.5});
+  Nodo<int> testa{1,make_unique<Nodo<int>>(Nodo<int>{2,nullptr})};
+  Figlio f;SenzaCopia sc;mutex mm;regex re("a+");
+  auto [x,y]=pair{1,2};
+  cout<<QUADRATO(x+y)<<' '<<b<<z<<d.count()<<*r<<q.error()<<p<<*it<<*k<<s.size()<<any_cast<int>(a)<<w.get()<<bb[0]<<u.a<<testa.dopo->valore<<legge(Privato{})<<f.y<<sc.z<<regex_search("baa",re)<<endl;
+  int array[2][3]={{1,2,3},{4,5,6}};int (*riga)[3]=array;cout<<riga[1][2]<<endl;
+  struct {int h;} anonimo{3};cout<<anonimo.h<<endl;
+}
+`},
+    {name:"nomi della libreria",code:`#include <iostream>
+#include <vector>
+using namespace std;
+int log2(int n){int k=0;while(n>1){n/=2;k++;}return k;}
+double round(double x,int d){return x+d;}
+struct gcd{int a,b;};
+int main(){vector<int> v{1,2,9};for(int x:v)cout<<log2(x)<<' ';gcd g{1,2};cout<<g.a<<round(2.0,1)<<endl;}
+`,expected:`0 1 3 13
+`},
+    {name:"lettere accentate",code:`#include <iostream>
+#include <vector>
+#include <map>
+struct Città { int età = 3; std::string più() const { return "è"; } };
+int perché(int già) { return già + 1; }
+int main() { Città c; std::vector<int> quantità{1, 2}; std::map<std::string, int> m{{"è", 1}}; for (int però : quantità) c.età += però; auto λ = [&](int x) { return x + c.età; }; std::cout << perché(c.età) << c.più() << λ(1) << m["è"] << "\\n"; }
+`,expected:`7è71
 `},
   ],
   java:[
@@ -1039,6 +1333,447 @@ class Altri {
     static long quattro(int k) { long t = 0; for (int i = 0; i < 3; i++) try { try { if (i == k) throw new Error("e"); t += i; } finally { t += 10; } } catch (Error e) { t += 100; } return t; }
     static void cinque() { try { try { throw new Exception("a"); } catch (Exception e) { System.out.println("c"); throw new IllegalStateException("b"); } } catch (NullPointerException e) { System.out.println("mai"); } }
     static void prove() { System.out.println(uno("4")); try { uno("x"); } catch (RuntimeException e) { System.out.println("fuori " + e.getMessage()); } System.out.println(due(" a ") + due(" ")); tre(); System.out.println(quattro(1)); try { cinque(); } catch (IllegalStateException e) { System.out.println("fuori " + e.getMessage()); } }
+}
+`},
+    {name:"eccezioni annidate",code:`public class Main {
+    static int k = 0;
+    static void m() { k++; throw new IllegalStateException("m" + k); }
+    static void p(String s) { System.out.print(s + " "); }
+    static void uno() { try { try { m(); } catch (RuntimeException t) { p("c"); m(); } } finally { p("g"); } p("dopo"); }
+    static void due() { for (int i = 0; i < 2; i++) { try { try { m(); } catch (RuntimeException t) { p("c"); m(); } } finally { p("g"); } } }
+    static void tre() { try { m(); } catch (RuntimeException e) { p("c"); if (k == 0) throw e; try { m(); } catch (RuntimeException u) { p("d"); m(); } m(); } finally { p("g"); } p("dopo"); }
+    static void quattro() { try { try { try { m(); } catch (RuntimeException t) { p("c"); m(); } } catch (RuntimeException z) { p("d"); m(); } } finally { p("g"); } k++; }
+    static void cinque() { Object o = new Object(); try { synchronized (o) { m(); } } catch (RuntimeException t) { p("c"); throw t; } finally { p("g"); } }
+    static int sei() { int x = 1; try { x = 2; m(); } catch (RuntimeException t) { x += 10; try { m(); } finally { x += 100; p("x" + x); } } finally { p("g" + x); } return x; }
+    static void prova(Runnable r) { try { r.run(); } catch (RuntimeException e) { p("fuori " + e.getMessage()); } System.out.println(); }
+    public static void main(String[] args) { prova(Main::uno); prova(Main::due); prova(Main::tre); prova(Main::quattro); prova(Main::cinque); prova(Main::sei); }
+}
+`,expected:`c g fuori m2 
+c g fuori m4 
+c d g fuori m7 
+c d g fuori m10 
+c g fuori m11 
+x112 g112 fuori m13 
+`},
+    {name:"thread",code:`import java.util.*;
+class Conto { int saldo = 0; synchronized void versa(int n) { int prima = saldo; saldo = prima + n; } }
+class Main {
+    static Conto conto = new Conto();
+    static class Lavoro extends Thread {
+        private final int quanti;
+        Lavoro(int quanti) { this.quanti = quanti; }
+        @Override public void run() {
+            for (int i = 0; i < quanti; i++) {
+                conto.versa(10);
+                try { Thread.sleep(5); } catch (InterruptedException e) { return; }
+            }
+            System.out.println(getName() + " finito");
+        }
+    }
+    public static void main(String[] args) throws InterruptedException {
+        List<Thread> tutti = new ArrayList<>();
+        for (int k = 1; k <= 2; k++) tutti.add(new Lavoro(k + 1));
+        Thread altro = new Thread(() -> { int x = 3; System.out.println("lambda " + x); }, "aiutante");
+        tutti.add(altro);
+        for (Thread t : tutti) t.start();
+        for (Thread t : tutti) t.join();
+        System.out.println("Saldo " + conto.saldo);
+    }
+}
+`,expected:`lambda 3
+Thread-0 finito
+Thread-1 finito
+Saldo 50
+`},
+    {name:"gruppi di thread",code:`import java.util.*;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.locks.*;
+import java.security.MessageDigest;
+
+public class Main {
+  static int saldo = 0;
+  static final Lock chiave = new ReentrantLock();
+  static class Somma extends RecursiveTask<Long> {
+    final int da, a;
+    Somma(int da, int a) { this.da = da; this.a = a; }
+    @Override protected Long compute() {
+      if (a - da <= 10) { long s = 0; for (int i = da; i < a; i++) s += i; return s; }
+      Somma sinistra = new Somma(da, (da + a) / 2), destra = new Somma((da + a) / 2, a);
+      sinistra.fork();
+      return destra.compute() + sinistra.join();
+    }
+  }
+  public static void main(String[] args) throws Exception {
+    ExecutorService gruppo = Executors.newFixedThreadPool(3);
+    List<Future<Integer>> risposte = new ArrayList<>();
+    for (int i = 1; i <= 5; i++) { final int n = i; risposte.add(gruppo.submit(() -> { Thread.sleep(5); return n * n; })); }
+    int totale = 0;
+    for (Future<Integer> f : risposte) totale += f.get();
+    System.out.println("totale " + totale);
+    Future<?> guasto = gruppo.submit(() -> { throw new IllegalStateException("no"); });
+    try { guasto.get(); } catch (ExecutionException e) { System.out.println(e + " / " + e.getCause()); }
+    CountDownLatch pronti = new CountDownLatch(3);
+    for (int i = 0; i < 3; i++) gruppo.execute(() -> { chiave.lock(); try { saldo += 10; } finally { chiave.unlock(); } pronti.countDown(); });
+    pronti.await();
+    System.out.println("saldo " + saldo + " " + Thread.currentThread().getName());
+    gruppo.execute(() -> System.out.println(Thread.currentThread().getName().startsWith("pool-1-thread-")));
+    gruppo.shutdown();
+    System.out.println(gruppo.awaitTermination(1, TimeUnit.SECONDS) + " " + gruppo.isTerminated());
+    CompletableFuture<String> catena = CompletableFuture.supplyAsync(() -> 20).thenApply(x -> x + 1).thenCombine(CompletableFuture.supplyAsync(() -> 2), (a, b) -> "vale " + a * b);
+    System.out.println(catena.get() + " " + catena.join());
+    System.out.println(CompletableFuture.supplyAsync(() -> { if (true) throw new RuntimeException("male"); return 1; }).exceptionally(e -> { System.out.println(e); return -1; }).join());
+    System.out.println(new ForkJoinPool().invoke(new Somma(0, 1000)) + " " + ForkJoinPool.commonPool().invoke(new Somma(0, 100)));
+    BlockingQueue<Integer> nastro = new LinkedBlockingQueue<>(2);
+    Thread produttore = new Thread(() -> { try { for (int i = 0; i < 5; i++) nastro.put(i); nastro.put(-1); } catch (InterruptedException e) { } });
+    produttore.start();
+    int letti = 0; for (int x = nastro.take(); x >= 0; x = nastro.take()) letti += x;
+    System.out.println("letti " + letti);
+    Semaphore posti = new Semaphore(2); posti.acquire(); System.out.println(posti.tryAcquire() + " " + posti.tryAcquire() + " " + posti.availablePermits());
+    CyclicBarrier arrivo = new CyclicBarrier(2, () -> System.out.println("insieme"));
+    Thread altro = new Thread(() -> { try { arrivo.await(); } catch (Exception e) { System.out.println(e); } }); altro.start(); arrivo.await(); altro.join();
+    ScheduledExecutorService orologio = Executors.newScheduledThreadPool(1);
+    AtomicInteger battiti = new AtomicInteger();
+    ScheduledFuture<?> ogni = orologio.scheduleAtFixedRate(() -> battiti.incrementAndGet(), 0, 5, TimeUnit.MILLISECONDS);
+    Thread.sleep(40); ogni.cancel(false); orologio.shutdown(); System.out.println(battiti.get() >= 4);
+    for (String nome : new String[] {"MD5", "SHA-1", "SHA-256", "SHA-512", "SHA-224", "SHA-384"}) {
+      byte[] impronta = MessageDigest.getInstance(nome).digest("abc".getBytes());
+      StringBuilder testo = new StringBuilder(); for (byte b : impronta) testo.append(String.format("%02x", b));
+      System.out.println(nome + " " + testo + " " + HexFormat.of().formatHex(impronta).equals(testo.toString()));
+    }
+    System.out.println(gruppo.getClass().getName() + " " + (ThreadLocalRandom.current().nextInt(3, 5) >= 3));
+    Condition vuota = chiave.newCondition(); chiave.lock();
+    Thread sveglia = new Thread(() -> { chiave.lock(); vuota.signalAll(); chiave.unlock(); }); sveglia.start(); vuota.await(); chiave.unlock(); System.out.println("svegliato");
+    ExecutorService aperto = Executors.newSingleThreadExecutor(); aperto.submit(() -> System.out.println("chiuso")); aperto.close();
+  }
+}
+`,expected:`totale 55
+java.util.concurrent.ExecutionException: java.lang.IllegalStateException: no / java.lang.IllegalStateException: no
+saldo 30 main
+true
+true true
+vale 42 vale 42
+java.util.concurrent.CompletionException: java.lang.RuntimeException: male
+-1
+499500 4950
+letti 10
+true false 0
+insieme
+true
+MD5 900150983cd24fb0d6963f7d28e17f72 true
+SHA-1 a9993e364706816aba3e25717850c26c9cd0d89d true
+SHA-256 ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad true
+SHA-512 ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f true
+SHA-224 23097d223405d8228642a477bda255b32aadbce4bda0b3f7e36c9da7 true
+SHA-384 cb00753f45a35e8bb5a03d699ac65007272c32ab0eded1631a8b605a43ff5bed8086072ba1e7cc2358baeca134c825a7 true
+java.util.concurrent.ThreadPoolExecutor true
+svegliato
+chiuso
+`},
+    {name:"cause",code:`import java.util.concurrent.*;
+public class Main {
+  static class Mia extends RuntimeException { Mia(Throwable c) { super(c); } }
+  static class Altra extends Exception { Altra(String m, Throwable c) { super(m, c); } }
+  public static void main(String[] args) {
+    Exception base = new java.io.IOException("disco");
+    System.out.println(new RuntimeException(base));
+    System.out.println(new RuntimeException(base).getMessage());
+    System.out.println(new Mia(base));
+    System.out.println(new Mia(null).getMessage() + " " + new Error(base));
+    System.out.println(new Altra(null, base) + " " + new Altra("m", base).getCause());
+    System.out.println(new ExecutionException(base) + " " + new IllegalStateException(base) + " " + new java.io.UncheckedIOException(new java.io.IOException("u")));
+    System.out.println(new AssertionError(base) + " " + new AssertionError(5));
+  }
+}
+`,expected:`java.lang.RuntimeException: java.io.IOException: disco
+java.io.IOException: disco
+Main$Mia: java.io.IOException: disco
+null java.lang.Error: java.io.IOException: disco
+Main$Altra java.io.IOException: disco
+java.util.concurrent.ExecutionException: java.io.IOException: disco java.lang.IllegalStateException: java.io.IOException: disco java.io.UncheckedIOException: java.io.IOException: u
+java.lang.AssertionError: java.io.IOException: disco java.lang.AssertionError: 5
+`},
+    {name:"metodi aggiunti",code:`import java.math.*;
+import java.util.*;
+import java.util.stream.*;
+public class Main {
+  record P(String n, int e) { }
+  public static void main(String[] args) throws Exception {
+    System.out.println(IntStream.rangeClosed(1, 100).parallel().sum() + " " + LongStream.range(0, 5).parallel().map(x -> x * x).sum() + " " + DoubleStream.of(1, 2).sequential().sum());
+    System.out.println(new BigDecimal("2").sqrt(new MathContext(30)) + " " + new BigDecimal("16").sqrt(MathContext.UNLIMITED) + " " + new BigDecimal("0.0400").sqrt(MathContext.DECIMAL64) + " " + new BigDecimal("1E+3").sqrt(new MathContext(5)) + " " + new BigDecimal("100").sqrt(new MathContext(10))+ " " + new BigDecimal("1.44").sqrt(new MathContext(10)));
+    System.out.println(Integer.parseUnsignedInt("4294967295") + " " + Long.parseUnsignedLong("ffffffffffffffff", 16) + " " + Long.parseUnsignedLong("18446744073709551615"));
+    P[] tutti = {new P("b", 2), new P("a", 1)}; Arrays.parallelSort(tutti, (x, y) -> x.n().compareTo(y.n())); System.out.println(Arrays.toString(tutti));
+    String[] s = {"z", "m"}; Arrays.parallelSort(s); System.out.println(String.join(",", s));
+    int[] v = {3, 1, 2}; Arrays.parallelPrefix(v, Integer::sum); System.out.println(Arrays.toString(v)); Arrays.parallelSetAll(v, i -> i * i); System.out.println(Arrays.toString(v));
+    System.out.println(new java.io.File("a/b.txt").toPath().getFileName());
+    try { Integer.parseUnsignedInt("-1"); } catch (NumberFormatException e) { System.out.println(e.getMessage()); }
+    try { Long.parseUnsignedLong("18446744073709551616"); } catch (NumberFormatException e) { System.out.println(e.getMessage()); }
+    Thread.startVirtualThread(() -> System.out.println("virtuale")).join();
+    List<Integer> l = List.of(1, 2, 3); System.out.println(l.parallelStream().mapToInt(x -> x).sum() + " " + l.stream().parallel().count());
+  }
+}
+`,expected:`5050 30 3.0
+1.41421356237309504880168872421 4 0.20 31.623 10 1.2
+-1 -1 -1
+[P[n=a, e=1], P[n=b, e=2]]
+m,z
+[3, 4, 6]
+[0, 1, 4]
+b.txt
+Illegal leading minus sign on unsigned string -1.
+String value 18446744073709551616 exceeds range of unsigned long.
+virtuale
+6 3
+`},
+    {name:"deadlock",code:`public class Main {
+  static final Object a = new Object(), b = new Object();
+  static void prendi(Object primo, Object secondo, String chi) {
+    synchronized (primo) { System.out.println(chi + " ha il primo"); try { Thread.sleep(10); } catch (InterruptedException e) { } synchronized (secondo) { System.out.println(chi + " ha tutto"); } }
+  }
+  public static void main(String[] args) {
+    new Thread(() -> prendi(a, b, "Ada")).start();
+    new Thread(() -> prendi(b, a, "Bo")).start();
+    System.out.println("fine di main");
+  }
+}
+`,expected:`fine di main
+Ada ha il primo
+Bo ha il primo
+`},
+    {name:"thread di servizio",code:`public class Main {
+  public static void main(String[] args) throws Exception {
+    Thread orologio = new Thread(() -> { while (true) { try { Thread.sleep(3); } catch (InterruptedException e) { return; } } });
+    orologio.setDaemon(true); orologio.start();
+    Thread lavoro = new Thread(() -> { try { Thread.sleep(30); } catch (InterruptedException e) { } System.out.println("lavoro finito"); }); lavoro.start();
+    System.out.println(lavoro.isAlive() + " " + new Thread(() -> { }).isAlive());
+    throw new IllegalStateException(new java.io.IOException("x"));
+  }
+}
+`},
+    {name:"oggetti della libreria",code:`import java.time.*;
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.*;
+import java.util.concurrent.locks.*;
+import java.nio.file.*;
+public class Main {
+  static class P { static int n = 0; int k = ++n; public String toString() { n += 100; return "P" + k; } }
+  public static void main(String[] args) throws Exception {
+    LocalDate d = LocalDate.of(2026, 12, 23);
+    Duration u = Duration.ofMinutes(90);
+    Path f = Path.of("dati", "x.txt");
+    Optional<P> p = Optional.of(new P());
+    Optional<String> v = Optional.empty();
+    AtomicReference<P> r = new AtomicReference<>(new P());
+    AtomicInteger c = new AtomicInteger(4);
+    AtomicBoolean b = new AtomicBoolean(true);
+    ReentrantLock l = new ReentrantLock();
+    l.lock();
+    Semaphore s = new Semaphore(3);
+    CountDownLatch w = new CountDownLatch(2);
+    ExecutorService e = Executors.newFixedThreadPool(2);
+    CompletableFuture<Integer> g = new CompletableFuture<>();
+    Random q = new Random(3);
+    e.shutdown();
+    System.out.println(P.n);
+  }
+}
+`,expected:`2
+`},
+    {name:"timer",code:`import java.util.*;
+public class Main {
+  public static void main(String[] args) throws Exception {
+    Timer t = new Timer();
+    int[] n = {0};
+    t.schedule(new TimerTask() { public void run() { System.out.println("tic " + ++n[0]); if (n[0] == 3) { cancel(); t.cancel(); } } }, 150, 100);
+    System.out.println("avviato");
+  }
+}
+`,expected:`avviato
+tic 1
+tic 2
+tic 3
+`},
+    {name:"traccia dello stack",code:`import java.util.*;
+public class Main {
+  static List<String> carica(String nome) {
+    List<String> out = new ArrayList<>();
+    try (Scanner s = new Scanner(new java.io.File(nome))) {
+      while (s.hasNext()) out.add(s.next());
+    } catch (java.io.FileNotFoundException e) {
+      e.printStackTrace();
+      e.printStackTrace(System.out);
+    }
+    return out;
+  }
+  static int conta(int n) {
+    try {
+      if (n == 0) return Integer.parseInt("x");
+      return conta(n - 1);
+    } finally {
+      System.out.println("fine " + n);
+    }
+  }
+  public static void main(String[] args) {
+    System.out.println(carica("manca.txt").size());
+    conta(2);
+  }
+}
+`,expected:`java.io.FileNotFoundException: File not found: manca.txt
+	at java.io.FileInputStream.<init>(TFileInputStream.java:37)
+	at Main.carica(Main.java:5)
+	at Main.main(Main.java:22)
+java.io.FileNotFoundException: File not found: manca.txt
+	at java.io.FileInputStream.<init>(TFileInputStream.java:37)
+	at Main.carica(Main.java:5)
+	at Main.main(Main.java:22)
+0
+fine 0
+fine 1
+fine 2
+Exception in thread "main" java.lang.NumberFormatException: For input string: "x"
+	at Main.conta(Main.java:15)
+	at Main.conta(Main.java:16)
+	at Main.conta(Main.java:16)
+	at Main.main(Main.java:23)
+`},
+    {name:"cartelle e Scanner",code:`import module java.base;
+
+public class Main {
+  static int visti = 0;
+  public static void main(String[] args) throws Exception {
+    Path base = Path.of("prova_lab");
+    Files.createDirectories(base.resolve("a/b"));
+    Files.createFile(base.resolve("a/uno.txt"));
+    Files.write(base.resolve("a/b/due.txt"), List.of("ciao", "mondo"), StandardCharsets.UTF_8);
+    try (OutputStream o = Files.newOutputStream(base.resolve("tre.bin"))) { o.write(new byte[] {1, 2, 3}); }
+    try (InputStream i = Files.newInputStream(base.resolve("tre.bin"))) { System.out.println(i.readAllBytes().length); }
+    try (Stream<Path> s = Files.walk(base)) { s.map(x -> x.toString().replace('\\\\', '/')).sorted().forEach(System.out::println); }
+    try (Stream<Path> s = Files.find(base, 9, (x, y) -> y.isRegularFile() && y.size() > 0)) { System.out.println(s.count()); }
+    Files.walkFileTree(base, new SimpleFileVisitor<Path>() {
+      @Override public FileVisitResult visitFile(Path f, BasicFileAttributes a) throws IOException { visti++; Files.delete(f); return FileVisitResult.CONTINUE; }
+      @Override public FileVisitResult postVisitDirectory(Path d, IOException e) throws IOException { Files.delete(d); return FileVisitResult.CONTINUE; }
+    });
+    System.out.println(visti + " " + Files.exists(base));
+    try { Files.createDirectory(Path.of("no/dentro")); } catch (IOException e) { System.out.println("niente"); }
+    Scanner s = new Scanner("12 ff alfa 3,5;7\\nriga due\\nx=5 y=6 tre");
+    System.out.println(s.nextInt() + " " + s.nextInt(16) + " " + s.hasNext("[a-z]+") + " " + s.next("[a-z]+") + " " + s.findInLine("(\\\\d),(\\\\d)") + " " + s.match().group(2));
+    s.nextLine(); System.out.println(s.nextLine() + " " + s.hasNextInt() + " " + s.findWithinHorizon("y=(\\\\d)", 0) + " " + s.tokens().toList());
+    Scanner c = new Scanner("a, b,c").useDelimiter(",\\\\s*"); System.out.println(c.next() + c.next() + c.next() + c.delimiter());
+    Scanner n = new Scanner("7 8.5 99999999999999999999 zz"); System.out.println(n.nextShort() + " " + n.hasNextInt() + n.hasNextFloat() + " " + n.nextFloat() + " " + n.hasNextLong() + n.hasNextBigInteger() + " " + n.nextBigInteger() + " " + n.hasNextBigDecimal());
+    Function<Integer, Integer> doppio = x -> 2 * x; System.out.println(doppio.apply(4));
+  }
+}
+`,expected:`3
+prova_lab
+prova_lab/a
+prova_lab/a/b
+prova_lab/a/b/due.txt
+prova_lab/a/uno.txt
+prova_lab/tre.bin
+2
+3 false
+niente
+12 255 true alfa 3,5 5
+riga due false y=6 [tre]
+abc,\\s*
+7 falsetrue 8.5 falsetrue 99999999999999999999 false
+8
+`},
+    {name:"thread che aspettano",code:`import java.util.*;
+import java.util.concurrent.*;
+public class Produttore {
+    static final Queue<Integer> coda = new LinkedList<>();
+    public static void main(String[] a) throws Exception {
+        Thread p = new Thread(() -> {
+            for (int i = 0; i < 4; i++) { synchronized (coda) { while (coda.size() == 2) { try { coda.wait(); } catch (InterruptedException e) {} } coda.add(i); coda.notifyAll(); } }
+        });
+        Thread c = new Thread(() -> {
+            int somma = 0;
+            for (int i = 0; i < 4; i++) { synchronized (coda) { while (coda.isEmpty()) { try { coda.wait(); } catch (InterruptedException e) {} } somma += coda.remove(); coda.notifyAll(); } }
+            System.out.println("somma " + somma);
+            throw new IllegalStateException("fine");
+        });
+        p.start(); c.start();
+        System.out.println("main ha finito");
+    }
+}
+`},
+    {name:"in un pacchetto",code:`package it.unimi.prova;
+import java.util.*;
+class Uno { protected int[] dati = null; }
+public class Pacco extends Uno {
+    private static int divisore = 3;
+    public static void main(String... args) {
+        int[] vuoto = null; String[][] altri = null;
+        Pacco p = new Pacco();
+        System.out.println(p.getClass().getName() + (vuoto == null) + (altri == null) + 7 / 2 + IO.class.getName() + 7 % divisore + p.dati);
+        System.out.println(String.format("%5.2f|%-6s|%04d", 3.14159, "ab", 42) + String.join("-", List.of("a", "b")));
+        Scanner s = new Scanner("1 2 3"); int t = 0; while (s.hasNextInt()) t += s.nextInt(); System.out.println(t);
+        try { System.out.println(vuoto.length); } catch (NullPointerException e) { System.out.println("NPE"); }
+        try { System.out.println(5 / (divisore - 3)); } catch (ArithmeticException e) { System.out.println(e.getMessage()); }
+        try { Object o = new int[2]; System.out.println(((int[]) o)[2]); } catch (ArrayIndexOutOfBoundsException e) { System.out.println(e.getMessage()); }
+        IO.println("io"); System.out.println(5 / 0);
+    }
+}
+`},
+    {name:"costruzioni",code:`import java.util.*;
+class Main{
+  static int n=0;static String next(){return n<4?"r"+n++:null;}
+  static class Vuota{Vuota(){} void niente(){} int a=1;}
+  static class Stack extends java.util.Stack<Integer>{Stack(){super();}}
+  public static void main(String[] args){
+    int[][][] a=new int[2+1][3][n+4];int[][][][] b=new int[2][][][];
+    String line;
+    while((line=next())!=null&&line.length()<9)System.out.println(line);
+    n=0;String t;
+    do{t=next();}while((line=next())!=null&&t!=null);
+    System.out.println(line+t);
+    for(String q;(q="x"+n)!=null&&n<6;n++)System.out.println(q);
+    for(int i=0;i<3&&(line="k"+i)!=null;i++)System.out.println(line);
+    Integer boxed=3;int k=boxed>2?0:-boxed;Integer z=boxed==3?boxed:null;
+    Object o=k==0?"testo":5;
+    new Vuota().niente();Stack s=new Stack();s.push(3);
+    if(o instanceof String w&&w.length()>2)System.out.println(w+a.length+b.length+z+k+s);
+    int v;if((v=boxed)>2&&n>0)System.out.println(v);
+    boolean ok;if(!(ok=v>1)||n>100)System.out.println("no");else System.out.println(ok);
+    int[] conta={1,2,3},copia[]={{1},{2,3}};conta[copia[1][0]]+=2;
+    long big=conta[2]>3?conta[2]:big(2);char c=boxed>2?'a':'b';c+=1;System.out.println(big+""+c+(char)(c+1));
+    etichetta:for(int[] r:copia)for(int x:r){if(x==2)continue etichetta;System.out.println(x);}
+    Runnable r=()->{};r.run();Comparator<Integer> m=(x,y)->y-x;List<Integer> l=new ArrayList<>(List.of(1,2,3));l.sort(m);System.out.println(l);
+  }
+  static long big(int x){return x;}
+}
+`},
+    {name:"tutto su una riga",code:`class Main{static int k;Main(){}void n(){}
+public static void main(String[] a){for(int n=0;n<2;n++)for(int j=0;j<2;j++){k+=n+j;try{new Main().n();}finally{k++;}}if(k>0)System.out.println(k);}}
+`,expected:`8
+`},
+    {name:"lettere accentate",code:`import java.util.*;
+public class Accenti { static int k; static class Città { int età; Città(int età) { this.età = età; } int più() { return età + 1; } }
+    enum Città2 { FORLÌ, CEFALÙ }
+    public static void main(String[] args) { Città perché = new Città(3); List<Integer> quantità = new ArrayList<>(List.of(1, 2)); for (int però : quantità) perché.età += però; Map<String, Integer> m = new HashMap<>(); m.put("è", 1);
+        System.out.println(perché.più() + " " + m + " 😀 " + Città2.FORLÌ); try { Object o = null; o.hashCode(); } catch (NullPointerException è) { System.out.println("vuoto"); } throw new IllegalStateException("già"); } }
+`},
+    {name:"metodi per nome e terminale",code:`import java.io.Console;
+import java.util.*;
+import java.util.function.*;
+import java.util.stream.*;
+public class Varie {
+    static char vuoto = '\\u0000';
+    public static void main(String[] args) {
+        char c = '\\u0000'; String s = "a\\u0000b";
+        System.out.println((int) c + " " + (c == vuoto) + " " + s.length() + " " + (int) '\\u0041');
+        System.out.println("ciao".chars().mapToObj(Character::toString).collect(Collectors.joining("-")));
+        BiFunction<String, Integer, Character> f = String::charAt; Function<String, Integer> g = Integer::parseInt; ToDoubleFunction<String> h = Double::parseDouble;
+        System.out.println(f.apply("abc", 1) + "" + g.apply("12") + h.applyAsDouble("2.5"));
+        try { g.apply("x"); } catch (NumberFormatException e) { System.out.println(e.getMessage()); }
+        try { f.apply("abc", 9); } catch (StringIndexOutOfBoundsException e) { System.out.println(e.getMessage()); }
+        Console k = System.console();
+        String nome = k.readLine("Nome %d: ", 1), altro = System.console().readLine();
+        k.printf("%s e %s%n", nome, altro);
+        System.out.println(Stream.of("b", "a").map(String::toUpperCase).sorted(String::compareTo).toList());
+    }
 }
 `},
   ],
@@ -1675,6 +2410,57 @@ sort(ls(e))
 get("x", envir = e) + e[["y"]]
 exists("z", envir = e)
 rm(e)
+`},
+    {name:"valori mancanti",code:`w <- lapply(strsplit(c("a b", "c"), " "), function(x) { length(x) <- 2; x })
+m <- matrix(unlist(w), 2, byrow = TRUE)
+f <- factor(c("a", NA, "b"))
+d <- data.frame(n = c(1, NA), t = c(NA, "x"))
+i <- c(NA_integer_, 1L); z <- c(NA, 1+2i); g <- as.Date(c("2024-01-01", NA))
+lungo <- strrep("abc", 5000); emo <- "\\u00e8 \\U1F600"
+print(d)
+`},
+    {name:"scritture dirette",code:`d <- data.frame(a = 1:2, b = c("x", "\\u00e8"))
+write.csv(d, row.names = FALSE)
+cat("prima\\n"); message("in mezzo"); cat("dopo\\n")
+write.table(d)
+dput(d)
+dump("d", "")
+writeLines(c("u", "v"))
+f <- function() { cat("dentro\\n"); warning("attento"); cat("ancora\\n") }
+f()
+`},
+    {name:"limite durante una stampa",code:`f <- function(n) { s <- 0; for (i in 1:n) s <- s + i; s }
+cat("totale", f(900), "\\n")
+cat("fine\\n")
+`},
+    {name:"promesse",code:`delayedAssign("pigro", { cat("calcolato\\n"); 5 })
+x <- 1
+x <- x + pigro
+y <- list(1, "a", NULL)
+g <- function(a, b) { if (missing(b)) a else a + b }
+g(2)
+g(2, { cat("ora\\n"); 3 })
+`},
+    {name:"blocchi di codice",code:`rm(list = ls())
+misura <- function(espr) { prima <- 1; r <- espr; cat('fatto', r, '\\n'); invisible(r) }
+x <- 5
+misura({ y <- x * 2; y + 1 })
+z <- y
+h <- function(n) { m <- 1; misura <- function(e) { cat('a\\n'); v <- e; v * 2 }; w <- misura({ m <- m + n; m }); w + m }
+h(3)
+f <- function(x) { x }
+g <- function(y) { y + 1 }
+f(g({ k <- 2; k }))
+tryCatch({ a <- 1; f({ stop('uh') }) }, error = function(e) { cat('preso\\n') }, finally = { cat('fine\\n') })
+a
+ripeti <- function(n, codice) { codice <- substitute(codice); for (i in seq_len(n)) eval(codice, parent.frame()) }
+t <- 0
+ripeti(3, { t <- t + 1 })
+t
+w <- function(e) suppressWarnings({ e })
+w({ as.numeric('a') })
+local({ p <- 1; q <- function(u) { u * p }; q({ p + 1 }) })
+sapply(1:2, function(i) { i * 2 })
 `},
   ],
 };

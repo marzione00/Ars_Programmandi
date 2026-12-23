@@ -1,6 +1,7 @@
 // The story of an instruction of x86-64: see asm/tale.mjs for the phases.
 import {REGISTER_NAMES,CONDITION,RSP} from './isa.mjs';
 import {begin} from '../asm/tale.mjs';
+import {tell} from './vector.mjs';
 import {hex,brief,bytesText as shownBytes} from '../asm/values.mjs';
 
 const RAX=0,RCX=1,RDX=2,RBP=5,RSI=6,RDI=7;
@@ -9,14 +10,13 @@ const OPERATORS={add:'+',adc:'+',sub:'−',sbb:'−',cmp:'−',and:'AND',or:'OR'
 const WORDS={names:REGISTER_NAMES,flags:{cf:'CF',pf:'PF',zf:'ZF',sf:'SF',of:'OF'},pc:'rip'};
 // The flags each condition looks at.
 const TESTS={e:['zf'],ne:['zf'],l:['sf','of'],ge:['sf','of'],le:['zf','sf','of'],g:['zf','sf','of'],b:['cf'],ae:['cf'],be:['cf','zf'],a:['cf','zf'],s:['sf'],ns:['sf'],o:['of'],no:['of'],p:['pf'],np:['pf']};
-const ASKED={0:'read, leggere dalla tastiera',1:'write, scrivere sullo schermo',60:'exit, terminare il programma',231:'exit_group, terminare il programma'};
 
 // The state of the registers that an instruction names or uses without naming them.
 const register=(regs,o)=>{const mask=(1n<<BigInt(o.size*8))-1n;return (o.high?regs[o.reg]>>8n:regs[o.reg])&mask;};
 
 export function story(machine,describe=()=>''){
   const tale=begin(machine,WORDS);if(!tale)return [];
-  const {i,scenes,regs,after,flags,now,reads,writes,service,S,L,reg,called,changed,scene,fetchData,storeData,writeBack,compute}=tale,{name,size,ops,ops:[a,b,c]}=i;
+  const {i,scenes,regs,after,flags,now,reads,writes,service,outside,S,L,reg,called,changed,scene,fetchData,storeData,writeBack,compute}=tale,{name,size,ops,ops:[a,b,c]}=i;
   const mem=ops.find(o=>o.kind==='mem'),valueOf=(o,n=o.size||size)=>o.kind==='reg'?register(regs,o):o.kind==='imm'?o.value&((1n<<BigInt(n*8))-1n):reads[0]?.value??0n;
   const addressOf=o=>(o.disp+(o.base>=0?regs[o.base]:0n)+(o.index>=0?regs[o.index]*o.scale:0n))&0xffffffffffffffffn;
 
@@ -24,8 +24,8 @@ export function story(machine,describe=()=>''){
 
   // Decode: the registers that will be read, with the value they hold now.
   const reading=new Map(),need=(r,n=8,shown=called(r))=>{if(r>=0&&!reading.has(r))reading.set(r,{shown,value:n===8?regs[r]:regs[r]&((1n<<BigInt(n*8))-1n),n});};
-  const operand=o=>{if(o?.kind==='reg')need(o.reg,o.high?8:o.size,o.high?called(o.reg):o.name);else if(o?.kind==='mem'){need(o.base);need(o.index);}};
-  const COPIES=['mov','movzx','movsx','movsxd','lea','pop','bsf','bsr','popcnt'],target=COPIES.includes(name)||i.family==='set'||c&&name==='imul';
+  const operand=o=>{if(o?.vector)reading.set(o.reg,{shown:o.name,value:regs[o.reg],n:8,text:tale.worth(o.reg,tale.before??machine)});else if(o?.kind==='reg')need(o.reg,o.high?8:o.size,o.high?called(o.reg):o.name);else if(o?.kind==='mem'){need(o.base);need(o.index);}};
+  const COPIES=['mov','movzx','movsx','movsxd','lea','pop','bsf','bsr','popcnt'],target=COPIES.includes(name)||i.known?.copies||i.known?.bits||i.known?.from||i.known?.to||i.known?.does==='sqrt'||i.family==='set'||c&&name==='imul';
   ops.forEach((o,k)=>{if(o.kind==='mem'||k||!target)operand(o);});
   if(['push','pop','call','ret'].includes(name))need(RSP);
   if(name==='leave')need(RBP);
@@ -33,9 +33,10 @@ export function story(machine,describe=()=>''){
   if(['div','idiv'].includes(name)&&size>1)need(RDX,size,{2:'dx',4:'edx',8:'rdx'}[size]);
   if(name==='loop'||name==='jrcxz')need(RCX);
   if(['cbw','cwde','cdqe','cwd','cdq','cqo'].includes(name))need(RAX);
-  if(name==='syscall'){need(RAX);need(RDI);if(service&&(service.number===0||service.number===1)){need(RSI);need(RDX);}}
+  if(service){const {call}=service.way,n=['read','write'].includes(service.kind)?4:2;call.slice(0,n).forEach(r=>need(r,service.way.width??8,service.way.names[call.indexOf(r)]));}
+  if(outside)reading.delete(RSP);
   if(i.string){const kind=name.slice(0,-1);if(kind!=='stos'&&kind!=='scas')need(RSI);if(kind!=='lods')need(RDI);if(kind==='stos'||kind==='scas')need(RAX,i.string,{1:'al',2:'ax',4:'eax',8:'rax'}[i.string]);if(i.prefix)need(RCX);}
-  tale.decode(reading,describe(name));
+  tale.decode(reading,describe(name,ops.length>0));
 
   // Execute: first the address, when the instruction computes one.
   const where=mem&&addressOf(mem),calculated=mem&&(mem.base>=0||mem.index>=0);
@@ -57,7 +58,9 @@ export function story(machine,describe=()=>''){
   const destination=(o,from,value)=>{if(o.kind==='reg')writeBack([{r:o.reg,from,tag:value}]);else storeData(writes.at(-1),from);};
   const loaded=()=>{if(mem&&reads.length&&name!=='lea')fetchData(reads[0]);};
 
-  if(name==='mov'){loaded();if(a.kind==='mem')storeData(writes[0],source(b));else writeBack([{r:a.reg,from:source(b),tag:S(valueOf(b,size),size)}]);}
+  if(outside)tale.external(name);
+  else if(i.family==='vector')tell(tale,machine,i);
+  else if(name==='mov'){loaded();if(a.kind==='mem')storeData(writes[0],source(b));else writeBack([{r:a.reg,from:source(b),tag:S(valueOf(b,size),size)}]);}
   else if(['movzx','movsx','movsxd'].includes(name)){loaded();const value=register(after,a);compute(`${S(valueOf(b),b.size)} → ${S(value,a.size)}`,[input(b,b.size)],`Il valore passa da ${b.size*8} a ${a.size*8} bit e ${name==='movzx'?'i bit aggiunti valgono 0':'i bit aggiunti ripetono il segno'}: ${S(value,a.size)}.`,{withFlags:false});writeBack([{r:a.reg,from:'alu.r'}]);}
   else if(name==='lea')writeBack([{r:a.reg,from:calculated?'alu.r':'controllo'}]);
   else if(name==='xchg'){
@@ -128,10 +131,8 @@ export function story(machine,describe=()=>''){
     const moved=[RSI,RDI,RCX,RAX].filter(r=>regs[r]!==after[r]);
     if(moved.length)writeBack(moved.map(r=>({r,from:r===RAX?'porta':'alu.r'})));
   }
-  else if(name==='syscall'){
-    if(tale.system({number:'rax',asked:ASKED[service.number]??'un servizio non disponibile',reading,buffer:RSI,code:RDI}))writeBack([{r:RAX,from:'controllo'},{r:RCX,from:'controllo'},{r:11,from:'controllo'}]);
-  }
-  else if(name==='nop')scene('Execute','Nessuna unità lavora: l’istruzione occupa soltanto tempo.');
+  else if(service){if(tale.system({number:service.way.names[0],reading,code:service.way.call[1]}))writeBack([{r:RAX,from:'controllo'},...(name==='syscall'?[{r:RCX,from:'controllo'},{r:11,from:'controllo'}]:[])]);}
+  else if(name==='nop'||name==='endbr64')scene('Execute','Nessuna unità lavora: l’istruzione occupa soltanto tempo.');
   else if(changed.length||['clc','stc','cmc','cld','std'].includes(name))scene('Execute','Il controllo modifica il flag.'+(changed.length?tale.flagText():''),{lit:tale.lights(),done:['flags']});
 
   return tale.end({may:i.family==='j'||name==='jrcxz'||name==='loop',jumps:i.family==='j'||['jmp','call','ret','loop','jrcxz'].includes(name)});

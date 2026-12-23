@@ -11,8 +11,11 @@ const LOOPS=new Set(['ForStmt','WhileStmt','DoStmt','CXXForRangeStmt']);
 const encoder=new TextEncoder(),binary=text=>/^[\x00-\x7f]*$/.test(text)?text:Array.from(encoder.encode(text),byte=>String.fromCharCode(byte)).join('');
 const quoted=text=>'"'+text.replace(/[\\"]/g,'\\$&')+'"';
 
-export function instrument(sources,trees,{expressions=true}={}){
-  const out={statements:[],nodes:[],changes:[],enums:{},writes:[],files:new Map(),edits:new Map()},texts=new Map(),starts=new Map(),done=new Set();
+// sources: Map of path and bytes. trees: [path, tree] of each file that is compiled. whole: for the places of some
+// functions, 1 if only their statements are followed, 2 if they run without telling anything (`left` has their
+// names); `bodies` says where each function is, for those who have to find the one that the compiler refuses.
+export function instrument(sources,trees,{expressions=true,whole=new Map()}={}){
+  const out={main:-1,bodies:[],left:[],whole,statements:[],nodes:[],changes:[],enums:{},writes:[],files:new Map(),edits:new Map()},texts=new Map(),starts=new Map(),done=new Set();
   for(const [path,bytes] of sources)texts.set(path,Array.from(bytes,byte=>String.fromCharCode(byte)).join(''));
   const decoder=new TextDecoder();
   // The line and the column, in characters, of a position in bytes.
@@ -123,10 +126,11 @@ class Walker{
   record(node){
     if(!node.completeDefinition)return;
     this.records.set(node.id,node.name);
-    const {path}=begin(node),end=this.end(node)-1;
-    if(this.texts.get(path)[end]==='}'&&node.name&&node.tagUsed!=='union'){
+    const {path}=begin(node),end=this.end(node)-1,key=path+':'+end;
+    if(!this.out.whole.has(key)&&this.texts.get(path)[end]==='}'&&node.name&&node.tagUsed!=='union'){
       const fields=kids(node).filter(item=>item.kind==='FieldDecl'&&item.name).map(item=>`lab_o.${item.isBitfield?'bits':'field'}("${item.name}",${item.name});`);
       const bases=(node.bases??[]).filter(base=>base.type?.qualType&&!base.isVirtual).map(base=>`lab_o.base(static_cast<const ${base.type.qualType}&>(*this));`);
+      const [line]=this.place(path,end);this.out.bodies.push({key,path,from:line,to:line,size:0,level:1});
       this.edit(path,end,` public: void lab_fields(::lab::Out& lab_o) const {(void)lab_o;${bases.join('')}${fields.join('')}} `,false);
     }
     for(const item of kids(node))if(/^(?:CXXMethod|CXXConstructor|CXXDestructor|CXXConversion|CXXRecord|FunctionTemplate|ClassTemplate|Enum)Decl$/.test(item.kind)){const before=this.owner;this.owner=node.name;this.declaration(item);this.owner=before;}
@@ -134,13 +138,20 @@ class Walker{
   callable(node,title=null){
     const body=kids(node).find(item=>item.kind==='CompoundStmt');
     if(!body||node.constexpr||node.immediate||!written(body)||kids(node).some(item=>item.kind==='CoroutineBodyStmt'))return;
+    const {path,offset}=begin(body),key=path+':'+offset,level=this.out.whole.get(key)??0,name=title??node.name;
+    if(level>1){this.out.left.push((node.name&&this.owner&&title===null?this.owner+'::':'')+name+'()');return;}
+    const before=this.expressions,to=this.end(body);if(level)this.expressions=false;
+    this.out.bodies.push({key,path,from:this.place(path,offset)[0],to:this.place(path,to)[0],size:to-offset,level});
+    this.follow(node,title,body);this.expressions=before;
+  }
+  follow(node,title,body){
     const {path,offset}=begin(body),params=kids(node).filter(item=>item.kind==='ParmVarDecl'&&item.name&&!/\.\.\.$/.test(item.type?.qualType??''));
     const method=/^CXX(?:Method|Constructor|Destructor|Conversion)Decl$/.test(node.kind)&&title===null,owner=this.records.get(node.parentDeclContextId)??this.owner,name=title??(method&&owner?owner+'::':'')+node.name;
     const made=this.statement(node,'FunctionDecl',[],null,offset),before={jumps:this.jumps,local:this.local};this.jumps=this.has(body,'GotoStmt');this.local=null;
     const own=method&&node.storageClass!=='static'?'::lab::This lab_this(*this);':'';
     const isMain=node.name==='main'&&title===null&&!method;
-    this.edit(path,offset+1,`::lab::Call lab_call(${made},${quoted(`${name}(${params.map(item=>item.name).join(', ')})`)});${isMain?'/*globals*/':''}${own}${params.map(item=>this.variable(item)).join('')}`,true);
-    if(isMain)this.main=this.out.edits.get(path).at(-1);
+    this.edit(path,offset+1,`::lab::Call lab_call(${made},${quoted(`${name}(${params.map(item=>item.name).join(', ')})`)});${isMain?'lab_call.first=true;/*globals*/':''}${own}${params.map(item=>this.variable(item)).join('')}`,true);
+    if(isMain){this.main=this.out.edits.get(path).at(-1);this.out.main=made;}
     this.compound(body);
     this.edit(path,this.end(body)-1,'::lab::ends();',true);
     Object.assign(this,before);

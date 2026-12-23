@@ -33,6 +33,14 @@ export function layout(word){
   }
   // Calculations between registers.
   const kind=bit(28,24);
+  // Numbers with the point.
+  if(kind===31)return [op(31,24),['precisione',23,22],op(21,21),['Rm',20,16],op(15,15),['Ra',14,10],...R];
+  if(kind===30){
+    const start=[op(31,24),['precisione',23,22]];
+    if(bit(11,10)===2)return [...start,op(21,21),['Rm',20,16],op(15,10),...R];if(bit(11,10)===3)return [...start,op(21,21),['Rm',20,16],['cond',15,12],op(11,10),...R];
+    if(bit(12,10)===4)return [...start,op(21,21),['compatto',20,13],op(12,5),['Rd',4,0]];if(bit(15,10)===8)return [...start,op(21,21),['Rm',20,16],op(15,10),['Rn',9,5],op(4,0)];
+    return bit(14,10)===16?[...start,op(21,10),...R]:[['sf',31,31],op(30,24),['precisione',23,22],op(21,10),...R];
+  }
   if(kind===10||kind===11&&!bit(21))return [['sf',31,31],op(30,24),['tipo',23,22],op(21,21),['Rm',20,16],['posti',15,10],...R];
   if(kind===11)return [['sf',31,31],op(30,21),['Rm',20,16],['est',15,13],['posti',12,10],...R];
   if(kind===27)return [['sf',31,31],op(30,21),['Rm',20,16],op(15,15),['Ra',14,10],...R];
@@ -42,15 +50,15 @@ export function layout(word){
   return [['sf',31,31],op(30,21),['Rm',20,16],op(15,10),...R];
 }
 // The colour of each field, shared with the bytes of x86.
-export const TINT={op:'opcode',sf:'rex',misura:'rex',Rd:'modrm',Rn:'modrm',Rm:'modrm',Ra:'modrm',Rt:'modrm',Rt2:'modrm',cond:'sib',tipo:'sib',est:'sib',modo:'sib',scala:'sib',sh:'sib',hw:'sib',posti:'sib',nzcv:'sib',distanza:'spostamento',basso:'spostamento'};
+export const TINT={op:'opcode',sf:'rex',misura:'rex',Rd:'modrm',Rn:'modrm',Rm:'modrm',Ra:'modrm',Rt:'modrm',Rt2:'modrm',cond:'sib',tipo:'sib',est:'sib',modo:'sib',scala:'sib',sh:'sib',hw:'sib',precisione:'sib',posti:'sib',nzcv:'sib',distanza:'spostamento',basso:'spostamento'};
 
 const CONDITIONS=['eq','ne','cs','cc','mi','pl','vs','vc','hi','ls','ge','lt','gt','le','al','nv'],EXTENSIONS=['uxtb','uxth','uxtw','uxtx o lsl','sxtb','sxth','sxtw','sxtx'];
 const signed=(value,wide)=>value>=2**(wide-1)?value-2**wide:value,minus=value=>String(value).replace('-','−');
 export function meaning([name,high,low],i){
   const word=Number(i.code),value=word>>>low&(2**(high-low+1)-1),wide=high-low+1,store=/^st/.test(i.name),jump=i.family==='b'||/^(?:b|bl|[ct]bn?z)$/.test(i.name);
-  const [first]=i.ops,memory=i.ops.find(o=>o.kind==='mem'),named=i.ops.flatMap(o=>o.kind==='mem'?[o.base,o.index].filter(Boolean):o.kind==='reg'?[o]:[]),same=named.filter(o=>o.reg===value);
+  const [first]=i.ops,memory=i.ops.find(o=>o.kind==='mem'),named=i.ops.flatMap(o=>o.kind==='mem'?[o.base,o.index].filter(Boolean):o.kind==='reg'?[o]:[]),number=o=>o.vector?o.reg-32:o.reg,same=named.filter(o=>number(o)===value),point=named.some(o=>o.vector);
   // The register as the program calls it: w0 and x0 have the same number.
-  const register=()=>{const found=name==='Rd'||name==='Rt'?first:name==='Rm'||name==='Rt2'?same.at(-1):memory&&name==='Rn'?memory.base:same.find(o=>o!==first)??same[0];return value===31&&!found?.sp?'quello che vale sempre zero':found?.reg===value?found.name:'x'+value;};
+  const register=()=>{const found=name==='Rd'||name==='Rt'?first:name==='Rm'||name==='Rt2'?same.at(-1):memory&&name==='Rn'?memory.base:same.find(o=>o!==first)??same[0];return found?.vector?found.name:value===31&&!found?.sp?'quello che vale sempre zero':found?.reg===value?found.name:(point?'d':'x')+value;};
   switch(name){
     case 'op':return 'Quale operazione eseguire.';
     case 'sf':return value?'1: registri a 64 bit, i nomi con la x.':'0: registri a 32 bit, i nomi con la w.';
@@ -63,6 +71,8 @@ export function meaning([name,high,low],i){
     case 'Ra':return `Registro da sommare al prodotto: ${register()}.`;
     case 'numero':case 'valore':return `Il numero scritto nell’istruzione: ${value}.`;
     case 'sh':return value?'1: il numero va spostato a sinistra di 12 bit.':'0: il numero resta com’è.';
+    case 'precisione':return value===1?'01: precisione doppia, 8 byte per numero, i registri d.':value===0?'00: precisione singola, 4 byte per numero, i registri s.':'La precisione dei numeri.';
+    case 'compatto':return `Il numero ${i.ops[1].value} in otto bit: il segno, tre per l’esponente, quattro per le cifre.`;
     case 'hw':return `Il numero occupa i bit da ${16*value} a ${16*value+15}.`;
     case 'maschera':return 'Una regola compatta per formare il numero: quanti uno consecutivi, di quanto ruotati, ogni quanti bit ripetuti.';
     case 'immr':case 'imms':return `Posizione dei bit da copiare: ${value}.`;

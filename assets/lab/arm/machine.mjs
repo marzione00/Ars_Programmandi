@@ -1,32 +1,30 @@
 // An AArch64 processor. It executes the instructions of assembler.mjs; memory, steps and services are those of
 // asm/computer.mjs.
 import {REGISTER_NAMES,SP,LR} from './isa.mjs';
+import {functionAt} from '../asm/library.mjs';
+import {execute as executeVector,FIRST} from './vector.mjs';
 import {Computer,Fault,hex,signed,M64,MASK,SIGN,STACK_TOP,EXIT} from '../asm/computer.mjs';
 
-const ARCH={registers:32,sp:SP,result:0,overrun:'il programma ha tolto dallo stack più di quanto vi ha messo',exitCall:'svc',services:{63:'read',64:'write',93:'exit',94:'exit',172:'pid'},
-  call:[8,0,1,2,0],names:['x8','x0','x1','x2'],offered:'63 (read), 64 (write) e 93 (exit)'};
+const ARCH={registers:64,floats:32,given:[0,1,2,3,4,5,6,7],spare:[...Array(18).keys()],stack:'sp',sp:SP,result:0,overrun:'il programma ha tolto dallo stack più di quanto vi ha messo',said:'svc',
+  services:{29:'ioctl',35:'unlinkat',56:'openat',57:'close',62:'lseek',63:'read',64:'write',93:'exit',94:'exit_group',101:'nanosleep',113:'clock_gettime',115:'clock_nanosleep',169:'gettimeofday',172:'getpid',214:'brk',215:'munmap',222:'mmap',278:'getrandom'},
+  call:[8,0,1,2,3,4,5,0],names:['x8','x0','x1','x2','x3','x4','x5'],offered:'fra gli altri 56 (openat), 63 (read), 64 (write), 93 (exit) e 214 (brk)'};
 const unsigned=(value,size)=>BigInt.asUintN(size*8,value);
 
 export class Machine extends Computer{
   constructor(program,options={}){
     super(program,options,ARCH);
     this.n=this.z=this.c=this.v=false;
-    this.poolView=new DataView((program.pool??new Uint8Array(0)).slice().buffer);
     if(this.called)this.regs[LR]=EXIT;else this.start();
+    if(!options.call&&this.called)[this.regs[0],this.regs[1]]=this.given();
     for(const [register,value] of Object.entries(options.registers??{}))this.regs[REGISTER_NAMES.indexOf(register)]=BigInt.asUintN(64,BigInt(value));
     this.instruction=this.at(this.pc);
   }
   flags(){const {n,z,c,v}=this;return {n,z,c,v};}
-  // The constants written with ldr x0, =value: they can be read, like the instructions they follow.
-  pool(address,size,writing){
-    const at=address-(this.program.poolAt??0n);
-    return !writing&&at>=0n&&at+BigInt(size)<=BigInt(this.poolView.byteLength)?[this.poolView,Number(at)]:null;
-  }
   lost(){
     if(this.executed?.name==='ret'&&this.program.symbols.has('_start')&&this.pc===0n)return 'Il programma comincia da _start, che nessuno ha chiamato: x30 vale 0 e ret non trova un punto a cui tornare. Per terminare serve il servizio exit: mov x8, #93, poi il codice in x0, poi svc #0.';
     if(this.executed?.name==='ret')return `ret ha portato a ${hex(this.pc)}, che non è l’indirizzo di un’istruzione. x30 contiene l’indirizzo di ritorno soltanto fino alla chiamata seguente: una funzione che ne chiama un’altra lo salva prima sullo stack.`;
     return this.pc===this.program.end?'L’esecuzione ha superato l’ultima istruzione. Un programma termina con il servizio exit (x8 = 93), una funzione con ret.'
-      :`L’esecuzione è saltata a ${hex(this.pc)}, che non è l’indirizzo di un’istruzione.`;
+      :this.amongData()??`L’esecuzione è saltata a ${hex(this.pc)}, che non è l’indirizzo di un’istruzione.`;
   }
 
   // Registers: number 31 is the stack pointer or a register that is always zero, as the operand says.
@@ -67,11 +65,23 @@ export class Machine extends Computer{
     const more=o.index?this.second(o.index,o.extend??{name:'lsl',amount:0n},8):o.disp;
     return {address:o.mode==='post'?base:unsigned(base+more,8),after:o.mode==='offset'?null:unsigned(base+o.disp,8)};
   }
+  // Loads and stores of the registers with the point: one or two of them, up to 16 bytes each.
+  moves({name,ops,size}){
+    const o=ops.at(-1),step=BigInt(size),near=o.kind==='literal',{address,after}=near?{address:o.address,after:null}:this.place(o),registers=ops.slice(0,-1);
+    registers.forEach((register,k)=>{
+      const at=address+step*BigInt(k)&M64,r=register.reg-FIRST;
+      if(name.startsWith('st')){this.store(at,Math.min(size,8),this.regs[register.reg]&MASK[Math.min(size,8)]);if(size===16)this.store(at+8n&M64,8,this.high[r]);}
+      else{const low=this.load(at,Math.min(size,8));this.vector(r,low,size,size===16?this.load(at+8n&M64,8):0n);}
+    });
+    if(!near)this.update(o,after);
+  }
   update(o,after){if(after!==null)this.regs[o.base.reg]=after;}
 
   execute(i){
     const {name,ops:[a,b,c,d],ops,size}=i,more=ops.find(o=>o.kind==='shift'),R=o=>this.get(o),mask=MASK[size],bits=BigInt(size*8);
     if(i.family==='b'){if(this.condition(i.condition))this.jump(a.value);return;}
+    if(i.family==='vector'){executeVector(this,i);return;}
+    if(a?.vector){this.moves(i);return;}
     switch(name){
       case 'mov':this.set(a,b.kind==='imm'?b.value:R(b));break;
       case 'mvn':this.set(a,~this.second(b,more,size));break;
@@ -92,6 +102,8 @@ export class Machine extends Computer{
       case 'mul':this.set(a,R(b)*R(c));break;case 'mneg':this.set(a,-(R(b)*R(c)));break;
       case 'madd':this.set(a,R(d)+R(b)*R(c));break;case 'msub':this.set(a,R(d)-R(b)*R(c));break;
       case 'smull':this.set(a,signed(R(b),4)*signed(R(c),4));break;case 'umull':this.set(a,R(b)*R(c));break;
+      case 'smaddl':case 'smsubl':case 'umaddl':case 'umsubl':{const product=name[0]==='s'?signed(R(b),4)*signed(R(c),4):R(b)*R(c);this.set(a,name.includes('add')?R(d)+product:R(d)-product);break;}
+      case 'smnegl':this.set(a,-(signed(R(b),4)*signed(R(c),4)));break;case 'umnegl':this.set(a,-(R(b)*R(c)));break;
       case 'smulh':this.set(a,signed(R(b),8)*signed(R(c),8)>>64n);break;case 'umulh':this.set(a,R(b)*R(c)>>64n);break;
       case 'udiv':case 'sdiv':{
         const by=R(c);if(!by&&this.notices.length<50)this.notices.push({line:i.line,text:name+': il divisore è zero. Un processore ARM non segnala un errore e mette 0 nel registro.'});
@@ -117,13 +129,13 @@ export class Machine extends Computer{
         if(this.condition(d.name)){const y=b.kind==='imm'?b.value:R(b);if(name==='ccmp')this.minus(R(a),y,size,true);else this.sum(R(a),y,0n,size,true);}
         else [this.n,this.z,this.c,this.v]=[8n,4n,2n,1n].map(bit=>(c.value&bit)!==0n);
         break;
-      case 'b':this.jump(a.value);break;case 'bl':this.regs[LR]=i.next;this.jump(a.value);break;
-      case 'br':this.jump(R(a));break;case 'blr':{const target=R(a);this.regs[LR]=i.next;this.jump(target);break;}
+      case 'b':case 'br':{const target=name==='b'?a.value:R(a);if(!functionAt(target))this.jump(target);else if(this.external(target)&&this.status==='pronto')this.jump(this.regs[LR]);break;}
+      case 'bl':case 'blr':{const target=name==='bl'?a.value:R(a);if(functionAt(target)){if(this.external(target)&&this.status==='pronto')this.regs[LR]=i.next;}else{this.regs[LR]=i.next;this.jump(target);}break;}
       case 'ret':this.jump(a?R(a):this.regs[LR]);break;
       case 'cbz':if(R(a)===0n)this.jump(b.value);break;case 'cbnz':if(R(a)!==0n)this.jump(b.value);break;
       case 'tbz':case 'tbnz':if((R(a)>>b.value&1n)===(name==='tbz'?0n:1n))this.jump(c.value);break;
       case 'ldr':case 'ldrb':case 'ldrh':case 'ldrsb':case 'ldrsh':case 'ldrsw':{
-        if(b.kind==='literal'){this.set(a,this.load(b.address,size));break;}
+        if(b.kind==='literal'){const n=name==='ldrsw'?4:size,value=this.load(b.address,n);this.set(a,name==='ldrsw'?signed(value,4):value);break;}
         const {address,after}=this.place(b),value=this.load(address,i.width);this.update(b,after);this.set(a,name.startsWith('ldrs')?signed(value,i.width):value);break;
       }
       case 'str':case 'strb':case 'strh':{const {address,after}=this.place(b);this.store(address,i.width,R(a)&MASK[i.width]);this.update(b,after);break;}

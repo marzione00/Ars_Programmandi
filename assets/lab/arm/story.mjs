@@ -1,21 +1,21 @@
 // The story of an instruction of AArch64: see asm/tale.mjs for the phases.
 import {REGISTER_NAMES,CONDITION,SP,LR} from './isa.mjs';
 import {begin} from '../asm/tale.mjs';
-import {hex,brief} from '../asm/values.mjs';
+import {hex,brief,real} from '../asm/values.mjs';
+import {tell} from './vector.mjs';
 
 const signed=(value,size)=>BigInt.asIntN(size*8,value);
 const WORDS={names:REGISTER_NAMES,flags:{n:'N',z:'Z',c:'C',v:'V'},pc:'pc'};
 const SUMS={add:'+',adds:'+',cmn:'+',adc:'+',adcs:'+',sub:'−',subs:'−',cmp:'−',sbc:'−',sbcs:'−'};
 const BITS={and:'AND',ands:'AND',tst:'AND',orr:'OR',eor:'XOR',bic:'AND NOT',bics:'AND NOT',orn:'OR NOT',eon:'XOR NOT'};
-const OPERATORS={...SUMS,...BITS,mul:'×',mneg:'×',smull:'×',umull:'×',smulh:'×',umulh:'×',lsl:'<<',lsr:'>>',asr:'>>',ror:'ror'};
+const OPERATORS={...SUMS,...BITS,mul:'×',mneg:'×',smnegl:'×',umnegl:'×',smull:'×',umull:'×',smulh:'×',umulh:'×',lsl:'<<',lsr:'>>',asr:'>>',ror:'ror'};
 const WITH_FLAGS=new Set(['adds','subs','adcs','sbcs','negs','ands','bics','cmp','cmn','tst','ccmp','ccmn']);
 const READS_FIRST=new Set(['str','strb','strh','stp','cmp','cmn','tst','ccmp','ccmn','cbz','cbnz','tbz','tbnz','br','blr','ret','movk','bfi','bfxil']);
-const ASKED={63:'read, leggere dalla tastiera',64:'write, scrivere sullo schermo',93:'exit, terminare il programma',94:'exit_group, terminare il programma',172:'getpid, il numero del processo'};
 const EXTENDED={b:'un byte',h:'due byte',w:'quattro byte',x:'otto byte'};
 
 export function story(machine,describe=()=>''){
   const tale=begin(machine,WORDS);if(!tale)return [];
-  const {i,regs,after,flags,reads,writes,service,S,L,reg,called,scene,fetchData,storeData,writeBack,compute}=tale,{name,size,ops,ops:[a,b,c,d]}=i;
+  const {i,regs,after,flags,reads,writes,service,outside,S,L,reg,called,scene,fetchData,storeData,writeBack,compute}=tale,{name,size,ops,ops:[a,b,c,d]}=i;
   const mask=n=>(1n<<BigInt(n*8))-1n,valueOf=(o,n=o.size||size)=>o.kind==='reg'?o.zero?0n:regs[o.reg]&mask(n):o.value&mask(n),result=o=>after[o.reg]&mask(o.size);
   const mem=ops.find(o=>o.kind==='mem'),more=ops.find(o=>o.kind==='shift'),literal=ops.find(o=>o.kind==='literal'),withFlags=WITH_FLAGS.has(name),stores=/^st/.test(name),pair=/^(?:ldp|stp)$/.test(name);
   const source=o=>o.kind==='reg'&&!o.zero?reg(o.reg):'controllo',input=(o,n=o.size||size)=>({from:source(o),tag:S(valueOf(o,n),n)});
@@ -25,11 +25,12 @@ export function story(machine,describe=()=>''){
   // Decode: the registers that will be read, with the value they hold now.
   const reading=new Map(),need=(r,n=8,shown=called(r))=>{if(!reading.has(r))reading.set(r,{shown,value:regs[r]&mask(n),n});};
   ops.forEach((o,k)=>{
-    if(o.kind==='reg'&&!o.zero&&(k&&!(k===1&&name==='ldp')||READS_FIRST.has(name)))need(o.reg,o.size,o.name);
+    if(o.vector){if(k&&!(k===1&&name==='ldp')||/^(?:fcmpe?|str|stp)$/.test(name))reading.set(o.reg,{shown:o.name,value:regs[o.reg],n:8,text:real(regs[o.reg]&mask(Math.min(8,o.size)),o.size===4?4:8)});}
+    else if(o.kind==='reg'&&!o.zero&&(k&&!(k===1&&name==='ldp')||READS_FIRST.has(name)))need(o.reg,o.size,o.name);
     if(o.kind==='mem'){need(o.base.reg);if(o.index&&!o.index.zero)need(o.index.reg,o.index.size,o.index.name);}
   });
   if(name==='ret'&&!a)need(LR);
-  if(name==='svc'){need(8);need(0);if(['read','write'].includes(service?.kind)){need(1);need(2);}}
+  if(name==='svc'){need(8);need(0);if(['read','write'].includes(service?.kind)){need(1);need(2);}else if(service?.name==='openat')need(1);}
   tale.decode(reading,describe(name));
 
   // Execute: first the address, when the instruction computes one.
@@ -52,7 +53,10 @@ export function story(machine,describe=()=>''){
   const before=o=>!more||o.kind==='imm'?'':/xt/.test(more.name)?` Prima ${o.name} viene esteso da ${EXTENDED[more.name[3]]} a ${size*8} bit${more.amount?` e spostato a sinistra di ${more.amount}`:''}.`:more.amount?` Prima ${o.name} viene spostato di ${more.amount===1n?'un posto':more.amount+' posti'}, nella stessa istruzione.`:'';
   const run=(formula,inputs,text='')=>compute(formula,inputs,`${withFlags&&/^(?:cmp|cmn|tst)$/.test(name)?'La ALU calcola':'La ALU esegue'} ${formula}.${text}`,{withFlags});
 
-  if(literal){fetchData(reads[0],`La costante è troppo grande per stare nell’istruzione: l’assemblatore l’ha messa dopo le istruzioni. La RAM riceve l’indirizzo ${hex(reads[0].address)} e risponde con ${L(reads[0].value,reads[0].size)}.`);keep(a,'porta');}
+  if(outside)tale.external(name);
+  else if(i.family==='vector')tell(tale,machine,i,o=>CONDITION.get(o.shown));
+  else if(literal?.near){fetchData(reads[0],`L’istruzione contiene la distanza fra il pc e l’etichetta ${literal.name}. La RAM riceve l’indirizzo ${hex(reads[0].address)} e risponde con ${L(reads[0].value,reads[0].size)}.`);keep(a,'porta');}
+  else if(literal){fetchData(reads[0],`La costante è troppo grande per stare nell’istruzione: l’assemblatore l’ha messa dopo le istruzioni. La RAM riceve l’indirizzo ${hex(reads[0].address)} e risponde con ${L(reads[0].value,reads[0].size)}.`);keep(a,'porta');}
   else if(mem){
     const base=mem.base.reg,changes=mem.mode==='offset'?[]:[{r:base,from:'alu.r'}],after16=`${a.name} e ${b?.name}`;
     if(stores){
@@ -80,9 +84,9 @@ export function story(machine,describe=()=>''){
   else if(OPERATORS[name]){
     const n=c.kind==='imm'?8:c.size,amount=c.kind==='imm'?c.value:valueOf(c)%BigInt(size*8),shift=['lsl','lsr','asr','ror'].includes(name);
     const [x,y]=/^u/.test(name)?[String(valueOf(b)),String(valueOf(c))].map((t,k)=>t.length<14?t:S(valueOf(k?c:b),k?c.size:b.size)):[S(valueOf(b),b.size),S(shift?amount:valueOf(c),shift?8:n)];
-    run(name==='mneg'?`−(${x} × ${y})${a.zero?'':' = '+S(result(a),size)}`:`${x} ${OPERATORS[name]} ${y}${a.zero?'':` ${/h$/.test(name)?'→':'='} ${S(result(a),a.size)}`}`,[input(b),{from:source(c),tag:y}],/h$/.test(name)?' Il prodotto occupa 128 bit: qui si conservano i 64 più alti.':shift&&c.kind==='reg'&&valueOf(c)!==amount?` Conta soltanto il resto della divisione per ${size*8}: ${amount}.`:'');keep(a,'alu.r');
+    run(/mnegl?$/.test(name)?`−(${x} × ${y})${a.zero?'':' = '+S(result(a),size)}`:`${x} ${OPERATORS[name]} ${y}${a.zero?'':` ${/h$/.test(name)?'→':'='} ${S(result(a),a.size)}`}`,[input(b),{from:source(c),tag:y}],/h$/.test(name)?' Il prodotto occupa 128 bit: qui si conservano i 64 più alti.':shift&&c.kind==='reg'&&valueOf(c)!==amount?` Conta soltanto il resto della divisione per ${size*8}: ${amount}.`:'');keep(a,'alu.r');
   }
-  else if(name==='madd'||name==='msub'){run(`${S(valueOf(d),size)} ${name==='madd'?'+':'−'} ${S(valueOf(b),size)} × ${S(valueOf(c),size)}${a.zero?'':' = '+S(result(a),size)}`,[input(b),input(c)],' Moltiplicazione e somma avvengono in una sola istruzione.');keep(a,'alu.r');}
+  else if(/^[su]?m(?:add|sub)l?$/.test(name)){const n=o=>S(valueOf(o),o.size);run(`${n(d)} ${name.includes('add')?'+':'−'} ${n(b)} × ${n(c)}${a.zero?'':' = '+S(result(a),size)}`,[input(b),input(c)],' Moltiplicazione e somma avvengono in una sola istruzione.');keep(a,'alu.r');}
   else if(name==='sdiv'||name==='udiv'){
     const text=o=>name==='sdiv'?S(valueOf(o),size):valueOf(o)<10n**12n?String(valueOf(o)):hex(valueOf(o)),by=valueOf(c);
     run(`${text(b)} ÷ ${text(c)}${a.zero?'':' = '+S(result(a),size)}`,[input(b),input(c)],by?' Il resto non viene calcolato: si ottiene con msub.':' Dividere per zero su ARM non produce un errore: il risultato è 0.');keep(a,'alu.r');
@@ -112,7 +116,7 @@ export function story(machine,describe=()=>''){
   else if(name==='cbz'||name==='cbnz'){const zero=valueOf(a)===0n;scene('Execute',`Il controllo guarda ${a.name}: ${zero?'è zero':'non è zero'}, quindi il salto ${zero===(name==='cbz')?'avviene':'non avviene'}. I flag non servono.`,{moves:[{...input(a),to:'controllo',kind:'value',at:[0,.7]}],lit:a.zero?['controllo']:[reg(a.reg)]});}
   else if(name==='tbz'||name==='tbnz'){const bit=valueOf(a)>>b.value&1n;scene('Execute',`Il controllo guarda il bit ${b.value} di ${a.name}: vale ${bit}, quindi il salto ${bit===(name==='tbz'?0n:1n)?'avviene':'non avviene'}.`,{moves:[{...input(a),to:'controllo',kind:'value',at:[0,.7]}],lit:a.zero?['controllo']:[reg(a.reg)]});}
   else if(name==='bl'||name==='blr')writeBack([{r:LR,from:'controllo',tag:hex(i.next)}]);
-  else if(name==='svc'){if(tale.system({number:'x8',asked:ASKED[service.number]??'un servizio non disponibile',reading,buffer:1,code:0}))writeBack([{r:0,from:'controllo'}]);}
+  else if(name==='svc'){if(tale.system({number:'x8',reading,code:0}))writeBack([{r:0,from:'controllo'}]);}
   else if(name==='nop')scene('Execute','Nessuna unità lavora: l’istruzione occupa soltanto tempo.');
 
   const may=i.family==='b'||/^[ct]bn?z$/.test(name);

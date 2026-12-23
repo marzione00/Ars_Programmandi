@@ -40,7 +40,7 @@ base::options(lab.passi = base::local({
   }
   arr <- function(x) paste0('[', paste(x, collapse = ','), ']')
   primi <- function(x, n) if (length(x) > n) x[seq_len(n)] else x
-  taglia <- function(x, n) { lunghi <- nchar(x) > n; if (any(lunghi)) x[lunghi] <- paste0(substr(x[lunghi], 1L, n - 1L), '\u2026'); x }
+  taglia <- function(x, n) { lunghi <- nchar(x, allowNA = TRUE) > n; lunghi <- !is.na(lunghi) & lunghi; if (any(lunghi)) x[lunghi] <- paste0(substr(x[lunghi], 1L, n - 1L), '\u2026'); x }
   dove <- function(x) as.character(list(.Internal(address(x))))
   # An expression as text. It is part of the script, which stays where it is: its address is enough to find it again.
   scritte <- new.env()
@@ -112,7 +112,7 @@ base::options(lab.passi = base::local({
     if (sua) parti[[1L]] <- gancio(seguita, che)
     as.call(parti)
   }
-  visto <- function(k, valore) { chi <- if (length(pila)) pila[[length(pila)]]$id else 0L; v <- valore; attese[[as.character(k)]] <<- c(attese[[as.character(k)]], chi); v }
+  visto <- function(k, valore) { chi <- if (length(pila)) pila[[corrente]]$id else 0L; v <- valore; attese[[as.character(k)]] <<- c(attese[[as.character(k)]], chi); v }
   blocco <- function(e, pos) {
     rif <- attr(e, 'srcref'); nuove <- list(as.name('{'))
     for (i in seq_along(e)[-1L]) nuove <- c(nuove, istruzione(e[[i]], if (length(rif) >= i) rif[[i]] else pos))
@@ -161,17 +161,35 @@ base::options(lab.passi = base::local({
   }
 
   # ---- The steps
-  # pila: the calls in progress. noti: the objects of the last state, by address: they are kept, so that R
+  # pila: the calls in progress. corrente: the one that is working, usually the last; a block of code given as an
+  # argument works among the variables of who has written it, while the function that uses it is still there. noti: the objects of the last state, by address: they are kept, so that R
   # cannot use their place for others nor change them without making a copy.
   eventi <- list(); aperto <- NULL; spento <- TRUE; occupato <- FALSE; oltre <- FALSE; inizio <- 0; errore <- NULL
-  pila <- list(); ordine <- character(); prima <- character(); noti <- new.env(); numero <- 0L; grafici <- 0L
+  pila <- list(); corrente <- 1L; ordine <- character(); prima <- character(); noti <- new.env(); numero <- 0L; grafici <- 0L
   modificata <- NULL; modificato <- 0L; fermo <- NULL; ultimi <- list(); guasto <- ''
-  collegamento <- NULL; livello <- 0L; foglio <- ''; lungo <- 0
-  scritti <- function() { if (!is.null(collegamento)) { flush(collegamento); lungo <<- file.size(foglio) }; lungo }
-  chiudi_foglio <- function() if (!is.null(collegamento) && sink.number() == livello + 1L) { sink(); close(collegamento); collegamento <<- NULL }
+  collegamento <- lettura <- destinazione <- NULL; livello <- 0L; foglio <- ''; lungo <- 0; meta <- raw(); pigri <- character()
+  # What the program prints goes to a file, which stays open until the end: a call that is printing keeps the place
+  # it was writing to, even when the recording stops. From there it goes on to where the program was writing
+  # (destinazione), before the next step and before every message. sink(split = TRUE) would lose what R writes directly to
+  # stdout(), as write.csv and dput do.
+  inoltra <- function() {
+    if (is.null(collegamento)) return(invisible())
+    flush(collegamento)
+    while (length(nuovi <- readBin(lettura, 'raw', 65536L))) {
+      # A character can be written in two halves.
+      nuovi <- c(meta, nuovi[nuovi != 0L]); meta <<- raw(); n <- length(nuovi); k <- n
+      while (k > 0L && n - k < 4L && bitwAnd(as.integer(nuovi[k]), 0xC0L) == 0x80L) k <- k - 1L
+      if (k > 0L && as.integer(nuovi[k]) >= 0xC0L && n - k + 1L < (if (as.integer(nuovi[k]) >= 0xF0L) 4L else if (as.integer(nuovi[k]) >= 0xE0L) 3L else 2L)) { meta <<- nuovi[k:n]; nuovi <- nuovi[seq_len(k - 1L)] }
+      if (length(nuovi)) { testo <- rawToChar(nuovi); Encoding(testo) <- 'UTF-8'; cat(testo, file = destinazione, sep = '') }
+    }
+    if (!oltre) lungo <<- file.size(foglio)
+    invisible()
+  }
+  scritti <- function() { inoltra(); lungo }
+  chiudi_foglio <- function() if (!is.null(collegamento)) { inoltra(); if (sink.number() == livello + 1L) sink(); close(lettura); close(collegamento); collegamento <<- NULL }
   apri <- function(evento, k, altro = '') {
     chiudi()
-    if (length(eventi) > LIMITE || proc.time()[[3L]] - inizio > SECONDI) { spento <<- TRUE; oltre <<- TRUE; chiudi_foglio() }
+    if (length(eventi) > LIMITE || proc.time()[[3L]] - inizio > SECONDI) { scritti(); spento <<- TRUE; oltre <<- TRUE }
     else aperto <<- paste0('"event":', js(evento), ',"at":', k, altro)
   }
   chiudi <- function() {
@@ -192,18 +210,24 @@ base::options(lab.passi = base::local({
     invisible()
   }
   # The calls above this one have ended, also when an error or a return has made them end.
-  trova <- function(env) for (i in rev(seq_along(pila))) if (identical(pila[[i]]$env, env)) { if (i < length(pila)) pila <<- pila[seq_len(i)]; return(invisible()) }
+  posto <- function(env) { for (i in rev(seq_along(pila))) if (identical(pila[[i]]$env, env)) return(i); length(pila) }
+  trova <- function(env) {
+    corrente <<- posto(env); if (corrente == length(pila)) return(invisible())
+    attivi <- sys.frames(); vive <- vapply(seq_along(pila), function(i) i <= corrente || any(vapply(attivi, identical, TRUE, pila[[i]]$env)), TRUE)
+    if (!all(vive)) pila <<- pila[vive]
+    invisible()
+  }
   passo <- function(k, e, parte = NULL) {
     env <- parent.frame()
     protetto(function() {
       trova(env); apri('riga', k); if (spento) return()
-      pila[[length(pila)]]$da <<- k; aggiungi(spiega(e, parte, env))
+      pila[[corrente]]$da <<- k; aggiungi(spiega(e, parte, env))
     })
   }
   giro <- function(k, nome) {
     env <- parent.frame()
     # The step that ends here still had the value of the round before.
-    protetto(function() { trova(env); fermo <<- nome; apri('giro', k); fermo <<- NULL; if (spento) return(); pila[[length(pila)]]$da <<- k; aggiungi(paste0(',"loop":', js(breve(get(nome, envir = env, inherits = FALSE))))) })
+    protetto(function() { trova(env); fermo <<- nome; apri('giro', k); fermo <<- NULL; if (spento) return(); pila[[corrente]]$da <<- k; aggiungi(paste0(',"loop":', js(breve(get(nome, envir = env, inherits = FALSE))))) })
   }
   prova <- function(k, valore) {
     v <- valore
@@ -212,14 +236,15 @@ base::options(lab.passi = base::local({
   }
   entrata <- function(k, nome) {
     env <- parent.frame(); da_dove <- parent.frame(2L); argomenti <- names(formals(sys.function(sys.parent())))
-    protetto(function() { apri('entra', k, paste0(',"name":', js(nome))); numero <<- numero + 1L; pila[[length(pila) + 1L]] <<- list(env = env, nome = nome, id = numero, args = argomenti, da = k, da_dove = da_dove, calcolati = new.env()) })
+    protetto(function() { apri('entra', k, paste0(',"name":', js(nome))); numero <<- numero + 1L; pila[[length(pila) + 1L]] <<- list(env = env, nome = nome, id = numero, args = argomenti, da = k, da_dove = da_dove, calcolati = new.env()); corrente <<- length(pila) })
   }
   uscita <- function(valore) {
     env <- parent.frame(); v <- valore
     protetto(function() {
-      trova(env); io <- pila[[length(pila)]]; caduta <- inherits(v, 'niente')
-      apri(if (caduta) 'esce' else 'torna', pila[[length(pila) - 1L]]$da, paste0(',"name":', js(io$nome), if (!caduta) paste0(',"result":', js(breve(v)))))
-      pila <<- pila[-length(pila)]
+      trova(env); io <- pila[[corrente]]; caduta <- inherits(v, 'niente'); if (corrente == 1L || !identical(io$env, env)) return()
+      pila <<- pila[seq_len(corrente)]; chi <- min(posto(io$da_dove), corrente - 1L)
+      apri(if (caduta) 'esce' else 'torna', pila[[chi]]$da, paste0(',"name":', js(io$nome), if (!caduta) paste0(',"result":', js(breve(v)))))
+      pila <<- pila[-corrente]; corrente <<- chi
     })
   }
   # An error or a warning born in a copy names the call as the script writes it.
@@ -264,26 +289,27 @@ base::options(lab.passi = base::local({
       if (dentro) return(paste0('[', js(nome), ',', js(breve(v)), ',0', if (length(v) == 1L && is.atomic(v) && !is.object(v) && !is.character(v)) paste0(',', numero_vero(v)), ']'))
       paste0('[', js(nome), ',', js(breve(v)), ',', if (length(coda) > 40L) 0L else registra(v, vecchio), ']')
     }
-    quadri <- vapply(seq_along(pila), function(i) {
-      q <- pila[[i]]; globale <- i == 1L; sopra <- i == length(pila)
+    quadri <- vapply(c(seq_along(pila)[-corrente], corrente), function(i) {
+      q <- pila[[i]]; globale <- i == 1L; sopra <- i == corrente
       nomi <- if (globale) { tutti <- ls(q$env); ordine <<- c(ordine[ordine %in% tutti], setdiff(tutti, c(ordine, prima))); ordine } else { tutti <- ls(q$env, sorted = FALSE); c(intersect(q$args, tutti), setdiff(tutti, q$args)) }
       # The variable of a loop that is about to start another round.
       if (sopra && !is.null(fermo) && !fermo %in% names(ultimi)) nomi <- setdiff(nomi, fermo)
       mostrati <- primi(nomi, NOMI); valori <- list()
       righe <- vapply(mostrati, function(nome) {
         if (bindingIsActive(as.name(nome), q$env)) return(paste0('[', js(nome), ',"valore calcolato",0]'))
-        if (!globale && in_attesa(nome, q)) return(paste0('[', js(nome), ',"\u2026",0]'))
-        v <- if (sopra && identical(nome, fermo)) ultimi[[nome]] else get(nome, envir = q$env, inherits = FALSE)
+        if (!globale && in_attesa(nome, q) || nome %in% pigri) return(paste0('[', js(nome), ',"\u2026",0]'))
+        v <- if (sopra && identical(nome, fermo)) ultimi[[nome]] else tryCatch(get(nome, envir = q$env, inherits = FALSE), error = function(c) { pigri <<- c(pigri, nome); NULL })
+        if (nome %in% pigri) return(paste0('[', js(nome), ',"\u2026",0]'))
         if (sopra) valori[nome] <<- list(v)
         # An element that changes stays in the same vector, also when R has moved it to another place.
-        valore(nome, v, if (sopra && identical(modificata, nome)) modificato else 0L)
+        tryCatch(valore(nome, v, if (sopra && identical(modificata, nome)) modificato else 0L), error = function(c) paste0('[', js(nome), ',"?",0]'))
       }, '')
       if (sopra) ultimi <<- valori
       paste0('[', q$id, ',', js(if (globale) 'ambiente globale' else paste0(q$nome, '()')), ',', js(if (globale) 'file' else 'funzione'), ',', arr(righe), ',', max(0L, length(nomi) - NOMI), ']')
     }, '')
     while (length(coda)) {
       chiave <- coda[[1L]]; coda <- coda[-1L]; uno <- adesso[[chiave]]
-      if (is.null(uno$testo) || is.list(uno$v)) uno$testo <- descrivi(uno$id, uno$v, valore)
+      if (is.null(uno$testo) || is.list(uno$v)) uno$testo <- tryCatch(descrivi(uno$id, uno$v, valore), error = function(c) paste0('[', uno$id, ',"campi","oggetto",0,[],""]'))
       adesso[[chiave]] <- uno; oggetti <- c(oggetti, uno$testo)
     }
     noti <<- adesso; modificata <<- NULL
@@ -333,7 +359,7 @@ base::options(lab.passi = base::local({
   }
   # What is read and what is computed, as far as it can be worked out again without effects.
   spiega <- function(e, parte, env) {
-    letti <- list(); conti <- character(); cima <- pila[[length(pila)]]; globale <- length(pila) == 1L
+    letti <- list(); conti <- character(); cima <- pila[[corrente]]; globale <- corrente == 1L
     leggi <- function(e, v) { chiave <- scrivi(e); if (is.null(letti[[chiave]])) letti[[chiave]] <<- paste0('[', js(chiave), ',', js(breve(v)), ',', if (is.null(noti[[dove(v)]])) 0L else noti[[dove(v)]]$id, ']') }
     nome_letto <- function(e, dillo) {
       nome <- as.character(e)
@@ -389,7 +415,7 @@ base::options(lab.passi = base::local({
       if (exists(nome, envir = env, inherits = FALSE)) {
         # When another name has the same vector, R makes a copy and changes only the copy.
         questa <- dove(get(nome, envir = env, inherits = FALSE)); id <- noti[[questa]]$id
-        soli <- sum(unlist(lapply(seq_along(pila), function(i) { q <- pila[[i]]; vapply(ls(q$env), function(altro) !bindingIsActive(as.name(altro), q$env) && (i == 1L || !in_attesa(altro, q)) && dove(get(altro, envir = q$env)) == questa, TRUE) })))
+        soli <- sum(unlist(lapply(seq_along(pila), function(i) { q <- pila[[i]]; vapply(ls(q$env), function(altro) !altro %in% pigri && !bindingIsActive(as.name(altro), q$env) && (i == 1L || !in_attesa(altro, q)) && dove(get(altro, envir = q$env)) == questa, TRUE) })))
         if (!is.null(id) && soli == 1L) { modificata <<- nome; modificato <<- id }
       }
       for (x in as.list(parte)[-(1:2)]) if (!missing(x) && testa(parte) != '$') prova_a(x)
@@ -406,12 +432,14 @@ base::options(lab.passi = base::local({
       frasi <<- list(); copie <<- list(); eventi <<- list(); aperto <<- NULL; errore <<- NULL; noti <<- new.env(); scritte <<- new.env(); attese <<- list(); numero_attese <<- 0L; ultimi <<- list(); modificata <<- NULL; numero <<- 1L; grafici <<- 0L; occupato <<- FALSE; oltre <<- FALSE; guasto <<- ''
       utente <<- unique(unlist(lapply(as.list(codice), definite)))
       ordine <<- intersect(unique(unlist(lapply(as.list(codice), all.vars))), ls(globalenv())); prima <<- setdiff(ls(globalenv()), ordine)
-      pila <<- list(list(env = globalenv(), nome = '', id = 1L, args = character(), da = -1L)); inizio <<- proc.time()[[3L]]
-      foglio <<- tempfile('passi'); lungo <<- 0; collegamento <<- file(foglio, 'wb'); livello <<- sink.number(); sink(collegamento, split = TRUE)
+      pila <<- list(list(env = globalenv(), nome = '', id = 1L, args = character(), da = -1L)); corrente <<- 1L; inizio <<- proc.time()[[3L]]
+      foglio <<- tempfile('passi'); lungo <<- 0; collegamento <<- file(foglio, 'wb'); lettura <<- file(foglio, 'rb'); meta <<- raw(); destinazione <<- stdout(); livello <<- sink.number(); sink(collegamento)
+      # Values that R computes only when they are used: looking at them would compute them.
+      pigri <<- c(pigri, gsub('.*["\']', '', regmatches(testo, gregexpr('delayedAssign\\(\\s*["\'][^"\']+', testo))[[1L]]))
       agganci <- list(plot.new = getHook('plot.new'), grid.newpage = getHook('grid.newpage')); for (g in names(agganci)) setHook(g, function(...) grafici <<- grafici + 1L, 'append')
       spento <<- FALSE
       on.exit({
-        protetto(function() { pila <<- pila[1L]; chiudi() }); spento <<- TRUE; pila <<- list(); noti <<- new.env(); ultimi <<- list(); copie <<- list()
+        protetto(function() { pila <<- pila[1L]; corrente <<- 1L; chiudi() }); spento <<- TRUE; pila <<- list(); noti <<- new.env(); ultimi <<- list(); copie <<- list()
         for (g in names(agganci)) setHook(g, agganci[[g]], 'replace')
         while (sink.number() > livello + 1L) sink()
         chiudi_foglio()
@@ -421,11 +449,11 @@ base::options(lab.passi = base::local({
           r <- withVisible(eval(parte, globalenv()))
           if (r$visible) if (isS4(r$value)) methods::show(r$value) else { qui <- new.env(parent = globalenv()); qui$x <- r$value; eval(quote(print(x)), qui) }
         }
-      }, error = function(c) if (!spento && !occupato) errore <<- conditionMessage(c), warning = function(c) if (!spento && !occupato) nota('warning', c), message = function(c) if (!spento && !occupato) nota('message', c))
+      }, error = function(c) if (!spento && !occupato) errore <<- conditionMessage(c), warning = function(c) { if (!spento && !occupato) nota('warning', c); if (!occupato) inoltra() }, message = function(c) { if (!spento && !occupato) nota('message', c); if (!occupato) inoltra() })
       invisible()
     },
     dati = function() {
-      uscite <- if (file.exists(foglio)) paste(readChar(foglio, file.size(foglio), useBytes = TRUE), collapse = '') else ''; Encoding(uscite) <- 'UTF-8'; unlink(foglio)
+      uscite <- if (file.exists(foglio)) paste(readChar(foglio, if (oltre) lungo else file.size(foglio), useBytes = TRUE), collapse = '') else ''; Encoding(uscite) <- 'UTF-8'; unlink(foglio)
       testo <- paste0('{"statements":', arr(frasi), ',"events":', arr(eventi), ',"more":', if (oltre) 'true' else 'false', ',"fault":', js(guasto), ',"output":', js(uscite), '}')
       eventi <<- list(); testo
     }

@@ -344,7 +344,8 @@ def java(context, url):
     lab.explained(main('int b = 2.5;\n        medai = 3;'), 'Conversione con perdita', 5)
     lab.explained(main('Sytem.out.println("ciao");'), 'Nome sconosciuto', 5)
     lab.explained(main('System.out.println("ciao);'), 'Virgolette non chiuse', 5)
-    lab.explained(main('ExecutorService e = null;'), 'Classe non disponibile', 5)
+    lab.explained(main('ObjectOutputStream e = null;'), 'Classe non disponibile', 5)
+    lab.explained(main('ExecutorService e = null;'), 'Import mancante', 5)
     lab.explained(main('System.out.printf("%d%n", 2.5);'), 'Formato non adatto', 5)
     access = 'import java.util.Scanner;\npublic class Main {\n    public static void main(String[] args) {\n        Scanner s = new Scanner(System.in);\n        String n = s.nextLine(), p = s.nextLine();\n        if (n.equals("ada") && p.equals("1815")) System.out.println("benvenuta");\n        else if (%s) System.out.println("parola errata");\n        else System.out.println("utente sconosciuto");\n    }\n}\n'
     assert not lab.check(3, 'Accesso', access % 'n.equals("ada") || p.equals("1234")')[0]
@@ -397,7 +398,9 @@ def assembly(context, url):
     for source, code in (('section .data\n    t db "ciao"\n    len: equ $ - t\n' + top + '    mov rdi, len\n', 4), (top + '    mov rbx, 3\n.zero:\n    mov rdi, 7\n', 7), ('%define N 5\n' + top + '    mov rdi, N + 1\n    and rdi, ~0xF0\n', 6)):
         lab.run(source + end)
         expect(ui('#status')).to_contain_text(f'codice {code}')
-    for line, message in (('int 0x80', 'syscall'), ('mov rax 5', 'virgola'), ('mul 5', 'registro'), ('movq $5, %rax', 'AT&T'), ('movss xmm0, xmm1', 'virgola mobile'), ('ret', 'nessuno ha chiamato')):
+    lab.run('.text\n.globl _start\n_start:\n    movq $5, %rdi\n    movl $60, %eax\n    syscall\n')
+    expect(ui('#status')).to_contain_text('codice 5')
+    for line, message in (('int 0x80', 'syscall'), ('mov rax 5', 'virgola'), ('mul 5', 'registro'), ('fld1', 'x87'), ('vaddps ymm0, ymm1, ymm2', 'SSE2'), ('ret', 'nessuno ha chiamato')):
         assert message in lab.run(top + '    ' + line + '\n'), line
     start = time.time()
     lab.run('section .data\nt db "riga", 10\n' + top + '    mov rbx, 1500\ngiro:\n    mov rax, 1\n    mov rdi, 1\n    mov rsi, t\n    mov rdx, 5\n    syscall\n    dec rbx\n    jnz giro\n    mov rdi, 0\n' + end)

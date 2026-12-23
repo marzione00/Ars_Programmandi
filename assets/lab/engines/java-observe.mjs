@@ -7,27 +7,28 @@ const T='labtrace.LabTrace.';
 const BINARY={ArithOp:'BinOp',BitOp:'BinOp',CompareOp:'Compare',LogicOp:'BoolOp'},LITERAL=/Literal$|^null$|^TextBlock$/;
 // Values that would say nothing in the drawing, and that no line of the program changes.
 const TOOLS=/^(?:java\.util\.)?(?:Scanner|Random|Logger|BufferedReader|DecimalFormat|DateTimeFormatter)$/;
-// Programs whose calls are not one inside the other.
-export const PARALLEL=/\b(?:Thread|Runnable\s*\[|Executors?|ExecutorService|CompletableFuture|ForkJoinPool|parallelStream|parallel)\b/;
 
-const children=node=>{const out=[];for(let child=node.firstChild;child;child=child.nextSibling)out.push(child);return out;};
+// The parts of a piece of the program; comments, which can be anywhere, are not parts.
+const children=node=>{const out=[];for(let child=node.firstChild;child;child=child.nextSibling)if(!/Comment$/.test(child.name))out.push(child);return out;};
 const statementsOf=block=>children(block).filter(({name})=>!/^[{}]$/.test(name));
 
 // sources: Map of path and text. main: the simple name of the class where the program starts. Returns the
-// prepared texts and what is needed to read the recording.
-export function instrument(sources,{main='',expressions=true}={}){
-  const statements=[],nodes=[],changes=[],scopes=[],inner=[],tests=[],methods=[],files=new Map(),classes=new Map(),trees=new Map();
+// prepared texts and what is needed to read the recording. whole: for the places of some methods, 1 if only their
+// statements are followed, 2 if they run without telling anything (`left` has their names); `bodies` says where
+// each method is, for those who have to find the one that the compiler refuses.
+export function instrument(sources,{main='',expressions=true,whole=new Map()}={}){
+  const statements=[],nodes=[],changes=[],scopes=[],inner=[],tests=[],methods=[],bodies=[],left=new Map(),files=new Map(),classes=new Map(),trees=new Map();
   for(const [path,text] of sources){const tree=treeOf(text);trees.set(path,tree);collect(tree,text,classes);}
   for(const [path,text] of sources)files.set(path,new Writer(path,text).file(trees.get(path)));
-  return {files,statements,nodes,changes,scopes,inner,tests,methods,main:methods.findIndex(({name,owner})=>name==='main()'&&(!main||owner===main))};
+  return {files,statements,nodes,changes,scopes,inner,tests,methods,bodies,left:[...left.values()],main:methods.findIndex(({name,owner})=>name==='main()'&&(!main||owner===main))};
 
   // The classes of the program with the names of their fields.
   function collect(node,text,found){
     if(/^(?:Class|Record|Enum|Interface)Declaration$/.test(node.name)){
-      const name=text.slice(...span(node.getChild('Definition'))),parent=node.getChild('Superclass')?.lastChild,fields=new Set(),common=new Set(),constants=new Set();
+      const name=text.slice(...span(node.getChild('Definition'))),parent=text.slice(...span(node.getChild('Superclass'))).replace(/<[\s\S]*$/,'').replace(/^extends\s+/,'').trim(),fields=new Set(),common=new Set(),constants=new Set();
       for(const part of node.getChild('RecordHeader')?.getChildren('RecordComponent')??[])fields.add(text.slice(...span(part.getChild('Definition'))));
       const body=bodyOf(node);for(const holder of [body,body?.getChild('EnumBodyDeclarations')])for(const field of holder?.getChildren('FieldDeclaration')??[])for(const one of field.getChildren('VariableDeclarator')){const label=text.slice(...span(one.getChild('Definition')));fields.add(label);if(/\bfinal\b/.test(text.slice(...span(field.getChild('Modifiers'))))&&LITERAL.test(children(one).at(-1).name))constants.add(label);if(/\bstatic\b/.test(text.slice(...span(field.getChild('Modifiers')))))common.add(label);}
-      found.set(name,{fields,common,constants,parent:parent?text.slice(...span(parent)).replace(/<[\s\S]*$/,'').split('.').at(-1):'',shown:/^(?:Class|Record)/.test(node.name)});
+      found.set(name,{fields,common,constants,parent:/^[a-z]\w*\s*\./.test(parent)?'':parent.split('.').at(-1),shown:/^(?:Class|Record)/.test(node.name)});
     }
     for(const child of children(node))collect(child,text,found);
   }
@@ -40,11 +41,12 @@ export function instrument(sources,{main='',expressions=true}={}){
     const at=offset=>{let low=0,high=starts.length-1;while(low<high){const middle=low+high+1>>1;if(starts[middle]<=offset)low=middle;else high=middle-1;}return [low+1,[...text.slice(starts[low],offset)].length];};
     const said=node=>text.slice(node.from,node.to),opens=(offset,code)=>{edits.push([offset,1,order++,code]);},closes=(offset,code)=>{edits.push([offset,0,order++,code]);};
     const statement=(from,to,kind,names=[],more='')=>{statements.push([path,...at(from),...at(to),kind,[names,more]]);changes.push([]);scopes.push([]);inner.push(null);return statements.length-1;};
-    const context=(method,owner,values=[])=>({method,owner,scope:[...values],now:-1,constants:new Set()});
+    const context=(method,owner,values=[])=>({method,owner,scope:[...values],now:-1,constants:new Set(),expressions});
     const declare=(ctx,name)=>{const {names}=methods[ctx.method];names.push(name);ctx.scope=[...ctx.scope,[name,names.length-1]];return names.length-1;};
     const local=(ctx,name)=>ctx.scope.findLast(([label])=>label===name)?.[1]??-1;
-    // The class that has a field with this name, and how the drawing calls a variable of a class.
-    const holder=(ctx,name)=>{for(let owner=ctx.owner;owner;owner=owner.outer)for(let type=owner.name;type&&classes.has(type);type=classes.get(type).parent)if(classes.get(type).fields.has(name))return type;return '';};
+    // The class that has a field with this name (a class can extend another one with its own name, java.awt.Point),
+    // and how the drawing calls a variable of a class.
+    const holder=(ctx,name)=>{for(let owner=ctx.owner;owner;owner=owner.outer){const seen=new Set();for(let type=owner.name;classes.has(type)&&!seen.has(type);type=classes.get(type).parent){if(classes.get(type).fields.has(name))return type;seen.add(type);}}return '';};
     const field=(ctx,name)=>holder(ctx,name)!=='',shared=(ctx,name)=>{const type=local(ctx,name)<0?holder(ctx,name):'';return type&&type!==main&&classes.get(type).common.has(name)?type+'.'+name:name;};
     const node=(ctx,from,to,kind,detail=[])=>nodes.push([ctx.now,...at(from),...at(to),kind,detail])-1;
     // A name whose value the compiler knows: in some places Java wants exactly that, and not a function.
@@ -80,7 +82,7 @@ export function instrument(sources,{main='',expressions=true}={}){
       if(!shown)return;
       // The object lists its fields; the class, once it is ready, its variables.
       const clause=item.getChild('SuperInterfaces');
-      if(clause)opens(clause.firstChild.to,' labtrace.LabShown,');else opens(item.getChild('Permits')?.from??made.from,' implements labtrace.LabShown ');
+      if(clause)opens(children(clause)[0].to,' labtrace.LabShown,');else opens(item.getChild('Permits')?.from??made.from,' implements labtrace.LabShown ');
       opens(made.from+1,`public void lab$show(){${classes.get(parent)?.shown?'super.lab$show();':''}${[...components,...fields.filter(({fixed})=>!fixed).map(({label})=>label)].map(label=>`${T}f("${label}",this.${label});`).join('')}}`);
       const common=fields.filter(({fixed,constant})=>fixed&&!constant);
       if(common.length)closes(made.to-1,`static{${T}known(()->{${common.map(({label})=>`${T}f("${name===main?'':name+'.'}${label}",${label});`).join('')}});}`);
@@ -99,16 +101,27 @@ export function instrument(sources,{main='',expressions=true}={}){
     }
     // The code of a method, between its arrival and its end, however it ends. apart: the code goes in a method of
     // its own, called from there.
-    function body(block,owner,{name,header,own=false,result='',parameters=null,outer=null,apart=null}){
-      const declared=statement(header.from,block.from,'FunctionDecl',[name]),index=methods.push({name,owner:owner.name,statement:declared,names:[],first:0})-1,ctx=context(index,owner,outer?.scope.map(([label])=>[label,-1])??[]);ctx.result=result;
+    function body(block,owner,about){
+      const key=path+':'+block.from,lists=[statements,nodes,changes,scopes,inner,tests,methods,bodies,edits],sizes=lists.map(list=>list.length);
+      for(let level=whole.get(key)??0;level<2;level++){
+        try{bodies.push({key,path,from:at(about.header.from)[0],to:at(block.to)[0],size:block.to-about.header.from,name:about.name,level});follow(block,owner,about,level);return;}
+        // What the small parser has read badly is left as it is.
+        catch(error){if(error instanceof RangeError)throw error;lists.forEach((list,i)=>{list.length=sizes[i];});}
+      }
+      left.set(key,about.name);
+    }
+    function follow(block,owner,{name,header,own=false,result='',parameters=null,outer=null,apart=null},level){
+      const declared=statement(header.from,block.from,'FunctionDecl',[name]),index=methods.push({name,owner:owner.name,statement:declared,names:[],first:0})-1,ctx=context(index,owner,outer?.scope.map(([label])=>[label,-1])??[]);ctx.result=result;if(level)ctx.expressions=false;
       const given=[...(own&&owner.name?['this']:[]),...(parameters??parametersOf(header))].map(label=>`${T}l(${declare(ctx,label)},${label});`).join('');methods[index].first=methods[index].names.length;
       const list=statementsOf(block),skip=list[0]?.name==='ExplicitConstructorInvocation'?list.shift():null;
       const begin=`${T}enter(${index});try{${given}`,end=`}catch(Throwable lab$t){${T}fail(lab$t);throw lab$t;}finally{${T}leave();}`;
       if(apart){
         const {item,fixed}=apart,word=item.getChild('Definition'),kind=text.slice(item.getChild('Modifiers')?.to??item.from,word.from);
         opens(block.from+1,`${begin}${/\bvoid\s*$/.test(kind)?'':'return '}lab$${index}(${parametersOf(item).join(',')});${end}}private ${fixed?'static ':''}${kind}lab$${index}${text.slice(word.to,block.from)}{`);
-      }else{opens(skip?skip.to:block.from+1,begin);closes(block.to-1,end);}
+      }else opens(skip?skip.to:block.from+1,list.length?begin:begin+end);
       for(const item of list)run(item,ctx);
+      // After what its statements add, which can end at the same point: }}.
+      if(!apart&&list.length)closes(block.to-1,end);
     }
 
     // ---- Statements
@@ -117,7 +130,7 @@ export function instrument(sources,{main='',expressions=true}={}){
     function governed(item,ctx,before=''){if(!item)return;if(item.name==='Block'){block(item,ctx,before);return;}opens(item.from,'{'+before);run(item,{...ctx});closes(item.to,'}');}
     function targets(value,ctx){
       // What an assignment writes: the name of a variable, or a part of an object.
-      const target=value.firstChild,update=value.name==='UpdateExpression'?children(value).find(({name})=>name!=='UpdateOp'):target;
+      const target=children(value)[0],update=value.name==='UpdateExpression'?children(value).find(({name})=>name!=='UpdateOp'):target;
       return update.name==='Identifier'?[shared(ctx,said(update))]:[];
     }
     function run(item,ctx,first=item.from){
@@ -154,12 +167,12 @@ export function instrument(sources,{main='',expressions=true}={}){
           const condition=item.getChild('ParenthesizedExpression'),tested=children(condition).find(({name})=>!/^[()]$/.test(name)),made=parts.find(({name,from})=>name!=='while'&&name!=='do'&&name!==';'&&from!==condition.from),endless=said(tested)==='true';
           if(item.name==='DoStatement'){
             const inside={...ctx};governed(made,inside);
-            if(!endless){begins(ctx,{from:condition.from,to:condition.to},'While',[],'',{call:''});opens(tested.from,`${T}w(${ctx.now})&&(`);value(tested,ctx);closes(tested.to,')');}
+            if(!endless){begins(ctx,{from:condition.from,to:condition.to},'While',[],'',{call:''});announced(tested,ctx);}
             return;
           }
           begins(ctx,item,'While',[],'',{call:''});const k=ctx.now;
           if(endless){governed(made,ctx,`${T}s(${k});${T}v(${node(ctx,tested.from,tested.to,'Compare')},true);`);return;}
-          opens(tested.from,`${T}w(${k})&&(`);const found=bindings(condition,true);value(tested,ctx);closes(tested.to,')');
+          const found=bindings(condition,true);announced(tested,ctx);
           const inside={...ctx};governed(made,inside,found.map(name=>`${T}l(${declare(inside,name)},${name});`).join(''));
           return;
         }
@@ -200,6 +213,13 @@ export function instrument(sources,{main='',expressions=true}={}){
         case 'AssertStatement':begins(ctx,item,'Expr',[],'',where);return;
       }
     }
+    // The condition of a loop, told before its first part is computed.
+    let waiting=null;
+    function announced(tested,ctx){
+      let first=tested;for(;;){const parts=children(first);if(first.name==='ParenthesizedExpression')first=parts[1];else if(first.name==='BinaryExpression'&&parts[1].name==='LogicOp')first=parts[0];else break;}
+      if(patterned(tested)){opens(tested.from,`${T}w(${ctx.now})&&(`);value(tested,ctx);closes(tested.to,')');return;}
+      waiting={from:first.from,to:first.to,name:first.name,code:`(${T}n(${ctx.now})|(`};value(tested,ctx);waiting=null;
+    }
     function loop(item,ctx,first){
       const spec=item.getChild('ForSpec'),stages=[[],[],[]];let stage=0;
       for(const part of children(spec)){if(/^[(),]$/.test(part.name))continue;if(part.name===';'){stage++;continue;}stages[stage].push(part);if(part.name==='LocalVariableDeclaration'&&said(part).endsWith(';'))stage++;}
@@ -209,7 +229,9 @@ export function instrument(sources,{main='',expressions=true}={}){
       for(const part of starts)if(part.name!=='LocalVariableDeclaration')value(part,inside,{wrap:false});
       inner[k]=inside.scope.map(([,index])=>index);
       const endless=!condition||said(condition)==='true';
-      if(!endless){opens(condition.from,indexes.map(([index,name])=>`${T}h(${index},${name})&&`).join('')+`${T}c(${k},`);value(condition,inside);closes(condition.to,')');}
+      // Where the condition gives a value to a variable, or a name to an object, its answer cannot pass through a function.
+      const [before,after]=endless?[]:patterned(condition)?[`${T}c(${k},true)&&(`,')']:assigns(condition)?['(',`)?true:(${T}c(${k},false)&&false)`]:[`${T}c(${k},`,')'];
+      if(!endless){opens(condition.from,indexes.map(([index,name])=>`${T}h(${index},${name})&&`).join('')+before);value(condition,inside);closes(condition.to,after);}
       if(!endless||updates.length)opens(updates[0]?.from??spec.to-1,`${T}g(${k})${updates.length?',':''}`);
       for(const part of updates)value(part,inside,{wrap:false});
       governed(children(item).at(-1),inside,endless?indexes.map(([index,name])=>`${T}l(${index},${name});`).join(''):'');
@@ -220,14 +242,14 @@ export function instrument(sources,{main='',expressions=true}={}){
         if(/^(?:SwitchLabel|[{}:]|->)$/.test(part.name))continue;
         if(part.name!=='SwitchRule'){run(part,inside);continue;}
         const held={...ctx},what=children(part).at(-1),said_=bindings(part.getChild('SwitchLabel'),true),before=said_.map(name=>`${T}l(${declare(held,name)},${name});`).join('');
-        if(what.name==='Block')block(what,held,before);else if(gives){if(what.name==='ExpressionStatement')value(what.firstChild,held);}else governed(what,held,before);
+        if(what.name==='Block')block(what,held,before);else if(gives){if(what.name==='ExpressionStatement')value(children(what)[0],held);}else governed(what,held,before);
       }
     }
 
     // ---- Expressions. Returns the number of the node, or -1 when its value is not told.
     // The value passes through a function that gives it back: with the types of the call, it stays the same.
     function told(item,ctx,kind,make){
-      if(!expressions){make?.();return -1;}
+      if(!ctx.expressions){make?.();return -1;}
       const slot=edits.length;opens(item.from,'');const detail=make?.()??[],n=node(ctx,item.from,item.to,kind,detail);edits[slot][3]=`${T}v(${n},`;closes(item.to,')');return n;
     }
     // Names that a pattern gives to a value: they live where the test is true.
@@ -235,6 +257,7 @@ export function instrument(sources,{main='',expressions=true}={}){
       const out=[],look=part=>{if(/^(?:LambdaExpression|SwitchExpression|ClassBody)$/.test(part.name)||only&&(part.name==='UnaryExpression'||part.name==='BinaryExpression'&&said(part.getChild('LogicOp')??part).startsWith('||')))return;if(part.name==='TypePattern'&&part.getChild('Definition'))out.push(said(part.getChild('Definition')));for(const child of children(part))look(child);};
       look(item);return out;
     }
+    const assigns=item=>item.name==='AssignmentExpression'||!/^(?:LambdaExpression|SwitchExpression|ClassBody)$/.test(item.name)&&children(item).some(assigns);
     const patterned=item=>/Pattern$/.test(item.name)||!/^(?:LambdaExpression|SwitchExpression|ClassBody)$/.test(item.name)&&children(item).some(patterned);
     // Whether an expression keeps its type when it becomes the argument of a function.
     const free=item=>!/^(?:LambdaExpression|MethodReference|SwitchExpression|ArrayInitializer|null)$/.test(item.name)&&(!/^(?:TernaryExpression|ParenthesizedExpression|CastExpression)$/.test(item.name)||children(item).every(free));
@@ -254,10 +277,11 @@ export function instrument(sources,{main='',expressions=true}={}){
     function part(target,ctx,top){
       const [base,...rest]=children(target);
       if(target.name==='ArrayAccess'){const holder=value(base,ctx),key=value(rest.find(({name})=>!/^[[\]]$/.test(name)),ctx);if(top&&holder>=0)changes[ctx.now]=[[holder,key]];}
-      else if(target.name==='FieldAccess'){const holder=base.name==='this'?-1:value(base,ctx),key=said(target.lastChild);if(top&&holder>=0)changes[ctx.now]=[[holder,key]];else if(top&&base.name==='this'&&local(ctx,key)<0)statements[ctx.now][6][0].push(key);}
+      else if(target.name==='FieldAccess'){const holder=base.name==='this'?-1:value(base,ctx),key=said(children(target).at(-1));if(top&&holder>=0)changes[ctx.now]=[[holder,key]];else if(top&&base.name==='this'&&local(ctx,key)<0)statements[ctx.now][6][0].push(key);}
     }
     function value(item,ctx,{wrap=true}={}){
       if(!item)return -1;
+      if(waiting&&item.from===waiting.from&&item.to===waiting.to&&item.name===waiting.name){const {code}=waiting;waiting=null;opens(item.from,code);const number=value(item,ctx,{wrap});closes(item.to,'))');return number;}
       const parts=children(item);
       switch(item.name){
         case 'Identifier':{const name=said(item),known=!fixed(ctx,name)&&(local(ctx,name)>=0||ctx.scope.some(([label])=>label===name)||field(ctx,name));return known&&wrap?told(item,ctx,'Name',()=>shared(ctx,name)===name?[]:[shared(ctx,name)]):-1;}
@@ -265,21 +289,21 @@ export function instrument(sources,{main='',expressions=true}={}){
         case 'BinaryExpression':{
           const [left,operation,right]=parts,kind=BINARY[operation.name]??'BinOp',chain=item.parent.name==='BinaryExpression'&&BINARY[children(item.parent)[1].name]==='BinOp'&&kind==='BinOp';
           const make=()=>{value(left,ctx);value(right,ctx);return [];};
-          if(!wrap||chain||constant(item,ctx)||patterned(item)){make();return -1;}
+          if(!wrap||chain||constant(item,ctx)||patterned(item)||kind==='BoolOp'&&assigns(item)){make();return -1;}
           return told(item,ctx,kind,make);
         }
-        case 'UnaryExpression':{if(constant(item,ctx))return -1;const make=()=>{value(parts[1],ctx);return [];};if(!wrap||patterned(item)){make();return -1;}return told(item,ctx,'UnaryOp',make);}
+        case 'UnaryExpression':{if(constant(item,ctx))return -1;const make=()=>{value(parts[1],ctx);return [];};if(!wrap||patterned(item)||assigns(item)){make();return -1;}return told(item,ctx,'UnaryOp',make);}
         case 'UpdateExpression':return update(item,ctx);
         case 'AssignmentExpression':return assignment(item,ctx);
         case 'InstanceofExpression':if(patterned(item)||!wrap){value(parts[0],ctx);return -1;}return told(item,ctx,'Compare',()=>{value(parts[0],ctx);return [];});
-        case 'TernaryExpression':{const make=()=>{for(const one of parts)if(!/^[?:]$|Op$/.test(one.name))value(one,ctx);return [];};if(!wrap||!free(item)||patterned(item)){make();return -1;}return told(item,ctx,'IfExp',make);}
+        case 'TernaryExpression':{const make=()=>{parts.filter(({name})=>!/^[?:]$|Op$/.test(name)).forEach((one,i)=>value(one,ctx,{wrap:!i}));return [];};if(!wrap||!free(item)||patterned(item)||assigns(item)){make();return -1;}return told(item,ctx,'IfExp',make);}
         case 'CastExpression':{const given=parts.at(-1);if(!wrap||!free(given)||constant(given,ctx)){value(given,ctx);return -1;}return told(item,ctx,'Cast',()=>{value(given,ctx);return [];});}
         case 'MethodInvocation':{
           const make=()=>{const base=parts[0];if(!/^(?:MethodName|this|super)$/.test(base.name))value(base,ctx,{wrap:base.name!=='MethodInvocation'&&base.name!=='ObjectCreationExpression'});for(const one of statementsOf(item.getChild('ArgumentList')))if(!/^[(),]$/.test(one.name))value(one,ctx);return [];};
           if(!wrap){make();return -1;}return told(item,ctx,'Call',make);
         }
         case 'FieldAccess':{
-          const [base]=parts,name=said(item.lastChild);if(base.name==='super')return -1;
+          const [base]=parts,name=said(children(item).at(-1));if(base.name==='super')return -1;
           if(base.name==='this')return wrap?told(item,ctx,'Attribute',()=>[-1,name]):-1;
           const own=!/^(?:Identifier|FieldAccess|ScopedTypeName|TypeName)$/.test(base.name)||readable(base,ctx);if(!own)return -1;
           if(!wrap){value(base,ctx);return -1;}return told(item,ctx,'Attribute',()=>[value(base,ctx),name]);
@@ -297,6 +321,6 @@ export function instrument(sources,{main='',expressions=true}={}){
       return -1;
     }
     // Whether a dotted name starts from a variable, and not from a class or a package.
-    function readable(item,ctx){if(item.name==='Identifier')return local(ctx,said(item))>=0||ctx.scope.some(([name])=>name===said(item))||field(ctx,said(item));if(item.name!=='FieldAccess')return !/Name$/.test(item.name);return item.firstChild.name==='this'||readable(item.firstChild,ctx);}
+    function readable(item,ctx){if(item.name==='Identifier')return local(ctx,said(item))>=0||ctx.scope.some(([name])=>name===said(item))||field(ctx,said(item));if(item.name!=='FieldAccess')return !/Name$/.test(item.name);return children(item)[0].name==='this'||readable(children(item)[0],ctx);}
   }
 }

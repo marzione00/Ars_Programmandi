@@ -26,16 +26,16 @@ export const GRAMMARS={
   assembly:[
     ['comment',/[;#][^\n]*|\/\/[^\n]*/y],['string',/"(?:\\.|[^"\\\n])*\\?(?:"|(?=\n)|$)|'(?:\\.|[^'\\\n])*\\?(?:'|(?=\n)|$)|`(?:\\.|[^`\\\n])*\\?(?:`|(?=\n)|$)/y],
     ['function',/^[ \t]*[.\w$@?]+(?=:)/my],
-    ['constant',/\b(?:[re]?(?:ax|bx|cx|dx|si|di|bp|sp)|[abcd][lh]|(?:si|di|bp|sp)l|r(?:8|9|1[0-5])[dwb]?|rip)\b/iy],
-    ['type',/\b(?:section|segment|global|globl|extern|default|bits|equ|times|d[bwdq]|res[bwdq]|byte|word|dword|qword|ptr|rel|offset)\b|\.(?:text|data|bss|rodata|section|globa?l|intel_syntax|byte|word|short|long|int|quad|ascii|asciz|string|zero|skip|space|equ|set|align|balign)\b/iy],
-    ['number',/\b(?:0x[\da-f_]+|[\da-f]+h|0b[01_]+|[01]+b|\d[\d_]*)\b/iy],
+    ['constant',/\b(?:[re]?(?:ax|bx|cx|dx|si|di|bp|sp)|[abcd][lh]|(?:si|di|bp|sp)l|r(?:8|9|1[0-5])[dwb]?|rip|[xy]mm\d+)\b/iy],
+    ['type',/%(?:i?macro|endm(?:acro)?|rep|endrep|exitrep|if\w*|el(?:se|if)\w*|endif|[ix]?define|assign|undef|include)\b|\b(?:section|segment|global|globl|extern|default|bits|equ|times|d[bwdq]|res[bwdq]|byte|word|dword|qword|ptr|rel|offset)\b|\.(?:text|data|bss|rodata|section|globa?l|intel_syntax|byte|word|short|long|int|quad|ascii|asciz|string|zero|skip|space|equ|set|align|balign|p2align|float|double|macro|endm|rept|irpc?|endr|if\w*|else|endif|include|comm|fill)\b/iy],
+    ['number',/\b(?:0x[\da-f_]+|\d+\.\d*(?:e[+-]?\d+)?|[\da-f]+h|0b[01_]+|[01]+b|\d[\d_]*)\b/iy],
     ['keyword',/(?=[a-z])(?<=(?:^|:)[ \t]*(?:rep(?:n?[ez])?[ \t]+)?)[a-z]\w*/imy],['',/[.\w$@?]+/y],
   ],
   arm:[
     ...C_LIKE,['function',/^[ \t]*[.\w$]+(?=:)/my],
-    ['constant',/\b(?:[xw](?:[12]?\d|30|zr)|w?sp|lr|fp|ip[01])\b/iy],
-    ['type',/\.(?:text|data|bss|rodata|section|globa?l|byte|hword|short|word|int|long|xword|dword|quad|ascii|asciz|string|zero|skip|space|equ|set|align|p2align|balign|size|type)\b|\b(?:[su]xt[bhwx]|ls[lr]|asr|ror)\b(?<=,[ \t]{0,9}\w{3,4})/iy],
-    ['number',/#?-?\b(?:0x[\da-f_]+|0b[01_]+|\d[\d_]*)\b/iy],
+    ['constant',/\b(?:[xw](?:[12]?\d|30|zr)|[dsqv](?:[12]?\d|3[01])|w?sp|lr|fp|ip[01])\b/iy],
+    ['type',/\.(?:text|data|bss|rodata|section|globa?l|byte|hword|short|word|int|long|xword|dword|quad|ascii|asciz|string|zero|skip|space|equ|set|align|p2align|balign|size|type|float|single|double|macro|endm|rept|irpc?|endr|if\w*|else|endif|include|comm|fill|struct|req)\b|\b(?:[su]xt[bhwx]|ls[lr]|asr|ror)\b(?<=,[ \t]{0,9}\w{3,4})/iy],
+    ['number',/#?-?\b(?:0x[\da-f_]+|0b[01_]+|\d+\.\d*(?:e[+-]?\d+)?|\d[\d_]*)\b/iy],
     ['keyword',/(?=[a-z])(?<=(?:^|:)[ \t]*)[a-z][\w.]*/imy],['',/[.\w$]+/y],
   ],
 };

@@ -194,6 +194,7 @@ function java(){
       if(this.builds(name))return 'Il costruttore termina: l’oggetto è pronto e il suo riferimento torna a chi ha scritto new.';
       return result?`${name} restituisce ${result.ref?`un riferimento a ${cut(result.text,40)}`:cut(result.text,40)}. Il suo riquadro sparisce dallo stack.`:`${name} termina. Il suo riquadro sparisce dallo stack.`;
     },
+    passes:name=>`Ora lavora il thread ${name}. Il disegno passa al suo stack; lo heap è lo stesso per tutti i thread.`,
     esce:name=>`${name.replace(/^new /,'Il costruttore di ')} non raccoglie l’eccezione: termina, e l’eccezione passa a chi l’ha chiamato.`,
     error:text=>`Viene lanciata ${cut(plain(text),160).replace(/\.$/,'')}. L’istruzione si interrompe.`,
     plain(kind,statement,step,broken){

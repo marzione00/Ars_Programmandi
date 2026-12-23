@@ -23,9 +23,12 @@ export class AssemblyEngine{
   // Prepares the machine without executing anything. Returns the messages of the assembler, if any.
   load({files,entry,input='',closed=false,registers,call},handlers={}){
     this.#reset();this.#handlers=handlers;this.machine=null;this.reached=0;
-    const source=new TextDecoder().decode(files.find(([path])=>path===entry)?.[1]??new Uint8Array(0)),{assemble,Machine}=this.processor,program=assemble(source);
+    const decoder=new TextDecoder(),source=decoder.decode(files.find(([path])=>path===entry)?.[1]??new Uint8Array(0)),{assemble,Machine}=this.processor;
+    // The other files of the project can be included by the assembler and opened by the program.
+    const others=/^\s*[.%]include\b/im.test(source)?Object.fromEntries(files.map(([path,bytes])=>[path,decoder.decode(bytes)])):{},program=assemble(source,others);
+    this.given=new Map(files);
     if(program.errors.length)return {status:'compile',problems:program.errors,messages:program.errors.map(({line,message})=>`${entry}:${line}: ${message}`).join('\n')};
-    try{this.machine=new Machine(program,{input:encoder.encode(input),inputClosed:closed,registers,call,output:(fd,bytes)=>this.#print(fd,bytes)});}
+    try{this.machine=new Machine(program,{input:encoder.encode(input),inputClosed:closed,registers,call,files:this.given,output:(fd,bytes)=>this.#print(fd,bytes)});}
     catch(error){if(error instanceof Fault)return {status:'compile',problems:[{line:0,message:error.message}],messages:error.message};throw error;}
     return {status:'pronto'};
   }
@@ -84,7 +87,7 @@ export class AssemblyEngine{
       line:state==='errore'?machine.fault.line:machine.instruction?.line??0,
       registers:Object.fromEntries(this.processor.names.map((name,i)=>[name,machine.regs[i]])),
       read:(label,length)=>{const at=machine.program.symbols.get(label);return at===undefined?null:machine.data.slice(Number(at-DATA),Number(at-DATA)+length);},
-      stackBalanced:machine.regs[this.processor.sp]===STACK_TOP-64n,changed:[],removed:[],
+      stackBalanced:machine.regs[this.processor.sp]===STACK_TOP-64n,changed:[...machine.files].filter(([path,bytes])=>this.given.get(path)!==bytes),removed:[...this.given.keys()].filter(path=>!machine.files.has(path)),
     };
   }
 }

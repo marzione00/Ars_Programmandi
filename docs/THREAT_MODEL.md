@@ -84,3 +84,16 @@ Contromisure.
 Nuove superfici: simulatore ARM, raccolte di esempi, lezioni «Codice sicuro». Il simulatore è JavaScript senza accesso alla rete né all'archivio e ha gli stessi limiti di memoria e di passi di quello x86. Gli esempi sono file del sito, coperti da `SHA256SUMS`, letti dallo stesso lettore delle lezioni; aprirli non li esegue. Le lezioni di sicurezza mostrano l'errore, il suo effetto innocuo nel laboratorio e la correzione, senza programmi di attacco.
 
 Residui. Trusted Types agisce in Chrome, Edge, Safari e Firefox nelle versioni che lo comprendono; negli altri browser resta la sola politica di sicurezza, che vieta comunque script in linea e codice costruito da testo. Il worker di R non eredita la politica della pagina e dipende dal proprio confinamento. Una pagina dello stesso dominio `github.io` può ancora leggere e modificare i progetti salvati nel browser, o registrarne di falsi: il laboratorio li controlla prima di aprirli e non li esegue, ma soltanto un dominio dedicato li separa. La console dimostrativa rimane nella storia della repository, che GitHub Pages non pubblica.
+
+## Delta 4.1.0
+
+Nuove superfici: macro e file inclusi nei due assemblatori, sintassi AT&T, sistema Linux simulato con file, heap, orologio e numeri casuali, funzioni della libreria C, thread nei programmi Java, ciclo di eventi di `asyncio`.
+
+- **Macro e file inclusi.** Un file incluso può essere soltanto un file del progetto aperto. Le espansioni, le ripetizioni e gli inserimenti hanno un limite, così una macro che richiama se stessa diventa un messaggio di errore e non blocca la pagina. `tests/robustness.test.mjs` prova anche questi lettori con testi costruiti ad arte.
+- **Sistema simulato.** I servizi leggono e scrivono i file del progetto nella memoria della pagina, con gli stessi controlli dei file scritti da Python, C++ e Java. Non esistono processi, rete, segnali e file del dispositivo: un servizio che li chiede riceve un rifiuto. `getrandom` usa `crypto.getRandomValues`.
+- **Memoria.** Lo heap simulato cresce fino a un limite fisso. Le funzioni della libreria C controllano ogni indirizzo che ricevono, come le istruzioni.
+- **Thread di Java.** Sono attività alternate dentro lo stesso worker, non thread del sistema: non condividono memoria con la pagina e finiscono con il worker, quando si preme Ferma.
+- **Classi aggiunte a Java.** I gruppi di thread, `MessageDigest` e `HexFormat` sono sorgenti del sito, coperti da `SHA256SUMS`, tradotti nel browser insieme al programma. Non danno accesso a processi, rete o file del dispositivo. Un programma in cui ogni thread aspetta viene fermato.
+- **`asyncio`.** Il ciclo di eventi usato dai programmi gira dentro Pyodide e non raggiunge quello della pagina.
+
+La politica della pagina, il confinamento dei worker e i file di `vendor/` sono invariati.

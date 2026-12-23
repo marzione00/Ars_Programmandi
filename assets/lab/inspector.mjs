@@ -2,7 +2,7 @@
 import {el,button} from './dom.mjs';
 import {DATA} from './asm/text.mjs';
 import {STACK_TOP} from './asm/computer.mjs';
-import {place,short} from './asm/values.mjs';
+import {place,short,real} from './asm/values.mjs';
 import {Scene,PHASES} from './scene.mjs';
 import {Player} from './player.mjs';
 import {Lens} from './lens/lens.mjs';
@@ -47,9 +47,9 @@ export class MachineView extends Player{
     this.next.hidden=false;this.next.replaceChildren(...(next?[el('strong',{},'Prossima: '),`riga ${next.line}, `,el('code',{},this.processor.bare(next.source))]:machine.status==='finito'?[el('strong',{},'Programma terminato'),` con codice ${machine.exitCode}.`]:[]));
   }
   changes(machine,last){
-    const {service}=last,registers=this.processor.names.flatMap((name,r)=>last.regs[r]===machine.regs[r]||service&&r!==0?[]:[`${name}: ${this.number(last.regs[r])} → ${this.number(machine.regs[r])}`]);
-    if(service?.bytes&&service.number===1)registers.unshift(`Scritti ${service.bytes.length} byte sullo schermo`);
-    if(service?.bytes&&service.number===0)registers.unshift(`Letti ${service.bytes.length} byte dalla tastiera`);
+    const {service,outside}=last,{result,floats}=machine.arch,registers=this.processor.names.flatMap((name,r)=>last.regs[r]===machine.regs[r]||(service||outside)&&r!==result&&r!==floats?[]:[`${name}: ${this.held(last,r)} → ${this.held(machine,r)}`]),bytes=(service??outside)?.bytes;
+    if(bytes&&(outside||service.kind==='write'))registers.unshift(`Scritti ${bytes.length} byte ${service?.device==='disco'?'nel file '+service.path:'sullo schermo'}`);
+    if(bytes&&service?.kind==='read')registers.unshift(`Letti ${bytes.length} byte ${service.device==='disco'?'dal file '+service.path:'dalla tastiera'}`);
     if(!service&&last.writes.length)registers.push(...last.writes.slice(0,2).map(([,,old,address,value])=>`${place(machine.program,address)?.name??hex(address,12)}: ${short(machine.program,value,old.length)}`));
     const flags=this.processor.flags.filter(([key])=>last.flags[key]!==machine[key]).map(([key,name])=>`${name} = ${machine[key]?1:0}`);
     return [...registers,...flags].join(' · ')||(machine.status==='finito'?'Il sistema operativo chiude il programma.':'Registri, flag e memoria restano come prima.');
@@ -60,11 +60,14 @@ export class MachineView extends Player{
       button(this.base==='dec'?'Mostra in esadecimale':'Mostra in decimale',()=>{this.base=this.base==='dec'?'hex':'dec';this.fill();this.tables.querySelector('.base').focus();},{class:'base'}),
       this.flags(machine,last),this.stack(machine),this.data(machine));
   }
+  // A register: a number with the point when it is one of those.
+  held({regs,wide},r){const k=r-this.machine.arch.floats;return k<0?this.number(regs[r]):this.base==='dec'?real(regs[r],wide[k]):hex(regs[r]);}
   number(value){return this.base==='dec'?short(this.machine.program,value):'0x'+value.toString(16);}
   registers(machine,touched){
     return el('table',{class:'data registers'},el('caption',{},'Registri'),el('tbody',{},...this.processor.names.map((name,i)=>{
-      const target=place(machine.program,machine.regs[i]);
-      return el('tr',{class:touched.has(name)?'touched':''},el('th',{scope:'row'},name),el('td',{class:'value'},this.base==='dec'?BigInt.asIntN(64,machine.regs[i]).toString():hex(machine.regs[i])),target?el('td',{class:'target'},'→ '+(target.area==='stack'?'stack':target.name)):null,touched.has(name)?el('td',{class:'sr-only'},'cambiato'):null);
+      const point=i>=machine.arch.floats;if(point&&!machine.program.floating)return null;
+      const target=point?null:place(machine.program,machine.regs[i]);
+      return el('tr',{class:touched.has(name)?'touched':''},el('th',{scope:'row'},name),el('td',{class:'value'},point?this.held(machine,i):this.base==='dec'?BigInt.asIntN(64,machine.regs[i]).toString():hex(machine.regs[i])),target?el('td',{class:'target'},'→ '+(target.area==='stack'?'stack':target.name)):null,touched.has(name)?el('td',{class:'sr-only'},'cambiato'):null);
     })));
   }
   flags(machine,last){
@@ -88,7 +91,7 @@ export class MachineView extends Player{
       const from=Number(at-DATA),last=i+1<starts.length?Number(starts[i+1][1]-DATA):size,cell=machine.program.cells.get(from)??1,end=Math.min(last,from+(cell>1?32*cell:64)),bytes=[...machine.data.subarray(from,Math.max(end,from+1))];
       // Values are shown with the size they were declared with, as dq or .quad.
       const read={2:'getInt16',4:'getInt32',8:'getBigInt64'}[cell];
-      const words=read&&bytes.length>=cell?Array.from({length:Math.floor(bytes.length/cell)},(_,k)=>BigInt(machine.dataView[read](from+cell*k,true))).map(v=>this.base==='dec'?v.toString():'0x'+BigInt.asUintN(8*cell,v).toString(16)).join(', '):'';
+      const words=read&&bytes.length>=cell?Array.from({length:Math.floor(bytes.length/cell)},(_,k)=>[machine.program.points?.has(from+cell*k)&&cell,BigInt(machine.dataView[read](from+cell*k,true))]).map(([point,v])=>this.base==='dec'?point?real(BigInt.asUintN(8*cell,v),cell):v.toString():'0x'+BigInt.asUintN(8*cell,v).toString(16)).join(', '):'';
       const rest=last-Math.max(end,from+1);
       return el('tr',{},el('th',{scope:'row'},name,el('small',{},' '+hex(at,6))),el('td',{class:'value'},...(cell===1?[bytes.map(b=>b.toString(16).padStart(2,'0')).join(' '),el('br'),el('small',{},bytes.map(printable).join(''))]:[words]),rest>0?el('small',{},` … altri ${rest} byte`):null));
     })));

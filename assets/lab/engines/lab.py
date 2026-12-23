@@ -1,15 +1,18 @@
 """Runs the programs of the laboratory inside Pyodide: scripts, console, files, errors, figures."""
 import ast
+import asyncio
 import builtins
 import copy
 import gc
 import importlib
 import importlib.util
 import io
+import itertools
 import linecache
 import os
 import random
 import sys
+import time
 import traceback
 import types
 
@@ -51,6 +54,51 @@ class Leaving:
             sys.monitoring.set_events(self.TOOL, 0)
             sys.monitoring.restart_events()
             self.on = False
+
+
+class EventLoop(asyncio.BaseEventLoop):
+    """The event loop of asyncio for a program that runs from the beginning to the end.
+
+    The one of Pyodide waits for the page, and gives the control back to it: here a wait is a pause.
+    """
+
+    def __init__(self):
+        super().__init__()
+        self._selector = self
+
+    def select(self, timeout):
+        if timeout is None:
+            raise RuntimeError('le coroutine aspettano tutte: nessuna può andare avanti')
+        if timeout > 0:
+            time.sleep(timeout)
+        return []
+
+    def _process_events(self, events):
+        pass
+
+    def _write_to_self(self):
+        pass
+
+    def run_in_executor(self, executor, function, *values):
+        answer = self.create_future()
+        try:
+            answer.set_result(function(*values))
+        except Exception as error:
+            answer.set_exception(error)
+        return answer
+
+
+def run_coroutine(main, *, debug=None, loop_factory=None):
+    """asyncio.run with the loop above."""
+    with asyncio.Runner(debug=debug, loop_factory=loop_factory or EventLoop) as runner:
+        return runner.run(main)
+
+
+def own_frames(frame, walk=traceback.walk_stack):
+    """traceback.walk_stack without the calls that lead from the page to the program."""
+    for item, line in walk(frame):
+        if item.f_code.co_filename != HERE and '/pyodide/' not in item.f_code.co_filename and '/_pyodide/' not in item.f_code.co_filename:
+            yield item, line
 
 
 class Session:
@@ -148,11 +196,18 @@ class Session:
     def restore(self):
         sys.stdin, sys.stdout, sys.stderr = self.streams
         builtins.input = self.ask
+        sys.unraisablehook = self.unraised
         sys.setrecursionlimit(self.limit)
         random.seed()
         numpy = sys.modules.get('numpy')
         if numpy is not None:
             numpy.random.seed()
+
+    # A program that is stopped leaves its generators halfway: closing them is not an error to be told.
+    @staticmethod
+    def unraised(item):
+        if not (item.exc_type and issubclass(item.exc_type, NeedInput)):
+            sys.__unraisablehook__(item)
 
     # Python writes the files still open when the program ends; here the interpreter goes on.
     @staticmethod
@@ -235,8 +290,10 @@ class Session:
         return parts
 
     def execute(self, prepare, namespace):
-        status, code = 'ok', 0
+        status, code, outside = 'ok', 0, asyncio._get_running_loop()
         try:
+            asyncio._set_running_loop(None)
+            asyncio.set_event_loop(EventLoop())
             for part in prepare():
                 exec(part, namespace)
             if self.leaving.on:
@@ -250,6 +307,8 @@ class Session:
             return self.stopped(error)
         finally:
             self.leaving.stop()
+            asyncio.set_event_loop(None)
+            asyncio._set_running_loop(outside)
             self.flush_files()
             for stream in self.streams[1:]:
                 stream.flush()
@@ -305,29 +364,49 @@ class Session:
     # Variables, for the panel
     def variables(self):
         rows = []
-        for name, value in self.namespace.items():
-            if name.startswith('__') or isinstance(value, types.ModuleType):
+        for name, value in list(self.namespace.items()):
+            if name.startswith('__') or type(value) is types.ModuleType:
                 continue
-            kind = type(value).__name__
-            if isinstance(value, type):
-                kind, text = 'classe', ''
-            elif type(value) is types.FunctionType:
-                code = value.__code__
-                kind, text = 'funzione', '(' + ', '.join(code.co_varnames[:code.co_argcount]) + ')'
-            else:
-                try:
-                    text = repr(value)
-                except Exception as error:
-                    text = f'<{type(error).__name__}>'
+            # The object can belong to a class of the user, and any question to it can fail in any way.
             try:
-                shape = getattr(value, 'shape', None)
-            except Exception:  # __getattr__ of the user can fail in any way
-                shape = None
-            size = ' × '.join(map(str, shape)) if isinstance(shape, tuple) else str(len(value)) if isinstance(value, (str, bytes, list, tuple, dict, set, frozenset, range)) else ''
-            rows.append((name, kind, size, ' '.join(text.split())[:200]))
+                rows.append((name, *self.describe(value)))
+            except Exception as error:
+                rows.append((name, type(value).__name__, '', f'<{type(error).__name__}>'))
             if len(rows) >= 300:
                 break
         return rows
+
+    @staticmethod
+    def describe(value):
+        """Kind, size and text of a value."""
+        kind = type(value).__name__
+        if isinstance(value, type):
+            return 'classe', '', ''
+        if type(value) is types.FunctionType:
+            code = value.__code__
+            return 'funzione', '', '(' + ', '.join(code.co_varnames[:code.co_argcount]) + ')'
+        try:
+            shape = getattr(value, 'shape', None)
+        except Exception:
+            shape = None
+        size, shown = '', value
+        if isinstance(shape, tuple):
+            size = ' × '.join(map(str, shape))
+        elif isinstance(value, range):
+            size = str(max(0, (value.stop - value.start + value.step - (1 if value.step > 0 else -1)) // value.step))
+        elif isinstance(value, (str, bytes, list, tuple, dict, set, frozenset)):
+            size = str(len(value))
+            # Only the beginning is shown: the text of a million numbers would take a long time.
+            if len(value) > 300 and type(value) in (str, bytes, list, tuple):
+                shown = value[:300]
+            elif len(value) > 300 and type(value) in (dict, set, frozenset):
+                part = itertools.islice(value.items() if type(value) is dict else value, 300)
+                shown = type(value)(part)
+        try:
+            text = repr(shown)
+        except Exception as error:
+            text = f'<{type(error).__name__}>'
+        return kind, size, ' '.join(text.split())[:200]
 
     # Figures of matplotlib
     def show_figures(self):
@@ -411,4 +490,6 @@ os.environ['MPLBACKEND'] = 'module://' + Figures.NAME
 sys.stdin = Input(session)
 session.streams = sys.stdin, sys.stdout, sys.stderr
 builtins.input = session.ask
+asyncio.run, asyncio.new_event_loop = run_coroutine, EventLoop
+traceback.walk_stack = own_frames
 sys.meta_path.append(Figures)

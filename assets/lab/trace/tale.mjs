@@ -23,6 +23,7 @@ export class Tale{
     this.broken=recording.step(n+1)?.event==='entra';
     const top=this.before.stack.at(-1),{event}=step;
     if(event==='entra'){this.enters(step);return this.made;}
+    if(event==='passa'){const now=this.after.stack.at(-1);this.add('Cambia',voice.passes(step.name),{from:this.before,to:this.after,lit:now?['riquadro:'+now.id]:[]});return this.made;}
     if(['torna','cede','esce'].includes(event)&&top){
       // The frame goes away and its value comes back to the statement that was waiting for it.
       const left={...this.before,stack:this.before.stack.slice(0,-1)},name=top.name.replace(/\(.*$/s,'');

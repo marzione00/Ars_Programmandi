@@ -190,7 +190,35 @@ print(isTRUE(all.equal(y, 0.3)))
 R stampa sette cifre significative, quindi `print(y)` mostra 0.3 e nasconde la differenza.
 :::
 :::assembly
-Il simulatore esegue soltanto istruzioni su interi. In un processore reale i numeri con la virgola hanno registri propri, da `xmm0` a `xmm15`, e istruzioni proprie, come `addsd`. Quando bastano pochi decimali si può lavorare con interi, scegliendo un’unità più piccola: 12,10 euro diventano 1210 centesimi.
+I numeri con la virgola hanno registri propri, da `xmm0` a `xmm15`, e istruzioni proprie, come `movsd` e `addsd`. `ucomisd` confronta due numeri e `movq` copia i 64 bit così come sono in un registro ordinario.
+
+```esempio vista=bit
+section .data
+x dq 0.1
+y dq 0.2
+z dq 0.3
+
+section .text
+global _start
+
+_start:
+    movsd xmm0, [x]
+    addsd xmm0, [y]     ; 0,30000000000000004
+    mov rbx, 0
+    ucomisd xmm0, [z]
+    sete bl             ; 1 se fossero uguali
+    movq r12, xmm0      ; gli stessi 64 bit, letti come intero
+
+    mov rax, 60
+    mov rdi, 0
+    syscall
+```
+```registri
+rbx = 0
+r12 = 4599075939470750516
+```
+
+Per questo motivo due numeri con la virgola si confrontano ammettendo una piccola differenza. Quando bastano pochi decimali si può lavorare con interi, scegliendo un’unità più piccola: 12,10 euro diventano 1210 centesimi.
 
 ```esempio vista=bit
 section .text
@@ -215,7 +243,37 @@ r12 = 0
 ```
 :::
 :::arm
-Il simulatore esegue soltanto istruzioni su interi. In un processore reale i numeri con la virgola hanno registri propri, da `d0` a `d31`, e istruzioni proprie, come `fadd`. Quando bastano pochi decimali si può lavorare con interi, scegliendo un’unità più piccola: 12,10 euro diventano 1210 centesimi.
+I numeri con la virgola hanno registri propri, da `d0` a `d31`, e istruzioni proprie, come `fadd`. `fcmp` confronta due numeri e `fmov` copia i 64 bit così come sono in un registro ordinario.
+
+```esempio vista=bit
+.data
+x: .double 0.1
+y: .double 0.2
+z: .double 0.3
+
+.text
+.global _start
+
+_start:
+    ldr x9, =x
+    ldr d0, [x9]                // 0,1
+    ldr d1, [x9, #8]            // 0,2
+    ldr d2, [x9, #16]           // 0,3
+    fadd d0, d0, d1             // 0,30000000000000004
+    fcmp d0, d2
+    cset x19, eq                // 1 se fossero uguali
+    fmov x20, d0                // gli stessi 64 bit, letti come intero
+
+    mov x0, #0
+    mov x8, #93
+    svc #0
+```
+```registri
+x19 = 0
+x20 = 4599075939470750516
+```
+
+Per questo motivo due numeri con la virgola si confrontano ammettendo una piccola differenza. Quando bastano pochi decimali si può lavorare con interi, scegliendo un’unità più piccola: 12,10 euro diventano 1210 centesimi.
 
 ```esempio vista=bit
 .text

@@ -154,10 +154,56 @@ In C++ la libreria standard non lo garantisce: si usa una funzione del sistema, 
 In R si usa il pacchetto `openssl`, con `rand_bytes`; `sample` e `runif` sono per la statistica.
 :::
 :::assembly
-Su Linux il servizio 318, `getrandom`, riempie un’area di memoria con byte imprevedibili. Il simulatore non lo contiene.
+Su Linux il servizio 318, `getrandom`, riempie un’area di memoria con byte imprevedibili e risponde quanti ne ha scritti. A ogni esecuzione il segreto è diverso.
+
+```esempio vista="sistema"
+section .bss
+segreto resb 8
+
+section .text
+global _start
+
+_start:
+    mov rax, 318            ; getrandom
+    mov rdi, segreto
+    mov rsi, 8              ; quanti byte
+    mov rdx, 0
+    syscall
+    mov rbx, rax
+
+    mov rax, 60
+    mov rdi, 0
+    syscall
+```
+```registri
+rbx = 8
+```
 :::
 :::arm
-Su Linux il servizio 278, `getrandom`, riempie un’area di memoria con byte imprevedibili. Il simulatore non lo contiene.
+Su Linux il servizio 278, `getrandom`, riempie un’area di memoria con byte imprevedibili e risponde quanti ne ha scritti. A ogni esecuzione il segreto è diverso.
+
+```esempio vista="sistema"
+.bss
+segreto: .skip 8
+
+.text
+.global _start
+
+_start:
+    mov x8, #278                // getrandom
+    ldr x0, =segreto
+    mov x1, #8                  // quanti byte
+    mov x2, #0
+    svc #0
+    mov x19, x0
+
+    mov x0, #0
+    mov x8, #93
+    svc #0
+```
+```registri
+x19 = 8
+```
 :::
 ## Nascondere un messaggio
 

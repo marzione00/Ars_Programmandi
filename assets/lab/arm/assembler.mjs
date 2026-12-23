@@ -1,17 +1,18 @@
 // From source text to instructions and data, in the syntax of the GNU assembler for AArch64.
 import {REGISTERS,CONDITION,instruction,MNEMONICS} from './isa.mjs';
 import {encode,movable,bytesOf,widthOf} from './encoder.mjs';
+import {check as checkVector,LOADS} from './vector.mjs';
 import {TEXT,number,nearest} from '../asm/text.mjs';
-import {readSource} from '../asm/source.mjs';
+import {readSource,image} from '../asm/source.mjs';
 
 // The operands of each instruction. R register of the size of the instruction, P the same or sp, X and W
 // registers of 64 and 32 bits, E register of any size, i number, l label, c condition, m memory, = constant kept
 // in memory; s an optional shift, e an optional shift or extension.
 const SHAPES={
   mov:'RR PP Ri Pi',mvn:'RRs',movz:'Ris',movn:'Ris',movk:'Ris',adr:'Xl',adrp:'Xl',
-  ldr:'Rm R=',str:'Rm',ldrb:'Wm',strb:'Wm',ldrh:'Wm',strh:'Wm',ldrsb:'Rm',ldrsh:'Rm',ldrsw:'Xm',ldp:'RRm',stp:'RRm',
+  ldr:'Rm R= Rl Vm V= Vl',str:'Rm Vm',ldrb:'Wm',strb:'Wm',ldrh:'Wm',strh:'Wm',ldrsb:'Rm',ldrsh:'Rm',ldrsw:'Xm Xl',ldp:'RRm VVm',stp:'RRm VVm',
   add:'PPis RRRs PPEe',sub:'PPis RRRs PPEe',adds:'RPis RRRs RPEe',subs:'RPis RRRs RPEe',cmp:'Pis RRs PEe',cmn:'Pis RRs PEe',neg:'RRs',negs:'RRs',
-  adc:'RRR',adcs:'RRR',sbc:'RRR',sbcs:'RRR',mul:'RRR',mneg:'RRR',madd:'RRRR',msub:'RRRR',smull:'XWW',umull:'XWW',smulh:'XXX',umulh:'XXX',sdiv:'RRR',udiv:'RRR',
+  adc:'RRR',adcs:'RRR',sbc:'RRR',sbcs:'RRR',mul:'RRR',mneg:'RRR',madd:'RRRR',msub:'RRRR',smull:'XWW',umull:'XWW',smaddl:'XWWX',smsubl:'XWWX',umaddl:'XWWX',umsubl:'XWWX',smnegl:'XWW',umnegl:'XWW',smulh:'XXX',umulh:'XXX',sdiv:'RRR',udiv:'RRR',
   and:'PRi RRRs',ands:'RRi RRRs',orr:'PRi RRRs',eor:'PRi RRRs',bic:'PRi RRRs',bics:'RRi RRRs',orn:'RRRs',eon:'RRRs',tst:'Ri RRs',
   lsl:'RRi RRR',lsr:'RRi RRR',asr:'RRi RRR',ror:'RRi RRR',extr:'RRRi',ubfx:'RRii',sbfx:'RRii',ubfiz:'RRii',sbfiz:'RRii',bfi:'RRii',bfxil:'RRii',
   sxtb:'RW',sxth:'RW',sxtw:'XW',uxtb:'WW',uxth:'WW',clz:'RR',cls:'RR',rbit:'RR',rev:'RR',rev16:'RR',rev32:'XX',
@@ -23,30 +24,34 @@ const FLOATING=/^(?:[bhsdqv]\d+(?:\.\w+)?)$/,FLOATING_NAMES=/^(?:f[a-z]\w*|[su]c
 // How a program for x86 says the same thing.
 const FOREIGN={push:'str x0, [sp, #-16]!',pop:'ldr x0, [sp], #16',call:'bl',jmp:'b',syscall:'svc #0, con il numero del servizio in x8',int:'svc #0, con il numero del servizio in x8',idiv:'sdiv',div:'udiv',imul:'mul',xor:'eor',or:'orr',not:'mvn',inc:'add x0, x0, #1',dec:'sub x0, x0, #1',lea:'adr oppure add',test:'tst',shl:'lsl',shr:'lsr',sar:'asr',je:'b.eq',jz:'b.eq',jne:'b.ne',jnz:'b.ne',jl:'b.lt',jg:'b.gt',jle:'b.le',jge:'b.ge',ja:'b.hi',jb:'b.lo',loop:'subs e poi b.ne',xchg:'tre mov con un registro di appoggio'};
 const DIALECT={
-  style:'arm',isRegister:name=>REGISTERS.has(name),make:operands,alignPower:true,zeros:'.zero, .skip o .space',reserve:{},
-  define:{'.byte':1,'.hword':2,'.short':2,'.2byte':2,'.word':4,'.int':4,'.long':4,'.4byte':4,'.xword':8,'.quad':8,'.dword':8,'.8byte':8},
+  style:'arm',mark:'\\/\\/',isRegister:name=>REGISTERS.has(name),make:operands,alignPower:true,padding,zeros:'.zero, .skip o .space',reserve:{},
+  define:{'.byte':1,'.hword':2,'.short':2,'.2byte':2,'.word':4,'.int':4,'.long':4,'.4byte':4,'.xword':8,'.quad':8,'.dword':8,'.8byte':8,'.float':4,'.single':4,'.double':8},
 };
 
-export function assemble(source){
-  const program=readSource(source,null,DIALECT);if(program.errors.length)return program;
+// Between the instructions the empty space is made of nop.
+function padding(size,at){return Uint8Array.from({length:size},(_,k)=>{const zeros=Number((4n-at%4n)%4n);return k<zeros?0:[0x1f,0x20,0x03,0xd5][(k-zeros)%4];});}
+// files: the other files of the project, for .include.
+export function assemble(source,files){
+  const program=readSource(source,null,DIALECT,files);if(program.errors.length)return program;
   program.instructions.forEach((i,k)=>{i.index=k;i.next=i.address+4n;});
-  return {...program,at:new Map(program.instructions.map(i=>[i.address,i])),end:TEXT+4n*BigInt(program.instructions.length)};
+  const last=program.items.at(-1),end=last.address+BigInt(last.name?4:last.size),lost=program.instructions.find(({address})=>address%4n);
+  if(lost)return {errors:[{line:lost.line,message:'Le istruzioni di ARM cominciano a un indirizzo multiplo di 4: dopo i dati scritti fra le istruzioni serve .align 2.'}]};
+  return {...program,at:new Map(program.instructions.map(i=>[i.address,i])),end,image:image(program,end,i=>i.fields[0][1])};
 }
 
-function operands({symbols,fail,split,value,moves,at,count}){
+function operands({symbols,fail,split,value,moves,at,end}){
   const pool=[],lower=token=>token?.t?.toLowerCase?.();
   // The constants written with = stay after the last instruction, each one once.
-  const poolStart=()=>(TEXT+4n*BigInt(count())+7n)&~7n;
+  const poolStart=()=>(end()+7n)&~7n;
   function keep(number){let k=pool.indexOf(number);if(k<0)k=pool.push(number)-1;return poolStart()+8n*BigInt(k);}
   const plain=list=>value(lower(list[0])==='#'?list.slice(1):list);
-  const isName=list=>list.some(({t})=>/^[a-z_.$\u00c0-\u024f]/i.test(t)&&t!=='string'&&number(t,'arm')===null);
+  const isName=list=>list.some(({t})=>/^[a-z_.$\u00c0-\u024f]/i.test(t)&&t!=='\"'&&number(t,'arm')===null);
 
   function statement(word,rest,list){
     const known=instruction(word);
     if(!known){
       if(Object.hasOwn(FOREIGN,word))fail(`${word} è un’istruzione di x86. Su ARM si scrive ${FOREIGN[word]}.`);
-      if(FLOATING_NAMES.test(word)||rest.some(token=>FLOATING.test(lower(token)??'')&&!symbols.has(token.t)))fail('Le istruzioni in virgola mobile e vettoriali non sono disponibili nel simulatore.');
-      if(REGISTERS.has(lower(rest[1])??'')&&lower(rest[0])==='.req')fail('I nomi alternativi dei registri (.req) non sono disponibili nel simulatore.');
+      if(FLOATING_NAMES.test(word)||rest.some(token=>FLOATING.test(lower(token)??'')&&!symbols.has(token.t)))fail('Le istruzioni che lavorano su molti numeri insieme, con registri come v0.4s, non sono disponibili nel simulatore. Per un numero alla volta ci sono fadd, fmul, fcmp e altre, con i registri d e s.');
       const similar=nearest(word,MNEMONICS);
       fail('Istruzione sconosciuta: '+word+'.'+(similar?' Intendevi «'+similar+'»?':'')+(list.length===1?' Se è un’etichetta, aggiungi i due punti.':''));
     }
@@ -88,13 +93,14 @@ function operands({symbols,fail,split,value,moves,at,count}){
     if(first==='[')return memory(list);
     if(REGISTERS.has(first)){if(list.length>1)fail('Manca una virgola fra gli operandi, dopo '+list[0].t+'.');return REGISTERS.get(first);}
     if((SHIFT.includes(first)||EXTEND.includes(first))&&k)return shift(list);
-    if(list.length===1&&CONDITION.has(first)&&k===all-1&&(SHAPES[known.name]??'').includes('c'))return {kind:'cond',name:CONDITION.get(first).test,shown:first};
+    if(list.length===1&&CONDITION.has(first)&&k===all-1&&(SHAPES[known.name]??known.shape??'').includes('c'))return {kind:'cond',name:CONDITION.get(first).test,shown:first};
     if(isLow(list))return {kind:'imm',value:value(list.slice(3))&0xfffn,low:true};
+    const point=list.find(token=>token.real!==undefined);if(point)return {kind:'real',value:list.some(({t})=>t==='-')?-point.real:point.real};
     const label=first!=='#'&&isName(list);
     return {kind:'imm',value:plain(list),label,place:label&&moves(list)};
   }
   // Whether an operand can stay where a letter of the shape says.
-  const fits=(letter,o)=>({R:o.kind==='reg'&&!o.sp,P:o.kind==='reg'&&!o.zero,X:o.kind==='reg'&&o.size===8&&!o.sp,W:o.kind==='reg'&&o.size===4&&!o.sp,E:o.kind==='reg'&&!o.sp,i:o.kind==='imm',l:o.kind==='imm',c:o.kind==='cond',m:o.kind==='mem','=':o.kind==='literal',s:o.kind==='shift'&&SHIFT.includes(o.name),e:o.kind==='shift'})[letter];
+  const fits=(letter,o)=>({V:o.vector,R:o.kind==='reg'&&!o.sp&&!o.vector,P:o.kind==='reg'&&!o.zero&&!o.vector,X:o.kind==='reg'&&o.size===8&&!o.sp&&!o.vector,W:o.kind==='reg'&&o.size===4&&!o.sp&&!o.vector,E:o.kind==='reg'&&!o.sp&&!o.vector,i:o.kind==='imm',l:o.kind==='imm',c:o.kind==='cond',m:o.kind==='mem','=':o.kind==='literal',s:o.kind==='shift'&&SHIFT.includes(o.name),e:o.kind==='shift'})[letter];
   function check(known,ops){
     const shapes=known.family==='b'?['l']:SHAPES[known.name].split(' '),{name,form}=known,write=` Si scrive, per esempio, ${name}${form?' '+form:''}.`;
     const found=shapes.find(shape=>{const letters=[...shape],optional=/[se]$/.test(shape)?1:0;return ops.length<=letters.length&&ops.length>=letters.length-optional&&ops.every((o,k)=>fits(letters[k],o));});
@@ -118,8 +124,10 @@ function operands({symbols,fail,split,value,moves,at,count}){
     if(open>=0&&open===parts.length-2){post=parts.at(-1);parts=parts.slice(0,-1);}
     const ops=parts.map((part,k)=>operand(part,known,k,parts.length));
     if(post){const address=ops.at(-1);if(address.mode!=='offset'||address.index||address.disp)fail('Dopo [registro] può seguire una distanza soltanto se fra parentesi c’è il solo registro.');if(REGISTERS.has(lower(post[0])))fail('Dopo la parentesi quadra serve un numero, per esempio [x1], #8.');address.disp=plain(post);address.mode='post';}
-    const shape=check(known,ops),{name}=known,main=ops.find((o,k)=>/[RPXW]/.test(shape[k]??'')),size=main?.size??8,bits=BigInt(size*8);
-    const other=ops.find((o,k)=>/[RP]/.test(shape[k]??'')&&o.size!==size);if(other)fail(`Gli operandi hanno dimensioni diverse: ${main.name} (${main.size*8} bit) e ${other.name} (${other.size*8} bit). Usa registri tutti x o tutti w.`);
+    if(known.family==='vector'){const {size,shape}=checkVector(known,ops,fail),made={name:known.name,family:'vector',known,size,shape,ops,address:at()},code=encode(made);return {...made,code,fields:[['istruzione',bytesOf(code)]],width:0};}
+    if(ops.some(o=>o.vector)&&!LOADS.test(known.name))fail(`${known.name} non lavora con i registri d e s. Per i numeri con la virgola ci sono fadd, fmul, fcmp, fmov e altre: si trovano nella guida.`);
+    const shape=check(known,ops),{name}=known,main=ops.find((o,k)=>/[RPXWV]/.test(shape[k]??'')),size=main?.size??8,bits=BigInt(size*8);
+    const other=ops.find((o,k)=>/[RPV]/.test(shape[k]??'')&&o.size!==size);if(other)fail(`Gli operandi hanno dimensioni diverse: ${main.name} (${main.size*8} bit) e ${other.name} (${other.size*8} bit). Usa registri tutti x o tutti w.`);
     const more=ops.find(o=>o.kind==='shift'),numbers=ops.filter(o=>o.kind==='imm');
     if(more&&SHIFT.includes(more.name)&&more.amount>=bits)fail(`Lo spostamento va da 0 a ${bits-1n}.`);
     if(shape.endsWith('e')&&!more&&!ops.some(o=>o.sp)&&ops.at(-1).size!==size)fail(`Per sommare ${ops.at(-1).name} a un registro a 64 bit serve l’estensione: ${ops.at(-1).name}, sxtw.`);
@@ -137,8 +145,13 @@ function operands({symbols,fail,split,value,moves,at,count}){
     const address=ops.at(-1);if(address?.kind==='mem'&&address.mode!=='offset'&&ops.slice(0,-1).some(o=>o.reg===address.base.reg&&!o.zero))fail('Lo stesso registro contiene il dato e il nuovo indirizzo: usa un registro diverso per la base.');
     if(name==='ldp'&&ops[0].reg===ops[1].reg)fail('ldp richiede due registri diversi.');
     let made={name,size,ops,family:known.family,condition:known.condition,unscaled:known.unscaled,address:at()};
+    // ldr x0, etichetta: the value is read from the place of the label, which is near the instructions.
+    if(/^ldr/.test(name)&&ops[1]?.kind==='imm'&&shape.endsWith('l')){
+      if(!ops[1].label)fail(`Il secondo operando di ${name} è un indirizzo in un registro fra parentesi quadre, per esempio [x1]. Per mettere un numero in ${ops[0].name}: mov ${ops[0].name}, #${ops[1].value}.`);
+      ops[1]={kind:'literal',address:ops[1].value,near:true,name:item.operands[1].map(({t})=>t).join('')};
+    }
     const literal=ops.find(o=>o.kind==='literal');
-    if(literal){
+    if(literal&&!literal.near){
       if(literal.value>=1n<<bits||literal.value<-(1n<<(bits-1n)))fail(`Il numero ${literal.value} non entra in ${bits} bit.`);
       // Like the GNU assembler: a number that fits in one mov does not need the memory.
       const way=!literal.place&&movable(literal.value,size);

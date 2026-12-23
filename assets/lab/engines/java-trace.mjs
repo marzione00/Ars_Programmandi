@@ -1,12 +1,13 @@
 // Follows a Java program step by step: reads the messages that the prepared program sends while it runs, and
 // makes the recording of them.
-import {PARALLEL,instrument} from './java-observe.mjs';
+import {instrument} from './java-observe.mjs';
 import {Steps} from './steps.mjs';
 
 export class Enough extends Error{}
-export const followable=text=>!PARALLEL.test(text)&&!/\blabtrace\b|\blab\$/.test(text);
+// Why a program cannot be followed, or nothing.
+export const unfollowable=text=>/\blabtrace\b|\blab\$/.test(text)?'Usa nomi riservati al laboratorio, che cominciano con lab$ o labtrace.':'';
 export {instrument};
-const EVENTS={s:'riga',g:'giro',w:'riga',x:'riga',e:'entra',t:'torna',q:'esce'};
+const EVENTS={s:'riga',g:'giro',w:'riga',x:'riga',e:'entra',t:'torna',q:'esce',p:'passa'};
 
 export class Watcher{
   // written(): the characters written so far. empty(): whether the program has read all the answers.
@@ -29,6 +30,7 @@ export class Watcher{
   B(kind,statement,method,result,reference){
     const {steps,program}=this,more={};if(steps.over)return;
     if('etq'.includes(kind))more.name=program.methods[method].name;
+    if(kind==='p')more.name=method;
     if(kind==='t'&&result!==undefined)more.result=[result,reference];
     if(kind==='q')more.error='eccezione';
     if(kind==='x')more.caught=method;
@@ -40,7 +42,7 @@ export class Watcher{
   #answered(){const {step}=this.steps,node=step?this.program.tests[step.at]:undefined;if(node!==undefined&&step.event!=='torna'&&step.values.every(([n])=>n!==node)&&!step.error)step.values.push([node,'false',0]);}
   #state({stack,hidden,heap}){
     const {methods}=this.program;
-    return {hidden,stack:stack.map(([id,method,vars])=>method<0?{id,name:'campi static',kind:'file',vars}:{id,name:methods[method].name,kind:'funzione',vars:vars.map(([index,...value])=>[methods[method].names[index],...value])}),heap:heap.map(([id,form,title,size,items])=>({id,form,title,size,items}))};
+    return {hidden,stack:stack.map(([id,method,vars,,thread])=>method<0?{id,name:'campi static',kind:'file',vars}:{id,name:(thread?thread+' · ':'')+methods[method].name,kind:'funzione',vars:vars.map(([index,...value])=>[methods[method].names[index],...value])}),heap:heap.map(([id,form,title,size,items])=>({id,form,title,size,items}))};
   }
   // After the end, whatever has caused it. error: what stopped the program.
   finish(error=''){

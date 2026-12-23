@@ -3,6 +3,11 @@
 export const SUPPORT_FILES={
 'LabRuntime.java':`
 final class LabRuntime {
+  private static int passed;
+  static void inside() { passed++; }
+  // The message of an exception made from another one.
+  static String told(Throwable cause) { return cause == null ? null : cause.toString(); }
+  static void raise(Throwable error) throws Throwable { notNull(error, "Cannot throw exception"); throw error; }
   static final class Exit extends Error {
     final int code;
     Exit(int code) { super("exit"); this.code = code; }
@@ -33,15 +38,7 @@ final class LabRuntime {
   }
   static boolean never;
   static boolean never() { return never; }
-  static void raise(Throwable error) throws Throwable { notNull(error, "Cannot throw exception"); throw error; }
   static void noArray(String action) { throw new NullPointerException(action + " because the reference is null"); }
-  static Object none() { return null; }
-  // A divisor that javac does not know in advance: compiled to WebAssembly, it stops at a division by zero
-  // between constants instead of leaving it to the program.
-  static int divisor(int value) { return value; }
-  static long divisor(long value) { return value; }
-  static float divisor(float value) { return value; }
-  static double divisor(double value) { return value; }
   static double remainder(double a, double b) { return b == 0 ? Double.NaN : a % b; }
   static float remainder(float a, float b) { return b == 0 ? Float.NaN : a % b; }
   // The clock of the laboratory, the same one of currentTimeMillis: a program that runs again after an
@@ -111,6 +108,9 @@ class LabScanner implements Iterator<String>, Closeable {
   private int at;
   private boolean ended, closed;
   private Delimiter delimiter = LabScanner::spaces;
+  private java.util.regex.Pattern between;
+  private Locale place = Locale.US;
+  private int base = 10;
 
   LabScanner(InputStream input) { this(new InputStreamReader(input)); }
   LabScanner(InputStream input, String charset) { this(input); }
@@ -123,15 +123,45 @@ class LabScanner implements Iterator<String>, Closeable {
     while (end < text.length() && Character.isWhitespace(text.charAt(end))) end++;
     return end - from;
   }
-  LabScanner useDelimiter(String pattern) {
-    java.util.regex.Pattern compiled = java.util.regex.Pattern.compile(pattern);
+  LabScanner useDelimiter(String pattern) { return useDelimiter(java.util.regex.Pattern.compile(pattern)); }
+  LabScanner useDelimiter(java.util.regex.Pattern compiled) {
+    between = compiled;
     delimiter = (value, from) -> {
       java.util.regex.Matcher matcher = compiled.matcher(value.subSequence(from, value.length()));
       return matcher.lookingAt() ? matcher.end() : 0;
     };
     return this;
   }
-  LabScanner useLocale(Locale locale) { return this; }
+  LabScanner useLocale(Locale locale) { place = locale; return this; }
+  LabScanner useRadix(int radix) { base = radix; return this; }
+  LabScanner reset() { delimiter = LabScanner::spaces; between = null; base = 10; return this; }
+  java.util.regex.Pattern delimiter() { return between != null ? between : java.util.regex.Pattern.compile("\\s+"); }
+  Locale locale() { return place; }
+  int radix() { return base; }
+  IOException ioException() { return null; }
+  @Override public void remove() { throw new UnsupportedOperationException(); }
+  // Tokens and pieces of the text chosen by a pattern.
+  boolean hasNext(java.util.regex.Pattern pattern) { String value = peek(); return value != null && pattern.matcher(value).matches(); }
+  boolean hasNext(String pattern) { return hasNext(java.util.regex.Pattern.compile(pattern)); }
+  String next(java.util.regex.Pattern pattern) { String value = number(); if (!pattern.matcher(value).matches()) throw new InputMismatchException(); return next(); }
+  String next(String pattern) { return next(java.util.regex.Pattern.compile(pattern)); }
+  private java.util.regex.MatchResult last;
+  java.util.regex.MatchResult match() { if (last == null) throw new IllegalStateException("No match result available"); return last; }
+  private String find(java.util.regex.Pattern pattern, int end, boolean here) {
+    java.util.regex.Matcher matcher = pattern.matcher(text.substring(at, end));
+    if (!(here ? matcher.lookingAt() : matcher.find())) return null;
+    last = matcher.toMatchResult(); at += matcher.end();
+    return matcher.group();
+  }
+  String findInLine(java.util.regex.Pattern pattern) { int end = lineEnd(); return end < 0 ? null : find(pattern, end, false); }
+  String findInLine(String pattern) { return findInLine(java.util.regex.Pattern.compile(pattern)); }
+  String findWithinHorizon(java.util.regex.Pattern pattern, int horizon) { while ((horizon == 0 || text.length() - at < horizon) && more()) { } return find(pattern, horizon == 0 ? text.length() : Math.min(text.length(), at + horizon), false); }
+  String findWithinHorizon(String pattern, int horizon) { return findWithinHorizon(java.util.regex.Pattern.compile(pattern), horizon); }
+  LabScanner skip(java.util.regex.Pattern pattern) { if (at == text.length()) more(); if (find(pattern, text.length(), true) == null) throw new NoSuchElementException(); return this; }
+  LabScanner skip(String pattern) { return skip(java.util.regex.Pattern.compile(pattern)); }
+  java.util.stream.Stream<String> tokens() { List<String> found = new ArrayList<>(); while (hasNext()) found.add(next()); return found.stream(); }
+  java.util.stream.Stream<java.util.regex.MatchResult> findAll(java.util.regex.Pattern pattern) { List<java.util.regex.MatchResult> found = new ArrayList<>(); while (findWithinHorizon(pattern, 0) != null) found.add(last); return found.stream(); }
+  java.util.stream.Stream<java.util.regex.MatchResult> findAll(String pattern) { return findAll(java.util.regex.Pattern.compile(pattern)); }
 
   private boolean more() {
     if (closed) throw new IllegalStateException("Scanner closed");
@@ -180,19 +210,33 @@ class LabScanner implements Iterator<String>, Closeable {
     return value;
   }
   private static InputMismatchException mismatch(String value) { return new InputMismatchException("For input string: \\"" + value + "\\""); }
-  int nextInt() { String v = number(); int n; try { n = Integer.parseInt(v); } catch (NumberFormatException e) { throw mismatch(v); } next(); return n; }
-  int nextInt(int radix) { String v = number(); int n; try { n = Integer.parseInt(v, radix); } catch (NumberFormatException e) { throw mismatch(v); } next(); return n; }
-  long nextLong() { String v = number(); long n; try { n = Long.parseLong(v); } catch (NumberFormatException e) { throw mismatch(v); } next(); return n; }
-  short nextShort() { String v = number(); short n; try { n = Short.parseShort(v); } catch (NumberFormatException e) { throw mismatch(v); } next(); return n; }
-  byte nextByte() { String v = number(); byte n; try { n = Byte.parseByte(v); } catch (NumberFormatException e) { throw mismatch(v); } next(); return n; }
+  int nextInt() { return nextInt(base); }
+  boolean hasNextInt() { return hasNextInt(base); }
+  int nextInt(int r) { String v = number(); int n; try { n = Integer.parseInt(v, r); } catch (NumberFormatException e) { throw mismatch(v); } next(); return n; }
+  boolean hasNextInt(int r) { String v = peek(); if (v == null) return false; try { Integer.parseInt(v, r); return true; } catch (NumberFormatException e) { return false; } }
+  long nextLong() { return nextLong(base); }
+  boolean hasNextLong() { return hasNextLong(base); }
+  long nextLong(int r) { String v = number(); long n; try { n = Long.parseLong(v, r); } catch (NumberFormatException e) { throw mismatch(v); } next(); return n; }
+  boolean hasNextLong(int r) { String v = peek(); if (v == null) return false; try { Long.parseLong(v, r); return true; } catch (NumberFormatException e) { return false; } }
+  short nextShort() { return nextShort(base); }
+  boolean hasNextShort() { return hasNextShort(base); }
+  short nextShort(int r) { String v = number(); short n; try { n = Short.parseShort(v, r); } catch (NumberFormatException e) { throw mismatch(v); } next(); return n; }
+  boolean hasNextShort(int r) { String v = peek(); if (v == null) return false; try { Short.parseShort(v, r); return true; } catch (NumberFormatException e) { return false; } }
+  byte nextByte() { return nextByte(base); }
+  boolean hasNextByte() { return hasNextByte(base); }
+  byte nextByte(int r) { String v = number(); byte n; try { n = Byte.parseByte(v, r); } catch (NumberFormatException e) { throw mismatch(v); } next(); return n; }
+  boolean hasNextByte(int r) { String v = peek(); if (v == null) return false; try { Byte.parseByte(v, r); return true; } catch (NumberFormatException e) { return false; } }
+  BigInteger nextBigInteger() { return nextBigInteger(base); }
+  boolean hasNextBigInteger() { return hasNextBigInteger(base); }
+  BigInteger nextBigInteger(int r) { String v = number(); BigInteger n; try { n = new BigInteger(v, r); } catch (NumberFormatException e) { throw mismatch(v); } next(); return n; }
+  boolean hasNextBigInteger(int r) { String v = peek(); if (v == null) return false; try { new BigInteger(v, r); return true; } catch (NumberFormatException e) { return false; } }
   double nextDouble() { String v = number(); double n; try { n = Double.parseDouble(v); } catch (NumberFormatException e) { throw mismatch(v); } next(); return n; }
-  float nextFloat() { return (float) nextDouble(); }
-  BigInteger nextBigInteger() { String v = number(); BigInteger n; try { n = new BigInteger(v); } catch (NumberFormatException e) { throw mismatch(v); } next(); return n; }
-  BigDecimal nextBigDecimal() { String v = number(); BigDecimal n; try { n = new BigDecimal(v); } catch (NumberFormatException e) { throw mismatch(v); } next(); return n; }
-  boolean nextBoolean() { String v = number(); if (!v.equalsIgnoreCase("true") && !v.equalsIgnoreCase("false")) throw mismatch(v); next(); return v.equalsIgnoreCase("true"); }
-  boolean hasNextInt() { String v = peek(); if (v == null) return false; try { Integer.parseInt(v); return true; } catch (NumberFormatException e) { return false; } }
-  boolean hasNextLong() { String v = peek(); if (v == null) return false; try { Long.parseLong(v); return true; } catch (NumberFormatException e) { return false; } }
   boolean hasNextDouble() { String v = peek(); if (v == null) return false; try { Double.parseDouble(v); return true; } catch (NumberFormatException e) { return false; } }
+  float nextFloat() { String v = number(); float n; try { n = Float.parseFloat(v); } catch (NumberFormatException e) { throw mismatch(v); } next(); return n; }
+  boolean hasNextFloat() { String v = peek(); if (v == null) return false; try { Float.parseFloat(v); return true; } catch (NumberFormatException e) { return false; } }
+  BigDecimal nextBigDecimal() { String v = number(); BigDecimal n; try { n = new BigDecimal(v); } catch (NumberFormatException e) { throw mismatch(v); } next(); return n; }
+  boolean hasNextBigDecimal() { String v = peek(); if (v == null) return false; try { new BigDecimal(v); return true; } catch (NumberFormatException e) { return false; } }
+  boolean nextBoolean() { String v = number(); if (!hasNextBoolean()) throw mismatch(v); next(); return v.equalsIgnoreCase("true"); }
   boolean hasNextBoolean() { String v = peek(); return v != null && (v.equalsIgnoreCase("true") || v.equalsIgnoreCase("false")); }
   private int lineEnd() {
     int end = at;
@@ -217,6 +261,7 @@ class LabScanner implements Iterator<String>, Closeable {
 'LabFiles.java':`
 import java.io.*;
 import java.nio.file.*;
+import java.nio.file.attribute.*;
 import java.util.*;
 import java.util.stream.Stream;
 
@@ -256,9 +301,87 @@ final class LabFiles {
   static boolean notExists(Path path, LinkOption... options) { return !LabFile.exists(file(path)); }
   static boolean isDirectory(Path path, LinkOption... options) { return LabFile.isDirectory(file(path)); }
   static boolean isRegularFile(Path path, LinkOption... options) { return LabFile.isFile(file(path)); }
-  static Path createFile(Path path) throws IOException { if (!LabFile.createNewFile(file(path))) throw new FileAlreadyExistsException(path.toString()); return path; }
-  static Path createDirectory(Path path) throws IOException { if (!LabFile.mkdir(file(path))) throw new FileAlreadyExistsException(path.toString()); return path; }
-  static Path createDirectories(Path path) throws IOException { LabFile.mkdirs(file(path)); return path; }
+  static InputStream newInputStream(Path path, OpenOption... options) throws IOException { return open(path); }
+  static OutputStream newOutputStream(Path path, OpenOption... options) throws IOException { return create(path, options); }
+  static Stream<String> lines(Path path, java.nio.charset.Charset charset) throws IOException { return lines(path); }
+  static Path write(Path path, Iterable<? extends CharSequence> lines, java.nio.charset.Charset charset, OpenOption... options) throws IOException { return write(path, lines, options); }
+  static long copy(InputStream input, Path to, CopyOption... options) throws IOException { place(to, options); byte[] bytes = input.readAllBytes(); write(to, bytes); return bytes.length; }
+  static long copy(Path from, OutputStream output) throws IOException { byte[] bytes = readAllBytes(from); output.write(bytes); return bytes.length; }
+  static boolean isReadable(Path path) { return exists(path); }
+  static boolean isWritable(Path path) { return exists(path); }
+  static boolean isExecutable(Path path) { return isDirectory(path); }
+  static boolean isSymbolicLink(Path path) { return false; }
+  static Path readSymbolicLink(Path path) throws IOException { throw new UnsupportedOperationException(); }
+  static boolean isHidden(Path path) throws IOException { return path.getFileName() != null && path.getFileName().toString().startsWith("."); }
+  static boolean isSameFile(Path one, Path other) throws IOException { return one.toAbsolutePath().normalize().equals(other.toAbsolutePath().normalize()); }
+  static long mismatch(Path one, Path other) throws IOException {
+    byte[] a = readAllBytes(one), b = readAllBytes(other);
+    for (int i = 0; i < a.length && i < b.length; i++) if (a[i] != b[i]) return i;
+    return a.length == b.length ? -1 : Math.min(a.length, b.length);
+  }
+  // The files of the project have no date of their own: it is the one of now.
+  static FileTime getLastModifiedTime(Path path, LinkOption... options) throws IOException { size(path); return FileTime.fromMillis(System.currentTimeMillis()); }
+  @SuppressWarnings("unchecked") static <A extends BasicFileAttributes> A readAttributes(Path path, Class<A> type, LinkOption... options) throws IOException {
+    if (!exists(path)) throw new NoSuchFileException(path.toString());
+    boolean folder = isDirectory(path); long size = folder ? 0 : size(path); FileTime now = FileTime.fromMillis(System.currentTimeMillis());
+    return (A) new BasicFileAttributes() {
+      public FileTime lastModifiedTime() { return now; }
+      public FileTime lastAccessTime() { return now; }
+      public FileTime creationTime() { return now; }
+      public boolean isRegularFile() { return !folder; }
+      public boolean isDirectory() { return folder; }
+      public boolean isSymbolicLink() { return false; }
+      public boolean isOther() { return false; }
+      public long size() { return size; }
+      public Object fileKey() { return null; }
+    };
+  }
+  private static Path temporary(Path folder, String name, String end) {
+    for (;;) { Path path = folder.resolve((name == null ? "" : name) + (long) (Math.random() * 1e18) + end); if (!exists(path)) return path; }
+  }
+  private static final Path TEMPORARY = Path.of("tmp");
+  static Path createTempFile(Path folder, String name, String end, FileAttribute<?>... attributes) throws IOException { return createFile(temporary(folder, name, end == null ? ".tmp" : end)); }
+  static Path createTempFile(String name, String end, FileAttribute<?>... attributes) throws IOException { return createTempFile(createDirectories(TEMPORARY), name, end); }
+  static Path createTempDirectory(Path folder, String name, FileAttribute<?>... attributes) throws IOException { return createDirectory(temporary(folder, name, "")); }
+  static Path createTempDirectory(String name, FileAttribute<?>... attributes) throws IOException { return createTempDirectory(createDirectories(TEMPORARY), name); }
+  private static void visit(Path path, int depth, List<Path> found) throws IOException {
+    found.add(path);
+    if (depth > 0 && isDirectory(path)) for (Path inner : list(path).toList()) visit(inner, depth - 1, found);
+  }
+  static Stream<Path> walk(Path path, int depth, FileVisitOption... options) throws IOException {
+    if (!exists(path)) throw new NoSuchFileException(path.toString());
+    List<Path> found = new ArrayList<>(); visit(path, depth, found); return found.stream();
+  }
+  static Stream<Path> walk(Path path, FileVisitOption... options) throws IOException { return walk(path, Integer.MAX_VALUE); }
+  static Stream<Path> find(Path path, int depth, java.util.function.BiPredicate<Path, BasicFileAttributes> wanted, FileVisitOption... options) throws IOException {
+    List<Path> found = new ArrayList<>();
+    for (Path item : walk(path, depth).toList()) if (wanted.test(item, readAttributes(item, BasicFileAttributes.class))) found.add(item);
+    return found.stream();
+  }
+  static DirectoryStream<Path> newDirectoryStream(Path path) throws IOException {
+    List<Path> found = list(path).toList();
+    return new DirectoryStream<Path>() { public Iterator<Path> iterator() { return found.iterator(); } public void close() { } };
+  }
+  private static FileVisitResult tour(Path path, int depth, FileVisitor<? super Path> visitor) throws IOException {
+    BasicFileAttributes attributes = readAttributes(path, BasicFileAttributes.class);
+    if (!attributes.isDirectory() || depth <= 0) return visitor.visitFile(path, attributes);
+    FileVisitResult answer = visitor.preVisitDirectory(path, attributes);
+    if (answer != FileVisitResult.CONTINUE) return answer == FileVisitResult.SKIP_SUBTREE ? FileVisitResult.CONTINUE : answer;
+    for (Path inner : list(path).toList()) {
+      answer = tour(inner, depth - 1, visitor);
+      if (answer == FileVisitResult.TERMINATE) return answer;
+      if (answer == FileVisitResult.SKIP_SIBLINGS) break;
+    }
+    return visitor.postVisitDirectory(path, null);
+  }
+  static Path walkFileTree(Path path, FileVisitor<? super Path> visitor) throws IOException { return walkFileTree(path, Set.of(), Integer.MAX_VALUE, visitor); }
+  static Path walkFileTree(Path path, Set<FileVisitOption> options, int depth, FileVisitor<? super Path> visitor) throws IOException {
+    if (!exists(path)) visitor.visitFileFailed(path, new NoSuchFileException(path.toString())); else tour(path, depth, visitor);
+    return path;
+  }
+  static Path createFile(Path path, FileAttribute<?>... attributes) throws IOException { if (!LabFile.createNewFile(file(path))) throw new FileAlreadyExistsException(path.toString()); return path; }
+  static Path createDirectory(Path path, FileAttribute<?>... attributes) throws IOException { if (!LabFile.mkdir(file(path))) throw new FileAlreadyExistsException(path.toString()); return path; }
+  static Path createDirectories(Path path, FileAttribute<?>... attributes) throws IOException { LabFile.mkdirs(file(path)); return path; }
   static Path copy(Path from, Path to, CopyOption... options) throws IOException { place(to, options); return write(to, readAllBytes(from)); }
   static Path move(Path from, Path to, CopyOption... options) throws IOException { place(to, options); write(to, readAllBytes(from)); delete(from); return to; }
   private static void place(Path to, CopyOption... options) throws IOException {
@@ -285,7 +408,8 @@ import java.util.*;
 
 final class LabFile {
   private static String ask(String question) {
-    try (InputStream input = new FileInputStream("\\u0007" + question)) { return new String(input.readAllBytes(), "UTF-8"); }
+    // Without bars: TeaVM remembers the folders of the names that it has opened.
+    try (InputStream input = new FileInputStream("\\u0007" + question.replace('/', '\\u0001'))) { return new String(input.readAllBytes(), "UTF-8"); }
     catch (IOException error) { return ""; }
   }
   private static String name(File file) {
@@ -680,6 +804,19 @@ class LabRandom extends java.util.Random {
 }
 `,
 };
+// What the texts of the program call: a copy for each package, because the classes without a package cannot be
+// seen from the others.
+export const nearby=pack=>`${pack?`package ${pack};`:''}
+final class LabHere {
+  static Object none() { return null; }
+  // A divisor that javac does not know in advance: compiled to WebAssembly, it stops at a division by zero
+  // between constants instead of leaving it to the program.
+  static int divisor(int value) { return value; }
+  static long divisor(long value) { return value; }
+  static float divisor(float value) { return value; }
+  static double divisor(double value) { return value; }
+}
+`;
 // Classes of Java that TeaVM does not have, added to the programs that name them.
 export const ON_REQUEST={
 'IO.java':[/\bIO\s*\.\s*(?:print|println|readln)\b/,`
@@ -697,6 +834,111 @@ final class IO {
       String text = new String(line.toByteArray(), "UTF-8");
       return text.endsWith("\\r") ? text.substring(0, text.length() - 1) : text;
     } catch (java.io.IOException error) { return null; }
+  }
+}
+`],
+// System.console(): the lines come from the keyboard of the page.
+'LabTerminal.java':[/\bconsole\s*\(\s*\)/,`
+final class LabTerminal {
+  private static final LabTerminal ONLY = new LabTerminal();
+  static LabTerminal get() { return ONLY; }
+  String readLine() {
+    System.out.flush();
+    java.io.ByteArrayOutputStream line = new java.io.ByteArrayOutputStream();
+    try {
+      int next = LabInput.INSTANCE.read();
+      if (next < 0) return null;
+      while (next >= 0 && next != '\\n') { if (next != '\\r') line.write(next); next = LabInput.INSTANCE.read(); }
+    } catch (java.io.IOException error) { return null; }
+    return new String(line.toByteArray(), java.nio.charset.StandardCharsets.UTF_8);
+  }
+  String readLine(String text, Object... values) { printf(text, values); return readLine(); }
+  char[] readPassword() { String line = readLine(); return line == null ? null : line.toCharArray(); }
+  char[] readPassword(String text, Object... values) { printf(text, values); return readPassword(); }
+  LabTerminal printf(String text, Object... values) { System.out.print(LabFormat.format(text, values)); return this; }
+  LabTerminal format(String text, Object... values) { return printf(text, values); }
+  java.io.PrintWriter writer() { return new java.io.PrintWriter(System.out, true); }
+  java.io.Reader reader() { return new java.io.InputStreamReader(LabInput.get()); }
+  void flush() { System.out.flush(); }
+}
+`],
+// Threads with the names that Java gives them; an error that stops one of them is told as Java does.
+'LabThread.java':[/\bThread\b/,`
+class LabThread extends Thread {
+  private static int count;
+  private boolean begun;
+  @Override public void start() {
+    if (begun) throw new labj.lang.IllegalThreadStateException();
+    begun = true; labj.lang.Ending.begins(this); super.start();
+  }
+  public static Thread startVirtualThread(Runnable work) { Thread thread = new LabThread(work, ""); thread.setDaemon(true); thread.start(); return thread; }
+  static boolean alive(Thread thread) { return thread.isAlive() && (!(thread instanceof LabThread) || ((LabThread) thread).begun); }
+  static {
+    Thread.setDefaultUncaughtExceptionHandler((thread, error) -> {
+      System.out.flush();
+      System.err.print("Exception in thread \\"" + thread.getName() + "\\" ");
+      error.printStackTrace();
+    });
+  }
+  LabThread() { this(null, null); }
+  LabThread(Runnable work) { this(work, null); }
+  LabThread(String name) { this(null, name); }
+  LabThread(Runnable work, String name) { super(work, name != null ? name : "Thread-" + count++); }
+}
+`],
+// Methods that TeaVM leaves out. parallel(): with a single processor a stream gives the same results one piece at a time.
+'LabMore.java':[/\b(?:parallel|parallelStream|sequential|parseUnsigned(?:Int|Long)|toPath|parallel(?:Prefix|Sort|SetAll)|getenv)\s*\(/,`
+final class LabMore {
+  static java.util.stream.IntStream parallel(java.util.stream.IntStream stream) { return stream; }
+  static java.util.stream.LongStream parallel(java.util.stream.LongStream stream) { return stream; }
+  static java.util.stream.DoubleStream parallel(java.util.stream.DoubleStream stream) { return stream; }
+  static java.util.stream.Stream parallelStream(java.util.Collection values) { return values.stream(); }
+  static java.nio.file.Path toPath(java.io.File file) { return java.nio.file.Path.of(file.getPath()); }
+  static java.util.Map<String, String> getenv() { return java.util.Map.of(); }
+  static int parseUnsignedInt(String text) { return parseUnsignedInt(text, 10); }
+  static int parseUnsignedInt(String text, int radix) {
+    long value = Long.parseLong(text, radix);
+    if (value < 0 || value > 0xffffffffL) throw new NumberFormatException(String.format(value < 0 ? "Illegal leading minus sign on unsigned string %s." : "String value %s exceeds range of unsigned int.", text));
+    return (int) value;
+  }
+  static long parseUnsignedLong(String text) { return parseUnsignedLong(text, 10); }
+  static long parseUnsignedLong(String text, int radix) {
+    java.math.BigInteger value;
+    try { value = new java.math.BigInteger(text, radix); } catch (NumberFormatException error) { throw new NumberFormatException("For input string: \\"" + text + "\\""); }
+    if (value.signum() < 0 || value.bitLength() > 64) throw new NumberFormatException(String.format(value.signum() < 0 ? "Illegal leading minus sign on unsigned string %s." : "String value %s exceeds range of unsigned long.", text));
+    return value.longValue();
+  }
+  static void parallelSort(int[] values) { java.util.Arrays.sort(values); }
+  static void parallelSort(long[] values) { java.util.Arrays.sort(values); }
+  static void parallelSort(double[] values) { java.util.Arrays.sort(values); }
+  static void parallelSort(char[] values) { java.util.Arrays.sort(values); }
+  static void parallelSort(Comparable[] values) { java.util.Arrays.sort(values); }
+  static void parallelSort(Object[] values, java.util.Comparator order) { java.util.Arrays.sort(values, order); }
+  static void parallelSetAll(int[] values, java.util.function.IntUnaryOperator make) { for (int i = 0; i < values.length; i++) values[i] = make.applyAsInt(i); }
+  static void parallelPrefix(int[] values, java.util.function.IntBinaryOperator join) { for (int i = 1; i < values.length; i++) values[i] = join.applyAsInt(values[i - 1], values[i]); }
+  static void parallelPrefix(long[] values, java.util.function.LongBinaryOperator join) { for (int i = 1; i < values.length; i++) values[i] = join.applyAsLong(values[i - 1], values[i]); }
+}
+`],
+'LabRoot.java':[/\bBigDecimal\b[\s\S]*\.\s*sqrt\s*\(/,`
+final class LabRoot {
+  // The integer root of a number with twice the digits; the last digit says whether something is left.
+  static java.math.BigDecimal sqrt(java.math.BigDecimal x, java.math.MathContext given) {
+    java.math.BigInteger ten = java.math.BigInteger.TEN, one = java.math.BigInteger.ONE;
+    int wanted = x.scale() / 2, digits = given.getPrecision() == 0 ? x.precision() / 2 + 1 : given.getPrecision();
+    if (x.signum() < 0) throw new ArithmeticException("Attempted square root of negative BigDecimal");
+    if (x.signum() == 0) return java.math.BigDecimal.valueOf(0, wanted);
+    int more = Math.max(0, 2 * digits + 4 - x.precision());
+    if ((x.scale() + more & 1) != 0) more++;
+    java.math.BigInteger n = x.unscaledValue().multiply(ten.pow(more)), r = one.shiftLeft(n.bitLength() / 2 + 1);
+    for (;;) { java.math.BigInteger next = r.add(n.divide(r)).shiftRight(1); if (next.compareTo(r) >= 0) break; r = next; }
+    int scale = (x.scale() + more) / 2;
+    if (!r.multiply(r).equals(n)) {
+      if (given.getPrecision() == 0) throw new ArithmeticException("Computed square root not exact.");
+      return new java.math.BigDecimal(r.multiply(ten).add(one), scale + 1).round(given);
+    }
+    java.math.BigDecimal root = new java.math.BigDecimal(r, scale).stripTrailingZeros().round(given);
+    while (root.scale() < wanted && (given.getPrecision() == 0 || root.precision() < given.getPrecision())) root = root.setScale(root.scale() + 1);
+    return root;
   }
 }
 `],
@@ -727,18 +969,22 @@ export const ADDED={
   LabStringJoiner:['java/util/StringJoiner','java/lang/Object',['<init>(Ljava/lang/CharSequence;)V','<init>(Ljava/lang/CharSequence;Ljava/lang/CharSequence;Ljava/lang/CharSequence;)V','setEmptyValue(Ljava/lang/CharSequence;)Ljava/util/StringJoiner;','add(Ljava/lang/CharSequence;)Ljava/util/StringJoiner;','merge(Ljava/util/StringJoiner;)Ljava/util/StringJoiner;','length()I','toString()Ljava/lang/String;']],
   LabMissingFormatArgumentException:['java/util/MissingFormatArgumentException','java/lang/IllegalArgumentException',['<init>(Ljava/lang/String;)V','getFormatSpecifier()Ljava/lang/String;','getMessage()Ljava/lang/String;']],
 };
-// Starts the class of the user and reports what stops it, as the java command does. call: how to reach main.
-export const launcher=call=>`
+// Starts the class of the user and reports what stops it, as the java command does. call: how to reach main. pack:
+// the package of that class, which is seen from there even when it is not public.
+// threads: the program can have other threads, which go on after the end of main.
+export const launcher=(call,pack,threads=false)=>`${pack?`package ${pack};`:''}
 final class LabMain {
   public static void main(String[] args) throws Throwable {
+    boolean failed = false;
     try {
       ${call};
     } catch (Throwable error) {
       System.out.flush();
       System.err.print("Exception in thread \\"main\\" ");
       error.printStackTrace();
-      System.err.print("\\u0003!\\u0003");
-    }
+      failed = true;
+    }${threads?'\n    labj.lang.Ending.last(failed);':''}
+    if (failed) System.err.print("\\u0003!\\u0003");
   }
 }
 `;

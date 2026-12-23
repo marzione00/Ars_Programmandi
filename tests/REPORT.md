@@ -1,45 +1,84 @@
-# 4.0.0 · Stato delle verifiche
+# 4.1.0 · Stato delle verifiche
 
 Verifica del 23 dicembre 2026.
 
 ## Che cosa cambia
 
-- **Autore e licenza.** In fondo a ogni pagina compaiono Marzio De Corato e la licenza CC BY-NC-SA 4.0. `crediti.html` dice che cosa copre ogni licenza, quali usi sono permessi e come citare il lavoro; `REUSE.toml`, `LICENSES/` e `CITATION.cff` lo dicono anche ai programmi.
-- **Sicurezza.** Tolta la pagina dimostrativa di webR, che eseguiva codice R ricevuto da un collegamento nell’origine del sito. Ogni pagina rifiuta testo che diventerebbe codice o marcatura (Trusted Types); le copie conservate dal browser vengono confrontate con la loro impronta prima dell’uso; i lettori di file e di testi reggono contenuti costruiti per rallentarli. Il quadro completo è nel [modello delle minacce](../docs/THREAT_MODEL.md).
-- **Assembly ARM.** Nuovo laboratorio per AArch64: assemblatore con la sintassi GNU, codice macchina, esecuzione avanti e indietro, disegno, sei viste, otto lezioni e sedici esercizi. Il disegno e le viste sono gli stessi del laboratorio x86, guidati da un descrittore del processore.
-- **Architettura.** «Come funziona un calcolatore» passa da sette a sedici lezioni: porte logiche, pipeline, memoria virtuale, concorrenza, dischi, avvio, compilazione, x86 e ARM a confronto, rete.
-- **Codice sicuro.** Nuovo percorso di otto lezioni, con esempi in tutti e sei i linguaggi.
-- **Esempi.** 553 programmi divisi per tema: Python 141, R 105, C++ 94, Java 85, assembly x86 64, assembly ARM 64. Si cercano con una parola, si aprono nell’editor e si seguono al rallentatore.
+La domanda da cui nasce la versione è se il disegno dell’esecuzione valga per qualunque programma, e non soltanto per quelli del sito. La risposta della 4.0.0 era no: una prova con programmi scritti da altri ha trovato difetti in tutti i linguaggi. Questa versione li corregge e rende ripetibile la prova.
 
-- **Java al rallentatore.** Si seguono anche i programmi con un tipo dentro un altro, come `Map<String, List<Integer>>` o `<T extends Comparable<T>>`. Prima venivano eseguiti in modo ordinario, senza disegno.
-- **Testi molto lunghi.** Migliaia di righe vuote rallentavano di secondi l’assemblatore x86 e la lettura di un programma C++: il tempo ora cresce in proporzione al testo.
+- **Assembly.** I due simulatori leggono macro, file inclusi, condizioni, ripetizioni e strutture; quello x86 anche la sintassi AT&T. Eseguono i numeri con la virgola, le funzioni della libreria C e i servizi di Linux più usati. Ciò che gcc e clang scrivono con `-S` si incolla e si segue.
+- **Java.** Si seguono i programmi divisi in pacchetti, con array a più dimensioni, metodi vuoti, nomi accentati, classi anonime e thread. Ci sono i gruppi di thread di `java.util.concurrent`, i lock, `CompletableFuture`, `Timer`, `MessageDigest` e `HexFormat`. Il messaggio di un’eccezione costruita da un’altra è quello di Java. Quando ogni thread aspetta, il laboratorio lo riconosce e lo spiega.
+- **C++.** Un oggetto globale non interrompe più la registrazione prima di `main`. Si seguono i programmi con nomi uguali a quelli della libreria. Ci sono `<bits/stdc++.h>` e i nomi che lo standard ha tolto e GCC conserva.
+- **Python.** Funziona `asyncio.run`. Gli oggetti che rifiutano di farsi leggere e gli intervalli enormi non fermano la registrazione.
+- **R.** I testi con `NA`, `write.csv`, `dput`, i blocchi fra graffe passati a una funzione e gli argomenti non ancora calcolati non interrompono più il racconto.
+- **Quando non si può.** Se il compilatore rifiuta una funzione preparata per essere seguita, quella sola funzione viene eseguita tutta insieme e la pagina la nomina.
+
+## Programmi scritti da altri
+
+Raccolte pubbliche: Rosetta Code e The Algorithms. Ogni programma viene eseguito e poi seguito nella pagina. Contano come seguiti quelli in cui le due esecuzioni finiscono e scrivono allo stesso modo e in cui ogni passaggio ha una frase, un disegno e tutte le viste. La prova si ripete con `tests/corpus.py`; i programmi non fanno parte del sito.
+
+| Raccolta | Provati | Si eseguono | Seguiti | Testo diverso |
+|---|---|---|---|---|
+| Java, Rosetta Code | 400 | 240 | 239 | 1 |
+| C++, Rosetta Code | 300 | 215 | 211 | 4 |
+| C++, The Algorithms | 250 | 235 | 230 | 5 |
+| Python, Rosetta Code | 700 | 459 | 458 | 1 |
+| Python, The Algorithms | 400 | 351 | 351 | 0 |
+| R, Rosetta Code | 500 | 369 | 368 | 1 |
+| R, The Algorithms | 165 | 121 | 120 | 1 |
+
+I programmi che non si eseguono sono frammenti senza `main`, finestre grafiche, librerie esterne, testo che non è codice, versioni vecchie di un linguaggio (Python 2), o calcoli che non finiscono in venti secondi: 1 in Java, 2 in C++, 20 in R. Le tredici differenze di testo dipendono dal programma: numeri casuali, tempi misurati, indirizzi di memoria, letture di memoria mai scritta, testo perso da un arresto, lo stack stampato da R.
+
+Questi programmi hanno guidato le correzioni. Altri mille, sorteggiati dalla stessa raccolta e mai guardati prima, dicono quanto ci si può aspettare da un programma nuovo:
+
+| Programmi mai visti | Provati | Si eseguono | Seguiti al primo tentativo | Altri esiti |
+|---|---|---|---|---|
+| Java | 250 | 153 | 151 | una riga in più nella traccia dello stack, corretta; un programma che misura tempi |
+| C++ | 250 | 144 | 144 | |
+| Python | 300 | 199 | 196 | un messaggio di troppo quando la registrazione si ferma, corretto; un programma che gioca a caso; uno fatto soltanto di testi, senza passaggi |
+| R | 200 | 156 | 156 | |
+
+**Assembly.** Di 257 programmi ARM pubblici il simulatore ne accetta 219; gli altri chiedono librerie grafiche, di calcolo o di XML. Dei 219, 185 finiscono, 29 superano il tempo della prova e 5 si fermano con un errore che appartiene al programma. Dei 66 programmi della raccolta x86-64, 37 sono scritti per MASM o FASM e ricevono un messaggio che lo dice; 15 vengono accettati. Della raccolta x86, quasi tutta a 32 bit, ne vengono accettati 17 su 125. Quattro programmi C scritti per la prova, con testi, numeri con la virgola, ricorsione e memoria, sono stati tradotti in venti modi ciascuno: gcc e clang, sintassi Intel e AT&T, x86 e ARM, cinque livelli di ottimizzazione. Le ottanta versioni vengono eseguite tutte, con l’uscita e il codice attesi.
+
+**Java, forma osservata.** 2.338 programmi pubblici che un JDK traduce sono stati preparati per essere seguiti e tradotti di nuovo, senza eseguirli: il compilatore accetta la forma preparata di tutti, nella versione più dettagliata.
+
+## Difetti trovati e corretti
+
+I più importanti, tutti presenti nella 4.0.0:
+
+- C++: con un oggetto globale la registrazione finiva prima di `main`; con un `#include` di un altro sistema dentro `#ifdef` il programma non veniva seguito.
+- Java: bastavano un metodo vuoto, un array a tre dimensioni, una variabile di nome `to` o un commento dopo `return` per perdere il disegno. `Files.createDirectory` e `Files.createFile` non si traducevano, una cartella svuotata non si poteva cancellare, `new RuntimeException(causa)` perdeva il messaggio, un `Timer` non partiva.
+- Python: `asyncio.run` non funzionava; `range(10**12)` in una variabile fermava la registrazione.
+- R: un testo `NA` interrompeva il racconto, `write.csv` perdeva l’uscita.
+- Assembly: la virgola mobile, le macro e le funzioni della libreria C non c’erano; i dati scritti dopo una sezione `.bss` stavano in un ordine diverso da quello del linker.
 
 ## Verifiche automatiche
 
 | Verifica | Esito e perimetro |
 |---|---|
-| JavaScript | 238 test Node superati. Fra i nuovi: assemblatore, codifica ed esecuzione ARM, politica di ogni pagina, lettori sottoposti a testi casuali e ostili, accordo fra le raccolte e i loro indici, quantità dichiarate nella pagina iniziale. |
-| Codice macchina ARM | Confronto fuori dal repository con Keystone: oltre 90.000 istruzioni generate a caso, nessuna differenza. 599 istruzioni restano in `tests/fixtures/arm-real.json` e vengono ricontrollate a ogni esecuzione dei test. |
-| Esecuzione ARM | Confronto con Unicorn su circa 88.000 istruzioni con registri, flag e memoria casuali: nessuna differenza. `tests/arm_real.py` ripete la prova. |
-| Programmi ARM | 140 programmi di lezioni ed esempi tradotti dall’assembler e dal linker LLVM ed eseguiti in Unicorn: stessa uscita, stesso codice di uscita. |
-| Programmi x86 | 120 programmi di lezioni ed esempi tradotti con NASM ed eseguiti dal processore: una differenza attesa, un esempio che legge due volte dalla tastiera e riceve qui l’ingresso da un file. |
-| Confronto con l’esecuzione ordinaria | `tests/execution.py`: Python 273 programmi e 18.548 passaggi; C++ 211 e 20.678; Java 192 e 17.160; R 213 e 5.961; assembly x86 140 e 17.680; assembly ARM 142 e 15.215. Stesso esito e stesso testo con e senza osservazione. Le viste vengono aperte in passaggi scelti lungo ogni programma; per Python, C++ e Java si controlla che ogni istruzione tradotta abbia una spiegazione. |
-| Lezioni ed esempi | `tests/lessons.py`: 781 esecuzioni di esempi in Python, C++, Java e nei due assembly, 82 soluzioni e 192 risposte da respingere, con l’uscita confrontata con quella scritta nel testo. Gli esempi di R sono in `tests/execution.py`. |
-| Accessibilità | axe-core su 23 schermate, da computer e da telefono (inizio, crediti, aggiornamento, lezioni, esempi, ricerca, temi): nessuna violazione. Prova eseguita fuori dal repository. |
-| Attacchi | `tests/attack.py`: marcatura e codice inseriti da testo, collegamenti, archivio del browser alterato, copie conservate modificate, programmi ostili, pagine incorniciate. `tests/security_runtime.py` ripete quelli contro il motore di R. |
+| JavaScript | 252 test Node superati. Fra i nuovi: macro, file inclusi e testi costruiti per non finire; programmi C tradotti da gcc e clang; ordine delle sezioni; classi aggiunte a Java. |
+| Confronto con l’esecuzione ordinaria | `tests/execution.py`: Python 279 programmi e 18.939 passaggi; C++ 218 e 20.890; Java 211 e 19.947; R 218 e 7.065; assembly x86 144 e 17.719; assembly ARM 145 e 15.251. Stesso esito e stesso testo con e senza osservazione. |
+| Lezioni ed esempi | `tests/lessons.py`: 790 esecuzioni in Python, C++, Java e nei due assembly, 82 soluzioni e 192 risposte da respingere. Gli esempi di R sono in `tests/execution.py`. |
+| Numeri con la virgola, x86 | 540 casi calcolati da un processore reale, in `tests/fixtures/x86-points.json`: nessuna differenza. |
+| Istruzioni ARM | Circa 170.000 istruzioni con valori casuali confrontate con Keystone e Unicorn: nessuna differenza. Altri 700 casi per le conversioni che lasciano l’intero in un registro d o s. |
+| Eccezioni di Java | `tests/java_real.py`: 106 esecuzioni di programmi generati a caso, confrontate con un JDK 21 nella forma ordinaria e in quella osservata: nessuna differenza. Altri programmi della stessa prova mostrano il difetto descritto fra i limiti. |
+| Classi aggiunte a Java | Programmi con gruppi di thread, impronte, file, `Scanner`, radici di `BigDecimal`: stessa uscita di un JDK 21. |
+| Accessibilità | axe-core sulle schermate dei laboratori, da computer e da telefono: nessuna violazione. Prova eseguita fuori dal repository. |
 | Chromium, motori reali | Le quindici suite di `python3 tools/check.py --browser` superate. |
-| Integrità | SHA-256 di tutti i file e SRI delle risorse locali rigenerati e verificati. In `vendor/` mancano soltanto i file della pagina dimostrativa di webR; gli altri sono invariati. |
+| Integrità | SHA-256 di tutti i file e SRI delle risorse locali rigenerati e verificati. I file di `vendor/` sono invariati. |
 
 ## Limiti noti
 
-- Il simulatore ARM comprende le istruzioni intere di uso comune. Virgola mobile, istruzioni vettoriali, accesso esclusivo e istruzioni di sistema non sono comprese; un messaggio lo dice.
-- Le lezioni sulla concorrenza e sulla rete ne riproducono i meccanismi con un programma ordinario: nel browser i laboratori hanno un solo thread e nessun socket.
+- **Assembly.** Non si eseguono i programmi a 32 bit, quelli per Windows, DOS e macOS, quelli scritti per MASM e FASM, le istruzioni x87 e AVX e, su ARM, quelle che lavorano su più numeri insieme.
+- **Java.** Mancano le finestre grafiche, i processi, la rete, la serializzazione e la reflection completa. I thread si alternano quando uno aspetta: il sistema non li interrompe a metà di un calcolo, quindi una corsa critica si vede soltanto dove il programma cede il passo. Prove con programmi generati a caso, dove molte eccezioni e molti `finally` stanno uno dentro l’altro, mostrano di rado una variabile locale con il valore precedente.
+- **C++.** Nessun thread. Le librerie esterne, come Boost, non sono comprese.
+- **Python e R.** I pacchetti con parti native che Pyodide e webR non hanno non sono disponibili. `threading` non può creare thread.
+- **Registrazione.** Si ferma dopo 2.000 passaggi e continua a richiesta.
 - Una pagina dello stesso dominio `marzione00.github.io` può leggere e modificare i progetti salvati nel browser. Li separa soltanto un dominio dedicato.
-- Il compilatore Java incluso non traduce un `try` con due risorse che contiene `return` ed è seguito da `catch`.
-- Restano i limiti descritti nella [3.8.1](REPORT-3.8.1.md).
+- Restano gli altri limiti descritti nella [4.0.0](REPORT-4.0.0.md).
 
 ## Non verificati
 
 - Telefoni e tablet reali, Safari di Apple, Firefox, lettori di schermo.
 
-Il protocollo per le prove manuali è in [COLLAUDO.md](COLLAUDO.md). Risultati storici: [3.8.1](REPORT-3.8.1.md), [3.8.0](REPORT-3.8.0.md), [3.7.0](REPORT-3.7.0.md), [3.6.0](REPORT-3.6.0.md), [3.5.0](REPORT-3.5.0.md), [3.4.0](REPORT-3.4.0.md), [3.3.0](REPORT-3.3.0.md), [3.2.0](REPORT-3.2.0.md), [3.1.0](REPORT-3.1.0.md), [3.0.0](REPORT-3.0.0.md), [2.3.3](REPORT-2.3.3.md), [2.3.0](REPORT-2.3.0.md), [2.2.0](REPORT-2.2.0.md), [2.1.0](REPORT-2.1.0.md), [2.0.2](REPORT-2.0.2.md), [2.0.1](REPORT-2.0.1.md).
+Il protocollo per le prove manuali è in [COLLAUDO.md](COLLAUDO.md). Risultati storici: [4.0.0](REPORT-4.0.0.md), [3.8.1](REPORT-3.8.1.md), [3.8.0](REPORT-3.8.0.md), [3.7.0](REPORT-3.7.0.md), [3.6.0](REPORT-3.6.0.md), [3.5.0](REPORT-3.5.0.md), [3.4.0](REPORT-3.4.0.md), [3.3.0](REPORT-3.3.0.md), [3.2.0](REPORT-3.2.0.md), [3.1.0](REPORT-3.1.0.md), [3.0.0](REPORT-3.0.0.md), [2.3.3](REPORT-2.3.3.md), [2.3.0](REPORT-2.3.0.md), [2.2.0](REPORT-2.2.0.md), [2.1.0](REPORT-2.1.0.md), [2.0.2](REPORT-2.0.2.md), [2.0.1](REPORT-2.0.1.md).

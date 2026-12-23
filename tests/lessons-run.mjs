@@ -31,25 +31,27 @@ async function lessonsOf(language,only=''){
 }
 // Each view beside the drawing, at some steps of a program: a sentence for everything, and no unknown
 // instruction. The views with a drawing of their own also move, from the beginning to the end of the step.
-async function look(lens,steps){
+// code: a program that may contain some of the words that a view never says.
+export async function look(lens,steps,code=''){
+  const own=['undefined','NaN','[object','Infinity'].filter(word=>code.includes(word)),clean=text=>own.reduce((all,word)=>all.replaceAll(word,'…'),text);
   const views=[...lens.buttons.keys()];
   const host=document.createElement('div');host.append(lens.bar,lens.body);document.body.append(host);
   try{
     for(const [k,view] of steps.entries())for(const name of views){
       if(name===views[0])lens.show(view);lens.choose(name);
       for(let wait=0;/Preparo le istruzioni/.test(lens.body.textContent)&&wait<600;wait++)await new Promise(resolve=>setTimeout(resolve,50));
-      if(name==='cache'||name==='sistema'){for(const time of [0,.13,.31,.5,.72,.97])lens.pass(time);const drawn=lens.body.querySelector('svg').outerHTML,odd=/undefined|NaN|\[object/.exec(drawn.replace(/&quot;|undefined(?=[^<]*<\/text>)/g,''));if(odd)throw Error(`disegno ${name}, passo ${k}: ${drawn.slice(Math.max(0,odd.index-150),odd.index+100)}`);lens.rest();}
+      if(name==='cache'||name==='sistema'){for(const time of [0,.13,.31,.5,.72,.97])lens.pass(time);const drawn=clean(lens.body.querySelector('svg').outerHTML),odd=/undefined|NaN|\[object/.exec(drawn.replace(/&quot;|undefined(?=[^<]*<\/text>)/g,''));if(odd)throw Error(`disegno ${name}, passo ${k}: ${drawn.slice(Math.max(0,odd.index-150),odd.index+100)}`);lens.rest();}
       const scenes=name==='perche'?view.scenes.map((_,i)=>i):[-1];
       for(const index of scenes){
-        lens.scene(index);const text=lens.body.innerText,odd=/undefined|\[object|NaN(?=%| (?:byte|bit|cicli|passaggi|volte|accessi|istruzioni))|Infinity|Un’istruzione di servizio|non sono disponibili/.exec(text);
+        lens.scene(index);const text=clean(lens.body.innerText),odd=/undefined|\[object|NaN(?=%| (?:byte|bit|cicli|passaggi|volte|accessi|istruzioni))|Infinity|Un’istruzione di servizio|non sono disponibili/.exec(text);
         if(odd||!text.trim())throw Error(`vista ${name}, passo ${k}: ${text.slice(Math.max(0,(odd?.index??0)-120),(odd?.index??0)+160)||'vuota'}`);
       }
     }
   }finally{host.remove();}
 }
 // How the panel calls the end of a recording.
-const STATUS={error:'errore',limit:'limite',oltre:'pronto',input:'ingresso'};
-const some=(all,most=24)=>all.filter((_,k)=>all.length<=most||k%Math.ceil(all.length/most)===0||k===all.length-1);
+export const STATUS={error:'errore',limit:'limite',oltre:'pronto',input:'ingresso'};
+export const some=(all,most=24)=>all.filter((_,k)=>all.length<=most||k%Math.ceil(all.length/most)===0||k===all.length-1);
 
 const examplesOf=lesson=>lesson.items??examples(lesson);
 
@@ -101,16 +103,19 @@ export async function follow(id,only=''){
   }
   programs.push(...PROGRAMS[id]);
   const boards=drawings();
-  for(const {name,code,files={},input='',collection} of programs){
+  for(const {name,code,files={},input='',collection,expected} of programs){
     if(!name.includes(only))continue;
     const request={files:[[language.file,encode(code)],...Object.entries(files).map(([path,text])=>[path,encode(text)])],entry:language.file,input,closed:true},began=performance.now();
     const collect=async type=>{let text='';const result=await engine[type](request,{output:(stream,part)=>{text+=part;}});return {...result,text};};
     const plain=await collect('run'),traced=await collect('trace');count.programs++;
     const wrong=message=>problems.push(`${name}: ${message}`);
     if(traced.status==='oltre'?!plain.text.startsWith(traced.text):plain.status!==traced.status||plain.text!==traced.text||(plain.messages??'')!==(traced.messages??''))wrong(`${plain.status} e ${traced.status}\n--- esecuzione\n${plain.text.slice(-600)}\n--- registrazione\n${traced.text.slice(-600)}`);
-    if(!traced.recording?.before){if(plain.status!=='compile'&&!plain.text.includes('SyntaxError'))wrong('non viene seguito');continue;}
+    if(expected!==undefined&&plain.text!==expected)wrong(`l’uscita non è quella attesa\n${plain.text}`);
+    if(!traced.recording?.before){if(plain.status!=='compile'&&!plain.text.includes('SyntaxError'))wrong('non viene seguito. '+(traced.refused??''));continue;}
+    if(traced.note)wrong(traced.note);
     const sources=new Map(request.files.map(([path,bytes])=>[path,new TextDecoder().decode(bytes)])),recording=new Recording(traced.recording,sources,traced.text),tale=new Tale(recording,VOICES[language.trace]);
     count.steps+=recording.steps.length;count.longest=Math.max(count.longest,Math.round(performance.now()-began));
+    if(!inMain(id,traced.recording,traced.status))wrong('la registrazione non passa da main.');
     try{
       draw(recording,tale,boards);
       const {code:listing}=await engine.translate(request),strange=[...new Set((listing??[]).flatMap(([,,rows])=>rows.map(([,,name])=>name)))].filter(name=>!known(id,name));
@@ -123,9 +128,11 @@ export async function follow(id,only=''){
   return {count,problems};
 }
 
-const drawings=()=>[880,400].map(width=>{const host=document.createElement('div');host.style.cssText=`position:absolute;left:0;top:0;width:${width}px`;document.body.append(host);const board=new Board(host);board.fit();return board;});
+export const drawings=()=>[880,400].map(width=>{const host=document.createElement('div');host.style.cssText=`position:absolute;left:0;top:0;width:${width}px`;document.body.append(host);const board=new Board(host);board.fit();return board;});
+// The programs of these two languages begin with main: a recording that has reached the end has gone through it.
+export const inMain=(id,recording,status)=>!['cpp','java'].includes(id)||status==='oltre'||recording.steps.some(step=>step.stack.some(([,frame])=>/(?:^|\.)main\(/.test(recording.frames[frame][0])));
 // Every step has its scenes, and those of forty steps are drawn. strange: what a sentence never says.
-function draw(recording,tale,boards,strange=/undefined|NaN|\[object/){
+export function draw(recording,tale,boards,strange=/undefined|NaN|\[object/){
   for(let n=recording.first;n<=recording.last;n++){
     const scenes=tale.scenes(n),state=recording.state(n);
     if(n>recording.first&&!scenes.length)throw Error(`passaggio ${n}: nessuna scena`);
@@ -133,7 +140,7 @@ function draw(recording,tale,boards,strange=/undefined|NaN|\[object/){
     if(n%Math.ceil(recording.last/40+1)&&n!==recording.last)continue;
     for(const board of boards){
       for(let k=0;k<=scenes.length;k++)board.show({recording,n,state,scenes,index:k,whole:k===scenes.length,still:true});
-      const drawn=board.svg.outerHTML;if(/undefined|NaN|null/.test(drawn.replace(/>[^<]*</g,'><')))throw Error(`passaggio ${n}: disegno non valido`);
+      const drawn=board.svg.outerHTML;if(/undefined|NaN|null/.test(drawn.replace(/>[^<]*</g,'><')))throw Error(`passaggio ${n}: disegno non valido, ${/.{0,60}(?:undefined|NaN|null).{0,40}/.exec(drawn.replace(/>[^<]*</g,'><'))}`);
     }
   }
 }

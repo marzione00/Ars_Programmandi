@@ -1,5 +1,19 @@
 import {WorkerEngine} from '../engines/worker-engine.mjs';
+import {bare} from '../highlight.mjs';
 
+// Where the classes that a program uses most are, for who forgets their import.
+const PACKAGES=new Map(Object.entries({
+  'java.util':'List ArrayList LinkedList Map HashMap TreeMap LinkedHashMap Set HashSet TreeSet LinkedHashSet Queue Deque ArrayDeque PriorityQueue Stack Vector Iterator Collection Collections Arrays Scanner Random Optional Objects Comparator StringJoiner BitSet UUID Date Locale Timer TimerTask NoSuchElementException InputMismatchException ConcurrentModificationException HexFormat',
+  'java.util.function':'Function BiFunction Predicate BiPredicate Supplier Consumer BiConsumer UnaryOperator BinaryOperator IntFunction IntPredicate IntUnaryOperator IntBinaryOperator ToIntFunction',
+  'java.util.stream':'Stream IntStream LongStream DoubleStream Collectors',
+  'java.util.concurrent':'ExecutorService Executors Executor Future Callable CompletableFuture ExecutionException CountDownLatch CyclicBarrier Semaphore TimeUnit TimeoutException BlockingQueue LinkedBlockingQueue ArrayBlockingQueue ConcurrentHashMap ConcurrentLinkedQueue CopyOnWriteArrayList ThreadLocalRandom ForkJoinPool RecursiveTask RecursiveAction ScheduledExecutorService',
+  'java.util.concurrent.atomic':'AtomicInteger AtomicLong AtomicBoolean AtomicReference',
+  'java.util.concurrent.locks':'Lock ReentrantLock Condition ReadWriteLock ReentrantReadWriteLock',
+  'java.util.regex':'Pattern Matcher',
+  'java.io':'File IOException UncheckedIOException FileNotFoundException BufferedReader BufferedWriter FileReader FileWriter InputStreamReader PrintWriter InputStream OutputStream ByteArrayOutputStream',
+  'java.nio.file':'Files Path Paths','java.nio.charset':'StandardCharsets','java.math':'BigInteger BigDecimal MathContext RoundingMode',
+  'java.time':'LocalDate LocalTime LocalDateTime Duration Instant Period DayOfWeek Month','java.text':'DecimalFormat NumberFormat SimpleDateFormat','java.security':'MessageDigest SecureRandom NoSuchAlgorithmException',
+}).flatMap(([pack,names])=>names.split(' ').map(name=>[name,pack])));
 const ERRORS=[
   [/error: ';' expected/,'Manca un punto e virgola','Ogni istruzione termina con il punto e virgola: di solito va aggiunto alla fine della riga indicata.'],
   [/error: reached end of file while parsing/,'Manca una parentesi graffa','Il file finisce prima che tutte le { siano state chiuse da una }.'],
@@ -28,7 +42,8 @@ const ERRORS=[
   [/error: (?:class, interface,|unnamed class|implicitly declared)/,'Parentesi graffa di troppo','Una } ha chiuso la classe prima del previsto.'],
   [/error: class (\w+) is public, should be declared in a file named (\S+)/,'Nome del file diverso dalla classe',m=>`Una classe pubblica sta in un file con il suo nome: ${m[1]} va in ${m[2]}.`],
   [/cannot find symbol[\s\S]*?symbol:\s+method exit\(/,'Metodo sconosciuto','Controlla il nome del metodo e gli argomenti.'],
-  [/cannot find symbol[\s\S]*?symbol:\s+class (ExecutorService|Executors|CompletableFuture|Future|ReentrantLock|ObjectOutputStream|ObjectInputStream|ProcessBuilder|HttpClient|JFrame|JOptionPane|Robot|Desktop|Socket)\b/,'Classe non disponibile',m=>`${m[1]} esiste in Java, ma la libreria del laboratorio non la contiene.`],
+  [/cannot find symbol[\s\S]*?symbol:\s+class (ObjectOutputStream|ObjectInputStream|Process|ProcessBuilder|FileChannel|HttpClient|JFrame|JPanel|JOptionPane|Graphics|Graphics2D|Robot|Desktop|Socket|Phaser|StampedLock|Cipher|KeyStore)\b/,'Classe non disponibile',m=>`${m[1]} esiste in Java, ma la libreria del laboratorio non la contiene.`],
+  [new RegExp(`cannot find symbol\\s+symbol:\\s+(?:class|variable) (${[...PACKAGES.keys()].join('|')})\\b`),'Import mancante',m=>`${m[1]} si trova nel pacchetto ${PACKAGES.get(m[1])}. All’inizio del file serve import ${PACKAGES.get(m[1])}.${m[1]};`],
   [/cannot find symbol[\s\S]*?symbol:\s+class (string|boolen|Int|integer|system|scanner|arraylist)\b/,'Nome sconosciuto',m=>`${m[1]} non esiste. Java distingue le maiuscole: esiste ${{string:'String',boolen:'boolean',Int:'int, oppure Integer',integer:'Integer',system:'System',scanner:'Scanner',arraylist:'ArrayList'}[m[1]]}.`],
   [/cannot find symbol[\s\S]*?symbol:\s+(variable|method|class) ([^\n]+)/,'Nome sconosciuto',m=>`${{variable:'La variabile',method:'Il metodo',class:'La classe'}[m[1]]} ${m[2]} non esiste con questo nome. ${m[1]==='class'?'Potrebbe mancare un import, per esempio import java.util.*;':m[1]==='method'?'Controlla maiuscole e minuscole, e il numero e il tipo degli argomenti.':'Controlla maiuscole e minuscole. Una variabile vale soltanto nel blocco di graffe in cui è dichiarata, dal punto della dichiarazione in poi.'}`],
   [/incompatible types: possible lossy conversion from (\w+) to (\w+)/,'Conversione con perdita',m=>`Un ${m[1]} non entra sempre in un ${m[2]}. Se la perdita è voluta scrivi (${m[2]}) davanti al valore.`],
@@ -79,9 +94,16 @@ export default {
     return {text:errors[0]??text,places:errors.flatMap(part=>this.places(part).slice(0,1))};
   },
   summary(text){return text.split('\n').find(line=>/error:|Exception in thread/.test(line))??text;},
+  // A single file can have any name, as with `java Prova.java`; javac wants the name of the public class, and a
+  // program with more files goes through javac.
+  advice(source,files=[],path=''){
+    if(files.filter(([name])=>/\.java$/i.test(name)).length<2)return [];
+    const file=path.split('/').at(-1),name=/^\s*public\s+(?:(?:final|abstract|sealed|strictfp|non-sealed)\s+)*(?:class|interface|enum|record)\s+([\w$]+)/m.exec(bare(source,'java'))?.[1];
+    return !name||file===name+'.java'?[]:[`La classe pubblica ${name} sta nel file ${file}: in un programma con più file javac la vuole in ${name}.java.`];
+  },
   guide:[
     ['Vedere la memoria','Punto a = new Punto(1, 2);\nPunto b = a;\nb.sposta(3, 0);\na = null;','Al rallentatore percorre il programma una fase alla volta: Legge, Valuta, Chiama, Crea, Assegna, Stampa. A sinistra c’è lo stack, con un riquadro per ogni metodo in corso; a destra lo heap con oggetti, array e raccolte. Una variabile di tipo semplice contiene il suo valore, le altre un riferimento: con b = a le frecce arrivano allo stesso oggetto, e una modifica si vede da entrambe. Un’eccezione risale da un metodo a chi l’ha chiamato finché un catch la raccoglie; un oggetto che nessuno indica più può essere liberato dal garbage collector. Passo esegue un’istruzione; la barra del tempo riporta a qualunque passaggio; F9 mette un punto di arresto.'],
-    ['Struttura','public class Main {\n    public static void main(String[] args) {\n        System.out.println("Ciao");\n    }\n}','Il file ha lo stesso nome della classe pubblica: Main.java.'],
+    ['Struttura','public class Main {\n    public static void main(String[] args) {\n        System.out.println("Ciao");\n    }\n}','Il file ha lo stesso nome della classe pubblica: Main.java. Un programma di un solo file funziona anche con un nome diverso.'],
     ['Tipi','int n = 5;\ndouble x = 2.5;\nchar c = \'a\';\nboolean ok = n > 3;\nString s = "testo";','I tipi con la minuscola contengono il valore, quelli con la maiuscola sono oggetti.'],
     ['Leggere','Scanner t = new Scanner(System.in);\nint n = t.nextInt();\nString riga = t.nextLine();','Serve import java.util.Scanner;.'],
     ['Decidere e ripetere','if (n > 0) { … } else { … }\nfor (int i = 0; i < n; i++) { … }\nwhile (n > 0) { n--; }','La condizione sta fra parentesi tonde ed è di tipo boolean.'],
@@ -89,7 +111,8 @@ export default {
     ['Confrontare testi','if (nome.equals("Ada")) { … }','== confronta i riferimenti, equals confronta il contenuto.'],
     ['Classi','class Conto {\n    private double saldo;\n    Conto(double iniziale) { saldo = iniziale; }\n    double getSaldo() { return saldo; }\n}','Il costruttore ha il nome della classe e prepara l’oggetto creato con new.'],
     ['Interfacce','interface Forma { double area(); }\nrecord Quadrato(double lato) implements Forma {\n    public double area() { return lato * lato; }\n}','Una interfaccia elenca i metodi che una classe si impegna a fornire.'],
+    ['Thread','Thread t = new Thread(() -> System.out.println("ciao"));\nt.start();\nt.join();\nsynchronized (conto) { conto.versa(10); }','start avvia un’altra attività, join aspetta che finisca. Al rallentatore si vede quando il lavoro passa da un thread all’altro.'],
     ['Eccezioni','try {\n    int n = Integer.parseInt(testo);\n} catch (NumberFormatException e) {\n    System.out.println("Non è un numero");\n}','throw new IllegalArgumentException("messaggio") segnala un errore.'],
   ],
-  limits:'Compilatore javac 25 e libreria di TeaVM: sono presenti java.lang, java.util, java.io e una parte di java.time, java.math e java.nio.file. Ne mancano alcune classi, fra cui ExecutorService, CompletableFuture e ObjectOutputStream. printf e String.format scrivono i decimali con il punto, come con Locale.US; su un computer italiano Java usa la virgola. I numeri in ingresso si scrivono con il punto. Una ricorsione troppo profonda ferma il programma e non si raccoglie con catch. Non sono disponibili interfacce grafiche, connessioni di rete, reflection completa e librerie esterne.',
+  limits:'Compilatore javac 25 e libreria di TeaVM: sono presenti java.lang, java.util, java.io e una parte di java.time, java.math e java.nio.file. I thread si alternano uno alla volta: il lavoro passa a un altro quando il primo aspetta, con sleep, join, wait o synchronized. Ci sono anche i gruppi di thread di java.util.concurrent, con ExecutorService, CompletableFuture e i lock, e le impronte di MessageDigest. Mancano alcune classi, fra cui ObjectOutputStream e ProcessBuilder, e le finestre grafiche di AWT, Swing e JavaFX. printf e String.format scrivono i decimali con il punto, come con Locale.US; su un computer italiano Java usa la virgola. I numeri in ingresso si scrivono con il punto. Una ricorsione troppo profonda ferma il programma e non si raccoglie con catch. Non sono disponibili connessioni di rete, reflection completa e librerie esterne.',
 };

@@ -1,10 +1,12 @@
 import {AssemblyEngine} from '../engines/assembly.mjs';
 import processor from '../arm/processor.mjs';
 import {INSTRUCTIONS,instruction} from '../arm/isa.mjs';
+import {NAMES,vector} from '../arm/vector.mjs';
 
 const GROUPS=['Trasferimento','Memoria','Aritmetica','Bit','Confronto e salti','Funzioni','Altro'];
 const JUMPS=['b.eq','b.ne','b.lt','b.le','b.gt','b.ge','b.lo','b.ls','b.hi','b.hs','b.mi','b.pl'];
 const reference=GROUPS.map(group=>[group,[...Object.entries(INSTRUCTIONS).filter(([,item])=>item.group===group),...(group==='Confronto e salti'?JUMPS.map(name=>[name,instruction(name)]):[])].map(([name,item])=>[name,item.text])]);
+reference.splice(-1,0,['Virgola mobile',NAMES.map(name=>[name,vector(name).text])]);
 
 export default {
   id:'arm',name:'Assembly ARM',mark:'A64',file:'programma.s',extensions:['s','asm'],grammar:'arm',comment:'// ',indent:'    ',
@@ -32,7 +34,11 @@ export default {
     ['Ripetere','    mov x1, #5\n1:  subs x1, x1, #1\n    b.ne 1b','La s finale di subs aggiorna i flag. Un’etichetta numerica si richiama con b (indietro) o f (avanti).'],
     ['Funzioni','    mov x0, #3\n    bl quadrato\n\nquadrato:\n    mul x0, x0, x0\n    ret','Argomenti in x0–x7, risultato in x0. bl mette l’indirizzo di ritorno in x30. I registri da x19 a x29 vanno restituiti come erano.'],
     ['Stack','stp x29, x30, [sp, #-16]!\nldp x29, x30, [sp], #16','sp deve restare un multiplo di 16. Chi chiama un’altra funzione salva prima x30.'],
-    ['Sistema operativo','mov x0, #0\nmov x8, #93\nsvc #0','63 legge, 64 scrive, 93 termina. Numero del servizio in x8, argomenti in x0, x1, x2, risposta in x0.'],
+    ['Sistema operativo','mov x0, #0\nmov x8, #93\nsvc #0','63 legge, 64 scrive, 93 termina. Numero del servizio in x8, argomenti in x0, x1, x2, risposta in x0. Ci sono anche 56 (openat), 57 (close), 62 (lseek) sui file del progetto, 214 (brk) e 222 (mmap) per lo heap, 278 (getrandom).'],
+    ['Libreria C','.data\nf: .asciz "%d\\n"\n.text\n.global main\nmain:\n    stp x29, x30, [sp, #-16]!\n    ldr x0, =f\n    mov w1, #42\n    bl printf\n    mov w0, #0\n    ldp x29, x30, [sp], #16\n    ret','printf, scanf, puts, malloc, free, strlen, atoi, sqrt e molte altre si chiamano con bl. Il programma comincia da main e conserva x30.'],
+    ['Numeri con la virgola','x: .double 1.5\n\nldr x1, =x\nldr d0, [x1]\nfadd d0, d0, d0\nfcvtzs w0, d0\nfcmp d0, d1\nb.gt maggiore','I registri d0–d31 contengono numeri a precisione doppia, s0–s31 la parte a precisione singola degli stessi.'],
+    ['Dati fra le istruzioni','    ldr x0, indirizzo\n    …\nindirizzo: .quad testo','Un dato scritto in .text dopo la fine di una funzione si legge con ldr e il nome dell’etichetta.'],
+    ['Macro e file','.macro scrivi testo, quanti\n    ldr x1, =\\testo\n    mov x2, \\quanti\n.endm\n.include "comune.inc"','.macro, .rept, .irp, .if, .equ, .req e .include funzionano come nell’assembler GNU. I file inclusi stanno nel progetto.'],
   ],
-  limits:'Il simulatore esegue le istruzioni intere più usate di AArch64, l’insieme a 64 bit dei processori ARM, confrontate con un emulatore di riferimento. Legge la sintassi dell’assembler GNU. Le istruzioni in virgola mobile e vettoriali non sono disponibili, e nemmeno quelle dei processori ARM a 32 bit. Il codice macchina di ogni istruzione è lo stesso che produce l’assembler di LLVM.',
+  limits:'Il simulatore esegue le istruzioni di AArch64 più usate, intere e con la virgola, confrontate con un emulatore di riferimento. Legge la sintassi dell’assembler GNU e ciò che producono gcc e clang. Mancano le istruzioni che lavorano su molti numeri insieme (v0.4s), quelle dei processori ARM a 32 bit e i thread. Delle funzioni di libreria si vede l’effetto, non le istruzioni. Il codice macchina di ogni istruzione è lo stesso che produce l’assembler di LLVM.',
 };

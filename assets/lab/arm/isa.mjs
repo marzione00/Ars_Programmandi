@@ -1,11 +1,15 @@
 // The part of AArch64, the 64-bit instruction set of ARM, that the simulator knows: registers, conditions,
 // instructions, and what each instruction does in words.
+import {VECTORS,NAMES as VECTOR_NAMES,vector} from './vector.mjs';
+
 export const SP=31,LR=30,FP=29;
 export const REGISTERS=new Map();
 for(let r=0;r<31;r++){REGISTERS.set('x'+r,{kind:'reg',reg:r,size:8,name:'x'+r});REGISTERS.set('w'+r,{kind:'reg',reg:r,size:4,name:'w'+r});}
 for(const [name,reg,size,more] of [['sp',SP,8,{sp:true}],['wsp',SP,4,{sp:true}],['xzr',SP,8,{zero:true}],['wzr',SP,4,{zero:true}]])REGISTERS.set(name,{kind:'reg',reg,size,name,...more});
 for(const [name,of] of [['lr','x30'],['fp','x29'],['ip0','x16'],['ip1','x17']])REGISTERS.set(name,{...REGISTERS.get(of)});
-export const REGISTER_NAMES=[...Array.from({length:31},(_,r)=>'x'+r),'sp'];
+for(const [name,register] of VECTORS)REGISTERS.set(name,register);
+// The registers with the point follow the others.
+export const REGISTER_NAMES=[...Array.from({length:31},(_,r)=>'x'+r),'sp',...Array.from({length:32},(_,r)=>'d'+r)];
 
 // Conditions: the code in the instruction, the flags they look at, and the text that completes «se …».
 const CONDITIONS=[
@@ -55,6 +59,9 @@ export const INSTRUCTIONS={
   msub:I('Aritmetica','x0, x1, x2, x3','Sottrae dal quarto registro il prodotto degli altri due. Dopo una divisione dà il resto.'),
   smull:I('Aritmetica','x0, w1, w2','Moltiplica due registri a 32 bit con segno: il prodotto ne occupa 64.'),
   umull:I('Aritmetica','x0, w1, w2','Moltiplica due registri a 32 bit senza segno: il prodotto ne occupa 64.'),
+  smaddl:I('Aritmetica','x0, w1, w2, x3','Moltiplica due registri a 32 bit con segno e somma il quarto operando, a 64 bit.'),umaddl:I('Aritmetica','x0, w1, w2, x3','Moltiplica due registri a 32 bit senza segno e somma il quarto operando, a 64 bit.'),
+  smsubl:I('Aritmetica','x0, w1, w2, x3','Sottrae dal quarto operando il prodotto di due registri a 32 bit con segno.'),umsubl:I('Aritmetica','x0, w1, w2, x3','Sottrae dal quarto operando il prodotto di due registri a 32 bit senza segno.'),
+  smnegl:I('Aritmetica','x0, w1, w2','Moltiplica due registri a 32 bit con segno e cambia il segno del prodotto.'),umnegl:I('Aritmetica','x0, w1, w2','Moltiplica due registri a 32 bit senza segno e cambia il segno del prodotto.'),
   smulh:I('Aritmetica','x0, x1, x2','Dà la metà alta del prodotto a 128 bit, con segno.'),umulh:I('Aritmetica','x0, x1, x2','Dà la metà alta del prodotto a 128 bit, senza segno.'),
   sdiv:I('Aritmetica','x0, x1, x2','Divide il secondo registro per il terzo, con segno, e scarta il resto. Una divisione per zero dà 0.'),
   udiv:I('Aritmetica','x0, x1, x2','Divide il secondo registro per il terzo, senza segno, e scarta il resto. Una divisione per zero dà 0.'),
@@ -100,9 +107,10 @@ export const INSTRUCTIONS={
 };
 const LONG={ldur:'ldr',stur:'str',ldurb:'ldrb',sturb:'strb',ldurh:'ldrh',sturh:'strh',ldursb:'ldrsb',ldursh:'ldrsh',ldursw:'ldrsw'};
 export function instruction(name){
+  const special=vector(name);if(special)return {...special};
   if(Object.hasOwn(INSTRUCTIONS,name))return {name,...INSTRUCTIONS[name]};
   if(Object.hasOwn(LONG,name))return {name:LONG[name],unscaled:true,...INSTRUCTIONS[LONG[name]]};
   const condition=/^b\.?(\w\w)$/.test(name)&&CONDITION.get(name.slice(-2));
   return condition?{name:'b.'+name.slice(-2),family:'b',condition:condition.test,...I('Confronto e salti','etichetta','Salta all’etichetta se '+condition.text+'.')}:null;
 }
-export const MNEMONICS=[...Object.keys(INSTRUCTIONS),...Object.keys(LONG),...[...CONDITION.keys()].map(name=>'b.'+name)];
+export const MNEMONICS=[...VECTOR_NAMES,...Object.keys(INSTRUCTIONS),...Object.keys(LONG),...[...CONDITION.keys()].map(name=>'b.'+name)];

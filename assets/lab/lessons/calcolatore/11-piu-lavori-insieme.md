@@ -128,6 +128,35 @@ x19 = 11
 :::
 Due aumenti hanno prodotto un solo effetto. Questo errore si chiama corsa critica: il risultato dipende da chi arriva prima. È difficile da trovare perché compare di rado, scompare quando si aggiungono controlli e non si ripete a comando.
 
+:::java
+In Java i thread si possono osservare davvero. Ciascuno dei due legge il contatore, si ferma un istante e scrive. Con **Al rallentatore** si vede il programma passare dall’uno all’altro: ogni thread ha il proprio stack, mentre `contatore` è uno solo.
+
+```esempio vista="perche"
+public class Main {
+    static int contatore = 10;
+
+    static void aumenta() {
+        int letto = contatore;
+        attendi();                      // qui il lavoro passa all'altro thread
+        contatore = letto + 1;
+    }
+    static void attendi() {
+        try { Thread.sleep(1); } catch (InterruptedException e) { }
+    }
+    public static void main(String[] args) throws InterruptedException {
+        Thread a = new Thread(Main::aumenta), b = new Thread(Main::aumenta);
+        a.start();
+        b.start();
+        a.join();
+        b.join();
+        System.out.println("atteso 12, ottenuto " + contatore);
+    }
+}
+```
+```uscita
+atteso 12, ottenuto 11
+```
+:::
 ## Un turno per volta
 
 La cura consiste nel rendere indivisibile il gruppo dei tre passi. Un lucchetto, detto mutex, permette a una sola attività per volta di entrare nella parte critica; le altre aspettano. Per operazioni semplici basta un’istruzione atomica, che il processore esegue senza che altri possano inserirsi.
@@ -135,7 +164,36 @@ La cura consiste nel rendere indivisibile il gruppo dei tre passi. Un lucchetto,
 In C++ si usano `std::mutex` insieme a `std::lock_guard`, che restituisce il lucchetto da sé alla fine del blocco, oppure `std::atomic<int>` per un semplice contatore.
 :::
 :::java
-In Java si usa un blocco `synchronized`, oppure `AtomicInteger` per un semplice contatore. Le raccolte del pacchetto `java.util.concurrent` sono già protette.
+In Java si usa un blocco `synchronized`, oppure `AtomicInteger` per un semplice contatore. Le raccolte del pacchetto `java.util.concurrent` sono già protette. Qui il secondo thread trova il lucchetto occupato e aspetta che il primo abbia scritto.
+
+```esempio vista="perche"
+public class Main {
+    static int contatore = 10;
+    static final Object lucchetto = new Object();
+
+    static void aumenta() {
+        synchronized (lucchetto) {      // uno alla volta
+            int letto = contatore;
+            attendi();
+            contatore = letto + 1;
+        }
+    }
+    static void attendi() {
+        try { Thread.sleep(1); } catch (InterruptedException e) { }
+    }
+    public static void main(String[] args) throws InterruptedException {
+        Thread a = new Thread(Main::aumenta), b = new Thread(Main::aumenta);
+        a.start();
+        b.start();
+        a.join();
+        b.join();
+        System.out.println("contatore " + contatore);
+    }
+}
+```
+```uscita
+contatore 12
+```
 :::
 :::python
 In Python si usa `threading.Lock` con `with`. L’interprete esegue di solito un solo thread per volta, ma `contatore += 1` corrisponde a più istruzioni e l’alternanza può capitare fra l’una e l’altra.

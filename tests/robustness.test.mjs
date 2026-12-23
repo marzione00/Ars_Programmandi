@@ -49,6 +49,17 @@ test('testi costruiti per rallentare un lettore',()=>{
   }
 });
 
+test('macro e ripetizioni costruite per non finire',()=>{
+  const nasm={
+ripetizioni:'%rep 1000000\nnop\n%endrep',annidate:'%rep 1000\n%rep 1000\nnop\n%endrep\n%endrep',tre:'%rep 100\n%rep 100\n%rep 100\ndb 1\n%endrep\n%endrep\n%endrep',ricorsiva:'%macro a 0\nb\nb\n%endmacro\n%macro b 0\na\na\n%endmacro\na',cresce:'%define x x x\nx',defCiclo:'%define a b\n%define b a\nmov rax, a',defCresce:Array.from({length:40},(_,i)=>`%define a${i} a${i+1} a${i+1}`).join('\n')+'\nmov rax, a0',times:'times 1000000000 db 0',resb:'section .bss\nx resb 9999999999999',timesNop:'times 100000000 nop',aperta:'%macro a 0\n'.repeat(20000),ifAperti:'%if 1\n'.repeat(50000),param:'%macro m 1\nm %1 %1\n%endmacro\nm a',assign:'%assign i 0\n%rep 100000\n%assign i i+1\n%endrep\nmov rax, i',
+att:'movl '+'('.repeat(100000)+'%eax',lunga:'mov rax, '+'1+'.repeat(100000)+'1',parentesi:'mov rax, '+'('.repeat(50000),stringa:'db "'+'\\x41'.repeat(200000)+'"',commento:'/*'.repeat(100000),percento:'%'.repeat(200000),
+  };
+  const gnu={rept:'.rept 100000000\nnop\n.endr',reptAnn:'.rept 10000\n.rept 10000\nnop\n.endr\n.endr',irp:'.irp a,'+'1,'.repeat(100000)+'\n.irp b,'+'1,'.repeat(1000)+'\n.byte \\a\n.endr\n.endr',ric:'.macro a\na\na\n.endm\na',space:'.data\n.space 99999999999',fill:'.data\n.fill 100000,8,1\n.fill 1000000000,8,1',align:'.data\n.align 60',set:'.equ a, b\n.equ b, a\nmov x0, #a',irpc:'.irpc c,'+'a'.repeat(100000)+'\n.byte 1\n.endr',lab:'1:\nb 1b\n'.repeat(30000)};
+  for(const [read,texts] of [[assemble,nasm],[assemble,gnu],[assembleArm,gnu],[assembleArm,nasm]])for(const [name,text] of Object.entries(texts)){
+    const began=performance.now(),{errors}=read(text);
+    assert.ok(errors.length,name);assert.doesNotMatch(errors[0].message,/call stack|undefined/,name);assert.ok(performance.now()-began<3000,name);
+  }
+});
 test('archivi danneggiati o ostili',async()=>{
   const good=new Uint8Array(await new Response(makeZip([['a.py',new TextEncoder().encode('print(1)')],['dati/b.csv',new Uint8Array(300)]])).arrayBuffer());
   const files=await readArchive(good.slice().buffer);assert.deepEqual([...files.keys()],['a.py','dati/b.csv']);
