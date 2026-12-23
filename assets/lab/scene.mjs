@@ -4,7 +4,7 @@
 import {DATA,TEXT} from './asm/text.mjs';
 import {STACK_TOP,EXIT} from './asm/computer.mjs';
 import {hex,place,real,short} from './asm/values.mjs';
-import {s,line,round,plane,face,prism,cut,plate as sheet,colour,COLOURS,Packet,COS,SLOPE,MONO} from './draw.mjs';
+import {s,line,round,plane,face,prism,cut,plate as sheet,colour,COLOURS,Packet,layers,appear,COS,SLOPE,MONO} from './draw.mjs';
 
 export const PHASES=['Fetch','Decode','Execute','Memory','Write back','PC'];
 
@@ -21,7 +21,7 @@ export class Scene{
   // processor: what x86/processor.mjs or arm/processor.mjs say of the simulated one.
   constructor(host,processor){
     this.host=host;this.processor=processor;this.flags=processor.flags.map(([key])=>key);this.arrange(null);this.layout=null;this.view=null;
-    this.svg=s('svg',{class:'machine-drawing','aria-hidden':'true',focusable:'false'});host.append(this.svg);
+    this.svg=s('svg',{class:'machine-drawing','aria-hidden':'true',focusable:'false'});this.air=layers(this.svg);host.append(this.air.node);
     new ResizeObserver(()=>this.fit()).observe(host);
   }
   fit(){
@@ -55,14 +55,14 @@ export class Scene{
     const lanes=s('path',{class:'lane',d:line([top(87,14),top(87,240)])+line([top(20,LANE-19),top(87,LANE-19)])+line([top(87,LANE),top(236,LANE)])});
     const shelves=Object.entries(plates).map(([name,plate])=>this.shelf(name,plate,slab,part));
     const monitor=this.monitor(part);
-    this.trunk=s('path',{class:'bus'});this.flows=s('g',{class:'flows'});this.labels=s('g',{class:'labels'});this.packets=s('g',{class:'packets'});
+    this.trunk=s('path',{class:'bus'});this.flows=s('g',{class:'flows'});this.labels=s('g',{class:'labels'});
     const {formula}=this.layout;
     this.formula=s('g',{class:'formula-plate'},s('rect',{x:formula.x,y:formula.y,width:formula.w,height:34}),s('text',{x:formula.x+formula.w/2,y:formula.y+22,'text-anchor':'middle'}));
     this.formulaLine=s('path',{class:'leader',d:line([[formula.x+formula.w-24,formula.y],top(177,238)])});
     const drawTrunk=['istruzioni','dati','stack'].map(name=>line(this.outside(name))).join('');this.trunk.setAttribute('d',drawTrunk+line(this.toScreen()));
     this.svg.setAttribute('viewBox',`0 0 ${width} ${height}`);this.svg.classList.toggle('tall',this.layout===TALL);
     const names=s('g',{class:'names'},...this.layout.names.map(([text,x,y,small])=>s('text',{x,y,class:small?'small':undefined},text)));
-    this.svg.replaceChildren(names,this.trunk,...shelves,pins,part('chip',...prism(at,0,0,0,250,250,TOP)),lanes,...flags,...registers,control,this.flows,body,monitor,this.formulaLine,this.formula,this.packets,this.labels);
+    this.svg.replaceChildren(names,this.trunk,...shelves,pins,part('chip',...prism(at,0,0,0,250,250,TOP)),lanes,...flags,...registers,control,this.flows,body,monitor,this.formulaLine,this.formula,this.labels);
   }
   // One of the three parts of the memory in use: a solid and the plate where its content can be read.
   shelf(name,plate,{x,k},part){
@@ -126,9 +126,10 @@ export class Scene{
     this.view=view;if(!this.layout){this.fit();if(!this.layout)return;}
     if(this.arranged!==view.machine.program){const old=this.tiles;this.arrange(view.machine.program);if(this.tiles.some(([name],k)=>name!==old[k][0]))this.build();}
     const {machine,scenes,index,whole}=view,scene=whole?null:scenes[index],done=new Set((whole?scenes:scenes.slice(0,index)).flatMap(item=>item.done));
-    this.flows.replaceChildren();this.packets.replaceChildren();this.labels.replaceChildren();this.moving=[];this.revealed=false;
+    this.flows.replaceChildren();this.air.clear();this.labels.replaceChildren();this.gradual=Boolean(scene)&&!still&&!view.still&&index>0;this.moving=[];this.revealed=false;
     for(const node of this.parts.values())node.classList?.remove('lit','written','wrong',...COLOURS);
-    this.content(machine,done,whole||!scenes.length);
+    // The first scene goes back to the state before the instruction: only what follows changes gradually.
+    this.content(machine,done,whole||!scenes.length);this.gradual=Boolean(scene)&&!still&&!view.still;
     // At the end of the instruction every part keeps the colour of the phase in which it has worked, and the
     // paths of all the phases stay side by side.
     if(scene)this.light(scene.lit,scene.phase);
@@ -139,8 +140,7 @@ export class Scene{
     this.tag(tags,scene?.phase??'Write back');
     if(scene){
       for(const move of scene.moves){
-        const packet=new Packet({...move,points:this.route(move.from,move.to),phase:scene.phase});
-        this.flows.append(packet.flow);this.packets.append(packet.node);this.moving.push(packet);
+        this.moving.push(this.air.add(new Packet({...move,points:this.route(move.from,move.to),phase:scene.phase})));
       }
       this.pass(still||view.still?1:0);
     }
@@ -176,7 +176,7 @@ export class Scene{
       const [kind,which]=at.split(':'),[left0,top0]=this.spots.get(Number(which))??[],[x,y]=kind==='reg'?this.at(left0+15,top0+15,TOP+8):this.at(47,185,TOP+16),shown=cut(text,16),width=shown.length*13*MONO+12,left=Math.min(Math.max(x-width/2,2),this.layout.width-width-2);
       // A label that would cover another one goes higher.
       let up=y-34;while(taken.some(([l,r,t])=>left<r+3&&left+width>l-3&&Math.abs(up-t)<22))up-=22;taken.push([left,left+width,up]);
-      return s('g',{class:`tag ${colour(phase)}${done?' done':''}`},s('path',{class:'leader',d:line([[x,y-4],[x,up+20]])}),s('rect',{x:round(left),y:round(up),width,height:20}),s('text',{x:round(left+width/2),y:round(up+14.5),'text-anchor':'middle'},shown));
+      const label=s('g',{class:`tag ${colour(phase)}${done?' done':''}`},s('path',{class:'leader',d:line([[x,y-4],[x,up+20]])}),s('rect',{x:round(left),y:round(up),width,height:20}),s('text',{x:round(left+width/2),y:round(up+14.5),'text-anchor':'middle'},shown));if(this.gradual)appear(label);return label;
     }));
   }
   compute(text){this.formula.lastChild.textContent=cut(text||'La ALU non lavora',Math.floor((this.layout.formula.w-12)/(13*MONO)));this.formula.classList.toggle('on',Boolean(text));this.formulaLine.classList.toggle('on',Boolean(text));}
@@ -210,6 +210,7 @@ export class Scene{
   }
   // text: a string, or the text before, the part to mark and the text after.
   row(row,text,end,mark){
+    const said=[text,end].flat().join('|');if(this.gradual&&row.said!==undefined&&row.said!==said)appear(row.text);row.said=said;
     if(Array.isArray(text))row.text.replaceChildren(text[0],s('tspan',{class:'marked'},text[1]),text[2]);
     else row.text.textContent=cut(text,row.chars-(end?end.length+1:0)+(end?0:2));
     row.end.textContent=end;row.back.setAttribute('class','row '+mark);}

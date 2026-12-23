@@ -2,6 +2,7 @@
 // caches are small ones, so that a short program fills them too; the way they work is the usual one: blocks of
 // 64 bytes, and when there is no room the block unused for the longest time goes out.
 import {sizeOf} from './why.mjs';
+import {Rows} from '../computer/dram.mjs';
 
 const BLOCK=64n;
 export const LEVELS=[{name:'L1',rows:8,cycles:4},{name:'L2',rows:32,cycles:14},{name:'L3',rows:96,cycles:50},{name:'RAM',rows:Infinity,cycles:200}];
@@ -18,7 +19,7 @@ class Level{
 }
 // access({address, size, write, code, count}): count: the readings that fall in those bytes, when they are many.
 export class Hierarchy{
-  constructor(){this.data=new Level(LEVELS[0].rows);this.instructions=new Level(LEVELS[0].rows);this.shared=[new Level(LEVELS[1].rows),new Level(LEVELS[2].rows)];this.found=[0,0,0,0];this.cycles=0;this.returned=0;}
+  constructor(){this.data=new Level(LEVELS[0].rows);this.instructions=new Level(LEVELS[0].rows);this.shared=[new Level(LEVELS[1].rows),new Level(LEVELS[2].rows)];this.found=[0,0,0,0];this.cycles=0;this.returned=0;this.rows=new Rows();}
   get total(){return this.found.reduce((sum,n)=>sum+n,0);}
   levels(code=false){return [code?this.instructions:this.data,...this.shared];}
   access({address,size=1,write=false,code=false,count=0}){
@@ -27,14 +28,14 @@ export class Hierarchy{
       let level=levels.findIndex((item,k)=>item.find(block,write&&k===0)>=0);if(level<0)level=3;
       const entered=[];
       for(let k=level-1;k>=0;k--){const {slot,out}=levels[k].take(block,write&&k===0);entered.push([k,slot,out?.block??null]);if(out?.dirty)this.#back(levels,k+1,out.block);}
-      this.found[level]++;this.cycles+=LEVELS[level].cycles;blocks.push({block,level,entered});
+      this.found[level]++;this.cycles+=LEVELS[level].cycles;blocks.push({block,level,entered,...(level===3?{row:this.rows.open(block)}:{})});
     }
     // The other values of the same blocks are already in the nearest cache.
     const more=Math.max(0,count-blocks.length);this.found[0]+=more;this.cycles+=more*LEVELS[0].cycles;
     return {blocks,level:Math.max(...blocks.map(({level})=>level)),cycles:blocks.reduce((sum,{level})=>sum+LEVELS[level].cycles,0)+more*LEVELS[0].cycles};
   }
   // A block that has been modified goes back to the level below, when it leaves its own.
-  #back(levels,k,block){for(;k<levels.length;k++)if(levels[k].find(block,true)>=0)return;this.returned++;}
+  #back(levels,k,block){for(;k<levels.length;k++)if(levels[k].find(block,true)>=0)return;this.returned++;this.rows.open(block);}
 }
 
 const align=(n,to)=>BigInt(Math.ceil(Number(n)/to)*to),cut=(text,length)=>text.length>length?text.slice(0,length-1)+'…':text;

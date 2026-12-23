@@ -545,7 +545,7 @@ output=new OutputView({host:$('output'),scroller:$('panel-output'),notes:$('note
 editor=new Editor($('editor-host'),{language,change:()=>{if(tracer?.machine&&!state.running)forgetRun();changed();controls();},run:()=>run(),moved:({line,column})=>{$('cursor').textContent=`Riga ${line}, colonna ${column}`;},toggle:tracer?toggleStop:null});
 $('symbols').append(...language.symbols.map(symbol=>button(symbol,()=>editor.type(symbol),{'aria-label':'Inserisci '+symbol,onpointerdown:event=>event.preventDefault()})));
 if(tracer){
-  $('tab-inspector').hidden=$('debug-tools').hidden=$('near-steps').hidden=$('widen').hidden=false;$('tab-inspector').textContent=language.inspector;
+  $('tab-inspector').hidden=$('debug-tools').hidden=$('near-steps').hidden=$('widen').hidden=false;
   // On a phone the editor and the drawing are not visible together: the commands are in both places.
   $('near-steps').append(...['watch','step','back','resume'].map(id=>button($(id).textContent,()=>$(id).click(),{data:{for:id}})));
   machineView=language.debug?new MachineView($('inspector'),{language:info.id,processor:language.processor,describe:language.describe,seek,lesson}):new TraceView($('inspector'),{language:info.id,translate:()=>tracer.translate(),lesson,voice:VOICES[language.trace],seek,title:path=>pathOf({path})===state.source?'':path});machineView.show(null);

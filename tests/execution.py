@@ -6,6 +6,7 @@ Arguments choose the languages, for example: python3 tests/execution.py python
 A second word after a colon restricts the programs: python3 tests/execution.py python:gen
 """
 import os
+import re
 import runpy
 import shutil
 import sys
@@ -16,6 +17,8 @@ from playwright.sync_api import expect, sync_playwright
 ROOT = Path(os.environ.get('LAB_R_ROOT', Path(__file__).resolve().parents[1])).resolve()
 common = runpy.run_path(str(ROOT / 'tests/navigation.py'))
 Student, serve, report = (common[name] for name in ('Student', 'serve', 'report'))
+# A scene lasts as long as its sentence takes to be read.
+expect.set_options(timeout=20000)
 
 
 def follow(browser, url, language, only):
@@ -66,15 +69,21 @@ print("media", media(a))
 '''
 
 
+LEVELS = [['Disegno', 'Perché', 'Lavoro'], ['Istruzioni', 'Bit', 'Nucleo'], ['Cache', 'RAM'], ['Sistema operativo'], ['Disco', 'Schermo', 'Tastiera'], ['Scheda madre', 'Corrente', 'Tempi', 'Accensione']]
+
+
 def beside(page, name):
-    """Opens one of the views that go with the drawing, and gives its text."""
-    page.locator('.lens-bar').get_by_role('button', name=name, exact=True).click()
+    """Opens one of the views, from the level that contains it, and gives its text."""
+    view = page.locator('.lens-bar .views button', has_text=re.compile(f'^{name}$'))
+    if not view.is_visible():
+        page.locator('.level').nth(LEVELS.index(next(level for level in LEVELS if name in level))).click()
+    view.click()
     return page.locator('.lens')
 
 
 def road(page, text):
     """What the strip says of the way of a line."""
-    expect(page.locator('.road-scene svg')).to_contain_text(text, timeout=9000)
+    expect(page.locator('.road-scene .machine-drawing')).to_contain_text(text, timeout=30000)
 
 
 LANGUAGE_ERROR = '''def media(v):
@@ -106,7 +115,8 @@ def below_python(lab):
     expect(view).to_contain_text('write(1, "inizio.\\n", 8) = 8')
     road(page, 'riga 5 di 10')
     road(page, 'scrive .')
-    expect(ui('.lens-bar .busy')).to_have_count(1)
+    # A write goes through the kernel and reaches the screen: both levels say so.
+    expect(ui('.level.busy')).to_have_text(['Sistema', 'Dispositivi'])
     lab.slide(6)
     expect(view).to_contain_text('ZeroDivisionError nasce in media()')
     lab.slide(7)
@@ -122,7 +132,7 @@ def below_python(lab):
     expect(view).to_contain_text('il nuovo oggetto')
     expect(view.locator('.found tr')).to_have_count(4)
     expect(view).to_contain_text('Python non mostra gli indirizzi')
-    beside(page, 'Cache')
+    beside(page, 'Disegno')
     expect(ui('.lens')).to_be_hidden()
 
 
@@ -136,16 +146,16 @@ def python(browser, url):
     expect(ui('#watch')).to_have_text('Pausa', timeout=90000)
     expect(ui('#study')).to_be_hidden()
     lab.words('Python registra la funzione media')
-    lab.words('Nasce in memoria una lista con 2 elementi', timeout=8000)
+    lab.words('Nasce in memoria una lista con 2 elementi', timeout=30000)
     names = ui('.phases .phase').all_text_contents()
     assert names == ['Legge, non usata', 'Valuta, non usata', 'Chiama, non usata', 'Crea', 'Assegna', 'Stampa, non usata'], names
     assert len(set(ui('.phases .phase').evaluate_all("all => all.map(e => getComputedStyle(e).getPropertyValue('--phase'))"))) == 6
-    lab.words('b indica la lista: lo stesso oggetto di a', timeout=12000)
+    lab.words('b indica la lista: lo stesso oggetto di a', timeout=30000)
     ui('#watch').click()
     lab.says('In pausa alla riga 9')
     # One step, then any point of the time; the names of the same object change together.
     ui('#step').click()
-    lab.words('La modifica si vede da a e b', timeout=8000)
+    lab.words('La modifica si vede da a e b', timeout=30000)
     expect(lab.row('a')).to_have_text('[7, 9, 8]')
     expect(ui('.count')).to_have_text('Passaggio 4 di 16')
     lab.slide(11)
@@ -411,9 +421,9 @@ def r(browser, url):
     lab.words('Comincia media: nasce un ambiente con v = c(24, 30, 27)')
     assert ui('.call').count() == 2
     ui('#trace-step').click()
-    lab.words('81 / 3 dà 27', timeout=12000)
+    lab.words('81 / 3 dà 27', timeout=30000)
     ui('#trace-step').click()
-    lab.words('media restituisce 27', timeout=12000)
+    lab.words('media restituisce 27', timeout=30000)
     ui('#trace-back').click()
     expect(ui('#trace-view .count')).to_contain_text('Passaggio 9 di')
     ui('#trace-last').click()
@@ -557,19 +567,132 @@ def java(browser, url):
     report('java: oggetti e riferimenti, polimorfismo, eccezioni, garbage collector, domande e punti di arresto')
 
 
-VISITS = {'python': python, 'cpp': cpp, 'java': java, 'r': r}
+MACHINES = {'assembly': """section .data
+    testo db "ciao", 10
+    conto dq 42
+section .text
+global _start
+_start:
+    mov rax, [conto]
+    add rax, 8
+    mov rax, 1
+    mov rdi, 1
+    mov rsi, testo
+    mov rdx, 5
+    syscall
+    mov rax, 60
+    mov rdi, 0
+    syscall
+""", 'arm': """.data
+testo: .ascii "ciao\\n"
+conto: .quad 42
+.text
+.global _start
+_start:
+    ldr x1, =conto
+    ldr x0, [x1]
+    mov x0, #1
+    ldr x1, =testo
+    mov x2, #5
+    mov x8, #64
+    svc #0
+    mov x0, #0
+    mov x8, #93
+    svc #0
+"""}
+
+
+def computer(language):
+    """The whole computer around a program in assembly: the board, its parts, the times, the start."""
+    small = language == 'arm'
+
+    def visit(browser, url):
+        context = browser.new_context(viewport={'width': 1366, 'height': 900}, reduced_motion='reduce')
+        lab = Follower(context, url).open(language)
+        ui, page = lab.ui, lab.page
+        lab.write(MACHINES[language])
+        ui('#step').click()
+        expect(ui('.level')).to_have_text(['Programma', 'Processore', 'Memoria', 'Sistema', 'Dispositivi', 'Calcolatore'], timeout=60000)
+        expect(ui('.lens')).to_be_hidden()
+        view = beside(page, 'Scheda madre')
+        expect(view.locator('.legs')).to_contain_text('Il programma arriva dal disco')
+        # The names of the parts: another computer for ARM.
+        expect(ui('.computer-scene .name-tag[data-part=ssd]')).to_contain_text('Scheda microSD' if small else 'Disco SSD')
+        for _ in range(2 if small else 1):
+            ui('#step').click()
+        expect(view.locator('.legs')).to_contain_text('«conto»')
+        expect(view.locator('.legs')).to_contain_text('Fino alla RAM')
+        expect(ui('.computer .module.lit')).to_have_count(1)
+        # A part of the drawing opens its own view, with the address of the program.
+        ui('.computer .module.lit').dispatch_event('click')
+        expect(ui('.view-row [data-view=ram]')).to_have_attribute('aria-pressed', 'true')
+        expect(ui('.view-row [data-view=ram]')).to_be_focused()
+        expect(view).to_contain_text('0x4')
+        # The levels do not move when another one is chosen, and each one remembers its view.
+        places = set()
+        for k in range(6):
+            ui('.level').nth(k).click()
+            places.add(round(ui('.level').first.evaluate("e => e.offsetTop")))
+        assert len(places) == 1, places
+        ui('.level').nth(2).click()
+        expect(ui('.view-row [data-view=ram]')).to_have_attribute('aria-pressed', 'true')
+        # The write reaches the screen; the level of the devices opens on the one at work.
+        for _ in range(5 if small else 6):
+            ui('#step').click()
+        expect(ui('.level.busy')).to_have_text(['Sistema', 'Dispositivi'])
+        ui('.level').nth(0).click()
+        ui('.level').nth(4).click()
+        expect(ui('.view-row [data-view=schermo]')).to_have_attribute('aria-pressed', 'true')
+        assert ui('.dots.fresh').count() >= 5, ui('.dots.fresh').count()
+        beside(page, 'Scheda madre')
+        expect(view.locator('.legs')).to_contain_text('Dal programma allo schermo')
+        assert 'ciao' in ui('.computer .shown').all_text_contents()
+        beside(page, 'Tempi')
+        assert view.locator('tr.now').count() == ui('.times .solid.lit').count() >= 3
+        # From the button to the program, seven stages.
+        beside(page, 'Accensione')
+        expect(view.locator('.stages li')).to_have_count(7)
+        view.get_by_role('button', name='La memoria', exact=True).click()
+        expect(view.locator('.stage-text')).to_contain_text('Il firmware interroga la RAM')
+        view.get_by_role('button', name='Accendi', exact=True).click()
+        expect(view.locator('.stage-text')).to_contain_text('./programma')
+        assert not lab.errors, lab.errors
+        context.close()
+        # On a phone the picture follows the value, or shows everything.
+        context = browser.new_context(viewport={'width': 390, 'height': 844}, has_touch=True, is_mobile=True)
+        lab = Follower(context, url).open(language)
+        ui, page = lab.ui, lab.page
+        page.get_by_role('button', name='Codice', exact=True).click()
+        lab.write(MACHINES[language])
+        ui('#watch').click()
+        expect(ui('.player')).to_be_visible(timeout=60000)
+        beside(page, 'Scheda madre')
+        expect(ui('.legs > li.now')).to_have_count(1, timeout=30000)
+        page.get_by_role('button', name='Pausa', exact=True).locator('visible=true').first.click()
+        wide = "document.querySelector('.computer').viewBox.baseVal.width"
+        near = page.evaluate(wide)
+        ui('.whole-view').click()
+        assert page.evaluate(wide) > near * 1.2, (near, page.evaluate(wide))
+        assert page.evaluate('document.documentElement.scrollWidth - innerWidth') <= 0
+        assert not lab.errors, lab.errors
+        context.close()
+        report(f'{language}: scheda madre, RAM, schermo, tempi e accensione dallo stesso programma, anche sul telefono')
+    return visit
+
+
+VISITS = {'python': python, 'cpp': cpp, 'java': java, 'r': r, 'assembly': computer('assembly'), 'arm': computer('arm')}
 
 
 def main():
     with serve(ROOT) as (url, pin), sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path=os.environ.get('CHROMIUM') or shutil.which('chromium'),
                                              args=['--disable-dev-shm-usage', '--ignore-certificate-errors-spki-list=' + pin])
-        for choice in sys.argv[1:] or [*VISITS, 'assembly', 'arm']:
+        for choice in sys.argv[1:] or VISITS:
             language, _, only = choice.partition(':')
             if only != 'visita':
                 follow(browser, url, language, only)
-            # The visit to the simulator of the processor is in navigation.py.
-            if language in VISITS and (not only or only == 'visita'):
+            # The rest of the visit to the simulators of the processor is in navigation.py.
+            if not only or only == 'visita':
                 VISITS[language](browser, url)
         browser.close()
     print('PASS: esecuzione passo per passo')

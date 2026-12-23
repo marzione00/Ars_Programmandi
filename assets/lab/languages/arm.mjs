@@ -14,7 +14,7 @@ export default {
   symbols:['x0','x1','x2','x8','#','[',']',',','=',':','!','sp','//','0x'],
   engine:()=>new AssemblyEngine(processor),processor,
   start:'Preparazione del simulatore',
-  inspector:'Processore',debug:true,
+  debug:true,
   template:'.data\ntesto:  .ascii "Ciao!\\n"\n        lunghezza = . - testo\n\n.text\n.global _start\n\n_start:\n    mov x0, #1              // 1 = schermo\n    ldr x1, =testo          // indirizzo del testo\n    mov x2, #lunghezza      // quanti byte\n    mov x8, #64             // servizio 64: write\n    svc #0\n\n    mov x0, #0              // codice 0 = tutto bene\n    mov x8, #93             // servizio 93: exit\n    svc #0\n',
   // A check is written after the program of the student, in the same source.
   checkFile:'verifica.s',checkPrefix:'@SORGENTE@\n.text\n',

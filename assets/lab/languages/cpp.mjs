@@ -54,7 +54,7 @@ export default {
   opens:/[{(]\s*(?:\/\/.*)?$/,braces:true,
   symbols:['{','}','(',')','[',']',';','<','>','"','\'','#','=','==','!=','&','*','::','->','+','-','/','%'],
   engine:()=>new WorkerEngine('./cpp.worker.mjs'),
-  inspector:'Memoria',trace:'cpp',
+  trace:'cpp',
   // The program that checks an exercise includes the one of the student, whose main gets another name.
   checkFile:'verifica.cpp',checkPrefix:'#define main main_dello_studente\n#include "@PROGRAMMA@"\n#undef main\n',
   start:'Preparazione del compilatore C++',

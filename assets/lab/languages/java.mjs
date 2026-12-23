@@ -81,7 +81,7 @@ export default {
   opens:/[{(]\s*(?:\/\/.*)?$/,braces:true,
   symbols:['{','}','(',')','[',']',';','.','"','<','>','=','==','!=','+','-','*','/','%','@'],
   engine:()=>new WorkerEngine('./java.worker.mjs'),
-  inspector:'Memoria',trace:'java',
+  trace:'java',
   start:'Preparazione del compilatore Java',
   template:'import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner tastiera = new Scanner(System.in);\n        System.out.print("Come ti chiami? ");\n        String nome = tastiera.nextLine();\n        System.out.println("Ciao, " + nome + "!");\n    }\n}\n',
   errors:ERRORS,

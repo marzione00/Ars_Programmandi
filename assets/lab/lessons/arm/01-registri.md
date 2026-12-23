@@ -26,7 +26,7 @@ x21 = 12
 
 Dopo `add` i due operandi sono ancora nei loro registri, perché il risultato ha una destinazione propria. Un numero scritto nell’istruzione è preceduto da `#`; tutto ciò che segue `//` è un commento.
 
-Premi **Al rallentatore** per seguire il programma in un disegno. **Passo** esegue un’istruzione e si ferma, **Indietro** la annulla. Il disegno mostra sedici registri, scelti fra quelli che il programma usa; la tabella in fondo al pannello **Processore** li contiene tutti.
+Premi **Al rallentatore** per seguire il programma in un disegno. **Passo** esegue un’istruzione e si ferma, **Indietro** la annulla. Il disegno mostra sedici registri, scelti fra quelli che il programma usa; la tabella in fondo alla scheda **Passo passo** li contiene tutti.
 
 Un programma non termina da solo: deve chiederlo al sistema operativo con il servizio 93.
 
