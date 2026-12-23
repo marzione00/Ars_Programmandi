@@ -20,10 +20,17 @@ Il file system trasforma una distesa di blocchi numerati in cartelle e file. Per
 Il programma cerca il byte 9000 di un file i cui blocchi stanno in punti lontani del disco.
 :::r
 ```esempio vista="perche"
-blocchi <- c(120, 121, 500, 87)              # dove si trova il contenuto del file
+# Trova in quale blocco del disco si trova un punto di un file.
+
+# Il file occupa quattro blocchi, che sul disco non sono vicini.
+blocchi <- c(120, 121, 500, 87)
+# Il byte da raggiungere, contando dall’inizio del file.
 posizione <- 9000
+# Ogni blocco contiene 4096 byte: la divisione dice in quale si trova.
 indice <- posizione %/% 4096
+# Il resto dice a quale distanza dall’inizio del blocco.
 distanza <- posizione %% 4096
+# Mostra i tre numeri; + 1 perché in R si conta da 1.
 c(blocco_del_file = indice, blocco_del_disco = blocchi[indice + 1], distanza = distanza)
 ```
 ```uscita
@@ -33,9 +40,15 @@ c(blocco_del_file = indice, blocco_del_disco = blocchi[indice + 1], distanza = d
 :::
 :::python
 ```esempio vista="perche"
-blocchi = [120, 121, 500, 87]     # dove si trova il contenuto del file
+# Trova in quale blocco del disco si trova un punto di un file.
+
+# Il file occupa quattro blocchi, che sul disco non sono vicini.
+blocchi = [120, 121, 500, 87]
+# Il byte da raggiungere, contando dall’inizio del file.
 posizione = 9000
+# Ogni blocco contiene 4096 byte: divmod() dà insieme il blocco e la distanza dal suo inizio.
 indice, distanza = divmod(posizione, 4096)
+# Cerca il blocco nell’elenco e scrive i tre numeri.
 print("blocco", indice, "del file, blocco", blocchi[indice], "del disco, distanza", distanza)
 ```
 ```uscita
@@ -44,13 +57,22 @@ blocco 2 del file, blocco 500 del disco, distanza 808
 :::
 :::cpp
 ```esempio vista="perche"
+// Trova in quale blocco del disco si trova un punto di un file.
+
+// Aggiunge gli strumenti per scrivere sullo schermo e leggere dalla tastiera.
 #include <iostream>
+// Aggiunge vector, un elenco che può crescere.
 #include <vector>
 
+// Il programma comincia da qui: main è la prima funzione eseguita.
 int main() {
-    std::vector<int> blocchi{120, 121, 500, 87};   // dove si trova il contenuto del file
+    // Il file occupa quattro blocchi, che sul disco non sono vicini.
+    std::vector<int> blocchi{120, 121, 500, 87};
+    // Il byte da raggiungere, contando dall’inizio del file.
     int posizione = 9000;
+    // Ogni blocco contiene 4096 byte: la divisione dà il blocco, il resto la distanza dal suo inizio.
     int indice = posizione / 4096, distanza = posizione % 4096;
+    // Cerca il blocco nell’elenco e scrive i tre numeri.
     std::cout << "blocco " << indice << " del file, blocco " << blocchi[indice] << " del disco, distanza " << distanza << "\n";
 }
 ```
@@ -60,11 +82,19 @@ blocco 2 del file, blocco 500 del disco, distanza 808
 :::
 :::java
 ```esempio vista="perche"
+// Trova in quale blocco del disco si trova un punto di un file.
+
+// In Java tutto il codice sta dentro una classe: questa si chiama Main.
 public class Main {
+    // Il programma comincia da qui: main è il primo metodo eseguito.
     public static void main(String[] args) {
-        int[] blocchi = {120, 121, 500, 87};      // dove si trova il contenuto del file
+        // Il file occupa quattro blocchi, che sul disco non sono vicini.
+        int[] blocchi = {120, 121, 500, 87};
+        // Il byte da raggiungere, contando dall’inizio del file.
         int posizione = 9000;
+        // Ogni blocco contiene 4096 byte: la divisione dà il blocco, il resto la distanza dal suo inizio.
         int indice = posizione / 4096, distanza = posizione % 4096;
+        // Cerca il blocco nell’elenco e scrive i tre numeri.
         System.out.println("blocco " + indice + " del file, blocco " + blocchi[indice] + " del disco, distanza " + distanza);
     }
 }
@@ -75,22 +105,38 @@ blocco 2 del file, blocco 500 del disco, distanza 808
 :::
 :::assembly
 ```esempio vista="perche"
-section .data
-blocchi dq 120, 121, 500, 87    ; dove si trova il contenuto del file
+; Trova in quale blocco del disco si trova un punto di un file.
 
+; Da qui in poi ci sono i dati, già scritti in memoria alla partenza.
+section .data
+; Il file occupa quattro blocchi, che sul disco non sono vicini.
+blocchi dq 120, 121, 500, 87
+
+; Da qui in poi ci sono le istruzioni del programma.
 section .text
+; Rende visibile al sistema il punto di partenza.
 global _start
 
+; Il programma comincia da qui.
 _start:
+    ; Il byte da raggiungere, contando dall’inizio del file.
     mov rax, 9000
+    ; Ne fa una copia.
     mov rbx, rax
-    shr rbx, 12                 ; blocco del file: diviso 4096
-    mov r12, [blocchi + rbx*8]  ; blocco del disco
+    ; Spostare di 12 bit equivale a dividere per 4096: ecco il blocco del file.
+    shr rbx, 12
+    ; Cerca nell’elenco il blocco del disco.
+    mov r12, [blocchi + rbx*8]
+    ; Un’altra copia.
     mov r13, rax
-    and r13, 4095               ; distanza dentro il blocco
+    ; Gli ultimi 12 bit sono la distanza dall’inizio del blocco.
+    and r13, 4095
 
+    ; Prepara la richiesta al sistema numero 60: terminare il programma.
     mov rax, 60
+    ; Il codice 0 dice che tutto è andato bene.
     mov rdi, 0
+    ; Chiede al sistema di eseguire: qui il programma finisce.
     syscall
 ```
 ```registri
@@ -101,21 +147,36 @@ r13 = 808
 :::
 :::arm
 ```esempio vista="perche"
-.data
-blocchi: .quad 120, 121, 500, 87    // dove si trova il contenuto del file
+// Trova in quale blocco del disco si trova un punto di un file.
 
+// Da qui in poi ci sono i dati, già scritti in memoria alla partenza.
+.data
+// Il file occupa quattro blocchi, che sul disco non sono vicini.
+blocchi: .quad 120, 121, 500, 87
+
+// Da qui in poi ci sono le istruzioni del programma.
 .text
+// Rende visibile al sistema il punto di partenza.
 .global _start
 
+// Il programma comincia da qui.
 _start:
+    // Il byte da raggiungere, contando dall’inizio del file.
     mov x0, #9000
-    lsr x19, x0, #12            // blocco del file: diviso 4096
+    // Spostare di 12 bit equivale a dividere per 4096: ecco il blocco del file.
+    lsr x19, x0, #12
+    // L’indirizzo dell’elenco.
     ldr x1, =blocchi
-    ldr x20, [x1, x19, lsl #3]  // blocco del disco
-    and x21, x0, #4095          // distanza dentro il blocco
+    // Cerca nell’elenco il blocco del disco.
+    ldr x20, [x1, x19, lsl #3]
+    // Gli ultimi 12 bit sono la distanza dall’inizio del blocco.
+    and x21, x0, #4095
 
+    // Il codice 0 dice che tutto è andato bene.
     mov x0, #0
+    // Prepara la richiesta al sistema numero 93: terminare il programma.
     mov x8, #93
+    // Chiede al sistema di eseguire: qui il programma finisce.
     svc #0
 ```
 ```registri

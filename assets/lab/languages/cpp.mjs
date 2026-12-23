@@ -58,7 +58,7 @@ export default {
   // The program that checks an exercise includes the one of the student, whose main gets another name.
   checkFile:'verifica.cpp',checkPrefix:'#define main main_dello_studente\n#include "@PROGRAMMA@"\n#undef main\n',
   start:'Preparazione del compilatore C++',
-  template:'#include <iostream>\n#include <string>\n\nint main() {\n    std::string nome;\n    std::cout << "Come ti chiami? ";\n    std::cin >> nome;\n    std::cout << "Ciao, " << nome << "!\\n";\n    return 0;\n}\n',
+  template:'// Scrivi qui il tuo programma e premi Esegui.\n\n// Aggiunge gli strumenti per scrivere sullo schermo e leggere dalla tastiera.\n#include <iostream>\n// Aggiunge string, il tipo dei testi.\n#include <string>\n\n// Il programma comincia da qui.\nint main() {\n    // Prepara una variabile che conterrà un testo.\n    std::string nome;\n    // Mostra la domanda.\n    std::cout << "Come ti chiami? ";\n    // Aspetta la risposta e la mette in nome.\n    std::cin >> nome;\n    // Saluta; \\n manda a capo.\n    std::cout << "Ciao, " << nome << "!\\n";\n}\n',
   errors:ERRORS,
   places(text){return [...text.matchAll(/^(?:\.\/)?([^\s:/][^:\n]*?\.(?:cpp|cc|cxx|h|hpp)):(\d+)(?::(\d+))?:/gim)].map(m=>({path:m[1],line:Number(m[2]),column:Number(m[3])||0}));},
   // The first error, with its notes and its own place; an error inside the library is placed where the

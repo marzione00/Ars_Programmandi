@@ -24,6 +24,12 @@ export class Editor{
   get value(){return this.area.value;}
   get lines(){return this.value.split('\n').length;}
   get lineHeight(){return parseFloat(getComputedStyle(this.area).lineHeight)||24;}
+  // How many characters of a line are visible, also while the editor itself is not on the screen.
+  get columns(){
+    const style=getComputedStyle(this.area),pen=this.pen??=document.createElement('canvas').getContext('2d');pen.font=`${style.fontSize} ${style.fontFamily}`;
+    const wide=this.area.clientWidth||Math.min(document.documentElement.clientWidth,900)-52,letter=pen.measureText('m'.repeat(50)).width/50||9;
+    return Math.floor((wide-2*(parseFloat(style.paddingLeft)||12))/letter);
+  }
   get padding(){return parseFloat(getComputedStyle(this.area).paddingTop)||0;}
   open(text,grammar,label,stops=new Set()){this.grammar=grammar;this.area.value=text;this.area.setAttribute('aria-label','Codice · '+label);this.area.setSelectionRange(0,0);this.area.scrollTop=this.area.scrollLeft=0;this.rows=text.split('\n');this.marks={error:new Set(),stop:stops,current:0};this.draw();}
   position(){const before=this.value.slice(0,this.area.selectionStart).split('\n');return {line:before.length,column:before.at(-1).length+1};}

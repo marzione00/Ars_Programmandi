@@ -27,9 +27,15 @@ Il programma è identico su entrambi i processori: a cambiare sono le istruzioni
 :::
 :::r
 ```esempio vista="istruzioni"
+# Somma tre numeri: lo stesso lavoro, per confrontare le istruzioni di due famiglie di processori.
+
+# I tre numeri.
 v <- c(121, 118, 124)
+# La somma parte da zero.
 somma <- 0
+# Aggiunge un numero alla volta.
 for (x in v) somma <- somma + x
+# Mostra il risultato.
 somma
 ```
 ```uscita
@@ -38,10 +44,17 @@ somma
 :::
 :::python
 ```esempio vista="istruzioni"
+# Somma tre numeri: lo stesso lavoro, per confrontare le istruzioni di due famiglie di processori.
+
+# I tre numeri.
 v = [121, 118, 124]
+# La somma parte da zero.
 somma = 0
+# Prende un numero alla volta.
 for x in v:
+    # Lo aggiunge.
     somma += x
+# Scrive il risultato.
 print(somma)
 ```
 ```uscita
@@ -50,12 +63,20 @@ print(somma)
 :::
 :::cpp
 ```esempio vista="istruzioni"
+// Somma tre numeri: lo stesso lavoro, per confrontare le istruzioni di due famiglie di processori.
+
+// Aggiunge gli strumenti per scrivere sullo schermo e leggere dalla tastiera.
 #include <iostream>
 
+// Il programma comincia da qui: main è la prima funzione eseguita.
 int main() {
+    // I tre numeri.
     int v[] = {121, 118, 124};
+    // La somma parte da zero.
     int somma = 0;
+    // Aggiunge un numero alla volta.
     for (int x : v) somma += x;
+    // Scrive il risultato.
     std::cout << somma << "\n";
 }
 ```
@@ -65,11 +86,19 @@ int main() {
 :::
 :::java
 ```esempio vista="istruzioni"
+// Somma tre numeri: lo stesso lavoro, per confrontare le istruzioni di due famiglie di processori.
+
+// In Java tutto il codice sta dentro una classe: questa si chiama Main.
 public class Main {
+    // Il programma comincia da qui: main è il primo metodo eseguito.
     public static void main(String[] args) {
+        // I tre numeri.
         int[] v = {121, 118, 124};
+        // La somma parte da zero.
         int somma = 0;
+        // Aggiunge un numero alla volta.
         for (int x : v) somma += x;
+        // Scrive il risultato.
         System.out.println(somma);
     }
 }
@@ -80,19 +109,32 @@ public class Main {
 :::
 :::assembly
 ```esempio vista="istruzioni"
+; Somma tre numeri: lo stesso lavoro, per confrontare le istruzioni di due famiglie di processori.
+
+; Da qui in poi ci sono i dati, già scritti in memoria alla partenza.
 section .data
+; I tre numeri, otto byte ciascuno.
 v dq 121, 118, 124
 
+; Da qui in poi ci sono le istruzioni del programma.
 section .text
+; Rende visibile al sistema il punto di partenza.
 global _start
 
+; Il programma comincia da qui.
 _start:
-    mov rbx, [v]                ; 8 byte
-    add rbx, [v + 8]            ; legge e somma in una sola istruzione
+    ; Legge il primo in un registro.
+    mov rbx, [v]
+    ; x86 può leggere dalla memoria e sommare in una sola istruzione.
+    add rbx, [v + 8]
+    ; Lo stesso con il terzo.
     add rbx, [v + 16]
 
+    ; Prepara la richiesta al sistema numero 60: terminare il programma.
     mov rax, 60
+    ; Il codice 0 dice che tutto è andato bene.
     mov rdi, 0
+    ; Chiede al sistema di eseguire: qui il programma finisce.
     syscall
 ```
 ```registri
@@ -101,21 +143,36 @@ rbx = 363
 :::
 :::arm
 ```esempio vista="istruzioni"
+// Somma tre numeri: lo stesso lavoro, per confrontare le istruzioni di due famiglie di processori.
+
+// Da qui in poi ci sono i dati, già scritti in memoria alla partenza.
 .data
+// I tre numeri, otto byte ciascuno.
 v: .quad 121, 118, 124
 
+// Da qui in poi ci sono le istruzioni del programma.
 .text
+// Rende visibile al sistema il punto di partenza.
 .global _start
 
+// Il programma comincia da qui.
 _start:
-    ldr x0, =v                  // l'indirizzo non entra in un'istruzione
-    ldp x1, x2, [x0]            // due letture in una volta
+    // Un indirizzo non entra in un’istruzione di quattro byte: ARM lo legge da una riserva vicina al programma.
+    ldr x0, =v
+    // ldp legge due numeri in una volta.
+    ldp x1, x2, [x0]
+    // Legge il terzo.
     ldr x3, [x0, #16]
-    add x19, x1, x2             // i calcoli avvengono fra registri
+    // In ARM i calcoli avvengono soltanto fra registri.
+    add x19, x1, x2
+    // Aggiunge il terzo.
     add x19, x19, x3
 
+    // Il codice 0 dice che tutto è andato bene.
     mov x0, #0
+    // Prepara la richiesta al sistema numero 93: terminare il programma.
     mov x8, #93
+    // Chiede al sistema di eseguire: qui il programma finisce.
     svc #0
 ```
 ```registri

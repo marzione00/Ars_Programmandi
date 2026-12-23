@@ -5,19 +5,32 @@ obiettivo: Eseguire un programma un’istruzione alla volta e leggere i registri
 Il processore esegue istruzioni elementari: copia un valore, somma due numeri, passa a un’altra istruzione. L’assembly le rappresenta con un nome breve seguito dagli operandi. I valori su cui lavora si trovano nei registri, sedici celle da 64 bit interne al processore.
 
 ```esempio
+; Due calcoli con i registri, le caselle in cui il processore tiene i numeri su cui lavora.
+
+; Da qui in poi ci sono le istruzioni del programma.
 section .text
+; Rende visibile al sistema il punto di partenza.
 global _start
 
+; Il programma comincia da qui.
 _start:
-    mov rax, 7          ; copia 7 in rax
-    mov rbx, 5          ; copia 5 in rbx
-    add rax, rbx        ; rax = rax + rbx
-    sub rbx, 2          ; rbx = rbx - 2
+    ; Mette 7 nel registro rax.
+    mov rax, 7
+    ; Mette 5 nel registro rbx.
+    mov rbx, 5
+    ; Aggiunge a rax il valore di rbx: rax diventa 12.
+    add rax, rbx
+    ; Toglie 2 da rbx: rbx diventa 3.
+    sub rbx, 2
 
-    mov r12, rax        ; conserva il risultato
+    ; Conserva il risultato in r12, perché rax servirà per terminare.
+    mov r12, rax
 
-    mov rax, 60         ; servizio 60: termina il programma
-    mov rdi, 0          ; codice 0: nessun errore
+    ; Prepara la richiesta al sistema numero 60: terminare il programma.
+    mov rax, 60
+    ; Il codice 0 dice che tutto è andato bene.
+    mov rdi, 0
+    ; Chiede al sistema di eseguire: qui il programma finisce.
     syscall
 ```
 ```registri
@@ -47,17 +60,29 @@ Ciascun registro si può usare per intero oppure in parte.
 Scrivere nei 32 bit bassi azzera la metà alta del registro, scrivere in 8 o 16 bit lascia invariato il resto.
 
 ```esempio
+; Mostra che cosa cambia quando si scrive in una parte soltanto di un registro.
+
+; Da qui in poi ci sono le istruzioni del programma.
 section .text
+; Rende visibile al sistema il punto di partenza.
 global _start
 
+; Il programma comincia da qui.
 _start:
-    mov rbx, -1         ; tutti i 64 bit a 1
-    mov bl, 0           ; cambiano soltanto gli 8 bit bassi
+    ; Il numero −1 ha tutti i 64 bit a 1.
+    mov rbx, -1
+    ; bl è il nome degli 8 bit più bassi di rbx: gli altri 56 restano com’erano.
+    mov bl, 0
+    ; Lo stesso valore di partenza in rcx.
     mov rcx, -1
-    mov ecx, 0          ; anche la metà alta diventa zero
+    ; ecx è la metà bassa di rcx. Scrivere in una parte di 32 bit azzera anche la metà alta: è una regola del processore.
+    mov ecx, 0
 
+    ; Prepara la richiesta al sistema numero 60: terminare il programma.
     mov rax, 60
+    ; Il codice 0 dice che tutto è andato bene.
     mov rdi, 0
+    ; Chiede al sistema di eseguire: qui il programma finisce.
     syscall
 ```
 ```registri

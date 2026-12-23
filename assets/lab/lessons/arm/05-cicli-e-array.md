@@ -5,19 +5,33 @@ obiettivo: Ripetere un gruppo di istruzioni e percorrere una sequenza di valori.
 Un ciclo è un salto all’indietro. Servono un contatore, le istruzioni da ripetere e una condizione che, prima o poi, smetta di essere vera.
 
 ```esempio
+// Somma i numeri da 100 a 1.
+
+// Da qui in poi ci sono le istruzioni del programma.
 .text
+// Rende visibile al sistema il punto di partenza.
 .global _start
 
+// Il programma comincia da qui.
 _start:
-    mov x19, #0                 // somma
-    mov x1, #100                // contatore, da 100 a 1
+    // La somma parte da zero.
+    mov x19, #0
+    // Il contatore parte da 100 e scende.
+    mov x1, #100
+// L’inizio del ciclo.
 giro:
+    // Aggiunge il contatore alla somma.
     add x19, x19, x1
-    subs x1, x1, #1             // toglie 1 e aggiorna i flag
-    b.ne giro                   // finché non arriva a zero
+    // Toglie 1 al contatore e aggiorna i flag.
+    subs x1, x1, #1
+    // b.ne torna all’inizio finché il contatore non arriva a zero.
+    b.ne giro
 
+    // Il codice 0 dice che tutto è andato bene.
     mov x0, #0
+    // Prepara la richiesta al sistema numero 93: terminare il programma.
     mov x8, #93
+    // Chiede al sistema di eseguire: qui il programma finisce.
     svc #0
 ```
 ```registri
@@ -33,25 +47,44 @@ Fai clic sul numero di una riga per inserire un punto di arresto, poi premi **Es
 La forma `[x1], #8` legge un elemento e porta l’indirizzo al successivo. Un ciclo che percorre un array diventa così molto breve.
 
 ```esempio
-.data
-v:  .quad 4, 9, 1, 7, 3
-    quanti = (. - v) / 8        // numero di elementi, calcolato dall'assemblatore
+// Trova il numero più grande di un array.
 
+// Da qui in poi ci sono i dati, già scritti in memoria alla partenza.
+.data
+// Cinque numeri di otto byte.
+v:  .quad 4, 9, 1, 7, 3
+    // Il punto indica la posizione attuale: la lunghezza in byte divisa per 8 dà il numero degli elementi.
+    quanti = (. - v) / 8
+
+// Da qui in poi ci sono le istruzioni del programma.
 .text
+// Rende visibile al sistema il punto di partenza.
 .global _start
 
+// Il programma comincia da qui.
 _start:
+    // L’indirizzo del primo elemento.
     ldr x1, =v
+    // Quanti elementi restano da esaminare.
     mov x2, #quanti
-    ldr x19, [x1]               // il più grande visto finora
+    // Il più grande visto finora è il primo.
+    ldr x19, [x1]
+// L’inizio del ciclo: legge un elemento e avanza di 8 byte.
 1:  ldr x3, [x1], #8
+    // Lo confronta con il più grande.
     cmp x3, x19
+    // Sceglie il maggiore dei due.
     csel x19, x3, x19, gt
+    // Un elemento in meno.
     subs x2, x2, #1
+    // Continua finché ne restano; 1b è l’etichetta 1 più vicina andando indietro.
     b.ne 1b
 
+    // Il codice 0 dice che tutto è andato bene.
     mov x0, #0
+    // Prepara la richiesta al sistema numero 93: terminare il programma.
     mov x8, #93
+    // Chiede al sistema di eseguire: qui il programma finisce.
     svc #0
 ```
 ```registri
@@ -65,26 +98,47 @@ Il punto indica la posizione corrente: la differenza `. - v` è il numero di byt
 Quando serve anche la posizione si tiene un indice e lo si moltiplica per la dimensione di un elemento con `lsl`: di 3 posti per otto byte, di 2 per quattro.
 
 ```esempio
+// Trova la posizione dell’ultimo valore negativo di un array.
+
+// Da qui in poi ci sono i dati, già scritti in memoria alla partenza.
 .data
+// Cinque numeri di quattro byte.
 v:  .word 12, -5, 8, -1, 20
 
+// Da qui in poi ci sono le istruzioni del programma.
 .text
+// Rende visibile al sistema il punto di partenza.
 .global _start
 
+// Il programma comincia da qui.
 _start:
+    // L’indirizzo del primo.
     ldr x1, =v
-    mov x2, #0                      // indice
-    mov x19, #-1                    // posizione dell'ultimo valore negativo
+    // L’indice.
+    mov x2, #0
+    // La posizione trovata; −1 significa «nessuna».
+    mov x19, #-1
+// L’inizio del ciclo: confronta l’indice con 5.
 1:  cmp x2, #5
+    // Se sono finiti esce; 2f è l’etichetta 2 più vicina andando avanti.
     b.ge 2f
-    ldrsw x3, [x1, x2, lsl #2]      // quattro byte, con il loro segno
+    // Legge quattro byte e ne conserva il segno.
+    ldrsw x3, [x1, x2, lsl #2]
+    // Confronta il valore con zero.
     cmp x3, #0
+    // Se è negativo conserva l’indice, altrimenti lascia la risposta com’è.
     csel x19, x2, x19, lt
+    // Passa al seguente.
     add x2, x2, #1
+    // Torna all’inizio.
     b 1b
+// La fine del ciclo.
 2:
+    // Il codice 0 dice che tutto è andato bene.
     mov x0, #0
+    // Prepara la richiesta al sistema numero 93: terminare il programma.
     mov x8, #93
+    // Chiede al sistema di eseguire: qui il programma finisce.
     svc #0
 ```
 ```registri

@@ -12,9 +12,15 @@ Per i numeri negativi si usa il complemento a due: il primo bit pesa in negativo
 
 :::python
 ```esempio vista=bit
+# Mostra come i bit rappresentano numeri interi, negativi e troppo grandi.
+
+# Un numero positivo.
 a = 5
+# Un numero negativo.
 b = -300
+# Due alla settantesima: più di 64 bit.
 c = 2 ** 70
+# Scrive la somma e il numero grande.
 print(a + b, c)
 ```
 ```uscita
@@ -25,14 +31,24 @@ La vista **Bit** segue il valore appena modificato; dal menu se ne può sceglier
 :::
 :::cpp
 ```esempio vista=bit
+// Mostra come i bit rappresentano numeri interi, negativi e troppo grandi.
+
+// Aggiunge gli strumenti per scrivere sullo schermo e leggere dalla tastiera.
 #include <iostream>
 
+// Il programma comincia da qui: main è la prima funzione eseguita.
 int main() {
+    // Un numero positivo in quattro byte.
     int a = 5;
+    // Un numero negativo.
     int b = -300;
+    // unsigned char usa un solo byte e arriva a 255.
     unsigned char c = 250;
+    // Il risultato supera 255: la parte che non entra si perde.
     c = c + 10;
+    // static_cast<int> fa scrivere il valore come numero e non come carattere.
     std::cout << a + b << " " << static_cast<int>(c) << "\n";
+    // Restituisce 0 al sistema: il programma è finito senza errori.
     return 0;
 }
 ```
@@ -44,12 +60,21 @@ La vista **Bit** segue il valore appena modificato; dal menu se ne può sceglier
 :::
 :::java
 ```esempio vista=bit
+// Mostra come i bit rappresentano numeri interi, negativi e troppo grandi.
+
+// In Java tutto il codice sta dentro una classe: questa si chiama Main.
 public class Main {
+    // Il programma comincia da qui: main è il primo metodo eseguito.
     public static void main(String[] args) {
+        // Un numero positivo in quattro byte.
         int a = 5;
+        // Un numero negativo.
         int b = -300;
+        // Il più grande valore di un int.
         int massimo = 2147483647;
+        // Aggiunge 1: il risultato ricomincia dal valore più piccolo.
         int oltre = massimo + 1;
+        // Le parentesi fanno calcolare la somma prima di unirla al testo.
         System.out.println((a + b) + " " + oltre);
     }
 }
@@ -62,10 +87,17 @@ La vista **Bit** segue il valore appena modificato; dal menu se ne può sceglier
 :::
 :::r
 ```esempio vista=bit
+# Mostra come i bit rappresentano numeri interi, negativi e troppo grandi.
+
+# La L indica un intero di 32 bit.
 a <- 5L
+# Un intero negativo.
 b <- -300L
+# Il più grande intero di R.
 massimo <- .Machine$integer.max
+# Aggiunge 1: il risultato non è rappresentabile e diventa NA. L’avviso viene spento.
 oltre <- suppressWarnings(massimo + 1L)
+# Scrive la somma e il valore mancante.
 print(c(a + b, oltre))
 ```
 ```uscita
@@ -76,18 +108,31 @@ La vista **Bit** segue il valore appena modificato; dal menu se ne può sceglier
 :::
 :::assembly
 ```esempio vista=bit
+; Mostra come i bit rappresentano numeri interi, negativi e troppo grandi.
+
+; Da qui in poi ci sono le istruzioni del programma.
 section .text
+; Rende visibile al sistema il punto di partenza.
 global _start
 
+; Il programma comincia da qui.
 _start:
+    ; Un numero positivo in 64 bit.
     mov rbx, 5
+    ; Un numero negativo: i bit più alti valgono tutti 1.
     mov r12, -300
+    ; La somma usa gli stessi circuiti per tutti i segni.
     add r12, rbx
+    ; Un numero che sta in un byte.
     mov r13, 250
-    add r13b, 10        ; otto bit: 260 non entra
+    ; r13b è un registro di otto bit: 260 non entra e resta 4.
+    add r13b, 10
 
+    ; Prepara la richiesta al sistema numero 60: terminare il programma.
     mov rax, 60
+    ; Il codice 0 dice che tutto è andato bene.
     mov rdi, 0
+    ; Chiede al sistema di eseguire: qui il programma finisce.
     syscall
 ```
 ```registri
@@ -99,19 +144,33 @@ La vista **Bit** segue il registro appena modificato; dal menu se ne può scegli
 :::
 :::arm
 ```esempio vista=bit
+// Mostra come i bit rappresentano numeri interi, negativi e troppo grandi.
+
+// Da qui in poi ci sono le istruzioni del programma.
 .text
+// Rende visibile al sistema il punto di partenza.
 .global _start
 
+// Il programma comincia da qui.
 _start:
+    // Un numero positivo in 64 bit.
     mov x1, #5
+    // Un numero negativo: i bit più alti valgono tutti 1.
     mov x19, #-300
+    // La somma usa gli stessi circuiti per tutti i segni.
     add x19, x19, x1
+    // Quattro miliardi, in 32 bit.
     ldr w20, =4000000000
-    adds w20, w20, w20          // 32 bit: 8 miliardi non entrano
-    cset x21, cs                // il riporto, dal flag C
+    // Il doppio non entra in 32 bit: la parte in più si perde.
+    adds w20, w20, w20
+    // Il riporto resta nel flag C: 1 significa che il risultato non è entrato.
+    cset x21, cs
 
+    // Il codice 0 dice che tutto è andato bene.
     mov x0, #0
+    // Prepara la richiesta al sistema numero 93: terminare il programma.
     mov x8, #93
+    // Chiede al sistema di eseguire: qui il programma finisce.
     svc #0
 ```
 ```registri
@@ -131,9 +190,15 @@ Un numero come 0,1 in base due è periodico, come 1/3 in base dieci, quindi vien
 
 :::python
 ```esempio vista=bit
+# Somma 0,1 e 0,2: in base due questi numeri sono approssimati, e il risultato non è esattamente 0,3.
+
+# Il valore più vicino a 0,1 che i bit permettono.
 x = 0.1
+# La somma eredita le approssimazioni.
 y = x + 0.2
+# Scrive il risultato e il confronto con 0.3.
 print(y, y == 0.3)
+# Due numeri con la virgola si confrontano ammettendo una piccola differenza.
 print(abs(y - 0.3) < 1e-9)
 ```
 ```uscita
@@ -143,14 +208,24 @@ True
 :::
 :::cpp
 ```esempio vista=bit
+// Somma 0,1 e 0,2: in base due questi numeri sono approssimati, e il risultato non è esattamente 0,3.
+
+// Aggiunge le funzioni matematiche, come la radice quadrata.
 #include <cmath>
+// Aggiunge gli strumenti per scrivere sullo schermo e leggere dalla tastiera.
 #include <iostream>
 
+// Il programma comincia da qui: main è la prima funzione eseguita.
 int main() {
+    // Il valore più vicino a 0,1 che i bit permettono.
     double x = 0.1;
+    // La somma eredita le approssimazioni.
     double y = x + 0.2;
+    // boolalpha scrive true e false al posto di 1 e 0; il confronto è falso.
     std::cout << std::boolalpha << (y == 0.3) << "\n";
+    // Due numeri con la virgola si confrontano ammettendo una piccola differenza.
     std::cout << (std::abs(y - 0.3) < 1e-9) << "\n";
+    // Restituisce 0 al sistema: il programma è finito senza errori.
     return 0;
 }
 ```
@@ -161,11 +236,19 @@ true
 :::
 :::java
 ```esempio vista=bit
+// Somma 0,1 e 0,2: in base due questi numeri sono approssimati, e il risultato non è esattamente 0,3.
+
+// In Java tutto il codice sta dentro una classe: questa si chiama Main.
 public class Main {
+    // Il programma comincia da qui: main è il primo metodo eseguito.
     public static void main(String[] args) {
+        // Il valore più vicino a 0,1 che i bit permettono.
         double x = 0.1;
+        // La somma eredita le approssimazioni.
         double y = x + 0.2;
+        // Scrive il risultato e il confronto con 0.3.
         System.out.println(y + " " + (y == 0.3));
+        // Due numeri con la virgola si confrontano ammettendo una piccola differenza.
         System.out.println(Math.abs(y - 0.3) < 1e-9);
     }
 }
@@ -177,9 +260,15 @@ true
 :::
 :::r
 ```esempio vista=bit
+# Somma 0,1 e 0,2: in base due questi numeri sono approssimati, e il risultato non è esattamente 0,3.
+
+# Il valore più vicino a 0,1 che i bit permettono.
 x <- 0.1
+# La somma eredita le approssimazioni.
 y <- x + 0.2
+# Il confronto esatto è falso.
 print(y == 0.3)
+# all.equal() ammette una piccola differenza; isTRUE() dà una risposta sicura.
 print(isTRUE(all.equal(y, 0.3)))
 ```
 ```uscita
@@ -193,24 +282,42 @@ R stampa sette cifre significative, quindi `print(y)` mostra 0.3 e nasconde la d
 I numeri con la virgola hanno registri propri, da `xmm0` a `xmm15`, e istruzioni proprie, come `movsd` e `addsd`. `ucomisd` confronta due numeri e `movq` copia i 64 bit così come sono in un registro ordinario.
 
 ```esempio vista=bit
+; Somma 0,1 e 0,2: in base due questi numeri sono approssimati, e il risultato non è esattamente 0,3.
+
+; Da qui in poi ci sono i dati, già scritti in memoria alla partenza.
 section .data
+; Tre numeri con la virgola, otto byte ciascuno.
 x dq 0.1
+; Il secondo.
 y dq 0.2
+; Il terzo, per il confronto.
 z dq 0.3
 
+; Da qui in poi ci sono le istruzioni del programma.
 section .text
+; Rende visibile al sistema il punto di partenza.
 global _start
 
+; Il programma comincia da qui.
 _start:
+    ; I numeri con la virgola hanno registri propri, da xmm0 a xmm15.
     movsd xmm0, [x]
-    addsd xmm0, [y]     ; 0,30000000000000004
+    ; La somma dà 0,30000000000000004.
+    addsd xmm0, [y]
+    ; Prepara la risposta: 0 significa diversi.
     mov rbx, 0
+    ; Confronta con 0,3.
     ucomisd xmm0, [z]
-    sete bl             ; 1 se fossero uguali
-    movq r12, xmm0      ; gli stessi 64 bit, letti come intero
+    ; sete scrive 1 se i due numeri sono uguali.
+    sete bl
+    ; Copia gli stessi 64 bit in un registro intero, per vederli.
+    movq r12, xmm0
 
+    ; Prepara la richiesta al sistema numero 60: terminare il programma.
     mov rax, 60
+    ; Il codice 0 dice che tutto è andato bene.
     mov rdi, 0
+    ; Chiede al sistema di eseguire: qui il programma finisce.
     syscall
 ```
 ```registri
@@ -221,20 +328,35 @@ r12 = 4599075939470750516
 Per questo motivo due numeri con la virgola si confrontano ammettendo una piccola differenza. Quando bastano pochi decimali si può lavorare con interi, scegliendo un’unità più piccola: 12,10 euro diventano 1210 centesimi.
 
 ```esempio vista=bit
+; Somma due importi contando i centesimi: con gli interi il risultato è esatto.
+
+; Da qui in poi ci sono le istruzioni del programma.
 section .text
+; Rende visibile al sistema il punto di partenza.
 global _start
 
+; Il programma comincia da qui.
 _start:
-    mov rax, 1210       ; 12,10 euro in centesimi
-    add rax, 2490       ; 24,90 euro
+    ; 12,10 euro in centesimi.
+    mov rax, 1210
+    ; Aggiunge 24,90 euro.
+    add rax, 2490
+    ; Il divisore: cento centesimi fanno un euro.
     mov rcx, 100
+    ; Prepara rdx per la divisione.
     cqo
+    ; Divide.
     idiv rcx
-    mov rbx, rax        ; euro
-    mov r12, rdx        ; centesimi
+    ; Il quoziente sono gli euro.
+    mov rbx, rax
+    ; Il resto sono i centesimi.
+    mov r12, rdx
 
+    ; Prepara la richiesta al sistema numero 60: terminare il programma.
     mov rax, 60
+    ; Il codice 0 dice che tutto è andato bene.
     mov rdi, 0
+    ; Chiede al sistema di eseguire: qui il programma finisce.
     syscall
 ```
 ```registri
@@ -246,26 +368,46 @@ r12 = 0
 I numeri con la virgola hanno registri propri, da `d0` a `d31`, e istruzioni proprie, come `fadd`. `fcmp` confronta due numeri e `fmov` copia i 64 bit così come sono in un registro ordinario.
 
 ```esempio vista=bit
+// Somma 0,1 e 0,2: in base due questi numeri sono approssimati, e il risultato non è esattamente 0,3.
+
+// Da qui in poi ci sono i dati, già scritti in memoria alla partenza.
 .data
+// Tre numeri con la virgola, otto byte ciascuno.
 x: .double 0.1
+// Il secondo.
 y: .double 0.2
+// Il terzo, per il confronto.
 z: .double 0.3
 
+// Da qui in poi ci sono le istruzioni del programma.
 .text
+// Rende visibile al sistema il punto di partenza.
 .global _start
 
+// Il programma comincia da qui.
 _start:
+    // L’indirizzo del primo.
     ldr x9, =x
-    ldr d0, [x9]                // 0,1
-    ldr d1, [x9, #8]            // 0,2
-    ldr d2, [x9, #16]           // 0,3
-    fadd d0, d0, d1             // 0,30000000000000004
+    // I numeri con la virgola hanno registri propri, da d0 a d31: legge 0,1.
+    ldr d0, [x9]
+    // Legge 0,2.
+    ldr d1, [x9, #8]
+    // Legge 0,3.
+    ldr d2, [x9, #16]
+    // La somma dà 0,30000000000000004.
+    fadd d0, d0, d1
+    // Confronta con 0,3.
     fcmp d0, d2
-    cset x19, eq                // 1 se fossero uguali
-    fmov x20, d0                // gli stessi 64 bit, letti come intero
+    // 1 se fossero uguali.
+    cset x19, eq
+    // Copia gli stessi 64 bit in un registro intero, per vederli.
+    fmov x20, d0
 
+    // Il codice 0 dice che tutto è andato bene.
     mov x0, #0
+    // Prepara la richiesta al sistema numero 93: terminare il programma.
     mov x8, #93
+    // Chiede al sistema di eseguire: qui il programma finisce.
     svc #0
 ```
 ```registri
@@ -276,19 +418,33 @@ x20 = 4599075939470750516
 Per questo motivo due numeri con la virgola si confrontano ammettendo una piccola differenza. Quando bastano pochi decimali si può lavorare con interi, scegliendo un’unità più piccola: 12,10 euro diventano 1210 centesimi.
 
 ```esempio vista=bit
+// Somma due importi contando i centesimi: con gli interi il risultato è esatto.
+
+// Da qui in poi ci sono le istruzioni del programma.
 .text
+// Rende visibile al sistema il punto di partenza.
 .global _start
 
+// Il programma comincia da qui.
 _start:
-    mov x0, #1210               // 12,10 euro in centesimi
-    mov x1, #2490               // 24,90 euro
+    // 12,10 euro in centesimi.
+    mov x0, #1210
+    // 24,90 euro.
+    mov x1, #2490
+    // La somma.
     add x0, x0, x1
+    // Il divisore: cento centesimi fanno un euro.
     mov x2, #100
-    udiv x19, x0, x2            // euro
-    msub x20, x19, x2, x0       // centesimi
+    // Il quoziente sono gli euro.
+    udiv x19, x0, x2
+    // Il resto sono i centesimi.
+    msub x20, x19, x2, x0
 
+    // Il codice 0 dice che tutto è andato bene.
     mov x0, #0
+    // Prepara la richiesta al sistema numero 93: terminare il programma.
     mov x8, #93
+    // Chiede al sistema di eseguire: qui il programma finisce.
     svc #0
 ```
 ```registri
@@ -307,7 +463,11 @@ Un testo è una sequenza di numeri, uno per carattere. La tabella Unicode assegn
 
 :::python
 ```esempio vista=bit
+# Conta i caratteri di una parola e i byte che occupa: una lettera accentata ne richiede due.
+
+# Cinque lettere, una accentata.
 nome = "Città"
+# len() conta i caratteri; encode() trasforma il testo in byte.
 print(len(nome), len(nome.encode()))
 ```
 ```uscita
@@ -316,12 +476,20 @@ print(len(nome), len(nome.encode()))
 :::
 :::cpp
 ```esempio vista=bit
+// Conta i caratteri di una parola e i byte che occupa: una lettera accentata ne richiede due.
+
+// Aggiunge gli strumenti per scrivere sullo schermo e leggere dalla tastiera.
 #include <iostream>
+// Aggiunge string, il tipo dei testi.
 #include <string>
 
+// Il programma comincia da qui: main è la prima funzione eseguita.
 int main() {
+    // Cinque lettere, una accentata.
     std::string nome = "Città";
+    // In C++ size() conta i byte: 6.
     std::cout << nome.size() << "\n";
+    // Restituisce 0 al sistema: il programma è finito senza errori.
     return 0;
 }
 ```
@@ -333,12 +501,20 @@ Per C++ una `std::string` è una sequenza di byte: `size` ne conta sei, anche se
 :::
 :::java
 ```esempio vista=bit
+// Conta i caratteri di una parola e i byte che occupa: una lettera accentata ne richiede due.
+
+// Rende disponibili i nomi delle codifiche.
 import java.nio.charset.StandardCharsets;
 
+// In Java tutto il codice sta dentro una classe: questa si chiama Main.
 public class Main {
+    // Il programma comincia da qui: main è il primo metodo eseguito.
     public static void main(String[] args) {
+        // Cinque lettere, una accentata.
         String nome = "Città";
+        // Trasforma il testo in byte e li conta.
         int byteUtf8 = nome.getBytes(StandardCharsets.UTF_8).length;
+        // length() conta i caratteri.
         System.out.println(nome.length() + " " + byteUtf8);
     }
 }
@@ -349,7 +525,11 @@ public class Main {
 :::
 :::r
 ```esempio vista=bit
+# Conta i caratteri di una parola e i byte che occupa: una lettera accentata ne richiede due.
+
+# Cinque lettere, una accentata.
 nome <- "Città"
+# nchar() conta i caratteri oppure, se richiesto, i byte.
 print(c(nchar(nome), nchar(nome, type = "bytes")))
 ```
 ```uscita
@@ -358,21 +538,36 @@ print(c(nchar(nome), nchar(nome, type = "bytes")))
 :::
 :::assembly
 ```esempio vista=bit
+; Conta i caratteri di una parola e i byte che occupa: una lettera accentata ne richiede due.
+
+; Da qui in poi ci sono i dati, già scritti in memoria alla partenza.
 section .data
+    ; L’assemblatore mette in memoria i byte del testo.
     nome db "Città"
+    ; La lunghezza in byte: 6.
     lunghezza equ $ - nome
 
+; Da qui in poi ci sono le istruzioni del programma.
 section .text
+; Rende visibile al sistema il punto di partenza.
 global _start
 
+; Il programma comincia da qui.
 _start:
+    ; La copia in un registro.
     mov rbx, lunghezza
-    movzx r12, byte [nome]          ; C
-    movzx r13, byte [nome + 4]      ; primo byte di à
-    movzx r14, byte [nome + 5]      ; secondo byte di à
+    ; Il primo byte: 67, il codice della C.
+    movzx r12, byte [nome]
+    ; La à occupa due byte: questo è il primo…
+    movzx r13, byte [nome + 4]
+    ; … e questo il secondo.
+    movzx r14, byte [nome + 5]
 
+    ; Prepara la richiesta al sistema numero 60: terminare il programma.
     mov rax, 60
+    ; Il codice 0 dice che tutto è andato bene.
     mov rdi, 0
+    ; Chiede al sistema di eseguire: qui il programma finisce.
     syscall
 ```
 ```registri
@@ -384,22 +579,38 @@ r14 = 0xA0
 :::
 :::arm
 ```esempio vista=bit
+// Conta i caratteri di una parola e i byte che occupa: una lettera accentata ne richiede due.
+
+// Da qui in poi ci sono i dati, già scritti in memoria alla partenza.
 .data
+// L’assemblatore mette in memoria i byte del testo.
 nome:   .ascii "Città"
+        // La lunghezza in byte: 6.
         lunghezza = . - nome
 
+// Da qui in poi ci sono le istruzioni del programma.
 .text
+// Rende visibile al sistema il punto di partenza.
 .global _start
 
+// Il programma comincia da qui.
 _start:
+    // La copia in un registro.
     mov x19, #lunghezza
+    // L’indirizzo del testo.
     ldr x1, =nome
-    ldrb w20, [x1]              // C
-    ldrb w21, [x1, #4]          // primo byte di à
-    ldrb w22, [x1, #5]          // secondo byte di à
+    // Il primo byte: 67, il codice della C.
+    ldrb w20, [x1]
+    // La à occupa due byte: questo è il primo…
+    ldrb w21, [x1, #4]
+    // … e questo il secondo.
+    ldrb w22, [x1, #5]
 
+    // Il codice 0 dice che tutto è andato bene.
     mov x0, #0
+    // Prepara la richiesta al sistema numero 93: terminare il programma.
     mov x8, #93
+    // Chiede al sistema di eseguire: qui il programma finisce.
     svc #0
 ```
 ```registri

@@ -25,15 +25,15 @@ export class Lens{
   #work;#code=null;#asked=null;#memory=new MemoryWork();#calls;
   // language: its id. processor: the simulated one, for a program in assembly. translate(recording): a promise of
   // the instructions of the program. lesson(file): opens a lesson of the path on how a computer works.
-  constructor({language,processor,translate,lesson}){
-    Object.assign(this,{language,processor,translate,lesson});
+  // below: the level of the title above the views, which the analysis bench has and the laboratories do not.
+  constructor({language,processor,translate,lesson,below=1}){
+    Object.assign(this,{language,processor,translate,lesson,below});
     this.open='';this.value='';this.view=null;this.index=-1;this.#work=processor?new MachineWork(processor):new ProgramWork();this.#calls=processor?new MachineCalls(processor):new ProgramCalls(language);
     this.computer=new ComputerViews(this,language==='arm');this.drawings={cache:new CacheDrawing(),sistema:new SystemDrawing(),...this.computer.drawings};
     this.menu=new Menu({choose:id=>this.choose(id),drawing:processor?'Registri, memoria e schermo a ogni fase.':''});this.buttons=this.menu.buttons;this.bar=this.menu.node;
     this.body=el('section',{class:'lens',hidden:true});
   }
-  // The page of R has the view below a title of its own; in the other laboratories nothing comes before it.
-  title(text){return el(this.language==='r'?'h4':'h2',{class:'lens-title'},text);}
+  title(text){return el('h'+(this.below+1),{class:'lens-title'},text);}
   // Without a view, or with the first one, there is only the drawing of the program.
   choose(id){
     for(const name of ['scheda','accensione'])this.computer.drawings[name].stop();this.open=id==='disegno'?'':id;this.menu.show(this.open||'disegno');

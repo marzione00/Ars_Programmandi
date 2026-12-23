@@ -22,14 +22,14 @@
 <link rel="stylesheet" href="assets/theme.css" integrity="sha384-nMAQZXvvwK5rtbakgfZcvQc8Qu7AQefyWqIjHrm3r1VPJ6BjvzuW9w9iknzko1t/">
 <link rel="stylesheet" href="assets/entry.css" integrity="sha384-GZ7NXe52sUh4cwIoezkhpe/0PM8I9JXL8KiS9nc7SlyQbC3LD0waSLLxO4QJpxv5">
 <link rel="stylesheet" href="assets/signature.css" integrity="sha384-mclxAVskH3kxN3LUFc3qXBb9FnitghQ9TNwFbUdjIGKaulj7Y4UlccKQTTbZcDTs">
-<script type="module" src="assets/entry.mjs" integrity="sha384-FIwrLGhcaIxOoTgWnw+DkA04xHC9iTS7/EcTeZY9uxNAJwRMd+Lm2j9E90BDjKFu"></script>
+<script type="module" src="assets/entry.mjs" integrity="sha384-nDF4v5uUBofs+kcCr3KME1BDGH979dlsEduJzDO+cz5lfHELkPfMeY/tj5QSi4Yr"></script>
 <script defer src="assets/background.js" integrity="sha384-ZeYsmdJ/s4ylrTWPE8LwjbAu8uMv5KyM8PrYKFZ5S0ylT9vfGhFrJX7I5vrtbhzU"></script>
 </head>
 <body>
 <a class="skip" href="#scelta">Vai alla scelta del linguaggio</a>
 <header class="top">
   <a class="brand" href="./" aria-current="page"><img src="assets/mark.svg" width="32" height="32" alt=""><span>Ars <strong>Programmandi</strong></span></a>
-  <nav class="languages" aria-label="Laboratori"><a href="r.html">R</a><a href="lab.html?linguaggio=python">Python</a><a href="lab.html?linguaggio=cpp">C++</a><a href="lab.html?linguaggio=java">Java</a><a href="lab.html?linguaggio=assembly">Assembly x86</a><a href="lab.html?linguaggio=arm">Assembly ARM</a></nav>
+  <nav class="languages" aria-label="Laboratori"><a href="lab.html?linguaggio=r">R</a><a href="lab.html?linguaggio=python">Python</a><a href="lab.html?linguaggio=cpp">C++</a><a href="lab.html?linguaggio=java">Java</a><a href="lab.html?linguaggio=assembly">Assembly x86</a><a href="lab.html?linguaggio=arm">Assembly ARM</a></nav>
   <button type="button" id="theme" class="quiet">Tema chiaro</button>
 </header>
 <main class="page">
@@ -41,7 +41,7 @@
   <ol id="scelta" class="choices">
     <li id="scelta-r">
       <span class="stand"><svg class="symbol" width="70" height="70" aria-hidden="true"><use href="assets/symbols.svg#tabella"/></svg></span>
-      <div><h2><a href="r.html">R</a></h2><p class="use">Statistica, grafici e analisi dei dati.</p><p>Dati in tabelle, modelli e grafici con poche righe. Comprende i notebook R Markdown e i pacchetti CRAN.</p></div>
+      <div><h2><a href="lab.html?linguaggio=r">R</a></h2><p class="use">Statistica, grafici e analisi dei dati.</p><p>Dati in tabelle, modelli e grafici con poche righe. I notebook R Markdown, i progetti e i pacchetti CRAN stanno nel <a class="aside" href="r.html">banco di analisi</a>.</p></div>
       <figure><figcaption class="sr-only">La media di tre misure in R</figcaption><pre><code>misure &lt;- c(12.1, 11.8, 12.4)
 mean(misure)</code></pre></figure>
     </li>
@@ -91,7 +91,7 @@ sdiv x0, x1, x4          // il quoziente è in x0</code></pre></figure>
   <p class="note samples">I riquadri mostrano lo stesso calcolo, la media di tre misure, nei sei linguaggi. Per C++, Java e assembly sono riportate soltanto le righe centrali del programma.</p>
   <section class="machine-path" aria-labelledby="calcolatore"><span class="stand"><svg class="symbol" width="70" height="70" aria-hidden="true"><use href="assets/symbols.svg#lente"/></svg></span><div><h2 id="calcolatore">Come funziona un calcolatore</h2><p>Ventuno lezioni comuni ai sei laboratori, con esempi nel linguaggio scelto. Dalle porte logiche alla ALU e al ciclo del processore; dai numeri in bit alla memoria virtuale e alla cache; dal sorgente all’eseguibile; poi il sistema operativo, i processi, l’avvio della macchina e la rete. Infine l’interno del calcolatore: scheda madre, RAM, disco, schermo, corrente e calore.</p></div></section>
   <section class="machine-path" aria-labelledby="sicurezza"><span class="stand"><svg class="symbol" width="70" height="70" aria-hidden="true"><use href="assets/symbols.svg#gate"/></svg></span><div><h2 id="sicurezza">Scrivere codice sicuro</h2><p>Otto lezioni sugli errori che aprono un programma a chi lo attacca, e su come si correggono: dati non controllati, scritture oltre un array, numeri che traboccano, iniezioni, password, numeri casuali e cifratura, corse critiche, messaggi di errore.</p></div></section>
-  <section class="machine-path" aria-labelledby="esempi"><span class="stand"><svg class="symbol" width="70" height="70" aria-hidden="true"><use href="assets/symbols.svg#file"/></svg></span><div><h2 id="esempi">Raccolta di esempi</h2><p>553 programmi brevi e completi, divisi per tema: 141 in Python, 105 in R, 94 in C++, 85 in Java, 64 in assembly x86 e 64 in assembly ARM. Si cercano con una parola e si aprono nell’editor.</p></div></section>
+  <section class="machine-path" aria-labelledby="esempi"><span class="stand"><svg class="symbol" width="70" height="70" aria-hidden="true"><use href="assets/symbols.svg#file"/></svg></span><div><h2 id="esempi">Raccolta di esempi</h2><p>653 programmi divisi per tema: 163 in Python, 141 in R, 107 in C++, 98 in Java, 72 in assembly x86 e 72 in assembly ARM. Ciascuno dice all’inizio che cosa fa e spiega ogni riga; i più lunghi vanno dal problema al risultato. Si cercano con una parola e si aprono nell’editor.</p></div></section>
   <p class="note">Il lavoro resta in questo browser, separato per ciascun linguaggio.</p>
 </main>
 <footer class="signature"><div><p><strong>Marzio De Corato</strong> · Licenza <a rel="license" href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.it">CC BY-NC-SA 4.0</a></p><nav aria-label="Informazioni sul sito"><a href="crediti.html">Licenza e crediti</a><a href="https://github.com/marzione00/R_Lab/blob/main/PRIVACY.md">Dati e riservatezza</a><a href="https://github.com/marzione00/R_Lab/blob/main/SECURITY.md">Sicurezza</a><a href="https://github.com/marzione00/R_Lab">Codice del sito</a></nav></div></footer>

@@ -19,11 +19,18 @@ Una funzione può chiamare se stessa, perché ogni chiamata ha il proprio riquad
 
 :::python
 ```esempio vista=perche
+# Calcola 3 × 2 × 1 con una funzione che richiama sé stessa: ogni chiamata ha un proprio riquadro sullo stack.
+
+# La funzione riceve un numero.
 def fattoriale(n):
+    # Il caso più semplice: qui le chiamate si fermano.
     if n == 1:
+        # Restituisce 1 e il suo riquadro scompare.
         return 1
+    # Per calcolare il risultato aspetta quello della chiamata seguente.
     return n * fattoriale(n - 1)
 
+# La prima chiamata.
 print(fattoriale(3))
 ```
 ```uscita
@@ -32,17 +39,27 @@ print(fattoriale(3))
 :::
 :::cpp
 ```esempio vista=perche
+// Calcola 3 × 2 × 1 con una funzione che richiama sé stessa: ogni chiamata ha un proprio riquadro sullo stack.
+
+// Aggiunge gli strumenti per scrivere sullo schermo e leggere dalla tastiera.
 #include <iostream>
 
+// La funzione riceve un numero.
 int fattoriale(int n) {
+    // Il caso più semplice: qui le chiamate si fermano.
     if (n == 1) {
+        // Restituisce 1 e il suo riquadro scompare.
         return 1;
     }
+    // Per calcolare il risultato aspetta quello della chiamata seguente.
     return n * fattoriale(n - 1);
 }
 
+// Il programma comincia da qui: main è la prima funzione eseguita.
 int main() {
+    // La prima chiamata.
     std::cout << fattoriale(3) << "\n";
+    // Restituisce 0 al sistema: il programma è finito senza errori.
     return 0;
 }
 ```
@@ -52,15 +69,24 @@ int main() {
 :::
 :::java
 ```esempio vista=perche
+// Calcola 3 × 2 × 1 con una funzione che richiama sé stessa: ogni chiamata ha un proprio riquadro sullo stack.
+
+// In Java tutto il codice sta dentro una classe: questa si chiama Main.
 public class Main {
+    // Il metodo riceve un numero.
     static int fattoriale(int n) {
+        // Il caso più semplice: qui le chiamate si fermano.
         if (n == 1) {
+            // Restituisce 1 e il suo riquadro scompare.
             return 1;
         }
+        // Per calcolare il risultato aspetta quello della chiamata seguente.
         return n * fattoriale(n - 1);
     }
 
+    // Il programma comincia da qui: main è il primo metodo eseguito.
     public static void main(String[] args) {
+        // La prima chiamata.
         System.out.println(fattoriale(3));
     }
 }
@@ -71,12 +97,19 @@ public class Main {
 :::
 :::r
 ```esempio vista=perche
+# Calcola 3 × 2 × 1 con una funzione che richiama sé stessa: ogni chiamata ha un proprio riquadro sullo stack.
+
+# La funzione riceve un numero.
 fattoriale <- function(n) {
+  # Il caso più semplice: qui le chiamate si fermano.
   if (n == 1) {
+    # Restituisce 1 e il suo riquadro scompare.
     return(1)
   }
+  # Per calcolare il risultato aspetta quello della chiamata seguente.
   n * fattoriale(n - 1)
 }
+# La prima chiamata.
 print(fattoriale(3))
 ```
 ```uscita
@@ -87,32 +120,56 @@ In R il posto delle variabili locali è un ambiente, una tabella di nomi creata 
 :::
 :::assembly
 ```esempio vista=perche
+; Calcola 3 × 2 × 1 con una funzione che richiama sé stessa: ogni chiamata ha un proprio riquadro sullo stack.
+
+; Da qui in poi ci sono le istruzioni del programma.
 section .text
+; Rende visibile al sistema il punto di partenza.
 global _start
 
 ; fattoriale: n in rdi, risultato in rax
 fattoriale:
-    push rbp            ; conserva l'inizio del riquadro precedente
-    mov rbp, rsp        ; da qui comincia il riquadro di questa chiamata
-    sub rsp, 16         ; spazio per una variabile locale
+    ; Conserva sullo stack l’inizio del riquadro di chi ha chiamato.
+    push rbp
+    ; Da qui comincia il riquadro di questa chiamata.
+    mov rbp, rsp
+    ; Riserva sedici byte per una variabile locale.
+    sub rsp, 16
+    ; Vi mette il numero ricevuto.
     mov [rbp - 8], rdi
+    ; Il risultato del caso più semplice.
     mov rax, 1
+    ; Confronta il numero con 1.
     cmp rdi, 1
+    ; Se non è più grande il risultato è pronto.
     jle .fine
+    ; Il numero precedente.
     dec rdi
+    ; Chiama sé stessa: nasce un altro riquadro.
     call fattoriale
+    ; Moltiplica il risultato per il numero conservato.
     imul rax, [rbp - 8]
+; Il punto di uscita.
 .fine:
-    leave               ; toglie il riquadro
+    ; leave toglie il riquadro.
+    leave
+    ; Torna a chi ha chiamato.
     ret
 
+; Il programma comincia da qui.
 _start:
+    ; Il numero di cui calcolare il fattoriale.
     mov rdi, 3
+    ; La prima chiamata.
     call fattoriale
+    ; Conserva il risultato, 6.
     mov rbx, rax
 
+    ; Prepara la richiesta al sistema numero 60: terminare il programma.
     mov rax, 60
+    ; Il codice 0 dice che tutto è andato bene.
     mov rdi, 0
+    ; Chiede al sistema di eseguire: qui il programma finisce.
     syscall
 ```
 ```registri
@@ -123,32 +180,56 @@ Il registro `rsp` indica la cima dello stack, `rbp` l’inizio del riquadro in u
 :::
 :::arm
 ```esempio vista=perche
+// Calcola 3 × 2 × 1 con una funzione che richiama sé stessa: ogni chiamata ha un proprio riquadro sullo stack.
+
+// Da qui in poi ci sono le istruzioni del programma.
 .text
+// Rende visibile al sistema il punto di partenza.
 .global _start
 
 // fattoriale: n in x0, risultato in x0
 fattoriale:
-    stp x29, x30, [sp, #-32]!   // un riquadro di 32 byte, con l'indirizzo di ritorno
-    mov x29, sp                 // da qui comincia il riquadro di questa chiamata
-    str x0, [x29, #16]          // una variabile locale
+    // Riserva 32 byte e vi salva l’indirizzo di ritorno, che la prossima chiamata cambierebbe.
+    stp x29, x30, [sp, #-32]!
+    // Da qui comincia il riquadro di questa chiamata.
+    mov x29, sp
+    // Conserva nel riquadro il numero ricevuto.
+    str x0, [x29, #16]
+    // Lo confronta con 1.
     cmp x0, #1
+    // Se non è più grande va al caso più semplice.
     b.le 1f
+    // Il numero precedente.
     sub x0, x0, #1
+    // Chiama sé stessa: nasce un altro riquadro.
     bl fattoriale
+    // Riprende il numero conservato.
     ldr x1, [x29, #16]
+    // Lo moltiplica per il risultato.
     mul x0, x0, x1
+    // Va all’uscita.
     b 2f
+// Il caso più semplice: il risultato è 1.
 1:  mov x0, #1
-2:  ldp x29, x30, [sp], #32     // toglie il riquadro
+// Toglie il riquadro.
+2:  ldp x29, x30, [sp], #32
+    // Torna a chi ha chiamato.
     ret
 
+// Il programma comincia da qui.
 _start:
+    // Il numero di cui calcolare il fattoriale.
     mov x0, #3
+    // La prima chiamata.
     bl fattoriale
+    // Conserva il risultato, 6.
     mov x19, x0
 
+    // Il codice 0 dice che tutto è andato bene.
     mov x0, #0
+    // Prepara la richiesta al sistema numero 93: terminare il programma.
     mov x8, #93
+    // Chiede al sistema di eseguire: qui il programma finisce.
     svc #0
 ```
 ```registri
@@ -184,25 +265,43 @@ Il servizio `brk` sposta la fine dello heap. Con l’argomento 0 risponde soltan
 :::
 :::assembly
 ```esempio vista="cache"
+; Chiede al sistema altra memoria e la usa: è così che cresce lo heap.
+
+; Da qui in poi ci sono le istruzioni del programma.
 section .text
+; Rende visibile al sistema il punto di partenza.
 global _start
 
+; Il programma comincia da qui.
 _start:
-    mov rax, 12             ; brk
+    ; Richiesta numero 12, brk: sposta la fine dello heap.
+    mov rax, 12
+    ; Con 0 chiede soltanto dove si trova adesso.
     mov rdi, 0
-    syscall                 ; in rax la fine attuale
+    ; In rax arriva la fine attuale.
+    syscall
+    ; La conserva: da qui comincerà la memoria nuova.
     mov r13, rax
 
-    lea rdi, [r13+16]       ; 16 byte in più
+    ; lea calcola un indirizzo sedici byte più avanti.
+    lea rdi, [r13+16]
+    ; Di nuovo brk.
     mov rax, 12
+    ; Il sistema sposta la fine: ora ci sono sedici byte in più.
     syscall
 
-    mov qword [r13], 40     ; la memoria nuova si usa come l'altra
+    ; La memoria nuova si usa come l’altra.
+    mov qword [r13], 40
+    ; Aggiunge 2 al valore che contiene.
     add qword [r13], 2
+    ; Lo rilegge: 42.
     mov rbx, [r13]
 
+    ; Prepara la richiesta al sistema numero 60: terminare il programma.
     mov rax, 60
+    ; Il codice 0 dice che tutto è andato bene.
     mov rdi, 0
+    ; Chiede al sistema di eseguire: qui il programma finisce.
     syscall
 ```
 ```registri
@@ -211,28 +310,49 @@ rbx = 42
 :::
 :::arm
 ```esempio vista="cache"
+// Chiede al sistema altra memoria e la usa: è così che cresce lo heap.
+
+// Da qui in poi ci sono le istruzioni del programma.
 .text
+// Rende visibile al sistema il punto di partenza.
 .global _start
 
+// Il programma comincia da qui.
 _start:
-    mov x8, #214                // brk
+    // Richiesta numero 214, brk: sposta la fine dello heap.
+    mov x8, #214
+    // Con 0 chiede soltanto dove si trova adesso.
     mov x0, #0
-    svc #0                      // in x0 la fine attuale
+    // In x0 arriva la fine attuale.
+    svc #0
+    // La conserva: da qui comincerà la memoria nuova.
     mov x20, x0
 
-    add x0, x20, #16            // 16 byte in più
+    // Sedici byte più avanti.
+    add x0, x20, #16
+    // Di nuovo brk.
     mov x8, #214
+    // Il sistema sposta la fine: ora ci sono sedici byte in più.
     svc #0
 
+    // Un valore da scrivere.
     mov x1, #40
-    str x1, [x20]               // la memoria nuova si usa come l'altra
+    // La memoria nuova si usa come l’altra.
+    str x1, [x20]
+    // Lo rilegge.
     ldr x2, [x20]
+    // Aggiunge 2.
     add x2, x2, #2
+    // Lo riscrive.
     str x2, [x20]
+    // Lo rilegge per controllo: 42.
     ldr x19, [x20]
 
+    // Il codice 0 dice che tutto è andato bene.
     mov x0, #0
+    // Prepara la richiesta al sistema numero 93: terminare il programma.
     mov x8, #93
+    // Chiede al sistema di eseguire: qui il programma finisce.
     svc #0
 ```
 ```registri
@@ -244,12 +364,21 @@ x19 = 42
 La conseguenza più importante riguarda l’assegnazione: fa indicare a un nome un oggetto e non copia l’oggetto.
 
 ```esempio vista=perche
+# Mostra quando due nomi indicano lo stesso dato e quando ne nasce una copia.
+
+# Crea una lista.
 voti = [24, 30]
+# Un secondo nome per la stessa lista: non nasce alcuna copia.
 altri = voti
+# La modifica passa dal secondo nome…
 altri.append(27)
+# … e si vede dal primo.
 print(voti)
+# copy() crea una lista nuova con gli stessi valori.
 copia = voti.copy()
+# La modifica riguarda soltanto la copia.
 copia.append(18)
+# L’originale non è cambiata.
 print(voti)
 ```
 ```uscita
@@ -265,17 +394,30 @@ Ogni oggetto conta quanti riferimenti lo indicano. Quando il conto arriva a zero
 In C++ l’assegnazione copia il valore, anche quello di un oggetto grande. Un puntatore o un riferimento permettono di condividerlo.
 
 ```esempio vista=perche
+// Mostra quando due nomi indicano lo stesso dato e quando ne nasce una copia.
+
+// Aggiunge gli strumenti per scrivere sullo schermo e leggere dalla tastiera.
 #include <iostream>
+// Aggiunge vector, un elenco che può crescere.
 #include <vector>
 
+// Il programma comincia da qui: main è la prima funzione eseguita.
 int main() {
+    // Un elenco di due numeri.
     std::vector<int> voti{24, 30};
+    // In C++ l’assegnazione copia tutti i valori.
     std::vector<int> copia = voti;
+    // Il segno & crea invece un altro nome per lo stesso elenco.
     std::vector<int>& altro = voti;
+    // Aggiunge un valore passando dal secondo nome.
     altro.push_back(27);
+    // voti ha tre elementi, la copia due.
     std::cout << voti.size() << " " << copia.size() << "\n";
+    // new crea un numero nello heap e ne dà l’indirizzo.
     int* p = new int(18);
+    // delete lo libera: in C++ tocca al programma.
     delete p;
+    // Restituisce 0 al sistema: il programma è finito senza errori.
     return 0;
 }
 ```
@@ -289,14 +431,25 @@ int main() {
 In Java una variabile di tipo `int` o `double` contiene il valore; una variabile di tipo array o classe contiene un riferimento.
 
 ```esempio vista=perche
+// Mostra quando due nomi indicano lo stesso dato e quando ne nasce una copia.
+
+// In Java tutto il codice sta dentro una classe: questa si chiama Main.
 public class Main {
+    // Il programma comincia da qui: main è il primo metodo eseguito.
     public static void main(String[] args) {
+        // Una variabile semplice contiene il valore.
         int a = 24;
+        // Assegnarla copia il valore.
         int b = a;
+        // Cambiare b non cambia a.
         b = 30;
+        // Una variabile di tipo array contiene un riferimento.
         int[] voti = {24, 30};
+        // Assegnarla copia il riferimento: l’array resta uno solo.
         int[] altri = voti;
+        // La modifica passa dal secondo nome…
         altri[0] = 18;
+        // … e si vede dal primo: scrive 24 e 18.
         System.out.println(a + " " + voti[0]);
     }
 }
@@ -311,10 +464,17 @@ La modifica di `b` lascia `a` com’era, perché il valore è stato copiato. `vo
 In R l’assegnazione lega un nome a un vettore, e il vettore viene copiato soltanto quando uno dei nomi lo modifica.
 
 ```esempio vista=perche
+# Mostra quando due nomi indicano lo stesso dato e quando ne nasce una copia.
+
+# Crea un vettore.
 voti <- c(24, 30)
+# Per ora i due nomi indicano lo stesso vettore.
 altri <- voti
+# Quando uno dei due cambia, R ne fa una copia.
 altri[1] <- 18
+# L’originale è rimasto com’era.
 print(voti)
+# La copia contiene il valore nuovo.
 print(altri)
 ```
 ```uscita

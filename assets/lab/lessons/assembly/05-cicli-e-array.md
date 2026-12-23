@@ -5,20 +5,35 @@ obiettivo: Ripetere un gruppo di istruzioni e percorrere una sequenza di valori.
 Un ciclo è un salto all’indietro. Servono un contatore, le istruzioni da ripetere e una condizione che, prima o poi, smetta di essere vera.
 
 ```esempio
+; Somma i numeri da 1 a 100.
+
+; Da qui in poi ci sono le istruzioni del programma.
 section .text
+; Rende visibile al sistema il punto di partenza.
 global _start
 
+; Il programma comincia da qui.
 _start:
-    mov rbx, 0          ; somma
-    mov rcx, 1          ; contatore
+    ; La somma parte da zero.
+    mov rbx, 0
+    ; Il contatore parte da 1.
+    mov rcx, 1
+; L’inizio del ciclo.
 giro:
+    ; Aggiunge il contatore alla somma.
     add rbx, rcx
+    ; Passa al numero seguente.
     inc rcx
+    ; Confronta con 100.
     cmp rcx, 100
-    jle giro            ; finché rcx <= 100
+    ; Se non lo ha superato torna all’inizio del ciclo.
+    jle giro
 
+    ; Prepara la richiesta al sistema numero 60: terminare il programma.
     mov rax, 60
+    ; Il codice 0 dice che tutto è andato bene.
     mov rdi, 0
+    ; Chiede al sistema di eseguire: qui il programma finisce.
     syscall
 ```
 ```registri
@@ -32,29 +47,53 @@ Fai clic sul numero di una riga per inserire un punto di arresto, poi premi **Es
 L’elemento di indice `i` si trova all’indirizzo iniziale più `i` volte la dimensione di un elemento. Con valori da otto byte la scrittura è `[v + rcx*8]`.
 
 ```esempio
-section .data
-    v dq 4, 9, 1, 7, 3
-    quanti equ ($ - v) / 8      ; numero di elementi, calcolato dall'assemblatore
+; Trova il numero più grande di un array.
 
+; Da qui in poi ci sono i dati, già scritti in memoria alla partenza.
+section .data
+    ; Cinque numeri di otto byte.
+    v dq 4, 9, 1, 7, 3
+    ; $ è il punto attuale: la lunghezza in byte divisa per 8 dà il numero degli elementi.
+    quanti equ ($ - v) / 8
+
+; Da qui in poi ci sono le istruzioni del programma.
 section .text
+; Rende visibile al sistema il punto di partenza.
 global _start
 
+; Il programma comincia da qui.
 _start:
-    mov rbx, [v]                ; il più grande visto finora
+    ; Il più grande visto finora è il primo.
+    mov rbx, [v]
+    ; Si comincia dal secondo, che ha indice 1.
     mov rcx, 1
+; L’inizio del ciclo.
 giro:
+    ; Confronta l’indice con il numero degli elementi.
     cmp rcx, quanti
+    ; Se sono finiti esce dal ciclo.
     jge fine
+    ; Legge l’elemento.
     mov rdx, [v + rcx*8]
+    ; Lo confronta con il più grande.
     cmp rdx, rbx
+    ; Se non è maggiore passa oltre.
     jle avanti
+    ; Altrimenti diventa il nuovo massimo.
     mov rbx, rdx
+; Il punto in cui i due casi si riuniscono.
 avanti:
+    ; Passa all’elemento seguente.
     inc rcx
+    ; Torna all’inizio del ciclo.
     jmp giro
+; La fine del ciclo.
 fine:
+    ; Prepara la richiesta al sistema numero 60: terminare il programma.
     mov rax, 60
+    ; Il codice 0 dice che tutto è andato bene.
     mov rdi, 0
+    ; Chiede al sistema di eseguire: qui il programma finisce.
     syscall
 ```
 ```registri

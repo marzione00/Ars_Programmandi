@@ -77,10 +77,11 @@ base::options(lab.passi = base::local({
   tipo <- function(v) if (inherits(v, 'factor')) 'fattore' else if (inherits(v, c('Date', 'POSIXct'))) 'vettore di date' else switch(typeof(v), double = 'vettore numerico', integer = 'vettore di interi', character = 'vettore di testi', logical = 'vettore logico', 'vettore')
 
   # ---- What the script contains
-  frasi <- list(); utente <- character(); copie <- list(); attese <- list(); numero_attese <- 0L
+  frasi <- list(); linee <- integer(); utente <- character(); copie <- list(); attese <- list(); numero_attese <- 0L
   # testo: how the statement is written, to find it when its position is that of the statement around it.
   frase <- function(tipo, pos, nomi = character(), altro = '', testo = '') {
     p <- if (is.null(pos)) c(1L, 1L, 1L, 1L, 1L, 1L) else as.integer(pos)
+    linee[length(frasi) + 1L] <<- p[1L]
     frasi[[length(frasi) + 1L]] <<- arr(c('""', p[1L], p[5L] - 1L, p[3L], p[6L], js(tipo), arr(c(arr(js(nomi)), js(altro))), '[]', js(testo)))
     length(frasi) - 1L
   }
@@ -91,6 +92,13 @@ base::options(lab.passi = base::local({
     if (testa(e) %in% c('<-', '=', '<<-') && is.symbol(e[[2L]]) && testa(e[[3L]]) == 'function' && !any(all.names(e[[3L]]) %in% RIFLESSE)) trovate <- as.character(e[[2L]])
     if (is.call(e)) for (x in as.list(e)) if (!missing(x) && is.call(x)) trovate <- c(trovate, definite(x))
     trovate
+  }
+  # The lines on which the statements inside other statements begin.
+  possibili <- integer()
+  righe_di <- function(e) {
+    if (!is.call(e)) return(integer())
+    rif <- if (testa(e) == '{') attr(e, 'srcref')
+    c(if (length(rif) > 1L) vapply(rif[-1L], function(uno) as.integer(uno)[1L], 1L), unlist(lapply(as.list(e), function(x) if (missing(x)) integer() else righe_di(x))))
   }
   gancio <- function(f, ...) as.call(list(f, ...))
   citata <- function(e) if (is.call(e) || is.symbol(e)) call('quote', e) else e
@@ -167,6 +175,9 @@ base::options(lab.passi = base::local({
   eventi <- list(); aperto <- NULL; spento <- TRUE; occupato <- FALSE; oltre <- FALSE; inizio <- 0; errore <- NULL
   pila <- list(); corrente <- 1L; ordine <- character(); prima <- character(); noti <- new.env(); numero <- 0L; grafici <- 0L
   modificata <- NULL; modificato <- 0L; fermo <- NULL; ultimi <- list(); guasto <- ''
+  # contati: the steps so far. da: the first one to record. fermate: lines before which the recording can begin, from
+  # da on. arresto: whether a program longer than the recording stops there.
+  contati <- 0; da <- 0; fermate <- integer(); arresto <- FALSE; salta <- FALSE; pendente <- -1L
   collegamento <- lettura <- destinazione <- NULL; livello <- 0L; foglio <- ''; lungo <- 0; meta <- raw(); pigri <- character()
   # What the program prints goes to a file, which stays open until the end: a call that is printing keeps the place
   # it was writing to, even when the recording stops. From there it goes on to where the program was writing
@@ -188,8 +199,12 @@ base::options(lab.passi = base::local({
   scritti <- function() { inoltra(); lungo }
   chiudi_foglio <- function() if (!is.null(collegamento)) { inoltra(); if (sink.number() == livello + 1L) sink(); close(lettura); close(collegamento); collegamento <<- NULL }
   apri <- function(evento, k, altro = '') {
+    salta <<- !length(eventi) && (contati < da || length(fermate) && !(evento %in% c('riga', 'giro') && linee[k + 1L] %in% fermate))
+    contati <<- contati + 1
+    if (salta) return()
+    if (!length(eventi)) { da <<- contati - 1; inizio <<- proc.time()[[3L]] }
     chiudi()
-    if (length(eventi) > LIMITE || proc.time()[[3L]] - inizio > SECONDI) { scritti(); spento <<- TRUE; oltre <<- TRUE }
+    if (length(eventi) > LIMITE || proc.time()[[3L]] - inizio > SECONDI) { scritti(); spento <<- TRUE; oltre <<- TRUE; pendente <<- k; if (arresto) invokeRestart('lab.oltre') }
     else aperto <<- paste0('"event":', js(evento), ',"at":', k, altro)
   }
   chiudi <- function() {
@@ -221,13 +236,18 @@ base::options(lab.passi = base::local({
     env <- parent.frame()
     protetto(function() {
       trova(env); apri('riga', k); if (spento) return()
-      pila[[corrente]]$da <<- k; aggiungi(spiega(e, parte, env))
+      # A for that begins has made no turns yet.
+      pila[[corrente]]$da <<- k; pila[[corrente]]$giri[[as.character(k)]] <<- NULL; if (!salta) aggiungi(spiega(e, parte, env))
     })
   }
   giro <- function(k, nome) {
     env <- parent.frame()
     # The step that ends here still had the value of the round before.
-    protetto(function() { trova(env); fermo <<- nome; apri('giro', k); fermo <<- NULL; if (spento) return(); pila[[corrente]]$da <<- k; aggiungi(paste0(',"loop":', js(breve(get(nome, envir = env, inherits = FALSE))))) })
+    protetto(function() {
+      trova(env); fermo <<- nome; apri('giro', k); fermo <<- NULL; if (spento) return()
+      quale <- as.character(k); fatti <- pila[[corrente]]$giri[[quale]]; pila[[corrente]]$giri[[quale]] <<- if (is.null(fatti)) 1L else fatti + 1L
+      pila[[corrente]]$da <<- k; aggiungi(paste0(',"round":', pila[[corrente]]$giri[[quale]], ',"loop":', js(breve(get(nome, envir = env, inherits = FALSE)))))
+    })
   }
   prova <- function(k, valore) {
     v <- valore
@@ -426,20 +446,25 @@ base::options(lab.passi = base::local({
 
   # ---- The run
   list(
-    esegui = function(testo) {
+    esegui = function(testo, dal = 0, righe = integer(), ferma = FALSE) {
       file <- srcfilecopy('script', strsplit(testo, '\n', fixed = TRUE)[[1L]]); file$passi <- TRUE
       codice <- parse(text = testo, keep.source = TRUE, srcfile = file); rif <- attr(codice, 'srcref')
-      frasi <<- list(); copie <<- list(); eventi <<- list(); aperto <<- NULL; errore <<- NULL; noti <<- new.env(); scritte <<- new.env(); attese <<- list(); numero_attese <<- 0L; ultimi <<- list(); modificata <<- NULL; numero <<- 1L; grafici <<- 0L; occupato <<- FALSE; oltre <<- FALSE; guasto <<- ''
+      frasi <<- list(); linee <<- integer(); copie <<- list(); eventi <<- list(); contati <<- 0; da <<- dal; arresto <<- ferma; salta <<- FALSE; pendente <<- -1L; aperto <<- NULL; errore <<- NULL; noti <<- new.env(); scritte <<- new.env(); attese <<- list(); numero_attese <<- 0L; ultimi <<- list(); modificata <<- NULL; numero <<- 1L; grafici <<- 0L; occupato <<- FALSE; oltre <<- FALSE; guasto <<- ''
       utente <<- unique(unlist(lapply(as.list(codice), definite)))
+      possibili <<- sort(unique(c(vapply(rif, function(uno) as.integer(uno)[1L], 1L), unlist(lapply(as.list(codice), righe_di)))))
+      fermate <<- unique(unlist(lapply(righe, function(una) possibili[possibili >= una][1L]))); fermate <<- fermate[!is.na(fermate)]
       ordine <<- intersect(unique(unlist(lapply(as.list(codice), all.vars))), ls(globalenv())); prima <<- setdiff(ls(globalenv()), ordine)
       pila <<- list(list(env = globalenv(), nome = '', id = 1L, args = character(), da = -1L)); corrente <<- 1L; inizio <<- proc.time()[[3L]]
       foglio <<- tempfile('passi'); lungo <<- 0; collegamento <<- file(foglio, 'wb'); lettura <<- file(foglio, 'rb'); meta <<- raw(); destinazione <<- stdout(); livello <<- sink.number(); sink(collegamento)
       # Values that R computes only when they are used: looking at them would compute them.
       pigri <<- c(pigri, gsub('.*["\']', '', regmatches(testo, gregexpr('delayedAssign\\(\\s*["\'][^"\']+', testo))[[1L]]))
       agganci <- list(plot.new = getHook('plot.new'), grid.newpage = getHook('grid.newpage')); for (g in names(agganci)) setHook(g, function(...) grafici <<- grafici + 1L, 'append')
+      # A followed call takes a little more room than an ordinary one: a recursion gets as deep as without the recording.
+      fondo <- getOption('expressions'); options(expressions = fondo + 40L)
       spento <<- FALSE
       on.exit({
-        protetto(function() { pila <<- pila[1L]; corrente <<- 1L; chiudi() }); spento <<- TRUE; pila <<- list(); noti <<- new.env(); ultimi <<- list(); copie <<- list()
+        if (getOption('expressions') == fondo + 40L) options(expressions = fondo)
+        protetto(function() { pila <<- pila[1L]; corrente <<- 1L; if (!length(eventi)) da <<- contati; chiudi() }); spento <<- TRUE; pila <<- list(); noti <<- new.env(); ultimi <<- list(); copie <<- list()
         for (g in names(agganci)) setHook(g, agganci[[g]], 'replace')
         while (sink.number() > livello + 1L) sink()
         chiudi_foglio()
@@ -452,9 +477,11 @@ base::options(lab.passi = base::local({
       }, error = function(c) if (!spento && !occupato) errore <<- conditionMessage(c), warning = function(c) { if (!spento && !occupato) nota('warning', c); if (!occupato) inoltra() }, message = function(c) { if (!spento && !occupato) nota('message', c); if (!occupato) inoltra() })
       invisible()
     },
+    # The call of an error or of a warning as the script writes it.
+    scritta = function(chiamata) tryCatch(pulita(chiamata), error = function(c) chiamata),
     dati = function() {
       uscite <- if (file.exists(foglio)) paste(readChar(foglio, if (oltre) lungo else file.size(foglio), useBytes = TRUE), collapse = '') else ''; Encoding(uscite) <- 'UTF-8'; unlink(foglio)
-      testo <- paste0('{"statements":', arr(frasi), ',"events":', arr(eventi), ',"more":', if (oltre) 'true' else 'false', ',"fault":', js(guasto), ',"output":', js(uscite), '}')
+      testo <- paste0('{"statements":', arr(frasi), ',"events":', arr(eventi), ',"first":', format(da, scientific = FALSE), ',"lines":', arr(possibili), ',"pending":', pendente, ',"more":', if (oltre) 'true' else 'false', ',"fault":', js(guasto), ',"output":', js(uscite), '}')
       eventi <<- list(); testo
     }
   )

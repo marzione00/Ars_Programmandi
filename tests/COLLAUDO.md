@@ -188,3 +188,13 @@ Su Chrome, Firefox e Safari per computer, su un iPhone, un iPad e un telefono An
 8. Passare da un livello all’altro: la barra dei livelli resta ferma. Tornando a un livello si ritrova l’ultima vista aperta.
 9. Ripetere con «riduci movimento» attivo, nei due temi e su un telefono in verticale e in orizzontale.
 10. Seguire un programma con la velocità **Media**, su un telefono: ogni frase resta il tempo di leggerla, i movimenti partono e arrivano dolcemente, la barra dei livelli non si sposta quando cambia la frase. **Lenta** concede di più, **Veloce** torna a un ritmo rapido.
+
+## R come gli altri linguaggi 4.3.0
+
+1. Dalla pagina iniziale aprire **R**: la pagina ha **Percorso**, **Esempi**, **File** e **Guida** come le altre. «Banco di analisi», nella scheda **File**, apre notebook e progetti; quelli salvati prima dell'aggiornamento ci sono ancora.
+2. In **Esempi**, tema «Analisi complete», aprire «Chi si salvò sul Titanic» e premere **Al rallentatore**: accanto al racconto compare «Il commento» della riga in corso, e il grafico arriva quando l'istruzione che lo disegna viene eseguita.
+3. Scrivere un programma con `readline` e uno con `scan(file = "stdin")`: la pagina chiede i valori, e i numeri casuali estratti prima della domanda non cambiano.
+4. Mettere un punto di arresto dentro un ciclo di tremila giri e premere **Esegui**; poi proseguire con **Passo** oltre il millesimo passaggio.
+5. Scrivere `library(ggplot2)`: compare «Pacchetto da scaricare». Dopo la conferma il programma funziona.
+6. In ogni laboratorio aprire un esempio dal tema «Programmi completi» su un telefono: i commenti si leggono per intero, senza spostare la pagina di lato, sia nella scheda sia nell'editor.
+7. Aprire R, togliere la rete, ricaricare la pagina ed eseguire: lezioni ed esempi si aprono, e al posto del risultato compare l'avviso che il motore ha bisogno della rete.

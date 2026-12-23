@@ -13,17 +13,29 @@ Le operazioni logiche lavorano su ogni coppia di bit in modo indipendente. Combi
 | `mvn` | inverte ogni bit | |
 
 ```esempio
+// Spegne, accende e inverte singoli bit.
+
+// Da qui in poi ci sono le istruzioni del programma.
 .text
+// Rende visibile al sistema il punto di partenza.
 .global _start
 
+// Il programma comincia da qui.
 _start:
+    // Un numero scritto in base due.
     mov x1, #0b11010110
-    and x19, x1, #0b00001111    // restano i quattro bit bassi
-    orr x20, x1, #0b00000001    // imposta il bit 0
-    eor x21, x1, #0b11111111    // inverte gli otto bit bassi
+    // and conserva i bit dove il secondo numero ha 1: restano i quattro più bassi.
+    and x19, x1, #0b00001111
+    // orr accende i bit dove il secondo numero ha 1: qui l’ultimo.
+    orr x20, x1, #0b00000001
+    // eor inverte i bit dove il secondo numero ha 1: tutti e otto.
+    eor x21, x1, #0b11111111
 
+    // Il codice 0 dice che tutto è andato bene.
     mov x0, #0
+    // Prepara la richiesta al sistema numero 93: terminare il programma.
     mov x8, #93
+    // Chiede al sistema di eseguire: qui il programma finisce.
     svc #0
 ```
 ```registri
@@ -39,21 +51,37 @@ Un’istruzione di 32 bit non può contenere una maschera qualunque. Sono ammess
 `lsl` sposta i bit a sinistra e riempie con zeri: ogni posizione equivale a una moltiplicazione per 2. `lsr` li sposta a destra e divide per 2 un numero senza segno; `asr` conserva il segno; `ror` li fa rientrare dall’altra parte.
 
 ```esempio
+// Moltiplica, divide e ruota spostando i bit.
+
+// Da qui in poi ci sono le istruzioni del programma.
 .text
+// Rende visibile al sistema il punto di partenza.
 .global _start
 
+// Il programma comincia da qui.
 _start:
+    // Il numero di partenza.
     mov x1, #5
-    lsl x19, x1, #3             // 5 * 8
+    // Tre posti a sinistra: 5 × 8 = 40.
+    lsl x19, x1, #3
+    // Un altro numero.
     mov x1, #200
-    lsr x20, x1, #2             // 200 / 4
+    // Due posti a destra: 200 / 4 = 50.
+    lsr x20, x1, #2
+    // Un numero negativo.
     mov x1, #-40
-    asr x21, x1, #3             // -40 / 8
+    // asr conserva il segno: −40 / 8 = −5.
+    asr x21, x1, #3
+    // Gli otto bit più bassi a 1.
     mov w1, #0x000000ff
-    ror w22, w1, #4             // i quattro bit bassi passano in cima
+    // ror ruota: i bit che escono da una parte rientrano dall’altra.
+    ror w22, w1, #4
 
+    // Il codice 0 dice che tutto è andato bene.
     mov x0, #0
+    // Prepara la richiesta al sistema numero 93: terminare il programma.
     mov x8, #93
+    // Chiede al sistema di eseguire: qui il programma finisce.
     svc #0
 ```
 ```registri
@@ -68,18 +96,31 @@ x22 = 0xf000000f
 Un colore può occupare tre byte: rosso, verde e blu. `ubfx` estrae un gruppo di bit in una sola istruzione, indicando da quale posizione comincia e quanti sono; `bfi` compie l’operazione opposta e lo inserisce.
 
 ```esempio
+// Estrae il verde da un colore scritto in un solo numero, poi lo toglie.
+
+// Da qui in poi ci sono le istruzioni del programma.
 .text
+// Rende visibile al sistema il punto di partenza.
 .global _start
 
+// Il programma comincia da qui.
 _start:
-    ldr w1, =0x3A7FC2           // rosso 3A, verde 7F, blu C2
-    ubfx w19, w1, #8, #8        // otto bit a partire dall'ottavo: il verde
+    // Tre componenti di 8 bit: rosso 3A, verde 7F, blu C2.
+    ldr w1, =0x3A7FC2
+    // ubfx estrae otto bit a partire dal numero 8: il verde.
+    ubfx w19, w1, #8, #8
+    // Il valore da mettere al suo posto.
     mov w2, #0
-    bfi w1, w2, #8, #8          // toglie il verde
+    // bfi inserisce otto bit in quella posizione: il verde diventa zero.
+    bfi w1, w2, #8, #8
+    // Copia il colore senza verde.
     mov w20, w1
 
+    // Il codice 0 dice che tutto è andato bene.
     mov x0, #0
+    // Prepara la richiesta al sistema numero 93: terminare il programma.
     mov x8, #93
+    // Chiede al sistema di eseguire: qui il programma finisce.
     svc #0
 ```
 ```registri

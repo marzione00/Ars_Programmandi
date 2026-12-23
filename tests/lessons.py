@@ -14,7 +14,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(os.environ.get('LAB_R_ROOT', Path(__file__).resolve().parents[1])).resolve()
-LANGUAGES = ('python', 'cpp', 'java', 'assembly', 'arm')
+LANGUAGES = ('r', 'python', 'cpp', 'java', 'assembly', 'arm')
 
 
 class Quiet(http.server.SimpleHTTPRequestHandler):

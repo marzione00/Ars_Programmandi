@@ -23,8 +23,8 @@ expect.set_options(timeout=20000)
 
 def follow(browser, url, language, only):
     page = browser.new_page()
-    page.goto(url + ('r.html' if language == 'r' else f'lab.html?linguaggio={language}'))
-    result = page.evaluate("async ([id, only]) => { const runs = await import(new URL('tests/lessons-run.mjs', location.href).href); return id === 'r' ? runs.followScripts(only) : ['assembly', 'arm'].includes(id) ? runs.followProcessor(id, only) : runs.follow(id, only); }", [language, only])
+    page.goto(url + ('r.html' if language == 'banco' else f'lab.html?linguaggio={language}'))
+    result = page.evaluate("async ([id, only]) => { const runs = await import(new URL('tests/lessons-run.mjs', location.href).href); return id === 'banco' ? runs.followScripts(only) : ['assembly', 'arm'].includes(id) ? runs.followProcessor(id, only) : runs.follow(id, only); }", [language, only])
     page.close()
     assert not result['problems'], '\n'.join(result['problems'])
     count = result['count']
@@ -390,6 +390,136 @@ class Reader:
 
 
 def r(browser, url):
+    context = browser.new_context(viewport={'width': 1366, 'height': 768})
+    lab = Follower(context, url).open('r')
+    ui, page = lab.ui, lab.page
+    # The same laboratory as the others: path, examples, files, guide; code; result and slow motion.
+    for name in ('path', 'examples', 'files', 'guide'):
+        expect(ui(f'#tab-{name}')).to_be_visible()
+    lab.write('# Tre voti.\n' + R)
+    ui('#watch').click()
+    expect(ui('#watch')).to_have_text('Pausa', timeout=90000)
+    lab.words('Nasce in memoria un vettore numerico di 3 elementi', timeout=30000)
+    # The words of the author stand beside those of the laboratory.
+    expect(ui('.step-note')).to_contain_text('Tre voti.')
+    ui('#watch').click()
+    lab.says('In pausa')
+    lab.slide(2)
+    lab.words('lavora elemento per elemento: 24 + 1 dà 25')
+    expect(ui('.step-note')).not_to_contain_text('Il commento')
+    lab.slide(3)
+    lab.words('vale TRUE in 2 posizioni su 3')
+    ui('#step').click()
+    lab.words('copia indica il vettore numerico: lo stesso di voti')
+    ui('#step').click()
+    lab.words('prima di cambiarlo R ne fa una copia per copia, e voti resta com’era', timeout=30000)
+    ui('#back').click()
+    expect(ui('.count')).to_contain_text('Passaggio 4 di')
+    lab.slide(8)
+    lab.words('Comincia media: nasce un ambiente con v = c(24, 30, 27)')
+    road(page, 'Interprete R')
+    expect(beside(page, 'Istruzioni')).to_contain_text('Bytecode di R', timeout=60000)
+    expect(beside(page, 'Sistema operativo')).not_to_be_empty()
+    beside(page, 'Disegno')
+    # The output and the figure arrive when the step that makes them is reached.
+    assert 'giro' not in ui('#output').text_content()
+    ui('#resume').click()
+    lab.says('Programma terminato')
+    assert ui('#output').inner_text().count('giro 1') == 1
+    expect(ui('#output img')).to_have_count(1)
+    # The console goes on with the names of the program.
+    ui('#tab-output').click()
+    ui('#console-field').fill('media(c(1, 3))')
+    ui('#console-field').press('Enter')
+    expect(ui('#output')).to_contain_text('[1] 2')
+
+    # Questions, with the same random numbers when the program is taken up again.
+    lab.write('x <- runif(1)\nn <- as.integer(readline("Quanti? "))\nt <- 0\nfor (i in seq_len(n)) {\n  t <- t + as.numeric(readline(paste0("Valore ", i, ": ")))\n}\ncat("totale", t, "\\n")\n')
+    ui('#step').click()
+    lab.pace('rapida')
+    ui('#watch').click()
+    for value in ('2', '10', '5'):
+        expect(ui('#answer')).to_be_visible(timeout=20000)
+        ui('#answer-field').fill(value)
+        ui('#answer-field').press('Enter')
+    lab.says('Programma terminato', timeout=20000)
+    text = ui('#output').inner_text()
+    assert text.count('Quanti?') == 1 and text.count('Valore 1:') == 1 and 'totale 15' in text, text
+
+    # Breakpoints, a program with more steps than those recorded at a time, one that never ends.
+    lab.write('t <- 0\nfor (i in 1:3000) {\n  t <- t + i\n  if (i == 2500) {\n    t <- t + 1\n  }\n}\nt\n')
+    lab.stop_at('t <- t + 1')
+    ui('#run').click()
+    lab.says('Fermo alla riga 5', timeout=60000)
+    expect(lab.row('i')).to_contain_text('2500')
+    ui('#resume').click()
+    lab.says('Programma terminato', timeout=60000)
+    assert '4501501' in ui('#output').inner_text()
+    lab.stop_at('t <- t + 1')
+    ui('#step').click()
+    expect(ui('.count')).to_have_text('Passaggio 0 di 1000', timeout=20000)
+    lab.slide(1000)
+    ui('#step').click()
+    expect(ui('.count')).to_contain_text('Passaggio 1001 di 1500', timeout=30000)
+    lab.slide(1200)
+    lab.words(re.compile(r'Giro (400|401) del ciclo|vale (TRUE|FALSE)|dà \d+'))
+    assert 'null' not in ui('#status').inner_text(), ui('#status').inner_text()
+    lab.write('n <- 0\nwhile (TRUE) n <- n + 1\n')
+    ui('#run').click()
+    page.wait_for_timeout(1500)
+    ui('#stop').click()
+    lab.says('Programma fermato')
+    lab.run('cat("di nuovo\\n")')
+    assert 'di nuovo' in ui('#output').inner_text()
+
+    # A drawing made of thousands of commands reaches the page whole, as the same drawing made by one.
+    drawn = []
+    for commands in ('for (i in 1:3000) points(x[i], y[i], col = i %% 8 + 1)', 'points(x, y, col = 1:3000 %% 8 + 1)'):
+        lab.run('set.seed(5); x <- runif(3000); y <- runif(3000)\nplot(NA, xlim = 0:1, ylim = 0:1)\n' + commands + '\n')
+        expect(ui('#output img')).to_have_count(1)
+        drawn.append(page.evaluate('''async () => {
+            const image = document.querySelector('#output img'); await image.decode();
+            const sheet = new OffscreenCanvas(image.naturalWidth, image.naturalHeight), pen = sheet.getContext('2d');
+            pen.drawImage(image, 0, 0); return [...pen.getImageData(0, 0, sheet.width, sheet.height).data.filter((_, i) => i % 41 === 0)];
+        }'''))
+    assert len(drawn[0]) == len(drawn[1]) > 50000 and max(abs(a - b) for a, b in zip(*drawn)) < 16
+    # Figures without end: the first ones are shown, and the page says so.
+    lab.run('for (i in 1:60) plot(i)\ncat("fine\\n")\n')
+    expect(ui('#output img')).to_have_count(40)
+    assert 'mostra le prime 40' in ui('#output').inner_text() + ui('#notes').inner_text()
+
+    # An error in a function, and one in the text.
+    lab.write('f <- function(x) {\n  10 / x\n}\nf(5)\nf("a")\n')
+    ui('#step').click()
+    lab.pace('rapida')
+    ui('#watch').click()
+    lab.says('Il programma si è interrotto con un errore', timeout=30000)
+    expect(lab.phase('Errore')).to_be_visible()
+    ui('#tab-output').click()
+    assert 'Un testo dentro un calcolo' in ui('#notes').inner_text(), ui('#notes').inner_text()
+    lab.write('x <- c(1, 2\ny <- 3\n')
+    ui('#step').click()
+    lab.says('ci sono errori da correggere', timeout=30000)
+    assert not lab.errors, lab.errors
+    context.close()
+
+    # On a phone, without movement for those who ask for it.
+    context = browser.new_context(viewport={'width': 390, 'height': 800}, has_touch=True, is_mobile=True, reduced_motion='reduce')
+    lab = Follower(context, url).open('r')
+    lab.page.locator('.areas-bar').get_by_role('button', name='Codice').tap()
+    lab.write(R)
+    lab.ui('#watch').tap()
+    expect(lab.ui('.machine-drawing.board.tall')).to_be_visible(timeout=90000)
+    lab.ui('#near-steps').get_by_role('button', name='Pausa').tap()
+    lab.slide(3)
+    lab.words('vale TRUE in 2 posizioni su 3')
+    assert lab.page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    assert not lab.errors, lab.errors
+    context.close()
+    report('r: vettori, copie, ambienti, figure, domande, punti di arresto, programmi lunghi, errori; portatile e telefono')
+
+
+def bench(browser, url):
     context = browser.new_context(viewport={'width': 1366, 'height': 800})
     lab = Reader(context, url)
     ui, page = lab.ui, lab.page
@@ -680,7 +810,7 @@ def computer(language):
     return visit
 
 
-VISITS = {'python': python, 'cpp': cpp, 'java': java, 'r': r, 'assembly': computer('assembly'), 'arm': computer('arm')}
+VISITS = {'python': python, 'cpp': cpp, 'java': java, 'r': r, 'banco': bench, 'assembly': computer('assembly'), 'arm': computer('arm')}
 
 
 def main():

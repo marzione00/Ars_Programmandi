@@ -72,6 +72,7 @@ test('breakpoints stop on the next line with a statement, and a long program is 
   recorder.breakpoints=[];
   while(recorder.machine.steps<4)await recorder.step();
   assert.equal(engine.calls.length,1);assert.equal(await recorder.step(),'pronto');assert.equal(engine.calls.length,2);assert.equal(recorder.machine.steps,5);
+  assert.equal(engine.calls[1].first,2);assert.ok(recorder.recording.last>4,'la nuova registrazione arriva più avanti');
   assert.equal(recorder.back(),true);assert.equal(recorder.machine.steps,4);
   assert.equal(await recorder.resume(),'finito');
 });

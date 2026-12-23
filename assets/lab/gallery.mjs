@@ -28,7 +28,7 @@ export class Gallery extends Study{
       found.replaceChildren(el('ol',{class:'lesson-list'},...hits.slice(0,60).map(({file,id,title,text,theme})=>el('li',{},el('button',{type:'button',class:'card slim',onclick:()=>this.open(file,true,id)},el('span',{},el('span',{class:'k'},theme.toUpperCase()),el('span',{class:'v'},title),el('span',{class:'w'},text)))))));
     };
     this.host.replaceChildren(el('p',{class:'eyebrow'},'Raccolta di esempi'),el('h2',{tabIndex:-1},`${total} programmi in ${this.language.name}`),
-      el('p',{},'Programmi brevi e completi, divisi per tema. Ciascuno si apre nell’editor, dove puoi cambiarlo'+(this.follow?', e si può seguire al rallentatore.':'.')),
+      el('p',{},'Programmi completi, divisi per tema e commentati riga per riga: all’inizio che cosa fa il programma, poi che cosa fa ogni istruzione. Ciascuno si apre nell’editor, dove puoi cambiarlo'+(this.follow?', e si può seguire al rallentatore.':'.')),
       el('div',{class:'search'},el('label',{for:'example-search'},'Cerca'),field),count,found);
     list();
   }
@@ -50,7 +50,7 @@ export class Gallery extends Study{
         const name=el('h3',{tabIndex:-1},item.title),slow=this.follow&&(!('errore' in item.attributes)||'vista' in item.attributes);places.set(item.id,name);
         return el('section',{class:'sample-program'},name,el('div',{class:'prose'},markup(item.text)),
           ...Object.entries(item.files).map(([path,text])=>el('div',{class:'example'},el('p',{class:'caption'},'File '+path),this.code(text.trimEnd(),''))),
-          el('div',{class:'example'},this.code(item.code.trimEnd()),el('div',{class:'example-tools'},button('Prova nell’editor',()=>this.openExample(theme,k+1,item),{'aria-label':'Prova nell’editor: '+item.title}),slow&&button('Al rallentatore',()=>this.follow(theme,k+1,item),{'aria-label':'Segui al rallentatore: '+item.title}))),
+          el('div',{class:'example'},this.program(item.code.trimEnd()),el('div',{class:'example-tools'},button('Prova nell’editor',()=>this.openExample(theme,k+1,item),{'aria-label':'Prova nell’editor: '+item.title}),slow&&button('Al rallentatore',()=>this.follow(theme,k+1,item),{'aria-label':'Segui al rallentatore: '+item.title}))),
           ...item.shown.map(part=>this.block(part)));
       }));
     this.top();

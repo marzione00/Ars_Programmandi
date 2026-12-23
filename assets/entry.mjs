@@ -3,8 +3,6 @@ import {LANGUAGES,LAST_KEY} from './lab/languages/index.mjs';
 import {themeButton} from './lab/theme.mjs';
 
 themeButton(document.getElementById('theme'));
-// The laboratories remember themselves; the R workbench is remembered from here.
-document.querySelector('#scelta-r a').addEventListener('click',()=>{try{localStorage.setItem(LAST_KEY,'r');}catch{/* not remembered */}});
 let last=null;try{last=localStorage.getItem(LAST_KEY);}catch{/* storage not available */}
 const language=LANGUAGES.find(({id})=>id===last);
 if(language){

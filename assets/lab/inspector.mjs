@@ -39,7 +39,7 @@ export class MachineView extends Player{
   }
   scene(index,still){this.drawing.show({machine:this.machine,scenes:this.scenes,index,still});}
   // The instruction shown: the last one, or the one that has failed.
-  title(){const {machine}=this,done=machine.status==='errore'?machine.instruction:machine.last?.instruction;this.heading(done&&this.processor.bare(done.source),`riga ${done?.line}`);}
+  title(){const {machine}=this,done=machine.status==='errore'?machine.instruction:machine.last?.instruction;this.heading(done&&this.processor.bare(done.source),`riga ${done?.line}`);this.comment(machine.program.text,done?.line);}
   whole(){
     const {machine}=this,{last}=machine,failed=machine.status==='errore',next=machine.status==='pronto'||machine.status==='ingresso'?machine.instruction:null;
     this.drawing.show({machine,scenes:this.scenes,index:this.scenes.length,whole:true});this.title();this.chips(-1);

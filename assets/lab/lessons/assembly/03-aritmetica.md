@@ -5,18 +5,31 @@ obiettivo: Moltiplicare, dividere e capire che cosa registrano i flag.
 Oltre a somma e sottrazione, il processore fornisce la moltiplicazione, la divisione e alcune operazioni su un solo operando.
 
 ```esempio
+; Moltiplica, aggiunge uno e cambia segno.
+
+; Da qui in poi ci sono le istruzioni del programma.
 section .text
+; Rende visibile al sistema il punto di partenza.
 global _start
 
+; Il programma comincia da qui.
 _start:
+    ; Il primo numero.
     mov rbx, 6
-    imul rbx, 7         ; rbx = rbx * 7
-    inc rbx             ; aggiunge 1
+    ; Lo moltiplica per 7: 42.
+    imul rbx, 7
+    ; inc aggiunge 1: 43.
+    inc rbx
+    ; Copia il risultato.
     mov r12, rbx
-    neg r12             ; cambia segno
+    ; neg cambia segno: −43.
+    neg r12
 
+    ; Prepara la richiesta al sistema numero 60: terminare il programma.
     mov rax, 60
+    ; Il codice 0 dice che tutto è andato bene.
     mov rdi, 0
+    ; Chiede al sistema di eseguire: qui il programma finisce.
     syscall
 ```
 ```registri
@@ -29,19 +42,33 @@ r12 = -43
 `idiv` usa registri fissi. Il dividendo occupa la coppia `rdx:rax`, 128 bit in tutto; il quoziente finisce in `rax`, il resto in `rdx`. Prima di dividere occorre estendere il segno di `rax` in `rdx` con `cqo`.
 
 ```esempio
+; Trasforma 137 minuti in ore e minuti con una divisione.
+
+; Da qui in poi ci sono le istruzioni del programma.
 section .text
+; Rende visibile al sistema il punto di partenza.
 global _start
 
+; Il programma comincia da qui.
 _start:
-    mov rax, 137        ; dividendo
-    cqo                 ; estende il segno in rdx
-    mov rcx, 60         ; divisore
+    ; Il numero da dividere va sempre in rax.
+    mov rax, 137
+    ; Riempie rdx con il segno di rax: la divisione usa i due registri insieme.
+    cqo
+    ; Il divisore.
+    mov rcx, 60
+    ; Divide: il quoziente va in rax, il resto in rdx.
     idiv rcx
-    mov rbx, rax        ; quoziente: ore
-    mov r12, rdx        ; resto: minuti
+    ; Il quoziente: 2 ore.
+    mov rbx, rax
+    ; Il resto: 17 minuti.
+    mov r12, rdx
 
+    ; Prepara la richiesta al sistema numero 60: terminare il programma.
     mov rax, 60
+    ; Il codice 0 dice che tutto è andato bene.
     mov rdi, 0
+    ; Chiede al sistema di eseguire: qui il programma finisce.
     syscall
 ```
 ```registri
@@ -52,16 +79,27 @@ r12 = 17
 Se `rdx` contiene un valore rimasto da un calcolo precedente, il dividendo risulta enorme e la divisione fallisce. Per numeri senza segno si azzera `rdx` e si usa `div`.
 
 ```esempio errore="quoziente"
+; Mostra un errore frequente: dividere senza avere preparato rdx.
+
+; Da qui in poi ci sono le istruzioni del programma.
 section .text
+; Rende visibile al sistema il punto di partenza.
 global _start
 
+; Il programma comincia da qui.
 _start:
-    mov rdx, 5          ; valore dimenticato
+    ; Un valore rimasto da prima.
+    mov rdx, 5
+    ; Il numero che si voleva dividere.
     mov rax, 137
+    ; Il divisore.
     mov rcx, 2
-    idiv rcx            ; il dividendo è 5 · 2^64 + 137
+    ; Il numero diviso è in realtà 5 · 2^64 + 137: il quoziente non entra in rax e il processore ferma il programma.
+    idiv rcx
 
+    ; Prepara la richiesta al sistema numero 60: terminare il programma.
     mov rax, 60
+    ; Chiede al sistema di eseguire: qui il programma finisce.
     syscall
 ```
 
@@ -79,17 +117,29 @@ Dopo ogni operazione aritmetica il processore registra alcune proprietà del ris
 L’esempio somma 1 al massimo valore con segno a 8 bit. Eseguilo un passo alla volta e osserva i flag dopo `add`: `OF` e `SF` diventano 1, perché 127 + 1 non è rappresentabile e il risultato si legge come -128.
 
 ```esempio
+; Supera il limite di un numero di 8 bit e lo scopre con un flag.
+
+; Da qui in poi ci sono le istruzioni del programma.
 section .text
+; Rende visibile al sistema il punto di partenza.
 global _start
 
+; Il programma comincia da qui.
 _start:
+    ; 127 è il numero più grande con il segno in 8 bit.
     mov bl, 127
+    ; Aggiunge 1: il risultato diventa −128 e il processore accende OF, il flag del traboccamento.
     add bl, 1
-    seto r12b           ; copia OF in r12b
+    ; Copia il flag in r12b: 1 significa che il limite è stato superato.
+    seto r12b
+    ; Estende il risultato a 64 bit conservandone il segno.
     movsx rbx, bl
 
+    ; Prepara la richiesta al sistema numero 60: terminare il programma.
     mov rax, 60
+    ; Il codice 0 dice che tutto è andato bene.
     mov rdi, 0
+    ; Chiede al sistema di eseguire: qui il programma finisce.
     syscall
 ```
 ```registri

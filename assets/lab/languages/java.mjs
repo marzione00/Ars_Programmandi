@@ -83,7 +83,7 @@ export default {
   engine:()=>new WorkerEngine('./java.worker.mjs'),
   trace:'java',
   start:'Preparazione del compilatore Java',
-  template:'import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner tastiera = new Scanner(System.in);\n        System.out.print("Come ti chiami? ");\n        String nome = tastiera.nextLine();\n        System.out.println("Ciao, " + nome + "!");\n    }\n}\n',
+  template:'// Scrivi qui il tuo programma e premi Esegui.\n\n// Rende disponibile Scanner, che legge dalla tastiera.\nimport java.util.Scanner;\n\n// In Java tutto il codice sta dentro una classe: questa si chiama Main.\npublic class Main {\n    // Il programma comincia da qui.\n    public static void main(String[] args) {\n        // Prepara la lettura dalla tastiera.\n        Scanner tastiera = new Scanner(System.in);\n        // Mostra la domanda.\n        System.out.print("Come ti chiami? ");\n        // Aspetta la risposta e la chiama nome.\n        String nome = tastiera.nextLine();\n        // Saluta: il segno + unisce i testi.\n        System.out.println("Ciao, " + nome + "!");\n    }\n}\n',
   errors:ERRORS,
   places(text){return [...text.matchAll(/^([^\s:][^\s:]*\.java):(\d+):/gm)].map(m=>({path:m[1],line:Number(m[2])})).concat([...text.matchAll(/\bat [\w.$<>]+\((\w+\.java):(\d+)\)/g)].map(m=>({path:m[1],line:Number(m[2])})));},
   // While compiling, the first error; while running, the exception that stopped the program.

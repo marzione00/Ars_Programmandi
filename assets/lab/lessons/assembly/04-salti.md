@@ -5,19 +5,34 @@ obiettivo: Costruire una decisione con cmp e i salti condizionati.
 Il processore esegue le istruzioni nell’ordine in cui sono scritte, finché un salto non indica un altro punto. `jmp` salta sempre; un salto condizionato legge i flag e salta soltanto se la condizione è vera. `cmp a, b` prepara i flag calcolando `a - b` senza conservare il risultato.
 
 ```esempio
+; Trova il maggiore di due numeri con un salto.
+
+; Da qui in poi ci sono le istruzioni del programma.
 section .text
+; Rende visibile al sistema il punto di partenza.
 global _start
 
+; Il programma comincia da qui.
 _start:
-    mov rdi, 12         ; primo numero
-    mov rsi, 30         ; secondo numero
-    mov rbx, rdi        ; si suppone che il primo sia il maggiore
+    ; Il primo numero.
+    mov rdi, 12
+    ; Il secondo numero.
+    mov rsi, 30
+    ; Per ora si suppone che il primo sia il maggiore.
+    mov rbx, rdi
+    ; Confronta il secondo con quello scelto: cmp accende i flag.
     cmp rsi, rbx
-    jle fine            ; se rsi <= rbx non c'è altro da fare
+    ; jle salta se il secondo non è più grande: non c’è altro da fare.
+    jle fine
+    ; Altrimenti il maggiore è il secondo.
     mov rbx, rsi
+; Un’etichetta: il nome di questo punto del programma.
 fine:
+    ; Prepara la richiesta al sistema numero 60: terminare il programma.
     mov rax, 60
+    ; Il codice 0 dice che tutto è andato bene.
     mov rdi, 0
+    ; Chiede al sistema di eseguire: qui il programma finisce.
     syscall
 ```
 ```registri
@@ -41,20 +56,36 @@ La distinzione è necessaria perché gli stessi bit possono rappresentare numeri
 La struttura «se… altrimenti» richiede due salti: uno condizionato, che porta al secondo caso, e uno incondizionato, che al termine del primo caso evita di eseguire anche il secondo.
 
 ```esempio
+; Dice se un numero è dispari guardando il suo ultimo bit.
+
+; Da qui in poi ci sono le istruzioni del programma.
 section .text
+; Rende visibile al sistema il punto di partenza.
 global _start
 
+; Il programma comincia da qui.
 _start:
+    ; Il numero da esaminare.
     mov rdi, 17
-    test rdi, 1         ; calcola rdi AND 1, cioè il bit meno significativo
+    ; test calcola rdi AND 1, cioè l’ultimo bit, e accende i flag senza cambiare rdi.
+    test rdi, 1
+    ; jz salta se il risultato è zero: il numero è pari.
     jz pari
-    mov rbx, 1          ; il numero è dispari
+    ; Si arriva qui se il numero è dispari.
+    mov rbx, 1
+    ; Salta oltre l’altro caso.
     jmp fine
+; Il caso del numero pari.
 pari:
+    ; La risposta è 0.
     mov rbx, 0
+; Qui i due casi si riuniscono.
 fine:
+    ; Prepara la richiesta al sistema numero 60: terminare il programma.
     mov rax, 60
+    ; Il codice 0 dice che tutto è andato bene.
     mov rdi, 0
+    ; Chiede al sistema di eseguire: qui il programma finisce.
     syscall
 ```
 ```registri
@@ -68,18 +99,31 @@ rbx = 1
 `cmov` copia un valore soltanto se la condizione è vera, senza saltare. Il primo esempio diventa più breve:
 
 ```esempio
+; Trova il maggiore di due numeri senza salti.
+
+; Da qui in poi ci sono le istruzioni del programma.
 section .text
+; Rende visibile al sistema il punto di partenza.
 global _start
 
+; Il programma comincia da qui.
 _start:
+    ; Il primo numero.
     mov rdi, 12
+    ; Il secondo numero.
     mov rsi, 30
+    ; Si parte dal primo.
     mov rbx, rdi
+    ; Confronta il secondo con quello scelto.
     cmp rsi, rbx
-    cmovg rbx, rsi      ; copia soltanto se rsi > rbx
+    ; cmovg copia soltanto se il secondo è più grande.
+    cmovg rbx, rsi
 
+    ; Prepara la richiesta al sistema numero 60: terminare il programma.
     mov rax, 60
+    ; Il codice 0 dice che tutto è andato bene.
     mov rdi, 0
+    ; Chiede al sistema di eseguire: qui il programma finisce.
     syscall
 ```
 ```registri

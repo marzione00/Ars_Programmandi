@@ -1,4 +1,4 @@
-# Ars Programmandi 4.2.0
+# Ars Programmandi 4.3.0
 
 Laboratorio per imparare a programmare e per lavorare direttamente nel browser, su computer, tablet e telefono, in **R, Python, C++, Java, assembly x86 e assembly ARM**. La pagina iniziale chiede quale linguaggio usare. I programmi vengono eseguiti sul dispositivo: non servono account, installazioni o server di calcolo.
 
@@ -6,19 +6,19 @@ Sito: <https://marzione00.github.io/R_Lab/>. Autore: Marzio De Corato, 2026. Lic
 
 | Linguaggio | Pagina | Motore | Primo avvio |
 |---|---|---|---|
-| R | `r.html` | webR 0.6.0, R 4.6.0 | circa 26 MB |
+| R | `lab.html?linguaggio=r` e, per notebook e progetti, `r.html` | webR 0.6.0, R 4.6.0 | circa 26 MB |
 | Python | `lab.html?linguaggio=python` | Pyodide 314.0.8, Python 3.14.2, NumPy | circa 14 MB |
 | C++ | `lab.html?linguaggio=cpp` | Clang 22, standard C++23 | circa 40 MB |
 | Java | `lab.html?linguaggio=java` | javac 25 e TeaVM 0.14.1 | circa 9 MB |
 | Assembly x86-64 | `lab.html?linguaggio=assembly` | simulatore del laboratorio | nessuno |
 | Assembly ARM (AArch64) | `lab.html?linguaggio=arm` | simulatore del laboratorio | nessuno |
 
-## Python, C++, Java e assembly
+## I sei laboratori
 
-I cinque laboratori hanno la stessa pagina e gli stessi comandi.
+I sei laboratori hanno la stessa pagina e gli stessi comandi. R ha in più un banco di analisi, descritto più avanti in «Laboratorio di R».
 
-- **Percorso.** 43 lezioni in italiano con esempi da aprire nell’editor e 82 esercizi. A queste si aggiungono due percorsi comuni a tutti i laboratori, R compreso, con esempi in ciascun linguaggio. «Come funziona un calcolatore», ventuno lezioni: parti e ciclo, traduzione, bit, memoria, cache, sistema operativo, costo, porte logiche, pipeline, memoria virtuale, concorrenza, dischi, avvio, compilazione, confronto fra x86 e ARM, rete, scheda madre, interno della RAM e del disco, punti dello schermo, corrente e calore. «Codice sicuro», otto lezioni: controllo dei dati, scritture oltre un array, traboccamento, iniezioni, password, cifratura, corse critiche, errori. **Verifica** esegue il programma dello studente con dati diversi, oppure ne chiama le funzioni, e mostra il risultato atteso accanto a quello ottenuto. Suggerimenti e soluzione compaiono su richiesta.
-- **Esempi.** 553 programmi brevi e completi, divisi per tema, nella scheda **Esempi** di ogni laboratorio: 141 in Python, 105 in R, 94 in C++, 85 in Java, 64 in assembly x86 e 64 in assembly ARM. Si cercano con una parola, si aprono nell’editor come file a parte e si seguono al rallentatore. L’uscita mostrata accanto a ciascuno viene confrontata con quella del motore dal controllo automatico.
+- **Percorso.** 53 lezioni in italiano con esempi da aprire nell’editor e 102 esercizi. A queste si aggiungono due percorsi comuni a tutti i laboratori, con esempi in ciascun linguaggio. «Come funziona un calcolatore», ventuno lezioni: parti e ciclo, traduzione, bit, memoria, cache, sistema operativo, costo, porte logiche, pipeline, memoria virtuale, concorrenza, dischi, avvio, compilazione, confronto fra x86 e ARM, rete, scheda madre, interno della RAM e del disco, punti dello schermo, corrente e calore. «Codice sicuro», otto lezioni: controllo dei dati, scritture oltre un array, traboccamento, iniezioni, password, cifratura, corse critiche, errori. **Verifica** esegue il programma dello studente con dati diversi, oppure ne chiama le funzioni, e mostra il risultato atteso accanto a quello ottenuto. Suggerimenti e soluzione compaiono su richiesta.
+- **Esempi.** 653 programmi divisi per tema, nella scheda **Esempi** di ogni laboratorio: 163 in Python, 141 in R, 107 in C++, 98 in Java, 72 in assembly x86 e 72 in assembly ARM. Cento sono programmi completi, dal problema al risultato. Ogni programma comincia con una spiegazione di ciò che fa e ha un commento per ogni riga; nella pagina i commenti stanno accanto al codice, al rallentatore compaiono insieme alla riga in corso. Lo stesso vale per i programmi di tutte le lezioni. Si cercano con una parola, si aprono nell’editor come file a parte e si seguono al rallentatore. L’uscita mostrata accanto a ciascuno viene confrontata con quella del motore dal controllo automatico.
 - **Editor.** Evidenziazione, rientri, commenti con Ctrl/⌘+/, annullamento di ogni modifica, segni sulle righe con errori. Esc e poi Tab portano fuori dall’editor.
 - **Ingresso.** Quando il programma legge dalla tastiera il laboratorio chiede il valore. I valori si possono anche preparare nella scheda **Ingresso**.
 - **Errori.** Sotto il messaggio originale compare una spiegazione in italiano, con il collegamento alla riga. In C++ vengono controllati durante l’esecuzione indici, puntatori nulli, divisioni per zero e traboccamenti; in Java le eccezioni riportano classe, messaggio e riga.
@@ -26,7 +26,7 @@ I cinque laboratori hanno la stessa pagina e gli stessi comandi.
 - **Python.** Console interattiva e pannello delle variabili. Il comando **Al rallentatore** disegna, per qualunque programma, i nomi e gli oggetti che indicano, le funzioni in corso, le espressioni con i loro valori e lo schermo, una fase alla volta (Legge, Valuta, Chiama, Crea, Assegna, Stampa). La barra del tempo riporta a ogni passaggio; i punti di arresto valgono anche nei moduli del progetto. NumPy è incluso; matplotlib, pandas e gli altri pacchetti di Pyodide si scaricano dopo una conferma.
 - **C++.** Lo stesso comando mostra la memoria: variabili dello stack con il loro indirizzo, array e contenitori, blocchi chiesti con `new`, puntatori, riferimenti, costruttori e distruttori.
 - **Java.** Il disegno mostra lo stack dei metodi e lo heap: oggetti con i loro campi, array e raccolte, riferimenti condivisi, il metodo scelto dalla classe dell’oggetto, le eccezioni che risalgono da un metodo all’altro, gli oggetti che nessuno indica più, il passaggio da un thread all’altro.
-- **R.** Lo script viene eseguito una volta nell’ambiente di lavoro e poi raccontato un’istruzione alla volta nella scheda **Passo passo**: operazioni su interi vettori elemento per elemento, riciclo, filtri, riassunti, copie fatte solo quando servono, liste e tabelle, funzioni con gli argomenti calcolati al momento dell’uso.
+- **R.** Lo stesso disegno, con i punti di arresto, le domande alla tastiera e i grafici al loro posto nell’uscita. Il racconto segue ciò che è proprio di R: operazioni su interi vettori elemento per elemento, riciclo, filtri, riassunti, copie fatte solo quando servono, liste e tabelle, funzioni con gli argomenti calcolati al momento dell’uso.
 - **Assembly.** Il comando **Al rallentatore** disegna, per qualunque programma, ciò che si muove fra RAM, CPU, ALU, registri, stack e schermo, una fase alla volta e ciascuna con un colore proprio (Fetch, Decode, Execute, Memory, Write back, PC); una barra del tempo riporta a ogni istruzione già eseguita. Restano l’esecuzione passo per passo, avanti e indietro, e i punti di arresto. Per x86-64 la sintassi è quella Intel, nella forma di NASM e in quella dell’assembler GNU, oppure AT&T; per ARM quella dell’assembler GNU. Si può incollare ciò che producono gcc e clang: macro, file inclusi, numeri con la virgola, funzioni della libreria C e servizi di Linux sono compresi. I due simulatori condividono disegno, viste e comandi, così lo stesso calcolo si può confrontare sulle due famiglie.
 - **Sotto il programma.** In tutti i linguaggi, e per qualunque programma, una fascia mostra la differenza fra uno script, che un interprete esegue una riga alla volta, e un programma tradotto prima della partenza. Le viste sono ordinate in sei livelli, dal testo alla macchina. *Programma*: **Disegno**, **Perché** (il motivo di ogni fase), **Lavoro**. *Processore*: **Istruzioni** (bytecode di Python, Java e R, WebAssembly per C++, byte x86-64, parole di 32 bit ARM), **Bit**, **Nucleo**. *Memoria*: **Cache** (L1, L2, L3 e RAM), **RAM** (canale, banco, riga, colonna). *Sistema*: **Sistema operativo** (chiamate di sistema, kernel, eccezioni). *Dispositivi*: **Disco**, **Schermo**, **Tastiera**. *Calcolatore*: **Scheda madre**, **Corrente**, **Tempi**, **Accensione**.
 - **Tutto il calcolatore.** La scheda madre si accende a ogni passaggio secondo ciò che il programma fa: quali dati escono dalle cache, quale chiamata raggiunge il disco, la grafica o la tastiera, quanto dura il viaggio. Nell’assembly il percorso segue le fasi di ogni istruzione. I programmi in assembly ARM hanno un altro disegno, un calcolatore su una sola scheda. È un modello, con tempi tipici e cache in miniatura: il browser non può leggere i componenti di chi guarda.
@@ -42,8 +42,8 @@ Limiti: un solo processo, senza socket e librerie native esterne. I thread, da s
 ```
 index.html                  scelta del linguaggio
 crediti.html                licenza, attribuzioni, componenti di terzi
-r.html                      laboratorio di R (assets/app.mjs e moduli collegati)
-lab.html                    laboratorio di Python, C++, Java, assembly x86 e ARM
+lab.html                    laboratorio dei sei linguaggi
+r.html                      banco di analisi di R: notebook, progetti, pacchetti (assets/app.mjs e moduli collegati)
 assets/guard.js             regole del browser sui contenuti inseriti nelle pagine (Trusted Types)
 assets/signature.css        autore e licenza in fondo a ogni pagina
 assets/theme.css            colori, caratteri e comandi comuni
@@ -60,6 +60,7 @@ assets/lab/inspector.mjs    processore e tabella delle variabili
 assets/lab/scene.mjs        disegno di RAM, CPU e schermo
 assets/lab/trace/           esecuzione registrata: passaggi, racconto, disegno di nomi e oggetti
 assets/lab/lens/            fascia e viste accanto al disegno: perché, istruzioni, bit, cache, sistema operativo, lavoro
+assets/lab/notes.mjs        commenti dei programmi accanto alle righe che spiegano
 assets/lab/lesson.mjs       lettura delle lezioni
 assets/lab/study.mjs        percorso ed esercizi
 assets/lab/gallery.mjs      raccolta di esempi: temi, ricerca, apertura nell’editor
@@ -133,7 +134,7 @@ Limiti: 32 MiB per file (16 MiB per import nel profilo Lite), 96 MiB complessivi
 
 I pacchetti devono essere compilati per WebAssembly. Non sono incluse compatibilità completa con CRAN, compilazione di pacchetti nativi, debugger R, language server, editor multicursore, pannelli statistici guidati, wizard Excel avanzato o visualizzatore cartografico dedicato. L’export vettoriale usa i device R compatibili (`pdf()`, `svg()`) e il pannello File. Il notebook esporta output testuali e figure; non implementa tabelle HTML interattive né la resa di R Markdown e Quarto (Knit, Render): il report HTML usa gli output salvati. L’anteprima Markdown copre titoli, enfasi, elenchi, citazioni, tabelle, blocchi di codice e formule; link e immagini restano testo inerte. Le opzioni globali di `knitr::opts_chunk$set()` non modificano l’esecuzione, il codice in linea `` `r ...` `` è mostrato e non valutato, e la cartella di lavoro resta la radice del progetto. knitr non fa parte del motore incluso: quando un chunk richiede un pacchetto assente, il notebook propone di scaricarlo dal repository WebAssembly.
 
-I controlli del visualizzatore limitano il trasferimento al frontend, non la memoria impiegata da R per filtrare e ordinare. Il canale PostMessage non garantisce un’interruzione immediata: Reset ricarica la pagina e perde gli oggetti non esportati. La PWA conserva lo shell; l’avvio R e i pacchetti offline non sono garantiti. Gli altri laboratori funzionano senza rete dopo il primo uso.
+I controlli del visualizzatore limitano il trasferimento al frontend, non la memoria impiegata da R per filtrare e ordinare. Il canale PostMessage non garantisce un’interruzione immediata: Reset ricarica la pagina e perde gli oggetti non esportati. I laboratori funzionano senza rete dopo il primo uso, tranne quello di R: lezioni ed esempi si leggono, mentre il motore chiede i propri file al sito a mano a mano che servono, e senza rete la pagina lo dice.
 
 ## Sicurezza e riservatezza
 
@@ -154,6 +155,8 @@ python3 tools/check.py
 Il controllo esegue test Node e verifica SHA-256/SRI. Per le quindici suite browser, installare le dipendenze di `tests/requirements.txt` e Chromium in un ambiente di test, quindi usare `python3 tools/check.py --browser`. Servono anche OpenSSL e `pdftotext`. Il comando segnala errore se il browser manca; non installa software automaticamente.
 
 [Esiti e limiti del collaudo](tests/REPORT.md) · [Protocollo manuale](tests/COLLAUDO.md) · [Revisione correttiva 2.0.2](REVISIONE_2.0.2.md)
+
+La 4.3.0 porta R nella stessa pagina degli altri linguaggi e rende didattici gli esempi. `assets/lab/engines/r.mjs` guida webR attraverso il worker confinato già usato dal banco di analisi; `session.R` prepara ogni esecuzione, `observe.R` registra a tratti anche gli script lunghi. Dieci lezioni insegnano il linguaggio R, con venti esercizi. `assets/lab/notes.mjs` legge i commenti di un programma, qualunque ne sia l’autore, e li mostra accanto al codice e durante il rallentatore. `tests/notes.test.mjs` controlla che ogni esempio abbia una spiegazione iniziale e che nessuna riga ne sia priva.
 
 La 4.2.0 porta l’esecuzione al rallentatore dentro tutto il calcolatore. `assets/lab/computer/journey.mjs` trasforma gli accessi alla memoria e le richieste al kernel di un passaggio in un percorso sulla scheda madre; `tower.mjs` e `single.mjs` disegnano i due calcolatori, quello da tavolo e quello su una sola scheda dei programmi ARM; `insides.mjs` e `chip.mjs` l’interno dei componenti; `dram.mjs` trova canale, banco, riga e colonna di un indirizzo; `times.mjs` e `boot.mjs` i tempi e l’accensione. Le viste sono riunite in sei livelli da `assets/lab/lens/menu.mjs`. Cinque nuove lezioni completano «Come funziona un calcolatore».
 

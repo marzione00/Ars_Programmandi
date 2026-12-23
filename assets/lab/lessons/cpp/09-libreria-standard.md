@@ -5,19 +5,34 @@ obiettivo: Ordinare, cercare e contare con algoritmi e contenitori.
 La libreria standard contiene algoritmi già scritti e verificati. Lavorano su un intervallo, indicato da un punto iniziale e da uno finale: per un vettore intero sono `v.begin()` e `v.end()`.
 
 ```esempio
+// Ordina, somma e cerca con le funzioni già pronte della libreria.
+
+// Aggiunge funzioni pronte come sort, find e max.
 #include <algorithm>
+// Aggiunge gli strumenti per scrivere sullo schermo e leggere dalla tastiera.
 #include <iostream>
+// Aggiunge i calcoli su intere sequenze, come la somma.
 #include <numeric>
+// Aggiunge vector, un elenco che può crescere.
 #include <vector>
 
+// Il programma comincia da qui: main è la prima funzione eseguita.
 int main() {
+    // Cinque numeri in disordine.
     std::vector<int> v{4, 9, 1, 7, 3};
+    // begin() e end() indicano l’inizio e la fine: sort() ordina tutto ciò che sta in mezzo.
     std::sort(v.begin(), v.end());
+    // Scrive i numeri, ora in ordine.
     for (int x : v) std::cout << x << " ";
+    // Va a capo.
     std::cout << "\n";
+    // accumulate() somma partendo da 0.
     std::cout << std::accumulate(v.begin(), v.end(), 0) << "\n";
+    // max_element() dà la posizione del massimo; l’asterisco ne prende il valore.
     std::cout << *std::max_element(v.begin(), v.end()) << "\n";
+    // binary_search() cerca in un elenco ordinato: 1 significa trovato.
     std::cout << std::binary_search(v.begin(), v.end(), 7) << "\n";
+    // Restituisce 0 al sistema: il programma è finito senza errori.
     return 0;
 }
 ```
@@ -35,22 +50,36 @@ int main() {
 Molti algoritmi accettano una funzione che stabilisce il criterio. La si può scrivere sul posto: `[]` introduce una funzione senza nome, detta lambda.
 
 ```esempio
+// Ordina e conta usando criteri scritti sul posto, senza dare un nome alla funzione.
+
+// Aggiunge funzioni pronte come sort, find e max.
 #include <algorithm>
+// Aggiunge gli strumenti per scrivere sullo schermo e leggere dalla tastiera.
 #include <iostream>
+// Aggiunge string, il tipo dei testi.
 #include <string>
+// Aggiunge vector, un elenco che può crescere.
 #include <vector>
 
+// Il programma comincia da qui: main è la prima funzione eseguita.
 int main() {
+    // Quattro nomi.
     std::vector<std::string> nomi{"Grace", "Ada", "Barbara", "Alan"};
+    // Il terzo argomento è una funzione senza nome che dice quale dei due viene prima: il più corto.
     std::sort(nomi.begin(), nomi.end(), [](const std::string& a, const std::string& b) {
         return a.size() < b.size();
     });
+    // Scrive i nomi in ordine di lunghezza.
     for (const auto& n : nomi) std::cout << n << " ";
+    // Va a capo.
     std::cout << "\n";
+    // Una variabile da usare nel prossimo criterio.
     int limite = 4;
+    // Fra parentesi quadre si indica quali variabili esterne la funzione può leggere.
     std::cout << std::count_if(nomi.begin(), nomi.end(), [limite](const std::string& n) {
         return static_cast<int>(n.size()) > limite;
     }) << "\n";
+    // Restituisce 0 al sistema: il programma è finito senza errori.
     return 0;
 }
 ```
@@ -66,17 +95,29 @@ Fra le parentesi quadre si elencano le variabili esterne che la funzione può us
 `std::map` associa un valore a ogni chiave e mantiene le chiavi in ordine. La scrittura `conteggi[parola]` crea l’elemento, con valore zero, se la chiave non è ancora presente.
 
 ```esempio
+// Conta quante volte compare ogni parola del testo in ingresso.
+
+// Aggiunge gli strumenti per scrivere sullo schermo e leggere dalla tastiera.
 #include <iostream>
+// Aggiunge map, che associa a ogni chiave un valore.
 #include <map>
+// Aggiunge string, il tipo dei testi.
 #include <string>
 
+// Il programma comincia da qui: main è la prima funzione eseguita.
 int main() {
+    // map associa a ogni parola un numero e tiene le parole in ordine alfabetico.
     std::map<std::string, int> conteggi;
+    // La parola letta.
     std::string parola;
+    // Legge una parola alla volta; [ ] crea il conto a zero la prima volta, ++ lo aumenta.
     while (std::cin >> parola) conteggi[parola]++;
+    // Ogni elemento è una coppia: la chiave e il suo valore.
     for (const auto& [chiave, quante] : conteggi) {
+        // Scrive la parola e il suo conto.
         std::cout << chiave << ": " << quante << "\n";
     }
+    // Restituisce 0 al sistema: il programma è finito senza errori.
     return 0;
 }
 ```

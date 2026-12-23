@@ -5,7 +5,11 @@ obiettivo: Usare for e while, accumulare un risultato.
 Un ciclo esegue più volte lo stesso blocco. Quando il numero di ripetizioni è noto si usa `for` con `range`: a ogni giro la variabile del ciclo assume il valore successivo.
 
 ```esempio
+# Scrive i quadrati dei numeri da 1 a 5.
+
+# range(1, 6) dà i numeri da 1 a 5: l’ultimo è escluso. A ogni giro i vale uno di essi.
 for i in range(1, 6):
+    # La riga rientrata si ripete a ogni giro.
     print(i, "al quadrato fa", i * i)
 ```
 ```uscita
@@ -23,9 +27,15 @@ for i in range(1, 6):
 Per ottenere un unico risultato da molti valori si prepara una variabile prima del ciclo e la si aggiorna a ogni giro.
 
 ```esempio
+# Somma i numeri da 1 a 100.
+
+# La somma parte da zero, prima del ciclo.
 somma = 0
+# Prende uno per uno i numeri da 1 a 100.
 for i in range(1, 101):
+    # Aggiunge il numero alla somma precedente.
     somma = somma + i
+# Fuori dal ciclo: scrive il risultato una volta sola.
 print(somma)
 ```
 ```uscita
@@ -39,11 +49,19 @@ La scrittura `somma += i` è equivalente e più breve.
 `while` ripete il blocco finché la condizione resta vera. È la scelta adatta quando il numero di giri dipende dai dati. Qui si divide un numero per due finché è possibile:
 
 ```esempio
+# Divide un numero per 2 finché si può e conta le divisioni.
+
+# Il numero di partenza.
 n = 96
+# Il contatore delle divisioni.
 passi = 0
+# while ripete finché la condizione è vera: % dà il resto, che è zero se n è pari.
 while n % 2 == 0:
+    # // divide e tiene soltanto la parte intera.
     n = n // 2
+    # += aggiunge 1 al contatore.
     passi += 1
+# Scrive ciò che è rimasto e quante divisioni sono servite.
 print(f"Resta {n} dopo {passi} divisioni")
 ```
 ```uscita
@@ -57,10 +75,17 @@ Dentro il blocco deve accadere qualcosa che, prima o poi, renda falsa la condizi
 `break` abbandona il ciclo. Il programma seguente cerca il più piccolo divisore di un numero maggiore di 1:
 
 ```esempio
+# Cerca il più piccolo divisore di un numero, escluso 1.
+
+# Il numero da esaminare.
 n = 91
+# Prova i divisori da 2 fino al numero stesso.
 for d in range(2, n + 1):
+    # Un resto uguale a zero significa che d divide n.
     if n % d == 0:
+        # Lo scrive.
         print("Il primo divisore è", d)
+        # break interrompe il ciclo: cercare ancora non serve.
         break
 ```
 ```uscita

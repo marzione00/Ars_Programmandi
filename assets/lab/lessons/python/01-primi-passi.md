@@ -5,7 +5,11 @@ obiettivo: Stampare testi e risultati, leggere un messaggio di errore.
 Un programma Python è un testo che l’interprete legge dall’alto verso il basso, un’istruzione per riga. L’istruzione più semplice è `print`, che scrive nel riquadro dell’uscita ciò che trova fra le parentesi.
 
 ```esempio
+# Il primo programma: scrive un saluto e il risultato di una somma.
+
+# print() scrive sullo schermo; un testo va fra virgolette.
 print("Benvenuti nel laboratorio")
+# Senza virgolette è un calcolo: Python scrive il risultato.
 print(7 + 5)
 ```
 ```uscita
@@ -16,8 +20,13 @@ Benvenuti nel laboratorio
 Le virgolette distinguono un testo da un calcolo: `"7 + 5"` è una sequenza di caratteri, `7 + 5` è un’operazione di cui si stampa il risultato. Più valori separati da virgole vengono scritti sulla stessa riga, con uno spazio in mezzo.
 
 ```esempio
+# Scrive tre calcoli, ciascuno accanto a una spiegazione.
+
+# La virgola separa le cose da scrivere e mette uno spazio in mezzo.
 print("7 + 5 =", 7 + 5)
+# La barra divide; il risultato può avere decimali.
 print("Un quarto:", 1 / 4)
+# Due asterischi elevano a potenza.
 print("Due alla decima:", 2 ** 10)
 ```
 ```uscita
@@ -43,6 +52,8 @@ Le precedenze sono quelle dell’algebra e le parentesi tonde le modificano.
 Tutto ciò che segue il carattere `#` viene ignorato dall’interprete e serve a chi legge il programma.
 
 ```esempio
+# Calcola un’area. Il segno # apre un commento: Python lo ignora, serve a chi legge.
+
 # Area di un triangolo di base 6 e altezza 4
 print(6 * 4 / 2)
 ```

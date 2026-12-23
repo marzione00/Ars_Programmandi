@@ -5,21 +5,34 @@ obiettivo: Suddividere un programma e passare dati per valore o per riferimento.
 Una funzione ha un tipo di ritorno, un nome e un elenco di parametri, ciascuno con il proprio tipo. `return` consegna il risultato e termina la funzione.
 
 ```esempio
+// Definisce due funzioni e le usa: una restituisce un valore, l’altra scrive soltanto.
+
+// Aggiunge gli strumenti per scrivere sullo schermo e leggere dalla tastiera.
 #include <iostream>
 
+// Il tipo prima del nome è quello del risultato, quello fra parentesi è del parametro.
 double area_cerchio(double raggio) {
+    // return consegna il risultato a chi ha chiamato la funzione.
     return 3.14159 * raggio * raggio;
 }
 
+// void significa che la funzione non restituisce nulla.
 void saluta(int volte) {
+    // Ripete la parola quante volte è stato chiesto.
     for (int i = 0; i < volte; i++) std::cout << "ciao ";
+    // Va a capo.
     std::cout << "\n";
 }
 
+// Il programma comincia da qui: main è la prima funzione eseguita.
 int main() {
+    // Chiama la funzione con raggio 1.
     std::cout << area_cerchio(1) << "\n";
+    // La stessa funzione con un altro valore.
     std::cout << area_cerchio(2) << "\n";
+    // Chiama la seconda funzione.
     saluta(3);
+    // Restituisce 0 al sistema: il programma è finito senza errori.
     return 0;
 }
 ```
@@ -36,16 +49,27 @@ ciao ciao ciao
 Di norma la funzione riceve una copia dell’argomento: modificarla non ha effetto sulla variabile di partenza. Il simbolo `&` dopo il tipo crea invece un riferimento, cioè un altro nome per la stessa variabile.
 
 ```esempio avviso
+// Mostra la differenza fra ricevere una copia e ricevere la variabile vera.
+
+// Aggiunge gli strumenti per scrivere sullo schermo e leggere dalla tastiera.
 #include <iostream>
 
+// Riceve una copia: azzerarla non cambia l’originale.
 void azzera_copia(int x) { x = 0; }
+// Il segno & fa di x un altro nome della variabile originale.
 void azzera(int& x) { x = 0; }
 
+// Il programma comincia da qui: main è la prima funzione eseguita.
 int main() {
+    // Due variabili uguali.
     int a = 7, b = 7;
+    // a non cambia.
     azzera_copia(a);
+    // b diventa zero.
     azzera(b);
+    // Scrive 7 e 0.
     std::cout << a << " " << b << "\n";
+    // Restituisce 0 al sistema: il programma è finito senza errori.
     return 0;
 }
 ```
@@ -60,17 +84,28 @@ La prima funzione non ha alcun effetto, e il compilatore lo segnala con un avvis
 Copiare un vettore di un milione di elementi richiede tempo. `const std::vector<double>&` evita la copia e garantisce che la funzione non modifichi il contenuto: è la forma consueta per i parametri di grandi dimensioni.
 
 ```esempio
+// Una funzione che calcola la media di un elenco senza copiarlo.
+
+// Aggiunge gli strumenti per scrivere sullo schermo e leggere dalla tastiera.
 #include <iostream>
+// Aggiunge vector, un elenco che può crescere.
 #include <vector>
 
+// const promette di non modificare l’elenco, & evita di copiarlo.
 double media(const std::vector<double>& v) {
+    // La somma parte da zero.
     double somma = 0;
+    // Aggiunge ogni elemento.
     for (double x : v) somma += x;
+    // Divide per il numero degli elementi.
     return somma / v.size();
 }
 
+// Il programma comincia da qui: main è la prima funzione eseguita.
 int main() {
+    // L’elenco si può scrivere direttamente nella chiamata.
     std::cout << media({2.0, 4.0, 9.0}) << "\n";
+    // Restituisce 0 al sistema: il programma è finito senza errori.
     return 0;
 }
 ```
@@ -83,14 +118,23 @@ int main() {
 Due funzioni possono avere lo stesso nome se i parametri sono diversi: il compilatore sceglie in base agli argomenti.
 
 ```esempio
+// Due funzioni con lo stesso nome e parametri di tipo diverso.
+
+// Aggiunge gli strumenti per scrivere sullo schermo e leggere dalla tastiera.
 #include <iostream>
+// Aggiunge string, il tipo dei testi.
 #include <string>
 
+// La versione per i numeri.
 int doppio(int n) { return 2 * n; }
+// La versione per i testi: il segno + li unisce.
 std::string doppio(const std::string& s) { return s + s; }
 
+// Il programma comincia da qui: main è la prima funzione eseguita.
 int main() {
+    // Il compilatore sceglie la versione guardando il tipo dell’argomento.
     std::cout << doppio(21) << " " << doppio("bis") << "\n";
+    // Restituisce 0 al sistema: il programma è finito senza errori.
     return 0;
 }
 ```

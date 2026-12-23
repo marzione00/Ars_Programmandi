@@ -11,9 +11,15 @@ Palermo 15.8
 ```
 
 ```esempio
+# Legge un file di temperature e le scrive in una tabella allineata.
+
+# Apre il file; with lo chiude alla fine del blocco.
 with open("temperature.txt") as archivio:
+    # Un file si percorre una riga alla volta.
     for riga in archivio:
+        # Divide la riga in due parti e dà un nome a ciascuna.
         citta, valore = riga.split()
+        # :10 riserva dieci caratteri al nome, :6.1f sei al numero con un decimale.
         print(f"{citta:10}{float(valore):6.1f}")
 ```
 ```uscita
@@ -29,11 +35,19 @@ Il file `temperature.txt` viene aggiunto alla cartella dell’esempio e compare 
 L’apertura con `"w"` crea il file, oppure ne sostituisce il contenuto. Il carattere `\n` termina la riga.
 
 ```esempio
+# Scrive una tabella in un file, poi la rilegge.
+
+# "w" apre il file per scriverlo: se esisteva già, il contenuto precedente si perde.
 with open("quadrati.csv", "w") as archivio:
+    # Scrive i titoli delle colonne; \n manda a capo.
     archivio.write("numero,quadrato\n")
+    # Ripete per i numeri da 1 a 3.
     for n in range(1, 4):
+        # Scrive il numero e il suo quadrato, separati da una virgola.
         archivio.write(f"{n},{n * n}\n")
+# Riapre il file, questa volta per leggerlo.
 with open("quadrati.csv") as archivio:
+    # read() dà tutto il contenuto in un testo solo.
     print(archivio.read())
 ```
 ```uscita
@@ -48,12 +62,19 @@ numero,quadrato
 Un’operazione che può fallire si scrive dentro `try`. Se si verifica l’errore indicato in `except`, il programma esegue quel blocco e prosegue.
 
 ```esempio
+# Converte dei testi in numeri e prosegue anche quando uno non è un numero.
+
+# Esamina i testi uno alla volta.
 for testo in ["12", "ventidue", "30"]:
     try:
+        # Prova a convertire: con «ventidue» Python segnala un errore.
         numero = int(testo)
+    # except raccoglie l’errore, così il programma non si ferma.
     except ValueError:
+        # Dice quale testo è stato saltato.
         print(testo, "non è un numero e viene saltato")
     else:
+        # Il blocco else si esegue quando non ci sono stati errori.
         print(numero * 2)
 ```
 ```uscita
@@ -69,15 +90,25 @@ Conviene indicare sempre il tipo di errore. Un `except` generico nasconderebbe a
 Una funzione che riceve un valore inaccettabile può interrompere il calcolo con `raise`, spiegando il motivo.
 
 ```esempio
+# Una funzione che rifiuta i valori sbagliati, e chi la chiama gestisce il rifiuto.
+
+# La funzione riceve un numero.
 def radice(x):
+    # Controlla il valore prima di usarlo.
     if x < 0:
+        # raise segnala un errore e interrompe la funzione.
         raise ValueError("la radice richiede un numero non negativo")
+    # Elevare a 0.5 equivale a estrarre la radice quadrata.
     return x ** 0.5
 
+# Un valore accettabile.
 print(radice(9))
 try:
+    # Un valore rifiutato: qui nasce l’errore.
     radice(-1)
+# as dà un nome all’errore ricevuto.
 except ValueError as errore:
+    # Ne scrive il messaggio.
     print("Errore:", errore)
 ```
 ```uscita

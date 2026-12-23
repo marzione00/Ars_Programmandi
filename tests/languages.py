@@ -1,4 +1,4 @@
-"""The entry page and the laboratories of Python, C++, Java and assembly (x86 and ARM), in Chromium with the real engines.
+"""The entry page and the laboratories of R, Python, C++, Java and assembly (x86 and ARM), in Chromium with the real engines.
 
 The pages are served over HTTPS under /Lab_R/, as on GitHub Pages, so that the service worker is active.
 The lessons have their own suite, tests/lessons.py.
@@ -15,9 +15,10 @@ from playwright.sync_api import expect, sync_playwright
 
 ROOT = Path(os.environ.get('LAB_R_ROOT', Path(__file__).resolve().parents[1])).resolve()
 serve = runpy.run_path(str(ROOT / 'tests/runtime.test.py'))['serve']
-NAMES = {'python': 'Python', 'cpp': 'C++', 'java': 'Java', 'assembly': 'Assembly x86', 'arm': 'Assembly ARM'}
+NAMES = {'r': 'R', 'python': 'Python', 'cpp': 'C++', 'java': 'Java', 'assembly': 'Assembly x86', 'arm': 'Assembly ARM'}
 ENDED = re.compile(r'^(?:Programma terminato|Programma fermato|Il programma (?:si è interrotto|non è stato))')
 ANSWER = {
+    'r': 'cat(6 * 7, "\\n")\n',
     'python': 'print(6 * 7)\n',
     'cpp': '#include <iostream>\nint main() { std::cout << 6 * 7 << "\\n"; }\n',
     'java': 'public class Main {\n    public static void main(String[] args) { System.out.println(6 * 7); }\n}\n',
@@ -25,14 +26,25 @@ ANSWER = {
     'arm': '.data\nt: .ascii "42\\n"\n.text\n.global _start\n_start:\n mov x8, #64\n mov x0, #1\n ldr x1, =t\n mov x2, #3\n svc #0\n mov x8, #93\n mov x0, #0\n svc #0\n',
 }
 LOOP = {
+    'r': 'repeat {\n}\n',
     'python': 'while True:\n    pass\n',
     'cpp': 'int main() { volatile int i = 0; while (true) i = i + 1; }\n',
     'java': 'public class Main {\n    public static void main(String[] args) { int i = 0; while (true) i++; }\n}\n',
     'assembly': 'section .text\nglobal _start\n_start:\n jmp _start\n',
     'arm': '.text\n.global _start\n_start:\n b _start\n',
 }
+# A program that writes without end, a short line at a time.
+FLOOD = {
+    'r': 'while (TRUE) print("acqua")\n',
+    'python': 'while True:\n    print("acqua")\n',
+    'cpp': '#include <iostream>\nint main() { while (true) std::cout << "acqua\\n"; }\n',
+    'java': 'public class Main {\n    public static void main(String[] args) { while (true) System.out.println("acqua"); }\n}\n',
+    'assembly': 'section .data\nt db "acqua", 10\nsection .text\nglobal _start\n_start:\n mov rax, 1\n mov rdi, 1\n mov rsi, t\n mov rdx, 6\n syscall\n jmp _start\n',
+    'arm': '.data\nt: .ascii "acqua\\n"\n.text\n.global _start\n_start:\n mov x8, #64\n mov x0, #1\n ldr x1, =t\n mov x2, #6\n svc #0\n b _start\n',
+}
 # A mistake, the line it is on and the title of the explanation.
 MISTAKE = {
+    'r': ('x <- c(1, 2)\nprint(y)\n', 2, 'Nome sconosciuto'),
     'python': ('x = [1, 2]\nprint(x[5])\n', 2, 'Indice fuori'),
     'cpp': ('#include <iostream>\nint main() {\n    int a = 5\n    std::cout << a;\n}\n', 3, 'Manca un punto e virgola'),
     'java': ('public class Main {\n    public static void main(String[] args) {\n        int[] v = new int[2];\n        v[2] = 1;\n    }\n}\n', 4, 'Indice fuori'),
@@ -97,7 +109,7 @@ def entry(lab):
     page = lab.page
     page.goto(lab.url)
     links = page.locator('#scelta h2 a')
-    assert [links.nth(i).inner_text() for i in range(links.count())] == ['R', *NAMES.values()]
+    assert [links.nth(i).inner_text() for i in range(links.count())] == [*NAMES.values()]
     expect(page.locator('#again')).to_be_hidden()
     page.locator('#scelta-java').click(position={'x': 700, 'y': 60})
     expect(page).to_have_url(lab.url + 'lab.html?linguaggio=java')
@@ -132,6 +144,12 @@ def basics(lab, language):
     lab.ended()
     assert 'Programma fermato.' in ui('#output').inner_text()
     assert lab.run(ANSWER[language]).startswith('42')
+    # So does one that never stops writing, without waiting for the reader.
+    lab.write(FLOOD[language])
+    ui('#run').click()
+    expect(ui('#status')).to_contain_text('troppa uscita', timeout=90000)
+    assert 'ha scritto' in ui('#output').inner_text()[-300:], ui('#output').inner_text()[-300:]
+    assert lab.run(ANSWER[language]).startswith('42')
     code, line, title = MISTAKE[language]
     lab.run(code)
     expect(ui('#status')).to_have_attribute('data-error', 'true')
@@ -147,6 +165,7 @@ def basics(lab, language):
 def keyboard_input(lab):
     ui = lab.ui
     programs = {
+        'r': 'n <- as.integer(readline("n? "))\ncat(n * 2, " ", runif(1) < 2, "\\n", sep = "")\nm <- as.integer(readline("m? "))\ncat(n + m, "\\n", sep = "")\n',
         'python': 'import random\nn = int(input("n? "))\nprint(n * 2, random.random() < 2)\nm = int(input("m? "))\nprint(n + m)\n',
         'cpp': '#include <iostream>\nint main() {\n    int n, m;\n    std::cout << "n? ";\n    std::cin >> n;\n    std::cout << n * 2 << " 1\\nm? ";\n    std::cin >> m;\n    std::cout << n + m << "\\n";\n}\n',
         'java': 'import java.util.Scanner;\npublic class Main {\n    public static void main(String[] args) {\n        Scanner t = new Scanner(System.in);\n        System.out.print("n? ");\n        int n = t.nextInt();\n        System.out.print(n * 2 + " true\\nm? ");\n        System.out.println(n + t.nextInt());\n    }\n}\n',
@@ -339,7 +358,7 @@ def arm(lab):
 
 def collections(lab):
     ui, page = lab.ui, lab.page
-    for language, asked, title, answer in (('python', 'fattoriale', None, None), ('cpp', 'puntatore', None, None), ('java', 'coda', None, None), ('assembly', 'stack', None, None), ('arm', 'stack', None, None)):
+    for language, asked in (('r', 'regressione'), ('python', 'fattoriale'), ('cpp', 'puntatore'), ('java', 'coda'), ('assembly', 'stack'), ('arm', 'stack')):
         lab.open(language)
         ui('#tab-examples').click()
         cards = page.locator('#panel-examples .card')
@@ -359,7 +378,11 @@ def collections(lab):
         shown = page.locator('.sample-program').filter(has=page.get_by_role('heading', name=name, exact=True)).first
         expect(shown).to_be_in_viewport()
         shown.get_by_role('button', name='Prova nell’editor').click()
-        assert ui('#editor').input_value().strip() == shown.locator('.example code').last.inner_text().strip() or shown.locator('.example').count() > 1
+        # The comments stand beside the code in the page, and inside the program in the editor.
+        written = [line.strip() for line in ui('#editor').input_value().split('\n') if line.strip()]
+        code = [line for line in written if not re.match(r'#(?!include)|//|;', line)]
+        assert len(written) - len(code) >= len(code) / 2, (language, name, 'comments')
+        assert code == [line.strip() for part in shown.locator('.example').last.locator('code').all() for line in part.inner_text().split('\n') if line.strip()], (language, name)
         lab.run()
         assert ui('#status').get_attribute('data-error') != 'true', (language, name, ui('#output').inner_text())
         ui('#tab-examples').click()
@@ -371,7 +394,7 @@ def collections(lab):
         expect(search).to_have_value(asked.upper())  # the search is still the one left
         search.fill('')
         expect(cards).to_have_count(themes)
-    report('examples: themes, search, an example open in the editor, run and watched, in five laboratories')
+    report('examples: themes, search, an example open in the editor, run and watched, in six laboratories')
 
 
 def two_tabs(context, url):
@@ -427,11 +450,19 @@ def phone(browser, url):
 def offline(context, url):
     lab = Lab(context, url).open('java')
     lab.page.evaluate('navigator.serviceWorker.ready.then(() => 1)')
-    lab.open('java')
+    lab.open('r')
     assert lab.page.evaluate('Boolean(navigator.serviceWorker.controller)')
+    lab.open('java')
     lab.run(ANSWER['java'])
     lab.lesson('Struttura di un programma')
     context.set_offline(True)
+    # R asks for the files of its library while it works: without network the page says so and goes on.
+    lab.open('r')
+    lab.lesson('Primi passi')
+    lab.write(ANSWER['r'])
+    lab.ui('#run').click()
+    expect(lab.ui('#status')).to_contain_text('Controlla la rete', timeout=60000)
+    expect(lab.ui('#run')).to_be_enabled()
     lab.open('java')
     assert lab.run(ANSWER['java']).startswith('42')
     lab.lesson('Struttura di un programma')
@@ -476,7 +507,7 @@ def main():
         offline(context, url)
         print('Browser:', browser.version, flush=True)
         browser.close()
-    print('PASS: laboratori di Python, C++, Java e assembly, x86 e ARM')
+    print('PASS: laboratori di R, Python, C++, Java e assembly, x86 e ARM')
 
 
 if __name__ == '__main__':

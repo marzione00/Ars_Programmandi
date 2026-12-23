@@ -5,18 +5,31 @@ obiettivo: Moltiplicare, dividere, combinare spostamenti e capire che cosa regis
 Le quattro operazioni hanno tutte la stessa forma: una destinazione e due registri.
 
 ```esempio
+// Moltiplica, somma e cambia segno.
+
+// Da qui in poi ci sono le istruzioni del programma.
 .text
+// Rende visibile al sistema il punto di partenza.
 .global _start
 
+// Il programma comincia da qui.
 _start:
+    // Il primo numero.
     mov x1, #6
+    // Il secondo numero.
     mov x2, #7
-    mul x19, x1, x2             // 6 * 7
-    madd x20, x1, x2, x19       // 6 * 7 + 42 in una sola istruzione
-    neg x21, x20                // cambia segno
+    // Il prodotto, 42.
+    mul x19, x1, x2
+    // madd moltiplica i primi due e aggiunge il terzo: 84.
+    madd x20, x1, x2, x19
+    // neg cambia segno: −84.
+    neg x21, x20
 
+    // Il codice 0 dice che tutto è andato bene.
     mov x0, #0
+    // Prepara la richiesta al sistema numero 93: terminare il programma.
     mov x8, #93
+    // Chiede al sistema di eseguire: qui il programma finisce.
     svc #0
 ```
 ```registri
@@ -32,19 +45,32 @@ x21 = -84
 `sdiv` divide con segno, `udiv` senza segno. Il quoziente perde i decimali e il resto non viene calcolato: si ottiene con `msub`, che sottrae un prodotto da un registro.
 
 ```esempio
+// Trasforma 137 minuti in ore e minuti con una divisione.
+
+// Da qui in poi ci sono le istruzioni del programma.
 .text
+// Rende visibile al sistema il punto di partenza.
 .global _start
 
+// Il programma comincia da qui.
 _start:
-    mov x1, #137                // minuti
+    // I minuti.
+    mov x1, #137
+    // Il divisore.
     mov x2, #60
-    sdiv x19, x1, x2            // ore
-    msub x20, x19, x2, x1       // resto: x1 - x19 * x2
+    // Il quoziente: 2 ore.
+    sdiv x19, x1, x2
+    // ARM non dà il resto: lo si calcola togliendo quoziente per divisore. Sono 17 minuti.
+    msub x20, x19, x2, x1
 
-    sdiv x21, x1, xzr           // dividere per zero dà 0
+    // xzr vale sempre zero: dividere per zero dà 0, senza alcun errore.
+    sdiv x21, x1, xzr
 
+    // Il codice 0 dice che tutto è andato bene.
     mov x0, #0
+    // Prepara la richiesta al sistema numero 93: terminare il programma.
     mov x8, #93
+    // Chiede al sistema di eseguire: qui il programma finisce.
     svc #0
 ```
 ```registri
@@ -60,18 +86,31 @@ Su x86 la divisione per zero interrompe il programma, su ARM produce 0 e il prog
 Il secondo operando può essere spostato di alcuni posti prima di arrivare all’unità aritmetica. Spostare a sinistra di `n` posti significa moltiplicare per $2^n$, quindi una sola istruzione calcola espressioni come `a + b * 8`.
 
 ```esempio
+// Sposta il secondo operando mentre esegue il calcolo.
+
+// Da qui in poi ci sono le istruzioni del programma.
 .text
+// Rende visibile al sistema il punto di partenza.
 .global _start
 
+// Il programma comincia da qui.
 _start:
+    // Il primo numero.
     mov x1, #10
+    // Il secondo numero.
     mov x2, #3
-    add x19, x1, x2, lsl #3     // 10 + 3 * 8
-    add x20, x2, x2, lsl #2     // 3 + 3 * 4, cioè 3 * 5
-    sub x21, x1, x2, lsl #1     // 10 - 3 * 2
+    // Sposta 3 di tre bit, cioè lo moltiplica per 8, poi somma: 34.
+    add x19, x1, x2, lsl #3
+    // 3 più 3 per 4: è un modo di moltiplicare per 5.
+    add x20, x2, x2, lsl #2
+    // 10 meno 3 per 2: 4.
+    sub x21, x1, x2, lsl #1
 
+    // Il codice 0 dice che tutto è andato bene.
     mov x0, #0
+    // Prepara la richiesta al sistema numero 93: terminare il programma.
     mov x8, #93
+    // Chiede al sistema di eseguire: qui il programma finisce.
     svc #0
 ```
 ```registri
@@ -94,18 +133,31 @@ Quattro bit annotano le proprietà di un risultato.
 `add` e `sub` lasciano i flag come sono. Per aggiornarli si usa la forma con la `s` finale, `adds` e `subs`. L’esempio somma 1 al massimo valore con segno a 32 bit: il risultato non è rappresentabile e `V` diventa 1.
 
 ```esempio
+// Supera il limite di un numero di 32 bit e lo scopre con i flag.
+
+// Da qui in poi ci sono le istruzioni del programma.
 .text
+// Rende visibile al sistema il punto di partenza.
 .global _start
 
+// Il programma comincia da qui.
 _start:
-    mov w1, #0x7fffffff         // il più grande numero con segno a 32 bit
+    // Il numero più grande con il segno in 32 bit.
+    mov w1, #0x7fffffff
+    // adds aggiunge 1 e aggiorna i flag: il risultato diventa negativo.
     adds w19, w1, #1
-    cset x20, vs                // 1 se V vale 1
-    cset x21, mi                // 1 se N vale 1
-    cset x22, cs                // 1 se C vale 1
+    // V vale 1: il limite dei numeri con segno è stato superato.
+    cset x20, vs
+    // N vale 1: il risultato è negativo.
+    cset x21, mi
+    // C vale 0: come numeri senza segno il risultato è giusto.
+    cset x22, cs
 
+    // Il codice 0 dice che tutto è andato bene.
     mov x0, #0
+    // Prepara la richiesta al sistema numero 93: terminare il programma.
     mov x8, #93
+    // Chiede al sistema di eseguire: qui il programma finisce.
     svc #0
 ```
 ```registri

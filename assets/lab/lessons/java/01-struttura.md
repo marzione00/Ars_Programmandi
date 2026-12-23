@@ -5,9 +5,15 @@ obiettivo: Compilare, eseguire e scrivere sullo schermo.
 In Java ogni istruzione appartiene a un metodo e ogni metodo a una classe. Il programma comincia dal metodo `main`. Una classe pubblica si trova in un file con il suo stesso nome: `Main` sta in `Main.java`.
 
 ```esempio
+// Il primo programma: scrive un saluto e il risultato di una somma.
+
+// In Java tutto il codice sta dentro una classe: questa si chiama Main.
 public class Main {
+    // Il programma comincia da qui: main è il primo metodo eseguito.
     public static void main(String[] args) {
+        // System.out.println() scrive sullo schermo e va a capo; un testo va fra virgolette.
         System.out.println("Benvenuti nel laboratorio");
+        // Un calcolo senza virgolette: si scrive il risultato.
         System.out.println(7 + 5);
     }
 }
@@ -34,13 +40,23 @@ Il significato di `static` e degli altri termini diventerà chiaro nelle lezioni
 `print` scrive senza andare a capo. Il segno `+` unisce un testo a qualunque altro valore.
 
 ```esempio
+// Scrive alcuni calcoli e mostra che cosa fa il segno + accanto a un testo.
+
+// In Java tutto il codice sta dentro una classe: questa si chiama Main.
 public class Main {
+    // Il programma comincia da qui: main è il primo metodo eseguito.
     public static void main(String[] args) {
+        // print() scrive senza andare a capo.
         System.out.print("7 + 5 = ");
+        // Il risultato compare sulla stessa riga.
         System.out.println(7 + 5);
+        // Il + unisce testo e numero; la divisione fra interi perde i decimali e dà 3.
         System.out.println("7 / 2 = " + 7 / 2);
+        // Se uno dei due numeri ha la virgola il risultato è 3.5.
         System.out.println("7.0 / 2 = " + 7.0 / 2);
+        // Si procede da sinistra: al testo si attacca prima il 7 e poi il 5.
         System.out.println("Somma: " + 7 + 5);
+        // Con le parentesi la somma viene calcolata per prima.
         System.out.println("Somma: " + (7 + 5));
     }
 }

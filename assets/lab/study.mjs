@@ -2,6 +2,7 @@
 import {el,button,markup,scrollable,symbol} from './dom.mjs';
 import {readLesson,examples} from './lesson.mjs';
 import {highlight} from './highlight.mjs';
+import {explained} from './notes.mjs';
 
 const BASE=new URL('./lessons/',import.meta.url).href;
 async function text(path){const answer=await fetch(BASE+path);if(!answer.ok)throw Error('Lezione non raggiungibile. Controlla la connessione e riprova.');return answer.text();}
@@ -60,7 +61,7 @@ export class Study{
         if(part.kind==='testo')return [markup(part.text)];
         if(part.kind==='esempio'){
           const example=list[number++],index=number,slow=this.follow&&(!('errore' in part.attributes)||'vista' in part.attributes);
-          return [el('div',{class:'example'},this.code(part.text),el('div',{class:'example-tools'},button('Prova nell’editor',()=>this.openExample(lesson,index,example),{'aria-label':`Prova nell’editor l’esempio ${index}`}),slow&&button('Al rallentatore',()=>this.follow(lesson,index,example),{'aria-label':`Segui al rallentatore l’esempio ${index}`})))];
+          return [el('div',{class:'example'},this.program(part.text),el('div',{class:'example-tools'},button('Prova nell’editor',()=>this.openExample(lesson,index,example),{'aria-label':`Prova nell’editor l’esempio ${index}`}),slow&&button('Al rallentatore',()=>this.follow(lesson,index,example),{'aria-label':`Segui al rallentatore l’esempio ${index}`})))];
         }
         if(part.kind==='file')return [el('div',{class:'example'},el('p',{class:'caption'},'File '+part.attributes.nome),this.code(part.text,''))];
         return [this.block(part)];
@@ -72,6 +73,13 @@ export class Study{
   // A new page begins from its title, also where the panel does not scroll by itself.
   top(){const panel=this.host.closest('.panel');if(panel)panel.scrollTo?.(0,0);else if(this.host.getBoundingClientRect().top<0)this.host.scrollIntoView({block:'start'});}
   code(text,grammar=this.language.grammar){return el('pre',{class:'sample'},el('code',{},...(grammar&&this.language.paint?this.language.paint(text):grammar?highlight(text,grammar):[['',text]]).map(([kind,piece])=>kind?el('span',{class:'k-'+kind},piece):piece)));}
+  // A program with its comments beside the lines they explain, as text and not as code.
+  program(text){
+    const parts=explained(text,this.language.grammar);if(!parts.some(({notes})=>notes.length))return this.code(text);
+    const paint=pieces=>pieces.map(([kind,piece])=>kind?el('span',{class:'k-'+kind},piece):piece);
+    return el('div',{class:'explained'},...parts.map(({notes,code})=>el('div',{class:code.length?'line':'line whole'},
+      notes.length?el('div',{class:'note'},...notes.map(note=>el('p',{},note))):null,code.length?el('pre',{},el('code',{},...code.flatMap(({pieces},i)=>i?['\n',...paint(pieces)]:paint(pieces)))):null)));
+  }
   block(part){
     if(part.kind==='codice')return this.code(part.text);
     return el('div',{class:'sample-output'},el('p',{class:'caption'},{uscita:'Uscita',ingresso:'Ingresso',registri:'Registri alla fine'}[part.kind]),el('pre',{class:'sample'},part.text));

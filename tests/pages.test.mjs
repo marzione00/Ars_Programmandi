@@ -54,6 +54,6 @@ test('le quantità dichiarate sono quelle dei contenuti',()=>{
   const programs=Object.fromEntries(['r','python','cpp','java','assembly','arm'].map(id=>[id,count('assets/lab/examples/'+id).reduce((sum,{esempi})=>sum+esempi.length,0)])),total=Object.values(programs).reduce((a,b)=>a+b);
   assert.ok(home.includes(`<p>${words[count('assets/lab/lessons/calcolatore').length]} lezioni comuni ai sei laboratori`));
   assert.ok(home.includes(`<p>${words[count('assets/lab/lessons/sicurezza').length]} lezioni sugli errori`));
-  assert.ok(home.includes(`<p>${total} programmi brevi e completi`)&&read('README.md').includes(`${total} programmi`));
+  assert.ok(home.includes(`<p>${total} programmi divisi per tema`)&&read('README.md').includes(`${total} programmi`));
   for(const [id,name] of [['python','Python'],['r','R'],['cpp','C++'],['java','Java'],['assembly','assembly x86'],['arm','assembly ARM']])assert.ok(home.includes(`${programs[id]} in ${name}`),name);
 });

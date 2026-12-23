@@ -170,6 +170,43 @@
       if (scope === self || Object.prototype.hasOwnProperty.call(scope, name)) lock(scope, name, value);
     }
   };
+  // Drawings. After every drawing command webR sends the page a picture of the sheet: a loop that adds a
+  // few thousand points would fill the memory of the browser. BURST pictures leave at once, then RATE per
+  // second; what is drawn in between stays on the sheet and leaves with the next picture, or when the sheet
+  // changes or the engine has finished. After PAGES sheets in one request no more are sent: the laboratory
+  // shows fewer (PLOTS in assets/lab/engines/r.mjs).
+  const BURST = 24, RATE = 15, PAGES = 48;
+  const waiting = new Map(); // number of the sheet -> the snippet that sends its picture
+  let budget = BURST, counted = 0, pages = 0;
+  const affordable = () => {
+    const now = performance.now();
+    budget = Math.min(BURST, budget + (now - counted) * RATE / 1000);
+    counted = now;
+    return budget >= 1;
+  };
+  const deliver = always => {
+    for (const [sheet, send] of [...waiting]) {
+      if (!always && !affordable()) return;
+      budget--;
+      waiting.delete(sheet);
+      if (self.Module.webr.canvas[sheet]) send(sheet);
+    }
+  };
+  const paced = (code, run) => {
+    if (code.includes("event: 'canvasImage'")) return sheet => { if (pages <= PAGES) { waiting.set(sheet, run); deliver(false); } };
+    if (code.includes("event: 'canvasNewPage'")) return sheet => { deliver(true); if (++pages <= PAGES) run(sheet); };
+    if (code.includes('delete Module.webr.canvas[')) return sheet => { deliver(true); run(sheet); };
+    return run;
+  };
+  self.addEventListener('message', () => { pages = 0; });
+  // The laboratory ends a run with a line that carries its mark; the answer to a request is not text either.
+  const LAST = /\u0001[\da-z]+:f\{/;
+  const post = self.postMessage;
+  everywhere('postMessage', function (data, ...rest) {
+    const type = data?.type;
+    if (waiting.size && type !== 'canvas') deliver(type !== 'stdout' && type !== 'stderr' || LAST.test(data.data));
+    return post.call(self, data, ...rest);
+  });
   // Where a request may go: the absolute address, or the reason why it is refused.
   const route = (url, local) => {
     let target = null;
@@ -187,7 +224,8 @@
   const reserved = () => raise('Ars Programmandi: da codice R non si possono montare o sincronizzare archivi persistenti. Usa i comandi del laboratorio.');
   everywhere('eval', function (code) {
     if (typeof code === 'string') {
-      if (TRUSTED.has(code) || LIBRARIES.has(code)) return nativeEval(code);
+      if (TRUSTED.has(code)) return paced(code, nativeEval(code));
+      if (LIBRARIES.has(code)) return nativeEval(code);
       if (RESERVED.has(code)) return reserved;
       for (const [index, form] of DOWNLOADS.entries()) {
         const match = form.exec(code);

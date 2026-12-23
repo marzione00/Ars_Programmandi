@@ -5,32 +5,53 @@ obiettivo: Riunire dati e operazioni, proteggere lo stato di un oggetto.
 Una classe descrive un tipo di oggetto: i campi contengono i dati, i metodi le operazioni. `new` crea un oggetto ed esegue il costruttore, che ha il nome della classe e prepara i campi.
 
 ```esempio
+// Una classe che protegge i propri dati: il saldo cambia soltanto con le operazioni previste.
+
+// La parola class apre la definizione.
 class Conto {
+    // private impedisce di usare il dato da fuori; final impedisce di cambiarlo.
     private final String titolare;
+    // Il saldo.
     private double saldo;
 
+    // Il costruttore ha il nome della classe e prepara un oggetto nuovo.
     Conto(String titolare, double iniziale) {
+        // this distingue il dato dell’oggetto dal parametro con lo stesso nome.
         this.titolare = titolare;
+        // Il saldo iniziale.
         this.saldo = iniziale;
     }
 
+    // L’operazione di versamento.
     void versa(double importo) {
+        // throw segnala un errore quando l’importo non ha senso.
         if (importo <= 0) throw new IllegalArgumentException("importo non valido");
+        // Aggiunge l’importo.
         saldo += importo;
     }
 
+    // Permette di leggere il saldo senza poterlo cambiare.
     double getSaldo() { return saldo; }
 
+    // Dichiara che il metodo seguente sostituisce quello che ogni oggetto ha già.
     @Override
+    // toString() decide come l’oggetto appare quando viene scritto.
     public String toString() { return titolare + ": " + saldo; }
 }
 
+// In Java tutto il codice sta dentro una classe: questa si chiama Main.
 public class Main {
+    // Il programma comincia da qui: main è il primo metodo eseguito.
     public static void main(String[] args) {
+        // new crea un oggetto; primo lo indica.
         Conto primo = new Conto("Ada", 100);
+        // Un secondo oggetto, con i propri dati.
         Conto secondo = new Conto("Alan", 20);
+        // Versa 50 sul primo conto.
         primo.versa(50);
+        // Scrive l’oggetto usando toString().
         System.out.println(primo);
+        // Il secondo conto non è cambiato.
         System.out.println(secondo.getSaldo());
     }
 }
@@ -49,18 +70,31 @@ Ada: 150.0
 Una variabile di tipo classe contiene un riferimento all’oggetto. Assegnarla a un’altra variabile non copia l’oggetto.
 
 ```esempio
+// Due variabili possono indicare lo stesso oggetto.
+
+// Un punto con due coordinate.
 class Punto {
+    // I due dati, senza private: si possono cambiare da fuori.
     int x, y;
+    // Il costruttore.
     Punto(int x, int y) { this.x = x; this.y = y; }
 }
 
+// In Java tutto il codice sta dentro una classe: questa si chiama Main.
 public class Main {
+    // Il programma comincia da qui: main è il primo metodo eseguito.
     public static void main(String[] args) {
+        // Crea un punto.
         Punto a = new Punto(1, 2);
+        // b non è un punto nuovo: indica quello di a.
         Punto b = a;
+        // Cambia il punto passando da b.
         b.x = 99;
+        // Il cambiamento si vede anche da a; == dà true perché l’oggetto è uno solo.
         System.out.println(a.x + " " + (a == b));
+        // null significa «nessun oggetto».
         Punto c = null;
+        // Si può controllare prima di usare la variabile.
         System.out.println(c == null);
     }
 }
@@ -77,16 +111,26 @@ true
 Per una classe che contiene soltanto dati immutabili basta un `record`: costruttore, metodi di lettura, `equals` e `toString` vengono generati dal compilatore.
 
 ```esempio
+// Un record è una classe breve, fatta di dati che non cambiano.
+
+// In una riga: dati, costruttore, confronto e scrittura.
 record Punto(double x, double y) {
+    // Può avere anche dei metodi.
     double distanza(Punto altro) {
+        // hypot() calcola la distanza fra i due punti.
         return Math.hypot(x - altro.x, y - altro.y);
     }
 }
 
+// In Java tutto il codice sta dentro una classe: questa si chiama Main.
 public class Main {
+    // Il programma comincia da qui: main è il primo metodo eseguito.
     public static void main(String[] args) {
+        // Crea due punti.
         Punto a = new Punto(0, 0), b = new Punto(3, 4);
+        // Chiede ad a la distanza da b.
         System.out.println(a.distanza(b));
+        // Un record si scrive da solo, ed equals() confronta i dati.
         System.out.println(b + " " + b.equals(new Punto(3, 4)));
     }
 }

@@ -16,10 +16,17 @@ Il processore non sa che cosa sia un array: riceve un indirizzo e, se la pagina 
 :::
 :::r
 ```esempio vista="perche"
+# Prova a usare una posizione che non esiste: quattro posti, e il programma cerca il quinto.
+
+# Quattro voti.
 voti <- c(7, 8, 6, 9)
+# La quinta posizione.
 posizione <- 5
+# Le doppie parentesi quadre controllano la posizione: R rifiuta, e tryCatch() mostra il messaggio.
 tryCatch(voti[[posizione]], error = function(e) cat("rifiutato:", conditionMessage(e), "\n"))
-voti[posizione] <- 10       # in scrittura R allunga il vettore, senza toccare altro
+# In scrittura R allunga il vettore, senza toccare altri dati.
+voti[posizione] <- 10
+# Ora i voti sono cinque.
 voti
 ```
 ```uscita
@@ -29,11 +36,18 @@ rifiutato: subscript out of bounds
 :::
 :::python
 ```esempio vista="perche"
+# Prova a usare una posizione che non esiste: quattro posti, e il programma cerca il quinto.
+
+# Quattro voti, nelle posizioni da 0 a 3.
 voti = [7, 8, 6, 9]
 try:
+    # La posizione 4 non esiste: Python controlla e segnala un errore.
     voti[4] = 10
+# Raccoglie l’errore.
 except IndexError as errore:
+    # Ne scrive il messaggio.
     print("rifiutato:", errore)
+# I voti non sono cambiati.
 print(voti)
 ```
 ```uscita
@@ -43,23 +57,38 @@ rifiutato: list assignment index out of range
 :::
 :::cpp
 ```esempio errore="out of bounds"
+// Prova a usare una posizione che non esiste: quattro posti, e il programma cerca il quinto.
+
+// Aggiunge gli strumenti per scrivere sullo schermo e leggere dalla tastiera.
 #include <iostream>
 
+// Il programma comincia da qui: main è la prima funzione eseguita.
 int main() {
+    // Quattro voti, nelle posizioni da 0 a 3.
     int voti[4] = {7, 8, 6, 9};
-    for (int i = 0; i <= 4; ++i) voti[i] = 10;      // <= invece di <: un giro di troppo
+    // L’errore: <= al posto di < fa un giro di troppo. Il C++ non controlla; qui lo fa il laboratorio, che ferma il programma.
+    for (int i = 0; i <= 4; ++i) voti[i] = 10;
+    // Non si arriva fin qui.
     std::cout << voti[0] << "\n";
 }
 ```
 :::
 :::java
 ```esempio vista="perche"
+// Prova a usare una posizione che non esiste: quattro posti, e il programma cerca il quinto.
+
+// In Java tutto il codice sta dentro una classe: questa si chiama Main.
 public class Main {
+    // Il programma comincia da qui: main è il primo metodo eseguito.
     public static void main(String[] args) {
+        // Quattro voti, nelle posizioni da 0 a 3.
         int[] voti = {7, 8, 6, 9};
         try {
+            // La posizione 4 non esiste: Java controlla e segnala un errore.
             voti[4] = 10;
+        // Raccoglie l’errore.
         } catch (ArrayIndexOutOfBoundsException errore) {
+            // Ne scrive il messaggio.
             System.out.println("rifiutato: " + errore.getMessage());
         }
     }
@@ -71,24 +100,42 @@ rifiutato: Index 4 out of bounds for length 4
 :::
 :::assembly
 ```esempio vista="perche"
+; Prova a usare una posizione che non esiste: quattro posti, e il programma cerca il quinto.
+
+; Da qui in poi ci sono i dati, già scritti in memoria alla partenza.
 section .data
+; Lo spazio per quattro voti.
 voti dq 0, 0, 0, 0
+; Subito dopo, un altro dato che non dovrebbe cambiare.
 presenze dq 25
 
+; Da qui in poi ci sono le istruzioni del programma.
 section .text
+; Rende visibile al sistema il punto di partenza.
 global _start
 
+; Il programma comincia da qui.
 _start:
+    ; La posizione parte da zero.
     mov rcx, 0
+; L’inizio del ciclo.
 giro:
+    ; Scrive 10 nella posizione indicata: nessuno controlla se esiste.
     mov qword [voti + rcx*8], 10
+    ; Passa alla seguente.
     inc rcx
+    ; Confronta con 4.
     cmp rcx, 4
-    jle giro                    ; jle invece di jl: un giro di troppo
-    mov rbx, [presenze]         ; era 25
+    ; L’errore: jle al posto di jl fa un giro di troppo.
+    jle giro
+    ; Il dato vicino valeva 25 e ora vale 10.
+    mov rbx, [presenze]
 
+    ; Prepara la richiesta al sistema numero 60: terminare il programma.
     mov rax, 60
+    ; Il codice 0 dice che tutto è andato bene.
     mov rdi, 0
+    ; Chiede al sistema di eseguire: qui il programma finisce.
     syscall
 ```
 ```registri
@@ -97,26 +144,46 @@ rbx = 10
 :::
 :::arm
 ```esempio vista="perche"
+// Prova a usare una posizione che non esiste: quattro posti, e il programma cerca il quinto.
+
+// Da qui in poi ci sono i dati, già scritti in memoria alla partenza.
 .data
+// Lo spazio per quattro voti.
 voti: .quad 0, 0, 0, 0
+// Subito dopo, un altro dato che non dovrebbe cambiare.
 presenze: .quad 25
 
+// Da qui in poi ci sono le istruzioni del programma.
 .text
+// Rende visibile al sistema il punto di partenza.
 .global _start
 
+// Il programma comincia da qui.
 _start:
+    // L’indirizzo dei voti.
     ldr x1, =voti
+    // La posizione parte da zero.
     mov x2, #0
+    // Il valore da scrivere.
     mov x3, #10
+// L’inizio del ciclo: scrive nella posizione indicata, e nessuno controlla se esiste.
 1:  str x3, [x1, x2, lsl #3]
+    // Passa alla seguente.
     add x2, x2, #1
+    // Confronta con 4.
     cmp x2, #4
-    b.le 1b                     // b.le invece di b.lt: un giro di troppo
+    // L’errore: b.le al posto di b.lt fa un giro di troppo.
+    b.le 1b
+    // L’indirizzo del dato vicino.
     ldr x4, =presenze
-    ldr x19, [x4]               // era 25
+    // Valeva 25 e ora vale 10.
+    ldr x19, [x4]
 
+    // Il codice 0 dice che tutto è andato bene.
     mov x0, #0
+    // Prepara la richiesta al sistema numero 93: terminare il programma.
     mov x8, #93
+    // Chiede al sistema di eseguire: qui il programma finisce.
     svc #0
 ```
 ```registri
@@ -137,11 +204,18 @@ Anche leggere oltre il confine è pericoloso. Nel 2014 un difetto di una libreri
 Il numero di elementi da scrivere si confronta con lo spazio disponibile, sempre prima di scrivere.
 :::r
 ```esempio vista="perche"
+# Copia dei valori in uno spazio di quattro posti senza mai superarlo, e dice quanti sono rimasti fuori.
+
+# Riceve i valori e lo spazio disponibile.
 copia <- function(origine, spazio) {
+  # Copia al massimo quanti posti sono disponibili.
   n <- min(length(origine), spazio)
+  # Se qualcosa resta fuori lo dice: un dato perso in silenzio è un altro errore.
   if (n < length(origine)) cat("scartati", length(origine) - n, "valori\n")
+  # seq_len(n) dà le posizioni da 1 a n.
   origine[seq_len(n)]
 }
+# Sei valori per quattro posti.
 copia(c(5, 6, 7, 8, 9, 10), 4)
 ```
 ```uscita
@@ -151,13 +225,22 @@ scartati 2 valori
 :::
 :::python
 ```esempio vista="perche"
+# Copia dei valori in uno spazio di quattro posti senza mai superarlo, e dice quanti sono rimasti fuori.
+
+# Riceve i valori e lo spazio in cui metterli.
 def copia(origine, destinazione):
+    # Copia al massimo quanti posti sono disponibili.
     n = min(len(origine), len(destinazione))
+    # I due punti prendono le prime n posizioni.
     destinazione[:n] = origine[:n]
+    # Restituisce quanti valori sono rimasti fuori.
     return len(origine) - n
 
+# Quattro posti.
 voti = [0] * 4
+# Prova a copiarne sei.
 scartati = copia([5, 6, 7, 8, 9, 10], voti)
+# Mostra ciò che è stato copiato e quanti valori sono stati scartati.
 print(voti, "scartati", scartati)
 ```
 ```uscita
@@ -166,22 +249,38 @@ print(voti, "scartati", scartati)
 :::
 :::cpp
 ```esempio vista="perche"
+// Copia dei valori in uno spazio di quattro posti senza mai superarlo, e dice quanti sono rimasti fuori.
+
+// Aggiunge gli strumenti per scrivere sullo schermo e leggere dalla tastiera.
 #include <iostream>
+// Aggiunge vector, un elenco che può crescere.
 #include <vector>
+// Aggiunge array, un elenco di lunghezza fissa.
 #include <array>
+// Aggiunge funzioni pronte come sort, find e max.
 #include <algorithm>
+// Aggiunge span, che guarda una sequenza senza copiarla.
 #include <span>
 
+// span porta con sé la propria lunghezza: la funzione sa quanto spazio c’è.
 std::size_t copia(const std::vector<int>& origine, std::span<int> destinazione) {
+    // Copia al massimo quanti posti sono disponibili.
     std::size_t n = std::min(origine.size(), destinazione.size());
+    // Copia un valore alla volta.
     for (std::size_t i = 0; i < n; ++i) destinazione[i] = origine[i];
+    // Restituisce quanti valori sono rimasti fuori.
     return origine.size() - n;
 }
 
+// Il programma comincia da qui: main è la prima funzione eseguita.
 int main() {
+    // Quattro posti.
     std::array<int, 4> voti{};
+    // Prova a copiarne sei.
     std::size_t scartati = copia({5, 6, 7, 8, 9, 10}, voti);
+    // Mostra ciò che è stato copiato.
     for (int v : voti) std::cout << v << " ";
+    // Scrive quanti valori sono stati scartati.
     std::cout << "scartati " << scartati << "\n";
 }
 ```
@@ -191,16 +290,27 @@ int main() {
 :::
 :::java
 ```esempio vista="perche"
+// Copia dei valori in uno spazio di quattro posti senza mai superarlo, e dice quanti sono rimasti fuori.
+
+// In Java tutto il codice sta dentro una classe: questa si chiama Main.
 public class Main {
+    // Riceve i valori e lo spazio in cui metterli.
     static int copia(int[] origine, int[] destinazione) {
+        // Copia al massimo quanti posti sono disponibili.
         int n = Math.min(origine.length, destinazione.length);
+        // Copia un valore alla volta.
         for (int i = 0; i < n; i++) destinazione[i] = origine[i];
+        // Restituisce quanti valori sono rimasti fuori.
         return origine.length - n;
     }
 
+    // Il programma comincia da qui: main è il primo metodo eseguito.
     public static void main(String[] args) {
+        // Quattro posti.
         int[] voti = new int[4];
+        // Prova a copiarne sei.
         int scartati = copia(new int[] {5, 6, 7, 8, 9, 10}, voti);
+        // Mostra il primo, l’ultimo e il numero degli scartati.
         System.out.println(voti[0] + " … " + voti[3] + ", scartati " + scartati);
     }
 }
@@ -211,37 +321,68 @@ public class Main {
 :::
 :::assembly
 ```esempio vista="perche"
+; Copia dei valori in uno spazio di quattro posti senza mai superarlo, e dice quanti sono rimasti fuori.
+
+; Da qui in poi ci sono i dati, già scritti in memoria alla partenza.
 section .data
+; Sei valori da copiare.
 origine dq 5, 6, 7, 8, 9, 10
+; Quanti sono arrivati.
 arrivati equ ($ - origine) / 8
+; Quattro posti.
 voti dq 0, 0, 0, 0
+; Quanti sono i posti.
 posti equ ($ - voti) / 8
+; Il dato vicino, che non deve cambiare.
 presenze dq 25
 
+; Da qui in poi ci sono le istruzioni del programma.
 section .text
+; Rende visibile al sistema il punto di partenza.
 global _start
 
+; Il programma comincia da qui.
 _start:
+    ; I valori arrivati.
     mov rdx, arrivati
+    ; I posti disponibili.
     mov rax, posti
+    ; Confronta i due numeri.
     cmp rdx, rax
-    cmova rdx, rax              ; al massimo i posti disponibili
+    ; Se i valori sono di più, ne copierà soltanto quanti sono i posti.
+    cmova rdx, rax
+    ; La posizione parte da zero.
     mov rcx, 0
+; L’inizio del ciclo.
 giro:
+    ; Confronta con il limite.
     cmp rcx, rdx
+    ; Se è stato raggiunto ha finito.
     jae fine
+    ; Legge un valore.
     mov rax, [origine + rcx*8]
+    ; Lo scrive nel suo posto.
     mov [voti + rcx*8], rax
+    ; Passa al seguente.
     inc rcx
+    ; Continua.
     jmp giro
+; La copia è finita.
 fine:
-    mov rbx, [voti + 24]        ; l'ultimo copiato
+    ; L’ultimo valore copiato, 8.
+    mov rbx, [voti + 24]
+    ; I valori arrivati…
     mov r12, arrivati
-    sub r12, rdx                ; quanti sono stati scartati
-    mov r13, [presenze]         ; ancora 25
+    ; … meno quelli copiati: quanti sono stati scartati.
+    sub r12, rdx
+    ; Il dato vicino vale ancora 25.
+    mov r13, [presenze]
 
+    ; Prepara la richiesta al sistema numero 60: terminare il programma.
     mov rax, 60
+    ; Il codice 0 dice che tutto è andato bene.
     mov rdi, 0
+    ; Chiede al sistema di eseguire: qui il programma finisce.
     syscall
 ```
 ```registri
@@ -252,35 +393,64 @@ r13 = 25
 :::
 :::arm
 ```esempio vista="perche"
+// Copia dei valori in uno spazio di quattro posti senza mai superarlo, e dice quanti sono rimasti fuori.
+
+// Da qui in poi ci sono i dati, già scritti in memoria alla partenza.
 .data
+// Sei valori da copiare.
 origine: .quad 5, 6, 7, 8, 9, 10
+// Quanti sono arrivati.
 arrivati = (. - origine) / 8
+// Quattro posti.
 voti: .quad 0, 0, 0, 0
+// Quanti sono i posti.
 posti = (. - voti) / 8
+// Il dato vicino, che non deve cambiare.
 presenze: .quad 25
 
+// Da qui in poi ci sono le istruzioni del programma.
 .text
+// Rende visibile al sistema il punto di partenza.
 .global _start
 
+// Il programma comincia da qui.
 _start:
+    // I valori arrivati.
     mov x2, #arrivati
+    // I posti disponibili.
     mov x3, #posti
+    // Confronta i due numeri.
     cmp x2, x3
-    csel x4, x2, x3, lo         // al massimo i posti disponibili
-    sub x20, x2, x4             // quanti saranno scartati
+    // Sceglie il più piccolo: tanti ne copierà.
+    csel x4, x2, x3, lo
+    // Quanti saranno scartati.
+    sub x20, x2, x4
+    // L’indirizzo dei valori.
     ldr x0, =origine
+    // L’indirizzo dei posti.
     ldr x1, =voti
+// L’inizio del ciclo: se non resta nulla da copiare ha finito.
 1:  cbz x4, 2f
+    // Legge un valore e avanza.
     ldr x5, [x0], #8
+    // Lo scrive e avanza.
     str x5, [x1], #8
+    // Uno in meno.
     sub x4, x4, #1
+    // Continua.
     b 1b
-2:  ldr x19, [x1, #-8]      // l'ultimo copiato
+// L’ultimo valore copiato, 8.
+2:  ldr x19, [x1, #-8]
+    // L’indirizzo del dato vicino.
     ldr x6, =presenze
-    ldr x21, [x6]               // ancora 25
+    // Vale ancora 25.
+    ldr x21, [x6]
 
+    // Il codice 0 dice che tutto è andato bene.
     mov x0, #0
+    // Prepara la richiesta al sistema numero 93: terminare il programma.
     mov x8, #93
+    // Chiede al sistema di eseguire: qui il programma finisce.
     svc #0
 ```
 ```registri

@@ -7,9 +7,9 @@ import {Lens} from '../lens/lens.mjs';
 
 export class TraceView extends Player{
   // title(path): the name of another file of the program, to say where a line is.
-  // language, translate(recording) and lesson(file): see the lens.
-  constructor(host,{voice,seek,title,language,translate,lesson}){
-    super(host,{unit:'Passaggio',preface:voice.preface,lens:new Lens({language,translate,lesson}),phases:voice.phases??PHASES,seek,drawing:stage=>new Board(stage),empty:[
+  // language, translate(recording), lesson(file) and below: see the lens.
+  constructor(host,{voice,seek,title,language,translate,lesson,below}){
+    super(host,{unit:'Passaggio',preface:voice.preface,lens:new Lens({language,translate,lesson,below}),phases:voice.phases??PHASES,seek,drawing:stage=>new Board(stage),empty:[
       ...voice.empty.map(text=>el('p',{},text)),
       voice.hint?el('p',{},voice.hint):el('p',{},el('strong',{},'Al rallentatore'),' percorre il programma una fase alla volta. ',el('strong',{},'Passo'),' esegue una riga e si ferma. La barra del tempo riporta a qualunque passaggio. ',el('strong',{},'Esegui'),' va fino in fondo e mostra qui il valore finale delle variabili.')]});
     this.voice=voice;this.name=title;this.machine=null;this.results=el('div');host.append(this.results);
@@ -29,7 +29,7 @@ export class TraceView extends Player{
   outcome(node){this.results.replaceChildren(...(node?[node]:[]));this.empty.hidden=Boolean(this.machine)||Boolean(node);}
   scene(index,still){this.drawing.show({recording:this.recording,heading:this.voice.heading,n:this.machine.steps,state:this.recording.state(this.machine.steps),scenes:this.scenes,index,still});}
   where({path,line}){const file=this.name(path);return `riga ${line}`+(file?` di ${file}`:'');}
-  title(){const done=this.recording.step(this.machine.steps),statement=done&&this.recording.statement(done.at);this.heading(statement&&cut(this.recording.source(statement),90),statement&&this.where(statement));}
+  title(){const done=this.recording.step(this.machine.steps),statement=done&&this.recording.statement(done.at);this.heading(statement&&cut(this.recording.source(statement),90),statement&&this.where(statement));this.comment(this.recording.sources.get(statement?.path??[...this.recording.sources.keys()][0])??'',statement?.line);}
   whole(){
     const {machine,recording,scenes}=this,{steps,status}=machine,next=status==='pronto'||status==='ingresso'?recording.following(steps):null;
     this.drawing.show({recording,heading:this.voice.heading,n:steps,state:recording.state(steps),scenes,index:scenes.length,whole:true});this.title();this.chips(-1);
