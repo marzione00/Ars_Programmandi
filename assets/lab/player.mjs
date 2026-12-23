@@ -1,11 +1,12 @@
 // The part shared by the panels that show an execution: the bar of the time, the speed, the phases with
 // their text, and the scenes that follow one another. Each panel adds its own drawing and its own words.
 import {el,button} from './dom.mjs';
-import {colour} from './draw.mjs';
+import {colour,appear} from './draw.mjs';
 import {Road} from './lens/road.mjs';
 
-// Milliseconds for each scene of a step, or for a whole step. reading: longer texts stay longer.
-const SPEEDS=[['lenta','Lenta, per leggere',1500,true],['media','Media',1300],['veloce','Veloce',480],['istruzioni','Un’istruzione alla volta',420],['rapida','Rapida',60]];
+// Milliseconds for each scene of a step, or for a whole step, and for each character of its text: a sentence
+// stays as long as it takes to read it.
+const SPEEDS=[['lenta','Lenta, per leggere',3800,64],['media','Media',2500,36],['veloce','Veloce',1000,0],['istruzioni','Un’istruzione alla volta',800,0],['rapida','Rapida',90,0]],WHOLE=['istruzioni','rapida'];
 const still=matchMedia('(prefers-reduced-motion:reduce)');
 
 export class Player{
@@ -21,7 +22,7 @@ export class Player{
     this.text=el('div',{class:'step-text','aria-live':'polite'},el('div',{class:'step-head'},this.code,this.phases),this.words,this.next);
     this.stage=el('div',{class:'machine-scene'});this.tables=el('div');
     this.empty=el('div',{class:'empty'},...empty);
-    this.body=el('div',{class:'player',hidden:true},el('div',{class:'machine-bar'},el('label',{class:'timeline'},this.count,this.time),el('label',{},'Velocità ',this.pace)),this.text,this.road.node,lens.bar,el('div',{class:'sight-frame'},el('div',{class:'sight'},lens.body,this.stage)),this.tables);
+    this.body=el('div',{class:'player',hidden:true},el('div',{class:'machine-bar'},el('label',{class:'timeline'},this.count,this.time),el('label',{},'Velocità ',this.pace)),this.text,lens.bar,this.road.node,el('div',{class:'sight-frame'},el('div',{class:'sight'},lens.body,this.stage)),this.tables);
     host.replaceChildren(this.empty,this.body);
     this.unit=unit;this.drawing=drawing(this.stage);
   }
@@ -33,7 +34,15 @@ export class Player{
     this.time.setAttribute('aria-valuetext',this.count.textContent);
   }
   heading(source,line){this.code.replaceChildren(...(source?[el('code',{},source),el('span',{},' '+line)]:[]));}
-  say(text,failed=false){this.words.className='step-words'+(failed?' failed-text':'');this.words.textContent=text;}
+  say(text,failed=false){this.words.className='step-words'+(failed?' failed-text':'');if(this.words.textContent!==text&&this.#playing)appear(this.words,380);this.words.textContent=text;}
+  // The sentences of a step have different lengths: the longest one decides the room for all, and what is below
+  // does not move. The room grows with the program and never shrinks.
+  room(scenes){
+    const {words}=this,width=words.offsetWidth,said=words.textContent;if(!width)return;
+    if(width!==this.wide){this.wide=width;this.tallest=0;}
+    words.style.minHeight='';for(const {text} of scenes){words.textContent=text;this.tallest=Math.max(this.tallest,words.offsetHeight);}
+    words.textContent=said;words.style.minHeight=Math.min(this.tallest,170)+'px';
+  }
   // The phases, each with its colour. Those that this step does not need stay in their place.
   chips(index){
     const items=[],failed=this.scenes.some(({phase})=>phase==='Errore'),place=phase=>this.names.includes(phase)?this.names.indexOf(phase):this.names.findIndex(name=>colour(name)===colour(phase));let next=0;
@@ -49,25 +58,27 @@ export class Player{
   // Plays the scenes of the last step, or one of them. Resolves at the end, or when hurry() cuts it.
   play(from=0,to=this.scenes.length,live=true){
     this.hurry();
-    const {scenes}=this,[,,pace,reading]=SPEEDS.find(([id])=>id===this.speed),single=to-from===1&&scenes.length>1;
+    const {scenes}=this,[,,pace,letter]=SPEEDS.find(([id])=>id===this.speed),single=to-from===1&&scenes.length>1;
     this.text.setAttribute('aria-live',live?'polite':'off');
     if(!scenes.length)return Promise.resolve();
-    if(!single&&(this.speed==='istruzioni'||this.speed==='rapida'))return this.#wait(pace);
+    if(!single&&WHOLE.includes(this.speed))return this.#wait(pace);
     return new Promise(resolve=>{
-      let index=from-1,start=0,length=0,frame=0;
+      // The open view may need more time than the scenes: its movements are more than one.
+      let index=from-1,start=0,length=0,frame=0,gone=0;const times=scenes.slice(from,to).map(({text,moves})=>Math.max(pace,text.length*letter)*(moves.length?1:.85)),usual=times.reduce((sum,time)=>sum+time,0),wanted=single?0:this.lens.need*pace/2500,all=Math.max(usual,Math.min(wanted,usual*4)),slower=all/usual;
+      if(!single){let sum=0;this.lens.pace(times.map(time=>{const at=sum/usual;sum+=time;return at;}));}
       const enter=now=>{
-        index++;start=now;length=(reading?Math.max(pace,scenes[index].text.length*42):pace)*(scenes[index].moves.length?1:.85);
+        index++;start=now;length=times[index-from]*slower;
         this.scene(index,still.matches);this.lens.scene(index);this.chips(index);this.say(scenes[index].text,scenes[index].phase==='Errore');this.next.hidden=true;
       };
       const end=rest=>{cancelAnimationFrame(frame);this.#playing=null;this.road.rest();this.lens.rest();if(rest){this.whole();this.lens.scene(-1);}resolve();};
       const tick=now=>{
         // The movement takes the first part of the scene; what remains is for reading.
-        const time=(now-start)/Math.min(length,1500)/.8;this.drawing.pass(still.matches?1:Math.min(1,time));
-        if(!single&&!still.matches){const whole=(index-from+Math.min(1,(now-start)/length))/(to-from);this.road.pass(whole);this.lens.pass(whole);}
-        if(now-start>=length){if(index+1>=to){end(!single);return;}enter(now);}
+        const time=(now-start)/Math.min(length*.72,3000*slower);this.drawing.pass(still.matches?1:Math.min(1,time));
+        if(!single&&!still.matches){const whole=Math.min(1,(gone+Math.min(length,now-start))/all);this.road.pass(whole);this.lens.pass(whole);}
+        if(now-start>=length){gone+=length;if(index+1>=to){end(!single);return;}enter(now);}
         frame=requestAnimationFrame(tick);
       };
-      this.title();
+      this.title();this.room(scenes.slice(from,to));
       this.#playing=end;enter(performance.now());frame=requestAnimationFrame(tick);
     });
   }
@@ -75,10 +86,10 @@ export class Player{
   // the script. Resolves at the end, or when hurry() cuts it.
   open(){
     this.hurry();
-    const [,,pace,reading]=SPEEDS.find(([id])=>id===this.speed);
-    if(still.matches||pace<450)return Promise.resolve();
+    const [,,pace,letter]=SPEEDS.find(([id])=>id===this.speed);
+    if(still.matches||WHOLE.includes(this.speed))return Promise.resolve();
     return new Promise(resolve=>{
-      const length=reading?this.preface.length*42:pace*2.6,start=performance.now();let frame=0;
+      const length=Math.max(pace*2.4,this.preface.length*letter,Math.min(this.lens.need*pace/2500,pace*5)),start=performance.now();let frame=0;
       const end=()=>{cancelAnimationFrame(frame);this.#playing=null;this.road.rest();this.lens.rest();this.whole();resolve();};
       const tick=now=>{const time=(now-start)/length;const part=Math.max(0,Math.min(1,time));this.road.pass(part,true);this.lens.pass(part,true);if(time>=1.2){end();return;}frame=requestAnimationFrame(tick);};
       this.say(this.preface);this.next.hidden=true;this.#playing=end;frame=requestAnimationFrame(tick);

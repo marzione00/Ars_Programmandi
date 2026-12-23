@@ -97,3 +97,11 @@ Nuove superfici: macro e file inclusi nei due assemblatori, sintassi AT&T, siste
 - **`asyncio`.** Il ciclo di eventi usato dai programmi gira dentro Pyodide e non raggiunge quello della pagina.
 
 La politica della pagina, il confinamento dei worker e i file di `vendor/` sono invariati.
+
+## Delta 4.2.0
+
+Nuove superfici: nove viste, tutte riordinate in sei livelli, due disegni del calcolatore, cinque lezioni.
+
+- **Nessun nuovo ingresso.** Le viste usano ciò che la registrazione conteneva già: accessi alla memoria, richieste al kernel, testo sullo schermo. Non leggono componenti, sensori o prestazioni del dispositivo, e la pagina dice che il calcolatore disegnato è un modello.
+- **Testo del programma nel disegno.** Nomi, file e caratteri scritti dal programma entrano nel disegno come nodi di testo o come punti calcolati da una tabella fissa, mai come marcatura. Le regole di `assets/guard.js` e la politica di sicurezza delle pagine non cambiano.
+- **Tempo e memoria.** Un disegno mostra al massimo tre dispositivi per passaggio e pochi caratteri dell'uscita, qualunque sia il programma; lo stato dei banchi della RAM ha una voce per banco.

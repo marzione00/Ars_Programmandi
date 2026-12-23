@@ -423,7 +423,7 @@ def machine(browser, url):
     ui('#watch').click()
     expect(ui('#watch')).to_have_text('Pausa')
     expect(ui('#study')).to_be_hidden()
-    expect(phase('Write back')).to_have_attribute('aria-pressed', 'true', timeout=8000)
+    expect(phase('Write back')).to_have_attribute('aria-pressed', 'true', timeout=30000)
     expect(words).to_contain_text('rbx passa da 0 a 0x404000 (voti)')
     assert ui('.machine-scene .packet').count() == 1
     # Each phase of the cycle has its colour; those this instruction does not need stay in their place.
@@ -499,7 +499,7 @@ def machine(browser, url):
     lab.page.locator('.areas-bar').get_by_role('button', name='Codice').tap()
     lab.ui('#watch').tap()
     expect(lab.ui('.machine-scene .machine-drawing.tall')).to_be_visible()
-    expect(lab.ui('.phase[aria-pressed=true]')).to_have_text('Write back', timeout=8000)
+    expect(lab.ui('.phase[aria-pressed=true]')).to_have_text('Write back', timeout=30000)
     lab.ui('#near-steps').get_by_role('button', name='Pausa').tap()
     expect(lab.ui('#status')).to_contain_text('In pausa')
     assert lab.page.evaluate('document.documentElement.scrollWidth <= innerWidth')

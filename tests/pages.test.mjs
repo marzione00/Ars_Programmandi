@@ -50,7 +50,7 @@ test('autore e licenza sono gli stessi in ogni pagina e in ogni documento',()=>{
 });
 // The numbers on the first page and in the README are those of the contents.
 test('le quantità dichiarate sono quelle dei contenuti',()=>{
-  const count=folder=>JSON.parse(read(folder+'/indice.json')),home=read('index.html'),words={8:'Otto',16:'Sedici'};
+  const count=folder=>JSON.parse(read(folder+'/indice.json')),home=read('index.html'),words={8:'Otto',21:'Ventuno'};
   const programs=Object.fromEntries(['r','python','cpp','java','assembly','arm'].map(id=>[id,count('assets/lab/examples/'+id).reduce((sum,{esempi})=>sum+esempi.length,0)])),total=Object.values(programs).reduce((a,b)=>a+b);
   assert.ok(home.includes(`<p>${words[count('assets/lab/lessons/calcolatore').length]} lezioni comuni ai sei laboratori`));
   assert.ok(home.includes(`<p>${words[count('assets/lab/lessons/sicurezza').length]} lezioni sugli errori`));

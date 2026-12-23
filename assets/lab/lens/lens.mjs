@@ -1,6 +1,6 @@
-// What can be watched beside the drawing while any program runs: why the machine does what is shown, the
-// instructions below the line, a value bit by bit, the work done so far. Each view is made from the recorded
-// step, never from a prepared example.
+// What can be watched while any program runs, from the reason of each phase down to the whole computer. Each
+// view is made from the recorded step, never from a prepared example. The choice is in menu.mjs, the parts of
+// the computer in computer/views.mjs.
 import {el,button} from '../dom.mjs';
 import {colour} from '../draw.mjs';
 import {represent,groups,meaning,hex} from './bits.mjs';
@@ -12,8 +12,9 @@ import {ProgramCalls,MachineCalls} from './calls.mjs';
 import {CacheDrawing} from './cache.mjs';
 import {SystemDrawing} from './system.mjs';
 import {place,real} from '../asm/values.mjs';
+import {Menu,NAMES} from './menu.mjs';
+import {ComputerViews} from '../computer/views.mjs';
 
-const VIEWS=[['perche','Perché'],['istruzioni','Istruzioni'],['bit','Bit'],['cache','Cache'],['sistema','Sistema operativo'],['lavoro','Lavoro']];
 const METHODS={perche:'why',istruzioni:'code',bit:'bits',cache:'memory',sistema:'system',lavoro:'work'};
 const ORDER=['Errore','Cambia','Chiama','Ritorna','Libera','Crea','Assegna','Filtra','Ricicla','Valuta','Stampa','Disegna','Legge'],ROWS=40;
 const count=(n,one,many)=>n===1?one:`${n.toLocaleString('it-IT')} ${many}`,cut=(text,length)=>text.length>length?text.slice(0,length-1)+'…':text;
@@ -27,38 +28,52 @@ export class Lens{
   constructor({language,processor,translate,lesson}){
     Object.assign(this,{language,processor,translate,lesson});
     this.open='';this.value='';this.view=null;this.index=-1;this.#work=processor?new MachineWork(processor):new ProgramWork();this.#calls=processor?new MachineCalls(processor):new ProgramCalls(language);
-    this.drawings={cache:new CacheDrawing(),sistema:new SystemDrawing()};
-    this.buttons=new Map(VIEWS.map(([id,name])=>[id,button(name,()=>this.choose(this.open===id?'':id),{'aria-pressed':'false'})]));
-    this.bar=el('div',{class:'lens-bar',role:'group','aria-label':'Guarda anche'},el('span',{},'Guarda anche'),...this.buttons.values());
+    this.computer=new ComputerViews(this,language==='arm');this.drawings={cache:new CacheDrawing(),sistema:new SystemDrawing(),...this.computer.drawings};
+    this.menu=new Menu({choose:id=>this.choose(id),drawing:processor?'Registri, memoria e schermo a ogni fase.':''});this.buttons=this.menu.buttons;this.bar=this.menu.node;
     this.body=el('section',{class:'lens',hidden:true});
   }
   // The page of R has the view below a title of its own; in the other laboratories nothing comes before it.
   title(text){return el(this.language==='r'?'h4':'h2',{class:'lens-title'},text);}
+  // Without a view, or with the first one, there is only the drawing of the program.
   choose(id){
-    this.open=id;for(const [key,item] of this.buttons)item.setAttribute('aria-pressed',String(key===id));
-    this.body.hidden=!id;if(id){const {bar}=this,chosen=this.buttons.get(id);if(bar.scrollWidth>bar.clientWidth)bar.scrollLeft=chosen.offsetLeft-bar.offsetLeft-60;}
-    if(id)this.body.setAttribute('aria-label',VIEWS.find(([key])=>key===id)[1]);this.fill();
+    for(const name of ['scheda','accensione'])this.computer.drawings[name].stop();this.open=id==='disegno'?'':id;this.menu.show(this.open||'disegno');
+    this.body.hidden=!this.open;if(this.open)this.body.setAttribute('aria-label',NAMES[this.open]);else this.body.classList.remove('drawn');this.fill();
   }
+  // From a view to another one: the choice above follows, and so does whoever uses the keyboard.
+  go(id){this.choose(id);this.buttons.get(id).focus();}
   // view: what the panel shows after a step. For the languages with a recording {recording, n, scenes, tale,
   // status, exit}, for the processor {machine, scenes}.
   show(view){
     this.view=view;this.index=-1;
-    // The button of the operating system says when a step goes through it, also while another view is open.
+    // The buttons say when a step goes through the operating system or a device, also while another view is open.
     this.called=this.machine?this.#calls.at(this.machine):this.#calls.at(view.recording,view.n,view);
-    const busy=this.called.events.some(({type})=>['chiamata','eccezione','errore'].includes(type)),item=this.buttons.get('sistema');item.classList.toggle('busy',busy);item.title=busy?'In questo passaggio succede qualcosa':'';
+    const working=this.computer.working();if(this.called.events.some(({type})=>['chiamata','eccezione','errore'].includes(type)))working.add('sistema');this.menu.mark(working);
     this.fill();
   }
   // The movement of the drawing of the view, along the whole step. prologue: before the first one.
-  pass(time,prologue=false){const drawing=this.drawings[this.open];if(drawing&&this.view&&(!prologue||this.open==='sistema'))drawing.pass(time);}
-  rest(){this.drawings[this.open]?.rest();}
+  pass(time,prologue=false){const drawing=this.moving;if(drawing&&(!prologue||['sistema','scheda','disco'].includes(this.open)))drawing.pass(time);}
+  rest(){this.moving?.rest();}
+  // The start of the computer has a time of its own.
+  get moving(){return this.view&&this.open!=='accensione'?this.drawings[this.open]:null;}
+  // The milliseconds that the movements of the open drawing need, at the ordinary speed.
+  get need(){return this.moving?.need??0;}
+  pace(from){if(this.view)this.computer.pace(from);}
   // The scene that is playing, or -1 when the step is complete.
   scene(index){this.index=index;if(this.open==='perche')this.fill();}
   fill(){
     if(!this.open||!this.view){this.body.replaceChildren();return;}
-    this.body.classList.toggle('drawn',Boolean(this.drawings[this.open]));
-    this.body.replaceChildren(...[this[METHODS[this.open]]()].flat(2).filter(Boolean));
+    this.body.classList.toggle('drawn',Boolean(this.drawings[this.open]));this.body.classList.toggle('large',this.open==='scheda'||this.open==='accensione');
+    this.body.replaceChildren(...[METHODS[this.open]?this[METHODS[this.open]]():this.computer[this.open]()].flat(2).filter(Boolean));
   }
   get machine(){return this.view.machine;}
+  // The addresses are those of the program, not those of a model.
+  get known(){return Boolean(this.machine)||this.language==='cpp';}
+  // The levels of the memory after the step, and what the step has read and written.
+  accesses(){const {language,machine,view}=this,program=machine?.program;return machine?this.#memory.machine(machine,address=>place(program,address)?.name??hex(address)):this.#memory.program(view.recording,view.tale,language,view.n);}
+  // The first byte of the block that the step was after.
+  first(block){if(!block)return null;const item=this.accesses().step.find(({blocks})=>blocks.some(one=>one.block===block.block)),from=block.block*64n;return item&&BigInt(item.address)>from?BigInt(item.address):from;}
+  // What is on the screen after the step.
+  output(){return this.machine?this.machine.screen():this.view.recording.printed(0,this.view.recording.state(this.view.n).out);}
   // The step that has just been completed, and its statement.
   get step(){const {recording,n}=this.view;return recording.step(n);}
   get statement(){const {recording}=this.view;return this.step?recording.statement(this.step.at):null;}
@@ -164,7 +179,7 @@ export class Lens{
 
   // ---- The levels of the memory
   memory(){
-    const {language,machine}=this,program=machine?.program,done=machine?this.#memory.machine(machine,address=>place(program,address)?.name??hex(address)):this.#memory.program(this.view.recording,this.view.tale,language,this.view.n),{memory,step}=done,known=machine||language==='cpp';
+    const {language,machine,known}=this,done=this.accesses(),{memory,step}=done;
     const name=block=>known?'da 0x'+(block*64n).toString(16):areaOf(block),share=n=>`${Math.round(100*n/memory.total)}%`;
     this.drawings.cache.show({memory,step,name,code:Boolean(machine)});
     const rows=step.slice(0,10),text=[

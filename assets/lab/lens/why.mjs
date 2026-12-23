@@ -1,6 +1,6 @@
 // Why the machine does what the drawing shows: for each phase of a step, what happens below it. The sentences
 // start from the values of the step, so they hold for any program; each names the lesson that goes further.
-export const LESSONS={macchina:'01-macchina',testo:'02-dal-testo-all-esecuzione',bit:'03-numeri-e-testi',memoria:'04-memoria',livelli:'05-livelli-della-memoria',sistema:'06-sistema-operativo',costo:'07-costo'};
+export const LESSONS={macchina:'01-macchina',testo:'02-dal-testo-all-esecuzione',bit:'03-numeri-e-testi',memoria:'04-memoria',livelli:'05-livelli-della-memoria',sistema:'06-sistema-operativo',costo:'07-costo',nucleo:'09-molte-istruzioni-insieme',accensione:'13-dall-accensione-al-programma',tastiera:'13-dall-accensione-al-programma',scheda:'17-la-scheda-madre',tempi:'17-la-scheda-madre',ram:'18-dentro-la-ram',disco:'19-dentro-un-disco',schermo:'20-dai-numeri-ai-punti',corrente:'21-corrente-e-calore'};
 const SIZES={i8:1,u8:1,i16:2,u16:2,i32:4,u32:4,i64:8,u64:8,f32:4,f64:8};
 const hex=address=>'0x'+address.toString(16),count=(n,one,many)=>n===1?one:`${n.toLocaleString('it-IT')} ${many}`;
 // The bytes of a variable of C++ or Java, from its text and its type.

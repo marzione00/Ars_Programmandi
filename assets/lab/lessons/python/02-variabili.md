@@ -33,7 +33,7 @@ Ogni valore appartiene a un tipo, che stabilisce quali operazioni sono possibili
 | `str` | testi | `"Ada"`, `'x'` |
 | `bool` | valori di verità | `True`, `False` |
 
-Dopo l’esecuzione il pannello **Variabili** mostra il tipo e il contenuto di ogni variabile.
+Dopo l’esecuzione la scheda **Passo passo** mostra il tipo e il contenuto di ogni variabile.
 
 ## Leggere dalla tastiera
 

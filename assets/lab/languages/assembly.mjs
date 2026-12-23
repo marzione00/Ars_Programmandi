@@ -14,7 +14,7 @@ export default {
   symbols:['rax','rbx','rcx','rdx','rsi','rdi','[',']',',',':','+','*','0x',';'],
   engine:()=>new AssemblyEngine(processor),processor,
   start:'Preparazione del simulatore',
-  inspector:'Processore',debug:true,
+  debug:true,
   template:'section .data\n    testo db "Ciao!", 10\n    lunghezza equ $ - testo\n\nsection .text\nglobal _start\n\n_start:\n    mov rax, 1          ; servizio 1: write\n    mov rdi, 1          ; 1 = schermo\n    mov rsi, testo      ; indirizzo del testo\n    mov rdx, lunghezza  ; quanti byte\n    syscall\n\n    mov rax, 60         ; servizio 60: exit\n    mov rdi, 0          ; codice 0 = tutto bene\n    syscall\n',
   // A check is written after the program of the student, in the same source.
   checkFile:'verifica.asm',checkPrefix:'@SORGENTE@\nsection .text\n',

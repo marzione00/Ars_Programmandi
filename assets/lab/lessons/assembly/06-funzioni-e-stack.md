@@ -82,7 +82,7 @@ r12 = 25
 rbx = 1000
 ```
 
-I `pop` si scrivono in ordine inverso rispetto ai `push` e devono essere altrettanti: `ret` preleva dallo stack l’indirizzo di ritorno, e trovarvi un altro valore significa saltare in un punto qualsiasi. Eseguendo un passo alla volta, il pannello **Processore** mostra il contenuto dello stack.
+I `pop` si scrivono in ordine inverso rispetto ai `push` e devono essere altrettanti: `ret` preleva dallo stack l’indirizzo di ritorno, e trovarvi un altro valore significa saltare in un punto qualsiasi. Eseguendo un passo alla volta, la scheda **Passo passo** mostra il contenuto dello stack.
 
 ## Ricorsione
 

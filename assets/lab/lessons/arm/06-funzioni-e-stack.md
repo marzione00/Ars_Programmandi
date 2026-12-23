@@ -83,7 +83,7 @@ x21 = 25
 x19 = 1000
 ```
 
-`stp x29, x30, [sp, #-32]!` compie in una volta due gesti: abbassa `sp` di 32 byte e scrive i due registri. L’istruzione che chiude la funzione li compie al contrario. Eseguendo un passo alla volta, il pannello **Processore** mostra il contenuto dello stack.
+`stp x29, x30, [sp, #-32]!` compie in una volta due gesti: abbassa `sp` di 32 byte e scrive i due registri. L’istruzione che chiude la funzione li compie al contrario. Eseguendo un passo alla volta, la scheda **Passo passo** mostra il contenuto dello stack.
 
 Che cosa succede senza salvare `x30`? La funzione torna all’istruzione che segue la propria ultima chiamata, e il programma non finisce mai oppure salta altrove. È l’errore più comune di chi comincia.
 

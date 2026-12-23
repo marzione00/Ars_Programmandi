@@ -32,15 +32,20 @@ async function lessonsOf(language,only=''){
 // Each view beside the drawing, at some steps of a program: a sentence for everything, and no unknown
 // instruction. The views with a drawing of their own also move, from the beginning to the end of the step.
 // code: a program that may contain some of the words that a view never says.
+const PARTS=['nucleo','ram','disco','schermo','tastiera','corrente','tempi','accensione'];let turn=0;
 export async function look(lens,steps,code=''){
   const own=['undefined','NaN','[object','Infinity'].filter(word=>code.includes(word)),clean=text=>own.reduce((all,word)=>all.replaceAll(word,'…'),text);
-  const views=[...lens.buttons.keys()];
+  // The first one is the drawing of the program, which is not made here. On three of them the program itself writes.
+  const views=[...lens.buttons.keys()].filter(name=>name!=='disegno'),written=['scheda','tastiera','accensione'];
   const host=document.createElement('div');host.append(lens.bar,lens.body);document.body.append(host);
   try{
     for(const [k,view] of steps.entries())for(const name of views){
-      if(name===views[0])lens.show(view);lens.choose(name);
+      // The parts of the computer take turns: two at each step, all of them every four.
+      if(name===views[0]){lens.show(view);turn++;}
+      if(PARTS.includes(name)&&PARTS.indexOf(name)%4!==turn%4)continue;
+      lens.choose(name);
       for(let wait=0;/Preparo le istruzioni/.test(lens.body.textContent)&&wait<600;wait++)await new Promise(resolve=>setTimeout(resolve,50));
-      if(name==='cache'||name==='sistema'){for(const time of [0,.13,.31,.5,.72,.97])lens.pass(time);const drawn=clean(lens.body.querySelector('svg').outerHTML),odd=/undefined|NaN|\[object/.exec(drawn.replace(/&quot;|undefined(?=[^<]*<\/text>)/g,''));if(odd)throw Error(`disegno ${name}, passo ${k}: ${drawn.slice(Math.max(0,odd.index-150),odd.index+100)}`);lens.rest();}
+      if(lens.drawings[name]&&lens.body.querySelector('svg')){for(const time of [0,.13,.31,.5,.72,.97])lens.pass(time);const all=lens.body.querySelector('svg').outerHTML,drawn=clean(written.includes(name)?all.replace(/>[^<]*</g,'><'):all),odd=/undefined|NaN|\[object/.exec(drawn.replace(/&quot;|undefined(?=[^<]*<\/text>)/g,''));if(odd)throw Error(`disegno ${name}, passo ${k}: ${drawn.slice(Math.max(0,odd.index-150),odd.index+100)}`);lens.rest();}
       const scenes=name==='perche'?view.scenes.map((_,i)=>i):[-1];
       for(const index of scenes){
         lens.scene(index);const text=clean(lens.body.innerText),odd=/undefined|\[object|NaN(?=%| (?:byte|bit|cicli|passaggi|volte|accessi|istruzioni))|Infinity|Un’istruzione di servizio|non sono disponibili/.exec(text);

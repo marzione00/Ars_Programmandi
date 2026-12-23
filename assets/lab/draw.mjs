@@ -27,25 +27,51 @@ const OF={
 export const colour=phase=>'ph-'+OF[phase];
 export const COLOURS=[...new Set(Object.values(OF))].map(name=>'ph-'+name);
 
+const still=globalThis.matchMedia?.('(prefers-reduced-motion:reduce)'),clamp=value=>Math.min(1,Math.max(0,value));
+// A movement that starts and ends without jerks.
+export const smooth=time=>{const t=clamp(time);return t*t*t*(t*(6*t-15)+10);};
+// What is new comes in gradually; what has changed place slides to the new one.
+export function appear(node,duration=520){if(!still?.matches)node?.animate?.([{opacity:0},{opacity:1}],{duration,easing:'ease-out'});}
+export function slide(node,dx,dy,duration=620){if(!still?.matches)node?.animate?.([{transform:`translate(${dx}px,${dy}px)`},{transform:'translate(0px,0px)'}],{duration,easing:'cubic-bezier(.4,0,.2,1)'});}
+// What moves has a sheet of its own above the drawing. At each instant the browser paints again only that one,
+// and the movement stays regular on a phone too.
+export function layers(svg){
+  const flows=s('g',{}),packets=s('g',{}),moving=s('svg',{class:'moving','aria-hidden':'true',focusable:'false'},flows,packets),node=document.createElement('div');node.className='layers';node.append(svg,moving);
+  return {node,moving,
+    clear(){flows.replaceChildren();packets.replaceChildren();for(const old of [...moving.children].slice(2))old.remove();moving.setAttribute('viewBox',svg.getAttribute('viewBox')??'0 0 1 1');},
+    add(packet){flows.append(packet.flow);packets.append(packet.node);return packet;},
+    // Something that is no longer in the drawing goes away gradually.
+    leave(old){if(still?.matches||!old.animate)return;moving.append(old);old.animate([{opacity:1},{opacity:0}],{duration:480,easing:'ease-in',fill:'forwards'}).finished.then(()=>old.remove(),()=>old.remove());}};
+}
+// The corners of a way become short curves.
+function soften(points,radius){
+  const out=[points[0]];
+  for(let i=1;i<points.length-1;i++){
+    const [px,py]=points[i-1],[x,y]=points[i],[nx,ny]=points[i+1],a=Math.hypot(px-x,py-y),b=Math.hypot(nx-x,ny-y),r=Math.min(radius,a/2,b/2);if(r<.5){out.push(points[i]);continue;}
+    const from=[x+(px-x)*r/a,y+(py-y)*r/a],to=[x+(nx-x)*r/b,y+(ny-y)*r/b];
+    for(let k=0;k<=4;k++){const t=k/4,u=1-t;out.push([u*u*from[0]+2*u*t*x+t*t*to[0],u*u*from[1]+2*u*t*y+t*t*to[1]]);}
+  }
+  out.push(points.at(-1));return out;
+}
 // A value on its way: the path that lights up behind it, and a cube with its text. at: when it leaves and
 // when it arrives, in the time of the scene, from 0 to 1.
 export class Packet{
-  constructor({points,phase,kind='value',tag='',at,below=false}){
-    this.points=points;this.at=at;this.below=below;
+  constructor({points,phase,kind='value',tag='',at,below=false,radius=8}){
+    this.points=points=soften(points,radius);this.at=at;this.below=below;
     this.lengths=points.slice(1).map((point,i)=>Math.hypot(point[0]-points[i][0],point[1]-points[i][1]));this.total=this.lengths.reduce((sum,n)=>sum+n,0);
     // Of two values on the same way, one has its label below.
-    const text=cut(tag,16),y=below?10:-37;this.width=text.length*13*MONO+12;
-    this.flow=s('path',{class:`flow ${kind} ${colour(phase)}`,d:line(points),pathLength:100});
-    this.node=s('g',{class:`packet ${kind} ${colour(phase)}`},...prism(plane(0,2),-6,-6,0,12,12,12),...(text?[s('rect',{x:-this.width/2,y,width:this.width,height:20}),s('text',{x:0,y:y+14.5,'text-anchor':'middle'},text)]:[]));
+    const text=cut(tag,16),y=below?10:-37,d=line(points);this.width=text.length*13*MONO+12;
+    this.flow=s('g',{class:`flow ${kind} ${colour(phase)}`},s('path',{class:'glow',d,pathLength:100}),s('path',{d,pathLength:100}));
+    this.node=s('g',{class:`packet ${kind} ${colour(phase)}`},...prism(plane(0,2),-6,-6,0,12,12,12),...(text?[s('rect',{x:-this.width/2,y,width:this.width,height:20}),s('text',{x:0,y:y+14.5,'text-anchor':'middle'},text)]:[]));this.label=[...this.node.children].slice(3);
   }
-  // width: the one of the drawing, which the label does not leave.
-  pass(time,width){
-    const {points,lengths,total,node,flow,width:label,at:[start,end]}=this,part=Math.min(1,Math.max(0,(time-start)/(end-start))),eased=part<.5?2*part*part:1-2*(1-part)**2;
+  // width: the one of the drawing, which the label does not leave. leaves: once arrived it fades away.
+  pass(time,width,{scale=1,leaves=this.at[1]<.6}={}){
+    const {points,lengths,total,node,flow,width:label,at:[start,end]}=this,eased=smooth((time-start)/(end-start));
     let left=eased*total,i=0;while(i<lengths.length-1&&left>lengths[i])left-=lengths[i++];
     const share=lengths[i]?Math.min(1,left/lengths[i]):1,x=points[i][0]+(points[i+1][0]-points[i][0])*share,y=points[i][1]+(points[i+1][1]-points[i][1])*share;
-    const shift=Math.max(label/2+2-x,0)+Math.min(width-2-label/2-x,0),drop=y<42&&!this.below?58:0,arrived=time>end+.04&&end<.6;
-    node.setAttribute('transform',`translate(${round(x)} ${round(y)})`);node.setAttribute('opacity',time<start||arrived?0:1);flow.classList.toggle('over',arrived);flow.classList.toggle('waiting',time<=start);
-    for(const child of [...node.children].slice(3))child.setAttribute('transform',`translate(${round(shift)} ${drop})`);
-    flow.setAttribute('stroke-dasharray',`${round(eased*100)} 200`);
+    const shift=Math.max(label/2+2-x,0)+Math.min(width-2-label/2-x,0),drop=y<42&&!this.below?58:0,over=leaves&&time>end+.04,shown=time<start?0:clamp((time-start)/.05+(start?0:.4))*(leaves?1-clamp((time-end-.04)/.07):1);
+    node.setAttribute('transform',`translate(${x.toFixed(2)} ${y.toFixed(2)})`+(scale===1?'':` scale(${scale.toFixed(3)})`));node.setAttribute('opacity',shown.toFixed(2));flow.classList.toggle('over',over);flow.classList.toggle('waiting',time<=start);
+    if(shift!==this.shift||drop!==this.drop){this.shift=shift;this.drop=drop;for(const child of this.label)child.setAttribute('transform',`translate(${round(shift)} ${drop})`);}
+    flow.setAttribute('stroke-dasharray',`${(eased*100).toFixed(2)} 200`);
   }
 }

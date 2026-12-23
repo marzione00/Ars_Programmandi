@@ -56,7 +56,7 @@ export default {
   engine:()=>new WorkerEngine('./python.worker.mjs'),
   start:'Preparazione di Python',
   console:'Scrivi un’espressione o un’istruzione, per esempio 2 ** 10',
-  inspector:'Variabili',trace:'python',
+  trace:'python',
   template:'# Scrivi qui il tuo programma e premi Esegui.\nnome = input("Come ti chiami? ")\nprint("Ciao,", nome)\n',
   errors:ERRORS,
   // The last position in the files of the user that a message names.

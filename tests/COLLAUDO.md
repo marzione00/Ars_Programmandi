@@ -175,3 +175,16 @@ Su Chrome, Firefox e Safari per computer, su un iPhone, un iPad e un telefono An
 8. In **Java** seguire un programma con `Executors.newFixedThreadPool(2)`: ogni compito compare nel riquadro del suo thread. Togliere `shutdown()`: alla fine la pagina spiega che i thread rimasti aspettano altri compiti. Con due thread che chiudono due oggetti in ordine opposto il messaggio nomina il deadlock.
 9. In **C++** scrivere un programma con un oggetto globale: si vedono il suo costruttore, poi `main` fino alla fine. Provare anche `#include <bits/stdc++.h>`.
 10. Cercare un programma che il laboratorio esegue e non riesce a seguire: la pagina deve dirlo e l’uscita deve essere la stessa.
+
+## Tutto il calcolatore 4.2.0
+
+1. In **Assembly x86** premere **Al rallentatore**, poi **Calcolatore** e **Scheda madre**. La prima istruzione arriva dalla RAM, le seguenti si trovano in L1 e la scheda resta ferma; `mov rax, [conto]` raggiunge la RAM nella fase **Memory**; `syscall` con 1 in `rax` passa da RAM, scheda grafica e schermo, dove compare il testo.
+2. Toccare un componente del disegno: si apre la vista che lo riguarda. **Vista intera** mostra tutto il calcolatore, un secondo tocco torna a seguire il dato.
+3. In **Assembly ARM** il disegno è quello di un calcolatore su una sola scheda, con la grafica dentro il processore e la microSD al posto del disco.
+4. In **Python**, **C++**, **Java** e **R** seguire un programma che scrive e rilegge un file, legge dalla tastiera e si mette in pausa. Il quadratino verde compare su **Sistema** e **Dispositivi** solo nei passaggi che li usano; **Dispositivi** si apre sul componente in uso.
+5. In **RAM** controllare che riga, banco, colonna, canale e byte ricompongano l’indirizzo scritto a fianco, e che due letture vicine trovino la riga aperta.
+6. In **Tempi** le torri accese corrispondono ai componenti usati dal passaggio.
+7. In **Accensione** premere **Accendi**: sette tappe, con il testo di ciascuna sotto il disegno. Una tappa si rivede toccandone il nome. L’ultima nomina il comando del linguaggio in uso.
+8. Passare da un livello all’altro: la barra dei livelli resta ferma. Tornando a un livello si ritrova l’ultima vista aperta.
+9. Ripetere con «riduci movimento» attivo, nei due temi e su un telefono in verticale e in orizzontale.
+10. Seguire un programma con la velocità **Media**, su un telefono: ogni frase resta il tempo di leggerla, i movimenti partono e arrivano dolcemente, la barra dei livelli non si sposta quando cambia la frase. **Lenta** concede di più, **Veloce** torna a un ritmo rapido.

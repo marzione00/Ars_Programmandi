@@ -28,7 +28,7 @@ I blocchi delimitati da tre accenti gravi hanno un nome che ne indica il ruolo:
 | `file nome=dati.txt` | file accanto agli esempi |
 | senza nome | codice soltanto da leggere |
 
-Un esempio con `vista=nome` si apre anche al rallentatore, con la vista indicata: `perche`, `istruzioni`, `bit`, `cache`, `sistema` o `lavoro`.
+Un esempio con `vista=nome` si apre anche al rallentatore, con la vista indicata: `perche` o `lavoro` per il programma, `istruzioni`, `bit` o `nucleo` per il processore, `cache` o `ram` per la memoria, `sistema` per il sistema operativo, `disco`, `schermo` o `tastiera` per i dispositivi, `scheda`, `corrente`, `tempi` o `accensione` per il calcolatore.
 
 ## Le lezioni comuni
 

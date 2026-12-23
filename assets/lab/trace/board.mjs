@@ -2,7 +2,7 @@
 // is being computed and the screen; on the right the objects in memory, in the middle on a phone. An arrow joins a name to its object.
 // Every object keeps its place for as long as it lives. A recording with operations on whole vectors also has
 // a bench at the top, with the operands one above the other and the result below them.
-import {s,line,plane,face,prism,cut,plate,colour,COLOURS,Packet,COS} from '../draw.mjs';
+import {s,line,plane,face,prism,cut,plate,colour,COLOURS,Packet,layers,appear,slide,COS} from '../draw.mjs';
 
 const ROW=18,TITLE=22,GAP=14;
 // Side by side, and one above the other for a phone or a narrow panel. trunk: the ways of the values, first
@@ -78,7 +78,7 @@ const entry=([x,y,above],lane)=>above===undefined?[[x,y],[lane,y]]:[[x,y],[x,abo
 export class Board{
   constructor(host){
     this.host=host;this.view=null;this.layout=null;this.plans=new Map();this.moving=[];
-    this.svg=s('svg',{class:'machine-drawing board','aria-hidden':'true',focusable:'false'});host.append(this.svg);
+    this.svg=s('svg',{class:'machine-drawing board','aria-hidden':'true',focusable:'false'});this.air=layers(this.svg);host.append(this.air.node);
     new ResizeObserver(()=>this.fit()).observe(host);
   }
   fit(){
@@ -97,12 +97,12 @@ export class Board{
   show(view){
     this.view=view;if(!this.layout){this.fit();if(!this.layout)return;}
     const {scenes=[],index,whole,still}=view,scene=whole?null:scenes[index];
-    this.revealed=!scene;this.draw(scene?scene.from:view.state,scene?.to);
+    this.revealed=!scene;this.gradual=Boolean(scene)&&!still;this.linked=this.linked&&this.gradual;this.air.clear();this.draw(scene?scene.from:view.state,scene?.to);
     if(scene){
       this.light(scene.lit,scene.phase);this.compute(scene.formula,scene.phase);
       for(const move of scene.moves){
         const points=this.route(move.from,move.to);if(!points)continue;
-        const packet=new Packet({...move,points,phase:scene.phase,below:this.moving.length%2===1});this.flows.append(packet.flow);this.packets.append(packet.node);this.moving.push(packet);
+        this.moving.push(this.air.add(new Packet({...move,points,phase:scene.phase,below:this.moving.length%2===1})));
       }
       this.pass(still?1:0);
     }else{
@@ -116,17 +116,18 @@ export class Board{
     if(time<.9||this.revealed)return;
     this.revealed=true;const {scenes,index}=this.view,scene=scenes[index];
     if(scene.to===scene.from&&!scene.bench)return;
-    const {flows,packets}=this;this.draw(scene.to,null,[flows,packets]);this.light(scene.lit,scene.phase);this.compute(scene.formula,scene.phase);
+    this.draw(scene.to,null,true);this.light(scene.lit,scene.phase);this.compute(scene.formula,scene.phase);
   }
 
   // ---- A state: calls, objects, arrows, expression and screen
-  draw(state,next,[flows,packets]=[]){
+  // moving: the values on their way stay where they are.
+  draw(state,next,moving=false){
     const {layout}=this,{recording}=this.view,plan=this.plan(recording),{width,frames,heap,lines,tall}=layout,screen=TITLE+lines*ROW+4,low=LOW+screen+8,head=recording.bench?layout.bench.height+GAP:0,lift=head&&head+SUM+GAP,under=head?GAP+screen+8:low,height=tall?lift+plan.stack+38+Math.max(plan.heap,24)+under:Math.max(lift+plan.stack+under,head+plan.heap+30);
     this.state=state;this.where=plan.places[this.view.n-recording.first];this.places=new Map();this.parts=new Map();
-    if(!flows)this.moving=[];
-    this.flows=flows??s('g',{class:'flows'});this.packets=packets??s('g',{class:'packets'});
+    if(!moving)this.moving=[];
+    this.flows=s('g',{class:'flows'});const before=this.marks??new Map();this.marks=new Map();
     this.lift=lift;this.top=tall?lift+plan.stack+38:head+28;
-    this.svg.setAttribute('viewBox',`0 0 ${width} ${height}`);this.svg.classList.toggle('tall',Boolean(tall));
+    this.svg.setAttribute('viewBox',`0 0 ${width} ${height}`);this.svg.classList.toggle('tall',Boolean(tall));this.air.moving.setAttribute('viewBox',`0 0 ${width} ${height}`);
     const stack=this.stack(state),objects=[...state.heap.values()].map(object=>this.object(object,plan)).filter(Boolean),hidden=state.heap.size-objects.length,arrows=this.arrows(state);
     // The expression and the screen stay at the bottom, whatever is above them. With a bench, the
     // expression is right below it.
@@ -136,7 +137,15 @@ export class Board{
     this.svg.replaceChildren(s('g',{class:'names'},s('text',{x:heap.x,y:this.top-12},this.view.heading??'Oggetti in memoria'),
       state.heap.size?null:s('text',{x:heap.x,y:this.top+14,class:'small'},'nessuno, per ora'),
       hidden>0?s('text',{x:heap.x+heap.w,y:this.top-12,class:'small','text-anchor':'end'},hidden===1?'e un altro':`e altri ${hidden}`):null),
-      arrows,...stack,...objects,this.formula,this.screen(state,floor,screen,side),recording.bench?this.bench(4):'',this.flows,this.packets);
+      arrows,...stack,...objects,this.formula,this.screen(state,floor,screen,side),recording.bench?this.bench(4):'',this.flows);
+    // The state of a scene continues that of the scene before it; a step at rest is not followed by its beginning.
+    if(this.linked&&this.drawn===layout)this.follow(before);this.drawn=layout;this.linked=this.gradual;
+  }
+  // From a state to the next one: what is new comes in, what has moved slides, what is over goes away.
+  mark(key,node,x,y,said){this.marks.set(key,{node,x,y,said});return node;}
+  follow(before){
+    for(const [key,{node,x,y,said}] of this.marks){const old=before.get(key);if(!old)appear(node);else if(old.x!==x||old.y!==y)slide(node,old.x-x,old.y-y);else if(old.said!==said)appear(key.startsWith('freccia:')?node:node.lastChild);}
+    for(const [key,{node}] of before)if(!this.marks.has(key)&&/^(?:riquadro|oggetto):/.test(key))this.air.leave(node);
   }
   stack({stack,hidden}){
     const {frames,tall}=this.layout,total=stack.reduce((sum,frame)=>sum+tallness(frame,frames.rows)+GAP,hidden?16:0),open=new Set();
@@ -153,7 +162,7 @@ export class Board{
       if(shown.rest)group.append(s('text',{x:x+11,y:y+TITLE+(rows-1)*ROW+13,class:'row-text more'},shown.rest===1?'… un altro nome':`… altri ${shown.rest} nomi`));
       if(whole&&!vars.length)group.append(s('text',{x:x+11,y:y+TITLE+13,class:'row-text more'},'ancora nessun nome'));
       if(!whole)for(const {label} of vars)this.places.set(`nome:${id}:${label}`,[tall?x:x+w,y+11]);
-      out.push(group);y+=height+(whole?GAP:8);
+      out.push(this.mark('riquadro:'+id,group,x,y));y+=height+(whole?GAP:8);
       if(!k&&hidden){out.push(s('text',{x:x+11,y:y+4,class:'row-text more'},`… altre ${hidden} chiamate in attesa`));y+=16;}
     });
     return out;
@@ -167,7 +176,9 @@ export class Board{
   }
   // Where the arrow of a value goes: another name, an element of an object or the whole object.
   target({ref,to,part}){return to?`nome:${to[0]}:${to[1]}`:part!==undefined?`parte:${ref}:${part}`:'oggetto:'+ref;}
-  row(group,place,item,x,y,w,side){
+  row(sheet,place,item,x,y,w,side){
+    // Inside its plate a row has its own place, that follows the plate.
+    const group=s('g',{}),top=this.rowsFrom?.get(sheet)??y;(this.rowsFrom??=new WeakMap()).set(sheet,top);sheet.append(group);this.mark(place,group,0,y-top,item.text);
     const {label,text,ref,to,at,own,head}=item,arrow=to||ref&&this.state.heap.has(ref),left=x+(side==='left'&&arrow?20:11)+(at?34:0);
     const back=s('rect',{class:'row',x:x+3,y,width:w-6,height:ROW}),room=Math.floor((x+w-left-15)/7.9),name=cut(label,Math.max(6,room-7));
     group.append(back,at?s('text',{x:left-34,y:y+13.5,class:'address'},'…'+at.toString(16).slice(-3)):'',s('text',{x:left,y:y+13.5,class:'row-text'},name));
@@ -191,12 +202,12 @@ export class Board{
         const cx=x+side*COS+i%across*pitch,cy=y+34+Math.floor(i/across)*rise,at=plane(cx,cy),cube=s('g',{class:'solid'},...prism(at,0,0,0,side,side,12)),arrow=item.to||item.ref&&this.state.heap.has(item.ref);
         cube.append(arrow?s('circle',{class:'port',cx,cy:cy+side/2-12,r:3.6}):s('text',{x:cx,y:cy+side/2-8,class:'on-top','text-anchor':'middle'},cut(item.text,side<34?5:side<40?6:9)));
         if(item.label)group.append(s('text',{x:cx,y:cy+side+12,class:'index','text-anchor':'middle'},item.label));
-        group.append(cube);solids.push(cube);const name=`parte:${object.id}:${from+i}`;
+        group.append(cube);solids.push(cube);const name=`parte:${object.id}:${from+i}`;this.mark(name,cube,cx-x,cy-y,item.text);
         this.parts.set(name,[cube]);this.places.set(name,[cx,cy+side/2-6,cy-17]);this.places.set('uscita:'+name,[[cx,cy+side/2-12],[cx,cy+side+3]]);
       });
       const count=Math.min(across,Math.max(1,shown.length)),middle=y+34+side/2-4;
       this.parts.set(key,solids);this.places.set(key,[x,middle]);this.places.set('retro:'+key,[x+count*pitch-4,middle]);
-      return group;
+      return this.mark(key,group,x,y);
     }
     if(shape.table)return this.table(object,shape,x,y,key,group);
     const w=PLATE,block=s('g',{class:'solid'},...prism(plane(x+22,y+6),0,0,0,25,25,9)),left=x+56,height=TITLE+shape.rows*ROW+4,sheet=plate(left,y,w-56,height);
@@ -206,7 +217,7 @@ export class Board{
     if(shown.rest)group.append(s('text',{x:left+11,y:y+TITLE+(shape.rows-1)*ROW+13,class:'row-text more'},`… altri ${shown.rest}`));
     if(!object.items.length)group.append(s('text',{x:left+11,y:y+TITLE+13,class:'row-text more'},'vuoto'));
     this.parts.set(key,[block]);this.places.set(key,[x,y+18]);this.places.set('retro:'+key,[left+w-56,y+12]);
-    return group;
+    return this.mark(key,group,x,y);
   }
   table(object,{columns,rows,wide},x,y,key,group){
     const {size,items,title}=object,head=cellsOf(object.where),total=Math.min(rows,items.length),height=TITLE+HEAD+Math.max(1,total)*ROW+5,deep=6,end=x+wide-deep,low=y+height;
@@ -221,7 +232,7 @@ export class Board{
     if(!total)group.append(s('text',{x:x+9,y:y+TITLE+HEAD+13,class:'row-text more'},'nessuna riga'));
     else if(size>total)group.append(s('text',{x:end-8,y:y+15,'text-anchor':'end',class:'index'},`qui le prime ${total} righe`));
     this.parts.set(key,[slab]);this.places.set(key,[x,y+12]);this.places.set('retro:'+key,[x+wide,y+12]);
-    return group;
+    return this.mark(key,group,x,y);
   }
   // The operands of an operation, each element above the one it works with. ghost: an element that R repeats.
   bench(y){
@@ -236,7 +247,7 @@ export class Board{
       if(sign)group.append(s('text',{x:x+label-16,y:top+TILE/2+(sign.length>2?1:3),'text-anchor':'middle',class:sign.length>2?'sum-word':'sum-sign'},cut(sign,above?4:6)));
       shown.forEach((cell,i)=>{
         const cx=x+label+TILE*COS+i*pitch,cube=s('g',{class:'solid cell'+(cell.ghost?' ghost':'')+(cell.out&&ready?' out-of':'')+(last&&ready?' lit '+colour(scene.phase):'')+(last&&!ready?' hollow':'')},...prism(plane(cx,top),0,0,0,TILE,TILE,7),ready?s('text',{x:cx,y:top+TILE/2-3,class:'on-top','text-anchor':'middle'},short(cell.text,5)):'');
-        group.append(cube);this.places.set(`banco:${r}:${i}`,[cx,top+TILE/2-7]);
+        if(last&&ready&&this.gradual)appear(cube);group.append(cube);this.places.set(`banco:${r}:${i}`,[cx,top+TILE/2-7]);
       });
       if(many)group.append(s('text',{x:x+label+shown.length*pitch+8,y:top+TILE/2+1,class:'sum-label'},`… ${item.size}`));
       else if(last&&ready&&!cells.length)group.append(s('text',{x:x+label,y:top+TILE/2+1,class:'sum-label'},item.size?`${item.size} valori`:'vuoto'));
@@ -259,7 +270,7 @@ export class Board{
       for(const [from,name,item] of sources){
         // To an element of a sequence the way comes from above; to a name of the left column it goes back.
         const start=from.at(-1),end=above===undefined?[[lane,ty],[tx+(side?7:back?7:-7),ty]]:[[lane,above],[tx,above],[tx,ty-13]],points=[...from,[lane,start[1]],...end];
-        const path=s('path',{class:'arrow'+(item.alias?' alias':item.own?' own':''),d:line(points)});group.append(path);this.parts.set('freccia:'+name,[path]);
+        const path=s('path',{class:'arrow'+(item.alias?' alias':item.own?' own':''),d:line(points)});group.append(path);this.parts.set('freccia:'+name,[path]);this.mark('freccia:'+name,path,0,0,line(points));
       }
       const d=side||back?-1:1;if(!own)group.append(above!==undefined?s('path',{class:'arrow-head',d:line([[tx-5,ty-17],[tx,ty-9],[tx+5,ty-17]])+'Z'}):s('path',{class:'arrow-head',d:line([[tx-8*d,ty-5],[tx,ty],[tx-8*d,ty+5]])+'Z'}));
     });
@@ -268,9 +279,9 @@ export class Board{
   }
   screen(state,y,height,side){
     const {frames:{x,w},lines}=this.layout,text=this.view.recording.printed(0,state.out),room=Math.floor((w-22)/7.9),rows=text.split('\n').flatMap(row=>row.length?row.match(new RegExp(`.{1,${room}}`,'gu')):['']);
-    if(rows.length>1&&rows.at(-1)==='')rows.pop();
+    if(rows.length>1&&rows.at(-1)==='')rows.pop();const fresh=this.linked&&text!==this.written;this.written=text;
     const sheet=plate(x,y,w,height);this.parts.set('schermo',[sheet]);this.places.set('schermo',[side,y+height/2]);
-    return s('g',{class:'screen'},sheet,s('text',{x:x+11,y:y+15,class:'plate-title'},'Schermo'),...rows.slice(-lines).map((row,i)=>s('text',{x:x+11,y:y+TITLE+13+i*ROW,class:'row-text shown'},row)));
+    return s('g',{class:'screen'},sheet,s('text',{x:x+11,y:y+15,class:'plate-title'},'Schermo'),...rows.slice(-lines).map((row,i,all)=>{const node=s('text',{x:x+11,y:y+TITLE+13+i*ROW,class:'row-text shown'},row);if(fresh&&i===all.length-1)appear(node);return node;}));
   }
 
   // ---- Movements
@@ -283,10 +294,11 @@ export class Board{
     return from==='conto'?points.toReversed():points;
   }
   light(places,phase){
-    for(const name of places)for(const key of [name,'freccia:'+name])for(const node of this.parts.get(key)??[]){node.classList.remove(...COLOURS);node.classList.add('lit',colour(phase));}
+    const before=this.shining;this.shining=new Set();
+    for(const name of places)for(const key of [name,'freccia:'+name])for(const node of this.parts.get(key)??[]){node.classList.remove(...COLOURS);node.classList.add('lit',colour(phase));this.shining.add(key+phase);if(this.gradual&&!before?.has(key+phase))appear(node);}
   }
   compute(text,phase){
-    const {frames}=this.layout,node=this.formula;node.lastChild.textContent=cut(text||'nessun calcolo',Math.floor((frames.w-14)/7.9));
+    const {frames}=this.layout,node=this.formula;if(this.linked&&text&&text!==this.computed)appear(node.lastChild);this.computed=text;node.lastChild.textContent=cut(text||'nessun calcolo',Math.floor((frames.w-14)/7.9));
     node.classList.remove(...COLOURS);node.classList.toggle('on',Boolean(text));if(text&&phase)node.classList.add(colour(phase));
   }
 }
