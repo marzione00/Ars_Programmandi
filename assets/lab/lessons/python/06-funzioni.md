@@ -5,11 +5,18 @@ obiettivo: Dare un nome a un calcolo e riutilizzarlo.
 Una funzione raccoglie alcune istruzioni sotto un nome. La definizione comincia con `def` ed elenca fra parentesi i parametri, cioè i dati che la funzione riceve; `return` consegna il risultato a chi l’ha chiamata.
 
 ```esempio
+# Definisce una funzione che calcola l’area di un cerchio e la usa più volte.
+
+# def crea la funzione; raggio è il valore che riceverà.
 def area_cerchio(raggio):
+    # Un testo fra tre virgolette, subito dopo def, spiega che cosa fa la funzione.
     """Area di un cerchio, dato il raggio."""
+    # return consegna il risultato a chi ha chiamato la funzione.
     return 3.14159 * raggio ** 2
 
+# Chiama la funzione con raggio 1 e ne scrive il risultato.
 print(area_cerchio(1))
+# Il risultato si può usare in un calcolo: qui l’area di una corona circolare.
 print(round(area_cerchio(2) - area_cerchio(1), 2))
 ```
 ```uscita
@@ -24,14 +31,23 @@ Scrivere la definizione non esegue nulla: le istruzioni vengono eseguite a ogni 
 `print` mostra un valore sullo schermo, `return` lo rende disponibile al resto del programma. Una funzione che stampa e non restituisce dà come risultato `None`, che non si può usare nei calcoli.
 
 ```esempio
+# Mostra la differenza fra scrivere un risultato e restituirlo.
+
+# Questa funzione scrive soltanto.
 def doppio_stampato(n):
+    # Il doppio compare sullo schermo ma non torna a chi ha chiamato.
     print(2 * n)
 
+# Questa funzione restituisce.
 def doppio(n):
+    # Il doppio torna a chi ha chiamato, che può usarlo.
     return 2 * n
 
+# Scrive 8, ma x riceve None, cioè nessun valore.
 x = doppio_stampato(4)
+# Non scrive nulla: y riceve 8.
 y = doppio(4)
+# Con y si può calcolare, con x no.
 print(x, y + 1)
 ```
 ```uscita
@@ -48,14 +64,24 @@ Le variabili create dentro una funzione esistono soltanto durante la chiamata. I
 Un parametro può avere un valore da usare quando la chiamata non lo indica. Gli argomenti si possono anche passare per nome.
 
 ```esempio
+# Una funzione con un parametro facoltativo.
+
+# Se l’esponente non viene indicato vale 2.
 def potenza(base, esponente=2):
+    # Il prodotto parte da 1.
     risultato = 1
+    # Ripete tante volte quanto vale l’esponente; il trattino basso è un nome per un valore che non serve.
     for _ in range(esponente):
+        # Moltiplica il risultato per la base.
         risultato *= base
+    # Restituisce il risultato.
     return risultato
 
+# Senza esponente calcola il quadrato.
 print(potenza(5))
+# Con due valori calcola 2 alla decima.
 print(potenza(2, 10))
+# Con i nomi l’ordine non conta.
 print(potenza(esponente=3, base=10))
 ```
 ```uscita

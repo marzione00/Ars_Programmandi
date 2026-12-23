@@ -80,4 +80,6 @@ print(sum(range(1, 101)))
 ```
 ````
 
+Ogni programma comincia con un commento che dice che cosa fa, seguito da una riga vuota; poi ogni istruzione ha sopra di sé un commento che la spiega a chi non conosce il linguaggio. Restano senza commento le righe che chiudono soltanto un blocco e quelle che proseguono l’istruzione precedente. `tests/notes.test.mjs` lo controlla, anche in tutte le lezioni. Nella pagina i commenti diventano testo accanto al codice; nell’editor si adattano alla larghezza dello schermo.
+
 Valgono gli stessi blocchi delle lezioni (`ingresso`, `registri`, `file nome=…`, `esempio errore="…"`). Dopo ogni modifica `node tools/example_index.mjs` riscrive gli indici usati dalla ricerca e conserva i disegni scelti; il controllo automatico esegue ogni esempio e ne confronta l’uscita.

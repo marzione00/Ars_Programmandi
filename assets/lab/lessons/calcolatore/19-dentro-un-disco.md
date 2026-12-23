@@ -13,15 +13,26 @@ Il controllore del disco risolve il problema con una tabella. Il sistema operati
 Il programma riscrive tre volte: due volte il blocco 1, poi il blocco 2.
 :::r
 ```esempio vista="perche"
-tabella <- c(0, 1, 2)          # dove si trova ciascun blocco: numeri di pagina
-libera <- 3                    # prima pagina mai usata
+# Imita un disco a stato solido: una pagina non si riscrive, il dato nuovo va in una pagina libera.
+
+# Dove si trova ciascun blocco: per ora nelle pagine 0, 1 e 2.
+tabella <- c(0, 1, 2)
+# La prima pagina mai usata.
+libera <- 3
+# Quante pagine contengono dati vecchi.
 vecchie <- 0
+# Il programma riscrive il blocco 1 due volte e il blocco 2 una volta.
 for (blocco in c(1, 1, 2)) {
+  # Il dato nuovo va nella pagina libera, e la tabella lo ricorda; + 1 perché in R si conta da 1.
   tabella[blocco + 1] <- libera
+  # La prossima pagina libera.
   libera <- libera + 1
+  # La pagina di prima contiene ora un dato vecchio.
   vecchie <- vecchie + 1
 }
+# Dove si trova adesso ogni blocco.
 cat("tabella", tabella, "\n")
+# Lo spazio da recuperare più tardi.
 cat("pagine vecchie", vecchie, "\n")
 ```
 ```uscita
@@ -31,14 +42,25 @@ pagine vecchie 3
 :::
 :::python
 ```esempio vista="perche"
-tabella = [0, 1, 2]            # dove si trova ciascun blocco: numeri di pagina
-libera = 3                     # prima pagina mai usata
+# Imita un disco a stato solido: una pagina non si riscrive, il dato nuovo va in una pagina libera.
+
+# Dove si trova ciascun blocco: per ora nelle pagine 0, 1 e 2.
+tabella = [0, 1, 2]
+# La prima pagina mai usata.
+libera = 3
+# Quante pagine contengono dati vecchi.
 vecchie = 0
+# Il programma riscrive il blocco 1 due volte e il blocco 2 una volta.
 for blocco in [1, 1, 2]:
+    # Il dato nuovo va nella pagina libera, e la tabella lo ricorda.
     tabella[blocco] = libera
+    # La prossima pagina libera.
     libera += 1
+    # La pagina di prima contiene ora un dato vecchio.
     vecchie += 1
+# Dove si trova adesso ogni blocco.
 print("tabella", tabella)
+# Lo spazio da recuperare più tardi.
 print("pagine vecchie", vecchie)
 ```
 ```uscita
@@ -48,18 +70,31 @@ pagine vecchie 3
 :::
 :::cpp
 ```esempio vista="perche"
+// Imita un disco a stato solido: una pagina non si riscrive, il dato nuovo va in una pagina libera.
+
+// Aggiunge gli strumenti per scrivere sullo schermo e leggere dalla tastiera.
 #include <iostream>
 
+// Il programma comincia da qui: main è la prima funzione eseguita.
 int main() {
-    int tabella[] = {0, 1, 2};     // dove si trova ciascun blocco: numeri di pagina
-    int libera = 3;                // prima pagina mai usata
+    // Dove si trova ciascun blocco: per ora nelle pagine 0, 1 e 2.
+    int tabella[] = {0, 1, 2};
+    // La prima pagina mai usata.
+    int libera = 3;
+    // Quante pagine contengono dati vecchi.
     int vecchie = 0;
+    // Il programma riscrive il blocco 1 due volte e il blocco 2 una volta.
     for (int blocco : {1, 1, 2}) {
+        // Il dato nuovo va nella pagina libera, e la tabella lo ricorda.
         tabella[blocco] = libera;
+        // La prossima pagina libera.
         ++libera;
+        // La pagina di prima contiene ora un dato vecchio.
         ++vecchie;
     }
+    // Dove si trova adesso ogni blocco.
     std::cout << "tabella " << tabella[0] << " " << tabella[1] << " " << tabella[2] << "\n";
+    // Lo spazio da recuperare più tardi.
     std::cout << "pagine vecchie " << vecchie << "\n";
 }
 ```
@@ -70,19 +105,33 @@ pagine vecchie 3
 :::
 :::java
 ```esempio vista="perche"
+// Imita un disco a stato solido: una pagina non si riscrive, il dato nuovo va in una pagina libera.
+
+// Rende disponibili gli strumenti per gli array.
 import java.util.Arrays;
 
+// In Java tutto il codice sta dentro una classe: questa si chiama Main.
 public class Main {
+    // Il programma comincia da qui: main è il primo metodo eseguito.
     public static void main(String[] args) {
-        int[] tabella = {0, 1, 2};     // dove si trova ciascun blocco: numeri di pagina
-        int libera = 3;                // prima pagina mai usata
+        // Dove si trova ciascun blocco: per ora nelle pagine 0, 1 e 2.
+        int[] tabella = {0, 1, 2};
+        // La prima pagina mai usata.
+        int libera = 3;
+        // Quante pagine contengono dati vecchi.
         int vecchie = 0;
+        // Il programma riscrive il blocco 1 due volte e il blocco 2 una volta.
         for (int blocco : new int[]{1, 1, 2}) {
+            // Il dato nuovo va nella pagina libera, e la tabella lo ricorda.
             tabella[blocco] = libera;
+            // La prossima pagina libera.
             libera++;
+            // La pagina di prima contiene ora un dato vecchio.
             vecchie++;
         }
+        // Dove si trova adesso ogni blocco.
         System.out.println("tabella " + Arrays.toString(tabella));
+        // Lo spazio da recuperare più tardi.
         System.out.println("pagine vecchie " + vecchie);
     }
 }
@@ -94,30 +143,54 @@ pagine vecchie 3
 :::
 :::assembly
 ```esempio vista="perche"
-section .data
-tabella dq 0, 1, 2              ; dove si trova ciascun blocco: numeri di pagina
-scritture dq 1, 1, 2            ; i blocchi che il programma riscrive
+; Imita un disco a stato solido: una pagina non si riscrive, il dato nuovo va in una pagina libera.
 
+; Da qui in poi ci sono i dati, già scritti in memoria alla partenza.
+section .data
+; Dove si trova ciascun blocco: per ora nelle pagine 0, 1 e 2.
+tabella dq 0, 1, 2
+; I blocchi che il programma riscrive.
+scritture dq 1, 1, 2
+
+; Da qui in poi ci sono le istruzioni del programma.
 section .text
+; Rende visibile al sistema il punto di partenza.
 global _start
 
+; Il programma comincia da qui.
 _start:
-    mov r12, 3                  ; prima pagina mai usata
-    mov r13, 0                  ; pagine vecchie
+    ; La prima pagina mai usata.
+    mov r12, 3
+    ; Quante pagine contengono dati vecchi.
+    mov r13, 0
+    ; La posizione nell’elenco delle scritture.
     mov rcx, 0
+; L’inizio del ciclo.
 scrivi:
+    ; Quale blocco riscrivere.
     mov rbx, [scritture + rcx*8]
+    ; Il dato nuovo va nella pagina libera, e la tabella lo ricorda.
     mov [tabella + rbx*8], r12
+    ; La prossima pagina libera.
     inc r12
+    ; La pagina di prima contiene ora un dato vecchio.
     inc r13
+    ; Passa alla scrittura seguente.
     inc rcx
+    ; Confronta con 3.
     cmp rcx, 3
+    ; Se ne restano ripete.
     jne scrivi
-    mov r14, [tabella + 8]      ; dove si trova ora il blocco 1
-    mov r15, [tabella + 16]     ; e il blocco 2
+    ; Dove si trova ora il blocco 1.
+    mov r14, [tabella + 8]
+    ; E il blocco 2.
+    mov r15, [tabella + 16]
 
+    ; Prepara la richiesta al sistema numero 60: terminare il programma.
     mov rax, 60
+    ; Il codice 0 dice che tutto è andato bene.
     mov rdi, 0
+    ; Chiede al sistema di eseguire: qui il programma finisce.
     syscall
 ```
 ```registri
@@ -128,32 +201,58 @@ r15 = 5
 :::
 :::arm
 ```esempio vista="perche"
-.data
-tabella: .quad 0, 1, 2          // dove si trova ciascun blocco: numeri di pagina
-scritture: .quad 1, 1, 2        // i blocchi che il programma riscrive
+// Imita un disco a stato solido: una pagina non si riscrive, il dato nuovo va in una pagina libera.
 
+// Da qui in poi ci sono i dati, già scritti in memoria alla partenza.
+.data
+// Dove si trova ciascun blocco: per ora nelle pagine 0, 1 e 2.
+tabella: .quad 0, 1, 2
+// I blocchi che il programma riscrive.
+scritture: .quad 1, 1, 2
+
+// Da qui in poi ci sono le istruzioni del programma.
 .text
+// Rende visibile al sistema il punto di partenza.
 .global _start
 
+// Il programma comincia da qui.
 _start:
+    // L’indirizzo della tabella.
     ldr x1, =tabella
+    // L’indirizzo delle scritture.
     ldr x2, =scritture
-    mov x19, #3                 // prima pagina mai usata
-    mov x20, #0                 // pagine vecchie
+    // La prima pagina mai usata.
+    mov x19, #3
+    // Quante pagine contengono dati vecchi.
+    mov x20, #0
+    // La posizione nell’elenco delle scritture.
     mov x3, #0
+// L’inizio del ciclo.
 scrivi:
+    // Quale blocco riscrivere.
     ldr x4, [x2, x3, lsl #3]
+    // Il dato nuovo va nella pagina libera, e la tabella lo ricorda.
     str x19, [x1, x4, lsl #3]
+    // La prossima pagina libera.
     add x19, x19, #1
+    // La pagina di prima contiene ora un dato vecchio.
     add x20, x20, #1
+    // Passa alla scrittura seguente.
     add x3, x3, #1
+    // Confronta con 3.
     cmp x3, #3
+    // Se ne restano ripete.
     b.ne scrivi
-    ldr x21, [x1, #8]           // dove si trova ora il blocco 1
-    ldr x22, [x1, #16]          // e il blocco 2
+    // Dove si trova ora il blocco 1.
+    ldr x21, [x1, #8]
+    // E il blocco 2.
+    ldr x22, [x1, #16]
 
+    // Il codice 0 dice che tutto è andato bene.
     mov x0, #0
+    // Prepara la richiesta al sistema numero 93: terminare il programma.
     mov x8, #93
+    // Chiede al sistema di eseguire: qui il programma finisce.
     svc #0
 ```
 ```registri

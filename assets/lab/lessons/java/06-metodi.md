@@ -5,19 +5,31 @@ obiettivo: Suddividere un programma in parti con un nome.
 Un metodo raccoglie alcune istruzioni sotto un nome. La dichiarazione indica il tipo del risultato, il nome e i parametri; `return` consegna il risultato a chi l’ha chiamato.
 
 ```esempio
+// Definisce due metodi e li usa: uno restituisce un valore, l’altro scrive soltanto.
+
+// In Java tutto il codice sta dentro una classe: questa si chiama Main.
 public class Main {
+    // double prima del nome è il tipo del risultato, quello fra parentesi è del parametro.
     static double areaCerchio(double raggio) {
+        // return consegna il risultato a chi ha chiamato il metodo.
         return Math.PI * raggio * raggio;
     }
 
+    // void significa che il metodo non restituisce nulla.
     static void saluta(int volte) {
+        // Ripete la parola quante volte è stato chiesto.
         for (int i = 0; i < volte; i++) System.out.print("ciao ");
+        // Va a capo.
         System.out.println();
     }
 
+    // Il programma comincia da qui: main è il primo metodo eseguito.
     public static void main(String[] args) {
+        // Chiama il metodo con raggio 1.
         System.out.printf("%.4f%n", areaCerchio(1));
+        // Lo stesso metodo con un altro valore.
         System.out.printf("%.4f%n", areaCerchio(2));
+        // Chiama il secondo metodo.
         saluta(3);
     }
 }
@@ -35,17 +47,29 @@ ciao ciao ciao
 Il metodo riceve una copia del valore di ciascun argomento. Per i numeri questo impedisce di modificare la variabile di partenza. Per gli array e gli oggetti la copia riguarda il riferimento: il metodo raggiunge lo stesso array e può cambiarne gli elementi.
 
 ```esempio
+// Mostra che cosa riceve un metodo: la copia di un numero, oppure l’indicazione di un array.
+
+// Rende disponibili gli strumenti per gli array.
 import java.util.Arrays;
 
+// In Java tutto il codice sta dentro una classe: questa si chiama Main.
 public class Main {
+    // x è una copia: azzerarla non cambia l’originale.
     static void azzera(int x) { x = 0; }
+    // v indica lo stesso array di chi ha chiamato: la modifica si vede da fuori.
     static void azzeraPrimo(int[] v) { v[0] = 0; }
 
+    // Il programma comincia da qui: main è il primo metodo eseguito.
     public static void main(String[] args) {
+        // Un numero.
         int a = 7;
+        // Un array.
         int[] v = {7, 8, 9};
+        // a non cambia.
         azzera(a);
+        // Il primo elemento diventa zero.
         azzeraPrimo(v);
+        // Arrays.toString() scrive il contenuto di un array.
         System.out.println(a + " " + Arrays.toString(v));
     }
 }
@@ -59,11 +83,18 @@ public class Main {
 Più metodi possono avere lo stesso nome se i parametri sono diversi: il compilatore sceglie in base agli argomenti.
 
 ```esempio
+// Due metodi con lo stesso nome e parametri di tipo diverso.
+
+// In Java tutto il codice sta dentro una classe: questa si chiama Main.
 public class Main {
+    // La versione per i numeri.
     static int doppio(int n) { return 2 * n; }
+    // La versione per i testi: il segno + li unisce.
     static String doppio(String s) { return s + s; }
 
+    // Il programma comincia da qui: main è il primo metodo eseguito.
     public static void main(String[] args) {
+        // Java sceglie la versione guardando il tipo dell’argomento.
         System.out.println(doppio(21) + " " + doppio("bis"));
     }
 }
@@ -77,13 +108,21 @@ public class Main {
 Un problema può ridursi a uno più piccolo dello stesso tipo. Serve sempre un caso che si risolve senza altre chiamate.
 
 ```esempio
+// Calcola il massimo comun divisore con un metodo che richiama sé stesso.
+
+// In Java tutto il codice sta dentro una classe: questa si chiama Main.
 public class Main {
+    // Riceve due numeri.
     static int massimoComunDivisore(int a, int b) {
+        // Il caso più semplice: qui le chiamate si fermano.
         if (b == 0) return a;
+        // Altrimenti ripete il problema con due numeri più piccoli; % dà il resto.
         return massimoComunDivisore(b, a % b);
     }
 
+    // Il programma comincia da qui: main è il primo metodo eseguito.
     public static void main(String[] args) {
+        // Scrive 12.
         System.out.println(massimoComunDivisore(84, 36));
     }
 }

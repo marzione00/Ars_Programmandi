@@ -144,8 +144,9 @@ test('known messages are explained and lead to the line',async()=>{
     ['python','Traceback (most recent call last):\n  File "programma.py", line 3, in <module>\nNameError: name \'x\' is not defined',/Nome sconosciuto/,3],
     ['cpp',"main.cpp:4:7: error: use of undeclared identifier 'cout'",/std::/,4],
     ['java','Exception in thread "main" java.lang.ArrayIndexOutOfBoundsException: Index 3 out of bounds for length 3\n\tat Main.main(Main.java:5)',/Indice/,5],
+    ['r','programma.R:2:1: unexpected symbol\n1: x <- c(1, 2\n2: print\n   ^',/Manca un segno/,2],
   ]){const language=await loadLanguage(id);assert.match(explanation(language,text).title,title);assert.equal(language.places(text)[0].line,line);}
-  assert.equal(languageOf('r'),null);assert.equal(languageOf('__proto__'),null);
+  assert.equal(languageOf('r').name,'R');assert.equal(languageOf('__proto__'),null);
 });
 
 test('the pages of the laboratories keep a strict policy and no executable text',()=>{

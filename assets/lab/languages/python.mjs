@@ -57,8 +57,9 @@ export default {
   start:'Preparazione di Python',
   console:'Scrivi un’espressione o un’istruzione, per esempio 2 ** 10',
   trace:'python',
-  template:'# Scrivi qui il tuo programma e premi Esegui.\nnome = input("Come ti chiami? ")\nprint("Ciao,", nome)\n',
+  template:'# Scrivi qui il tuo programma e premi Esegui.\n\n# Mostra la domanda, aspetta la risposta e la chiama nome.\nnome = input("Come ti chiami? ")\n# Saluta: la virgola separa il testo fisso dal nome.\nprint("Ciao,", nome)\n',
   errors:ERRORS,
+  packages:{from:'dalla distribuzione di Pyodide, ospitata da jsDelivr. Il file viene controllato con l’impronta pubblicata da Pyodide'},
   // The last position in the files of the user that a message names.
   places(text){return [...text.matchAll(/File "([^"<>]+)", line (\d+)/g)].map(m=>({path:m[1],line:Number(m[2])})).filter(p=>!p.path.startsWith('/')).reverse();},
   // The last traceback is the one that stopped the program: the earlier ones were caught on the way.

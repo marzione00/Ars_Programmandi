@@ -5,12 +5,21 @@ obiettivo: Suddividere un testo e associare valori a chiavi.
 Un testo è una sequenza di caratteri e si percorre come una lista. I suoi metodi restituiscono testi nuovi, perché quello di partenza non può cambiare.
 
 ```esempio
+# Pulisce una frase e la esamina.
+
+# Un testo con spazi inutili all’inizio e alla fine.
 frase = "  La misura precede il modello  "
+# strip() toglie gli spazi ai due estremi e dà un testo nuovo.
 pulita = frase.strip()
+# upper() lo scrive in maiuscolo.
 print(pulita.upper())
+# replace() sostituisce una parola.
 print(pulita.replace("modello", "calcolo"))
+# split() divide il testo in una lista di parole.
 print(pulita.split())
+# in dice se una parola è presente, count() quante volte compare una lettera.
 print("misura" in pulita, pulita.count("e"))
+# join() unisce più testi con un separatore.
 print("-".join(["2026", "12", "22"]))
 ```
 ```uscita
@@ -28,12 +37,21 @@ True 4
 Una lista associa un valore a una posizione, un dizionario lo associa a una chiave scelta da chi programma.
 
 ```esempio
+# Un dizionario associa a ogni materiale la sua densità, in grammi per centimetro cubo.
+
+# Le parentesi graffe raccolgono coppie: chiave, due punti, valore.
 densita = {"acqua": 1.00, "ferro": 7.87, "oro": 19.32}
+# Fra parentesi quadre si scrive la chiave, non una posizione.
 print(densita["ferro"])
+# Una chiave nuova aggiunge una coppia.
 densita["alluminio"] = 2.70
+# items() dà a ogni giro la chiave e il valore.
 for materiale, valore in densita.items():
+    # Scrive la coppia con due decimali.
     print(f"{materiale}: {valore:.2f}")
+# in controlla se una chiave esiste.
 print("rame" in densita)
+# get() permette di indicare una risposta quando la chiave manca.
 print(densita.get("rame", "valore non disponibile"))
 ```
 ```uscita
@@ -53,9 +71,15 @@ La scrittura `densita["rame"]` interromperebbe il programma con un `KeyError`. `
 Contare quante volte compare ciascun elemento è l’uso più frequente di un dizionario: le chiavi sono gli elementi, i valori sono i conteggi.
 
 ```esempio
+# Conta quante volte compare ogni lettera di una parola.
+
+# Un dizionario vuoto.
 conteggi = {}
+# Un testo si percorre una lettera alla volta.
 for lettera in "banana":
+    # get() dà il conto attuale, oppure 0 la prima volta; poi si aggiunge 1.
     conteggi[lettera] = conteggi.get(lettera, 0) + 1
+# Mostra i conteggi.
 print(conteggi)
 ```
 ```uscita

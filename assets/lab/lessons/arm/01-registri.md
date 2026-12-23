@@ -5,17 +5,29 @@ obiettivo: Eseguire un programma un’istruzione alla volta e leggere i registri
 I processori ARM lavorano nei telefoni, nei tablet, in molti portatili e nei server. Il laboratorio simula la loro versione a 64 bit, chiamata AArch64. Il processore ha 31 registri da 64 bit, da `x0` a `x30`, e un’istruzione nomina quasi sempre tre di essi: prima la destinazione, poi i due operandi.
 
 ```esempio
+// Due calcoli con i registri, le caselle in cui il processore tiene i numeri su cui lavora.
+
+// Da qui in poi ci sono le istruzioni del programma.
 .text
+// Rende visibile al sistema il punto di partenza.
 .global _start
 
+// Il programma comincia da qui.
 _start:
-    mov x19, #7             // mette 7 in x19
-    mov x20, #5             // mette 5 in x20
-    add x21, x19, x20       // x21 = x19 + x20
-    sub x20, x20, #2        // x20 = x20 - 2
+    // Mette 7 nel registro x19.
+    mov x19, #7
+    // Mette 5 nel registro x20.
+    mov x20, #5
+    // Somma i due e mette il risultato in un terzo registro: 12.
+    add x21, x19, x20
+    // Toglie 2 da x20 e vi rimette il risultato: 3.
+    sub x20, x20, #2
 
-    mov x0, #0              // codice 0: nessun errore
-    mov x8, #93             // servizio 93: termina il programma
+    // Il codice 0 dice che tutto è andato bene.
+    mov x0, #0
+    // Prepara la richiesta al sistema numero 93: terminare il programma.
+    mov x8, #93
+    // Chiede al sistema di eseguire: qui il programma finisce.
     svc #0
 ```
 ```registri
@@ -35,16 +47,27 @@ Un programma non termina da solo: deve chiederlo al sistema operativo con il ser
 Lo stesso registro si chiama `x5` quando si usa per intero e `w5` quando se ne usano i 32 bit bassi. Scrivere in `w5` azzera la metà alta di `x5`.
 
 ```esempio
+// Mostra che cosa cambia quando si usa la metà di un registro.
+
+// Da qui in poi ci sono le istruzioni del programma.
 .text
+// Rende visibile al sistema il punto di partenza.
 .global _start
 
+// Il programma comincia da qui.
 _start:
-    mov x19, #-1            // tutti i 64 bit a 1
-    mov w20, w19            // copia 32 bit: la metà alta di x20 è zero
+    // Il numero −1 ha tutti i 64 bit a 1.
+    mov x19, #-1
+    // w19 e w20 sono le metà basse, di 32 bit: scrivere in w20 azzera la metà alta di x20.
+    mov w20, w19
+    // Copia l’intero registro, per controllo.
     mov x21, x20
 
+    // Il codice 0 dice che tutto è andato bene.
     mov x0, #0
+    // Prepara la richiesta al sistema numero 93: terminare il programma.
     mov x8, #93
+    // Chiede al sistema di eseguire: qui il programma finisce.
     svc #0
 ```
 ```registri
@@ -60,16 +83,27 @@ Due nomi hanno un ruolo speciale. `xzr` vale sempre zero: leggerlo dà 0, e ciò
 Ogni istruzione occupa 32 bit, quindi un numero di 64 bit non può starvi dentro. `mov` accetta i numeri da 0 a 65535, i loro opposti e alcune altre forme regolari. Per tutti gli altri si scrive `ldr x0, =numero`: l’assemblatore conserva il numero accanto al codice e l’istruzione lo legge dalla memoria.
 
 ```esempio
+// Mette in un registro numeri troppo grandi per una sola istruzione.
+
+// Da qui in poi ci sono le istruzioni del programma.
 .text
+// Rende visibile al sistema il punto di partenza.
 .global _start
 
+// Il programma comincia da qui.
 _start:
+    // Il segno = chiede all’assemblatore di trovare il modo: conserva il numero in memoria e lo legge da lì.
     ldr x19, =1234567890123
-    mov x20, #0x5678                // i 16 bit più bassi
-    movk x20, #0x1234, lsl #16      // i 16 bit seguenti: gli altri restano
+    // I 16 bit più bassi; gli altri diventano zero.
+    mov x20, #0x5678
+    // movk scrive i 16 bit seguenti e lascia gli altri com’erano.
+    movk x20, #0x1234, lsl #16
 
+    // Il codice 0 dice che tutto è andato bene.
     mov x0, #0
+    // Prepara la richiesta al sistema numero 93: terminare il programma.
     mov x8, #93
+    // Chiede al sistema di eseguire: qui il programma finisce.
     svc #0
 ```
 ```registri

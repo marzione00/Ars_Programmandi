@@ -5,17 +5,29 @@ obiettivo: Raccogliere valori in un vector ed elaborare testi.
 `std::vector` contiene una sequenza di valori dello stesso tipo, indicato fra parentesi angolari. La sua lunghezza può crescere durante l’esecuzione.
 
 ```esempio
+// Crea un elenco di misure, lo modifica e lo percorre.
+
+// Aggiunge gli strumenti per scrivere sullo schermo e leggere dalla tastiera.
 #include <iostream>
+// Aggiunge vector, un elenco che può crescere.
 #include <vector>
 
+// Il programma comincia da qui: main è la prima funzione eseguita.
 int main() {
+    // Un vector di numeri con la virgola: il tipo degli elementi sta fra < e >.
     std::vector<double> misure{12.1, 11.8, 12.4};
+    // push_back() aggiunge un elemento in fondo.
     misure.push_back(12.0);
+    // Il secondo elemento ha posizione 1, perché si comincia da 0.
     misure[1] = 11.7;
+    // Il primo elemento, l’ultimo e il numero degli elementi.
     std::cout << misure[0] << " " << misure.back() << " " << misure.size() << "\n";
+    // A ogni giro m è un elemento dell’elenco.
     for (double m : misure) {
+        // Lo scrive.
         std::cout << m << "\n";
     }
+    // Restituisce 0 al sistema: il programma è finito senza errori.
     return 0;
 }
 ```
@@ -34,14 +46,23 @@ Il primo elemento ha indice 0, l’ultimo `size() - 1`. Il ciclo `for (double m 
 Leggere oltre la fine di un vettore è un errore che il linguaggio non obbliga a segnalare: su un computer il programma può proseguire con un valore privo di senso. In questo laboratorio la libreria è compilata con i controlli attivi, quindi il programma si ferma.
 
 ```esempio errore="Hardening assertion"
+// Mostra un errore frequente: un giro di troppo, oltre la fine dell’elenco.
+
+// Aggiunge gli strumenti per scrivere sullo schermo e leggere dalla tastiera.
 #include <iostream>
+// Aggiunge vector, un elenco che può crescere.
 #include <vector>
 
+// Il programma comincia da qui: main è la prima funzione eseguita.
 int main() {
+    // Tre elementi, nelle posizioni 0, 1 e 2.
     std::vector<int> v{3, 1, 2};
+    // Il segno <= fa arrivare i fino a 3: per fermarsi in tempo servirebbe <.
     for (int i = 0; i <= 3; i++) {
+        // La posizione 3 non esiste: il laboratorio ferma il programma.
         std::cout << v[i] << "\n";
     }
+    // Restituisce 0 al sistema: il programma è finito senza errori.
     return 0;
 }
 ```
@@ -53,20 +74,35 @@ La condizione corretta è `i < 3`, oppure `i < static_cast<int>(v.size())`. Il m
 `std::string` è una sequenza di caratteri. Si unisce con `+`, si confronta con `==` e si percorre come un vettore.
 
 ```esempio
+// Esamina una parola: lettere, vocali, parti.
+
+// Aggiunge gli strumenti per scrivere sullo schermo e leggere dalla tastiera.
 #include <iostream>
+// Aggiunge string, il tipo dei testi.
 #include <string>
 
+// Il programma comincia da qui: main è la prima funzione eseguita.
 int main() {
+    // La parola da esaminare.
     std::string parola = "laboratorio";
+    // Il conto delle vocali.
     int vocali = 0;
+    // Una parola si percorre una lettera alla volta.
     for (char c : parola) {
+        // || significa «oppure»: se la lettera è una vocale il conto aumenta.
         if (c == 'a' || c == 'e' || c == 'i' || c == 'o' || c == 'u') vocali++;
     }
+    // size() dà il numero delle lettere.
     std::cout << parola.size() << " lettere, " << vocali << " vocali\n";
+    // substr(0, 6) prende sei lettere dalla posizione 0.
     std::cout << parola.substr(0, 6) << "\n";
+    // find() dà la posizione in cui comincia il testo cercato.
     std::cout << parola.find("rato") << "\n";
+    // += aggiunge un testo in fondo.
     parola += " aperto";
+    // Scrive il risultato.
     std::cout << parola << "\n";
+    // Restituisce 0 al sistema: il programma è finito senza errori.
     return 0;
 }
 ```

@@ -5,27 +5,47 @@ obiettivo: Dichiarare dati, leggerli con ldr e scriverli con str.
 I calcoli avvengono soltanto fra registri. Per usare un dato che si trova in memoria occorrono tre passi: portarlo in un registro con `ldr`, calcolare, riportare il risultato in memoria con `str`. È la caratteristica che distingue ARM dai processori x86, dove un’istruzione aritmetica può leggere direttamente la memoria.
 
 ```esempio
+// Legge due valori dalla memoria, calcola la differenza e la scrive in memoria.
+
+// Da qui in poi ci sono i dati, già scritti in memoria alla partenza.
 .data
-prezzo: .quad 42            // otto byte che contengono 42
+// .quad riserva otto byte che contengono 42; prezzo è il nome del loro indirizzo.
+prezzo: .quad 42
+// Altri otto byte, che contengono 7.
 sconto: .quad 7
 
+// Da qui in poi c’è memoria riservata, che alla partenza vale zero.
 .bss
-finale: .zero 8             // spazio per un valore di otto byte
+// .zero 8 riserva otto byte uguali a zero.
+finale: .zero 8
 
+// Da qui in poi ci sono le istruzioni del programma.
 .text
+// Rende visibile al sistema il punto di partenza.
 .global _start
 
+// Il programma comincia da qui.
 _start:
-    ldr x1, =prezzo         // x1 = indirizzo di prezzo
-    ldr x2, [x1]            // x2 = valore che si trova lì
+    // Il segno = mette in x1 l’indirizzo di prezzo.
+    ldr x1, =prezzo
+    // Le parentesi quadre significano «ciò che si trova a questo indirizzo»: legge 42.
+    ldr x2, [x1]
+    // L’indirizzo di sconto.
     ldr x1, =sconto
+    // Legge 7.
     ldr x3, [x1]
+    // Calcola la differenza: ARM fa i conti soltanto fra registri.
     sub x19, x2, x3
+    // L’indirizzo di finale.
     ldr x1, =finale
-    str x19, [x1]           // scrive il risultato in memoria
+    // str scrive in memoria: il registro viene prima, l’indirizzo dopo.
+    str x19, [x1]
 
+    // Il codice 0 dice che tutto è andato bene.
     mov x0, #0
+    // Prepara la richiesta al sistema numero 93: terminare il programma.
     mov x8, #93
+    // Chiede al sistema di eseguire: qui il programma finisce.
     svc #0
 ```
 ```registri
@@ -48,23 +68,40 @@ x19 = 35
 Accanto al registro può comparire una distanza in byte.
 
 ```esempio
-.data
-v:  .quad 10, 20, 30, 40        // quattro valori consecutivi
+// Raggiunge gli elementi di un array nei quattro modi previsti.
 
+// Da qui in poi ci sono i dati, già scritti in memoria alla partenza.
+.data
+// Quattro valori consecutivi, di otto byte ciascuno.
+v:  .quad 10, 20, 30, 40
+
+// Da qui in poi ci sono le istruzioni del programma.
 .text
+// Rende visibile al sistema il punto di partenza.
 .global _start
 
+// Il programma comincia da qui.
 _start:
+    // L’indirizzo del primo elemento.
     ldr x1, =v
-    ldr x19, [x1, #8]           // secondo elemento: x1 non cambia
-    ldr x20, [x1], #8           // primo elemento, poi x1 avanza di 8
-    ldr x21, [x1, #8]!          // x1 avanza di 8, poi legge: terzo elemento
+    // Legge otto byte più avanti, il secondo elemento; x1 non cambia.
+    ldr x19, [x1, #8]
+    // Legge il primo elemento e poi fa avanzare x1 di 8.
+    ldr x20, [x1], #8
+    // Con il punto esclamativo x1 avanza prima: legge il terzo elemento.
+    ldr x21, [x1, #8]!
+    // L’indice dell’elemento voluto, contando da 0.
     mov x2, #3
+    // Riprende l’indirizzo iniziale.
     ldr x1, =v
-    ldr x22, [x1, x2, lsl #3]   // elemento di indice 3: v + 3 * 8
+    // Inizio più indice spostato di 3 bit, cioè per 8: il quarto elemento.
+    ldr x22, [x1, x2, lsl #3]
 
+    // Il codice 0 dice che tutto è andato bene.
     mov x0, #0
+    // Prepara la richiesta al sistema numero 93: terminare il programma.
     mov x8, #93
+    // Chiede al sistema di eseguire: qui il programma finisce.
     svc #0
 ```
 ```registri
@@ -81,21 +118,36 @@ La forma con la distanza dopo la parentesi serve a percorrere una sequenza: legg
 Un valore di più byte è conservato a partire dal byte meno significativo, secondo l’ordine detto little endian.
 
 ```esempio
+// Mostra in quale ordine stanno in memoria i byte di un numero.
+
+// Da qui in poi ci sono i dati, già scritti in memoria alla partenza.
 .data
+// .word riserva quattro byte.
 n:  .word 0x11223344
 
+// Da qui in poi ci sono le istruzioni del programma.
 .text
+// Rende visibile al sistema il punto di partenza.
 .global _start
 
+// Il programma comincia da qui.
 _start:
+    // L’indirizzo del numero.
     ldr x1, =n
-    ldrb w19, [x1]              // il primo byte in memoria
-    ldrb w20, [x1, #3]          // l’ultimo
-    strb wzr, [x1]              // azzera un solo byte
+    // ldrb legge un byte: il primo in memoria è 0x44, il meno importante.
+    ldrb w19, [x1]
+    // L’ultimo in memoria è 0x11, il più importante.
+    ldrb w20, [x1, #3]
+    // strb scrive un solo byte; wzr è un registro che vale sempre zero.
+    strb wzr, [x1]
+    // Rilegge i quattro byte: è cambiata soltanto la fine del numero.
     ldr w21, [x1]
 
+    // Il codice 0 dice che tutto è andato bene.
     mov x0, #0
+    // Prepara la richiesta al sistema numero 93: terminare il programma.
     mov x8, #93
+    // Chiede al sistema di eseguire: qui il programma finisce.
     svc #0
 ```
 ```registri
@@ -109,13 +161,22 @@ x21 = 0x11223300
 Il registro fra parentesi quadre deve contenere un indirizzo del programma. Se contiene altro, il sistema operativo interrompe il programma con un errore di segmentazione:
 
 ```esempio errore="indirizzo"
+// Mostra che cosa accade leggendo a un indirizzo che non appartiene al programma.
+
+// Da qui in poi ci sono le istruzioni del programma.
 .text
+// Rende visibile al sistema il punto di partenza.
 .global _start
 
+// Il programma comincia da qui.
 _start:
+    // Un numero qualunque.
     mov x1, #5
-    ldr x0, [x1]                // 5 non è un indirizzo del programma
+    // Lo usa come indirizzo: il sistema operativo ferma il programma.
+    ldr x0, [x1]
+    // Prepara la richiesta al sistema numero 93: terminare il programma.
     mov x8, #93
+    // Chiede al sistema di eseguire: qui il programma finisce.
     svc #0
 ```
 

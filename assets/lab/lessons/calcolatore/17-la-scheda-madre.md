@@ -27,9 +27,14 @@ Un tempo tutti i componenti condividevano lo stesso gruppo di fili, il bus, e pa
 Il programma calcola quanto impiegano due gigabyte a percorrere quattro strade, alla velocità massima di ciascuna.
 :::r
 ```esempio vista="scheda"
-dati <- 2000                                 # megabyte da spostare
-strade <- c(ram = 89600, disco = 7800, usb3 = 500, usb2 = 60)   # megabyte al secondo
-round(dati * 1000 / strade)                  # millesimi di secondo
+# Calcola quanto dura lo spostamento di due gigabyte lungo le diverse strade della scheda madre.
+
+# I megabyte da spostare.
+dati <- 2000
+# Quanti megabyte al secondo passano su ogni strada.
+strade <- c(ram = 89600, disco = 7800, usb3 = 500, usb2 = 60)
+# Dati diviso velocità dà i secondi; per 1000 diventano millesimi.
+round(dati * 1000 / strade)
 ```
 ```uscita
   ram disco  usb3  usb2 
@@ -38,9 +43,15 @@ round(dati * 1000 / strade)                  # millesimi di secondo
 :::
 :::python
 ```esempio vista="scheda"
-dati = 2000                      # megabyte da spostare
-strade = {"RAM": 89600, "disco": 7800, "USB 3": 500, "USB 2": 60}   # megabyte al secondo
+# Calcola quanto dura lo spostamento di due gigabyte lungo le diverse strade della scheda madre.
+
+# I megabyte da spostare.
+dati = 2000
+# Quanti megabyte al secondo passano su ogni strada.
+strade = {"RAM": 89600, "disco": 7800, "USB 3": 500, "USB 2": 60}
+# Esamina una strada alla volta.
 for nome, velocita in strade.items():
+    # Dati diviso velocità dà i secondi; per 1000 diventano millesimi.
     print(nome, dati * 1000 // velocita, "ms")
 ```
 ```uscita
@@ -52,13 +63,22 @@ USB 2 33333 ms
 :::
 :::cpp
 ```esempio vista="scheda"
+// Calcola quanto dura lo spostamento di due gigabyte lungo le diverse strade della scheda madre.
+
+// Aggiunge gli strumenti per scrivere sullo schermo e leggere dalla tastiera.
 #include <iostream>
 
+// Il programma comincia da qui: main è la prima funzione eseguita.
 int main() {
+    // I nomi delle strade.
     const char* nomi[] = {"RAM", "disco", "USB 3", "USB 2"};
-    int velocita[] = {89600, 7800, 500, 60};     // megabyte al secondo
-    int dati = 2000;                             // megabyte da spostare
+    // Quanti megabyte al secondo passano su ciascuna.
+    int velocita[] = {89600, 7800, 500, 60};
+    // I megabyte da spostare.
+    int dati = 2000;
+    // Esamina una strada alla volta.
     for (int i = 0; i < 4; ++i)
+        // Dati diviso velocità dà i secondi; per 1000 diventano millesimi.
         std::cout << nomi[i] << " " << dati * 1000 / velocita[i] << " ms\n";
 }
 ```
@@ -71,12 +91,21 @@ USB 2 33333 ms
 :::
 :::java
 ```esempio vista="scheda"
+// Calcola quanto dura lo spostamento di due gigabyte lungo le diverse strade della scheda madre.
+
+// In Java tutto il codice sta dentro una classe: questa si chiama Main.
 public class Main {
+    // Il programma comincia da qui: main è il primo metodo eseguito.
     public static void main(String[] args) {
+        // I nomi delle strade.
         String[] nomi = {"RAM", "disco", "USB 3", "USB 2"};
-        int[] velocita = {89600, 7800, 500, 60};     // megabyte al secondo
-        int dati = 2000;                             // megabyte da spostare
+        // Quanti megabyte al secondo passano su ciascuna.
+        int[] velocita = {89600, 7800, 500, 60};
+        // I megabyte da spostare.
+        int dati = 2000;
+        // Esamina una strada alla volta.
         for (int i = 0; i < nomi.length; i++)
+            // Dati diviso velocità dà i secondi; per 1000 diventano millesimi.
             System.out.println(nomi[i] + " " + dati * 1000 / velocita[i] + " ms");
     }
 }
@@ -90,33 +119,60 @@ USB 2 33333 ms
 :::
 :::assembly
 ```esempio vista="scheda"
-section .data
-velocita dq 89600, 7800, 500, 60    ; megabyte al secondo: RAM, disco, USB 3, USB 2
+; Calcola quanto dura lo spostamento di due gigabyte lungo le diverse strade della scheda madre.
 
+; Da qui in poi ci sono i dati, già scritti in memoria alla partenza.
+section .data
+; I megabyte al secondo di RAM, disco, USB 3 e USB 2.
+velocita dq 89600, 7800, 500, 60
+
+; Da qui in poi ci sono le istruzioni del programma.
 section .text
+; Rende visibile al sistema il punto di partenza.
 global _start
 
+; Il programma comincia da qui.
 _start:
-    mov rbx, 2000000            ; 2000 megabyte per 1000: il risultato sarà in millesimi
+    ; 2000 megabyte per 1000: così il risultato è già in millesimi di secondo.
+    mov rbx, 2000000
+    ; Il numero da dividere va in rax.
     mov rax, rbx
+    ; Azzera la parte alta: un registro in XOR con sé stesso dà zero.
     xor rdx, rdx
+    ; Divide per la velocità della RAM.
     div qword [velocita]
-    mov r12, rax                ; RAM
+    ; Il tempo della RAM, 22 millesimi.
+    mov r12, rax
+    ; Riprende il numero da dividere.
     mov rax, rbx
+    ; Azzera la parte alta.
     xor rdx, rdx
+    ; Divide per la velocità del disco.
     div qword [velocita + 8]
-    mov r13, rax                ; disco
+    ; Il tempo del disco.
+    mov r13, rax
+    ; Riprende il numero da dividere.
     mov rax, rbx
+    ; Azzera la parte alta.
     xor rdx, rdx
+    ; Divide per la velocità di USB 3.
     div qword [velocita + 16]
-    mov r14, rax                ; USB 3
+    ; Il tempo di USB 3.
+    mov r14, rax
+    ; Riprende il numero da dividere.
     mov rax, rbx
+    ; Azzera la parte alta.
     xor rdx, rdx
+    ; Divide per la velocità di USB 2.
     div qword [velocita + 24]
-    mov r15, rax                ; USB 2
+    ; Il tempo di USB 2: più di mezzo minuto.
+    mov r15, rax
 
+    ; Prepara la richiesta al sistema numero 60: terminare il programma.
     mov rax, 60
+    ; Il codice 0 dice che tutto è andato bene.
     mov rdi, 0
+    ; Chiede al sistema di eseguire: qui il programma finisce.
     syscall
 ```
 ```registri
@@ -128,24 +184,42 @@ r15 = 33333
 :::
 :::arm
 ```esempio vista="scheda"
-.data
-velocita: .quad 89600, 7800, 500, 60    // megabyte al secondo: RAM, disco, USB 3, USB 2
+// Calcola quanto dura lo spostamento di due gigabyte lungo le diverse strade della scheda madre.
 
+// Da qui in poi ci sono i dati, già scritti in memoria alla partenza.
+.data
+// I megabyte al secondo di RAM, disco, USB 3 e USB 2.
+velocita: .quad 89600, 7800, 500, 60
+
+// Da qui in poi ci sono le istruzioni del programma.
 .text
+// Rende visibile al sistema il punto di partenza.
 .global _start
 
+// Il programma comincia da qui.
 _start:
-    ldr x0, =2000000            // 2000 megabyte per 1000: il risultato sarà in millesimi
+    // 2000 megabyte per 1000: così il risultato è già in millesimi di secondo.
+    ldr x0, =2000000
+    // L’indirizzo delle velocità.
     ldr x1, =velocita
+    // Legge le prime due.
     ldp x2, x3, [x1]
+    // Legge le altre due.
     ldp x4, x5, [x1, #16]
-    udiv x19, x0, x2            // RAM
-    udiv x20, x0, x3            // disco
-    udiv x21, x0, x4            // USB 3
-    udiv x22, x0, x5            // USB 2
+    // Il tempo della RAM, 22 millesimi.
+    udiv x19, x0, x2
+    // Il tempo del disco.
+    udiv x20, x0, x3
+    // Il tempo di USB 3.
+    udiv x21, x0, x4
+    // Il tempo di USB 2: più di mezzo minuto.
+    udiv x22, x0, x5
 
+    // Il codice 0 dice che tutto è andato bene.
     mov x0, #0
+    // Prepara la richiesta al sistema numero 93: terminare il programma.
     mov x8, #93
+    // Chiede al sistema di eseguire: qui il programma finisce.
     svc #0
 ```
 ```registri

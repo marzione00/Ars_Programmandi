@@ -59,8 +59,9 @@ export class Tale{
     const test=voice.tests.includes(kind)&&!this.broken&&!step.error?values.findLast(item=>!values.some(other=>other!==item&&contains(other,item)&&!same(other,item))):null;
     if(formulas.length||test)this.add('Valuta',[...formulas.slice(0,3).map(item=>voice.formula(item)),test?voice.outcome(kind,test.text,!formulas.length&&this.text(test)):''].filter(Boolean).join(' '),{lit:['conto'],formula:formulas.map(item=>item.shown).join('   ')||(test?this.text(test)+' = '+test.text:'')});
     if(kind==='ForRange'&&step.event==='giro'&&!step.loop){
-      let round=1;for(let k=n-1;k>recording.first;k--){const past=recording.step(k);if(past.at!==step.at||recording.state(k-1).stack.length!==before.stack.length)continue;if(past.event==='riga')break;round++;}
-      const item=after.stack.at(-1)?.vars.find(({label})=>label===statement.names[0]);step.loop={round,text:item?.text??'',ref:item?.ref??0,more:true};
+      // How many turns came before is not known when the recording begins in the middle of the loop.
+      let round=1,known=!recording.first;for(let k=n-1;k>recording.first;k--){const past=recording.step(k);if(past.at!==step.at||recording.state(k-1).stack.length!==before.stack.length)continue;if(past.event==='riga'){known=true;break;}round++;}
+      const item=after.stack.at(-1)?.vars.find(({label})=>label===statement.names[0]);step.loop={round:known?round:0,text:item?.text??'',ref:item?.ref??0,more:true};
     }
     if(step.loop)this.loop(step);
     // What the statement has produced: first the new objects, then the names and the parts that change.

@@ -3,6 +3,7 @@
 import {el,button} from './dom.mjs';
 import {colour,appear} from './draw.mjs';
 import {Road} from './lens/road.mjs';
+import {noteAt,everyNote} from './notes.mjs';
 
 // Milliseconds for each scene of a step, or for a whole step, and for each character of its text: a sentence
 // stays as long as it takes to read it.
@@ -18,8 +19,8 @@ export class Player{
     this.count=el('span',{class:'count'});
     this.time=el('input',{type:'range',min:0,max:0,value:0,step:1,class:'time','aria-label':unit+(unit==='Istruzione'?' mostrata':' mostrato'),oninput:()=>{this.hurry();seek(Number(this.time.value));}});
     this.pace=el('select',{'aria-label':'Velocità del rallentatore',onchange:()=>{this.speed=this.pace.value;this.hurry();}},...SPEEDS.map(([id,name])=>el('option',{value:id,selected:id===this.speed},name)));
-    this.code=el('p',{class:'step-code'});this.phases=el('div',{class:'phases',role:'group','aria-label':'Fasi dell’istruzione'});this.words=el('p',{class:'step-words'});this.next=el('p',{class:'step-next'});
-    this.text=el('div',{class:'step-text','aria-live':'polite'},el('div',{class:'step-head'},this.code,this.phases),this.words,this.next);
+    this.code=el('p',{class:'step-code'});this.phases=el('div',{class:'phases',role:'group','aria-label':'Fasi dell’istruzione'});this.words=el('p',{class:'step-words'});this.next=el('p',{class:'step-next'});this.note=el('p',{class:'step-note',hidden:true});
+    this.text=el('div',{class:'step-text','aria-live':'polite'},el('div',{class:'step-head'},this.code,this.phases),this.note,this.words,this.next);
     this.stage=el('div',{class:'machine-scene'});this.tables=el('div');
     this.empty=el('div',{class:'empty'},...empty);
     this.body=el('div',{class:'player',hidden:true},el('div',{class:'machine-bar'},el('label',{class:'timeline'},this.count,this.time),el('label',{},'Velocità ',this.pace)),this.text,lens.bar,this.road.node,el('div',{class:'sight-frame'},el('div',{class:'sight'},lens.body,this.stage)),this.tables);
@@ -34,6 +35,17 @@ export class Player{
     this.time.setAttribute('aria-valuetext',this.count.textContent);
   }
   heading(source,line){this.code.replaceChildren(...(source?[el('code',{},source),el('span',{},' '+line)]:[]));}
+  // What the author of the program wrote about this line. The longest comment decides the room for all.
+  comment(program,line){
+    const grammar=this.lens.language,{note}=this,said=program&&line?noteAt(program,grammar,line):'',write=text=>note.replaceChildren(...(text?[el('strong',{},'Il commento: '),text]:['\u00a0']));
+    note.hidden=false;const width=note.offsetWidth;
+    if(program!==this.written||width!==this.span){
+      this.written=program;this.span=width;this.notes=program?everyNote(program,grammar):[];note.style.minHeight='';let most=0;
+      for(const text of this.notes.toSorted((a,b)=>b.length-a.length).slice(0,3)){write(text);most=Math.max(most,note.offsetHeight);}
+      note.style.minHeight=Math.min(most,120)+'px';
+    }
+    write(said);note.hidden=!this.notes.length;
+  }
   say(text,failed=false){this.words.className='step-words'+(failed?' failed-text':'');if(this.words.textContent!==text&&this.#playing)appear(this.words,380);this.words.textContent=text;}
   // The sentences of a step have different lengths: the longest one decides the room for all, and what is below
   // does not move. The room grows with the program and never shrinks.

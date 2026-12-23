@@ -25,10 +25,17 @@ Il programma calcola una media fra interi. La vista **Istruzioni** mostra i byte
 
 :::python
 ```esempio vista=istruzioni
+# Calcola la media di tre misure: serve a vedere in quali istruzioni viene tradotta ogni riga.
+
+# Tre misure in una lista.
 misure = [12, 15, 18]
+# La somma parte da zero.
 somma = 0
+# Prende una misura alla volta.
 for m in misure:
+    # La aggiunge alla somma.
     somma = somma + m
+# Divide per il numero delle misure e scrive.
 print(somma / len(misure))
 ```
 ```uscita
@@ -39,15 +46,25 @@ Per `somma = somma + m` l’interprete esegue quattro istruzioni: mette in cima 
 :::
 :::cpp
 ```esempio vista=istruzioni
+// Calcola la media di tre misure: serve a vedere in quali istruzioni viene tradotta ogni riga.
+
+// Aggiunge gli strumenti per scrivere sullo schermo e leggere dalla tastiera.
 #include <iostream>
 
+// Il programma comincia da qui: main è la prima funzione eseguita.
 int main() {
+    // Tre misure una accanto all’altra in memoria.
     int misure[3] = {12, 15, 18};
+    // La somma parte da zero.
     int somma = 0;
+    // L’indice va da 0 a 2.
     for (int i = 0; i < 3; i++) {
+        // Aggiunge la misura alla somma.
         somma = somma + misure[i];
     }
+    // Divide per tre e scrive.
     std::cout << somma / 3 << "\n";
+    // Restituisce 0 al sistema: il programma è finito senza errori.
     return 0;
 }
 ```
@@ -61,13 +78,22 @@ Il laboratorio produce WebAssembly, il codice che il browser esegue. Su un compu
 :::
 :::java
 ```esempio vista=istruzioni
+// Calcola la media di tre misure: serve a vedere in quali istruzioni viene tradotta ogni riga.
+
+// In Java tutto il codice sta dentro una classe: questa si chiama Main.
 public class Main {
+    // Il programma comincia da qui: main è il primo metodo eseguito.
     public static void main(String[] args) {
+        // Tre misure in un array.
         int[] misure = {12, 15, 18};
+        // La somma parte da zero.
         int somma = 0;
+        // Prende una misura alla volta.
         for (int m : misure) {
+            // La aggiunge alla somma.
             somma = somma + m;
         }
+        // Divide per il numero delle misure e scrive.
         System.out.println(somma / misure.length);
     }
 }
@@ -80,11 +106,18 @@ Per `somma = somma + m` il bytecode contiene quattro istruzioni: `iload` copia i
 :::
 :::r
 ```esempio vista=istruzioni
+# Calcola la media di tre misure: serve a vedere in quali istruzioni viene tradotta ogni riga.
+
+# Tre misure in un vettore.
 misure <- c(12, 15, 18)
+# La somma parte da zero.
 somma <- 0
+# Prende una misura alla volta.
 for (m in misure) {
+  # La aggiunge alla somma.
   somma <- somma + m
 }
+# Divide per il numero delle misure e scrive.
 print(somma / length(misure))
 ```
 ```uscita
@@ -95,27 +128,48 @@ Per `somma <- somma + m` il bytecode cerca i due nomi, `GETVAR`, somma i due vet
 :::
 :::assembly
 ```esempio vista=istruzioni
+; Calcola la media di tre misure: serve a vedere in quali istruzioni viene tradotta ogni riga.
+
+; Da qui in poi ci sono i dati, già scritti in memoria alla partenza.
 section .data
+    ; Tre misure di otto byte ciascuna.
     misure dq 12, 15, 18
 
+; Da qui in poi ci sono le istruzioni del programma.
 section .text
+; Rende visibile al sistema il punto di partenza.
 global _start
 
+; Il programma comincia da qui.
 _start:
+    ; La somma parte da zero.
     mov rax, 0
+    ; L’indice parte da zero.
     mov rcx, 0
+; L’inizio del ciclo.
 giro:
+    ; Legge la misura: l’indirizzo è l’inizio più indice per 8.
     add rax, [misure + rcx*8]
+    ; Passa alla seguente.
     inc rcx
+    ; Confronta l’indice con 3.
     cmp rcx, 3
+    ; Se è minore ripete.
     jl giro
+    ; Prepara rdx con il segno di rax, come richiede la divisione.
     cqo
+    ; Il divisore.
     mov rbx, 3
+    ; Divide: in rax resta la media.
     idiv rbx
+    ; La copia, perché rax servirà per terminare.
     mov rbx, rax
 
+    ; Prepara la richiesta al sistema numero 60: terminare il programma.
     mov rax, 60
+    ; Il codice 0 dice che tutto è andato bene.
     mov rdi, 0
+    ; Chiede al sistema di eseguire: qui il programma finisce.
     syscall
 ```
 ```registri
@@ -126,26 +180,46 @@ L’istruzione `inc rcx` diventa tre byte, `48 FF C1`: il primo annuncia operand
 :::
 :::arm
 ```esempio vista=istruzioni
+// Calcola la media di tre misure: serve a vedere in quali istruzioni viene tradotta ogni riga.
+
+// Da qui in poi ci sono i dati, già scritti in memoria alla partenza.
 .data
+// Tre misure di otto byte ciascuna.
 misure: .quad 12, 15, 18
 
+// Da qui in poi ci sono le istruzioni del programma.
 .text
+// Rende visibile al sistema il punto di partenza.
 .global _start
 
+// Il programma comincia da qui.
 _start:
+    // L’indirizzo della prima.
     ldr x1, =misure
+    // La somma parte da zero.
     mov x0, #0
+    // Quante misure restano.
     mov x2, #3
+// L’inizio del ciclo.
 giro:
+    // Legge una misura e avanza di 8 byte.
     ldr x3, [x1], #8
+    // La aggiunge alla somma.
     add x0, x0, x3
+    // Una misura in meno.
     subs x2, x2, #1
+    // Ripete finché ne restano.
     b.ne giro
+    // Il divisore.
     mov x2, #3
+    // Divide: ecco la media.
     sdiv x19, x0, x2
 
+    // Il codice 0 dice che tutto è andato bene.
     mov x0, #0
+    // Prepara la richiesta al sistema numero 93: terminare il programma.
     mov x8, #93
+    // Chiede al sistema di eseguire: qui il programma finisce.
     svc #0
 ```
 ```registri
@@ -176,10 +250,17 @@ Le righe chiare sono quelle già raggiunte. Nel programma seguente l’ultima ri
 :::
 :::python
 ```esempio vista=istruzioni errore="NameError"
+# Contiene un errore nell’ultima riga: un nome che non esiste. Mostra quando viene scoperto.
+
+# Il prezzo di un pezzo.
 prezzo = 12
+# Quanti pezzi.
 quantita = 3
+# Calcola il totale.
 totale = prezzo * quantita
+# Lo scrive: fin qui tutto funziona.
 print("Totale:", totale)
+# sconto non ha mai ricevuto un valore: l’interprete se ne accorge soltanto adesso.
 print("Sconto:", sconto)
 ```
 
@@ -187,10 +268,17 @@ Prima di cominciare l’interprete ha controllato la forma del testo e l’ha tr
 :::
 :::r
 ```esempio vista=istruzioni errore="sconto"
+# Contiene un errore nell’ultima riga: un nome che non esiste. Mostra quando viene scoperto.
+
+# Il prezzo di un pezzo.
 prezzo <- 12
+# Quanti pezzi.
 quantita <- 3
+# Calcola il totale.
 totale <- prezzo * quantita
+# Lo scrive: fin qui tutto funziona.
 print(totale)
+# sconto non ha mai ricevuto un valore: l’interprete se ne accorge soltanto adesso.
 print(sconto)
 ```
 
@@ -201,24 +289,41 @@ Il compilatore ha già letto tutto il testo quando il programma parte. Nel codic
 :::
 :::cpp
 ```esempio errore="sconto"
+// Contiene un errore nell’ultima riga: un nome che non esiste. Mostra quando viene scoperto.
+
+// Aggiunge gli strumenti per scrivere sullo schermo e leggere dalla tastiera.
 #include <iostream>
 
+// Il programma comincia da qui: main è la prima funzione eseguita.
 int main() {
+    // Il prezzo di un pezzo.
     int prezzo = 12;
+    // Quanti pezzi.
     int quantita = 3;
+    // Questa riga è corretta, ma non viene eseguita: il programma non nasce.
     std::cout << "Totale: " << prezzo * quantita << "\n";
+    // sconto non è stato dichiarato: il compilatore lo scopre prima della partenza.
     std::cout << "Sconto: " << sconto << "\n";
+    // Restituisce 0 al sistema: il programma è finito senza errori.
     return 0;
 }
 ```
 :::
 :::java
 ```esempio errore="sconto"
+// Contiene un errore nell’ultima riga: un nome che non esiste. Mostra quando viene scoperto.
+
+// In Java tutto il codice sta dentro una classe: questa si chiama Main.
 public class Main {
+    // Il programma comincia da qui: main è il primo metodo eseguito.
     public static void main(String[] args) {
+        // Il prezzo di un pezzo.
         int prezzo = 12;
+        // Quanti pezzi.
         int quantita = 3;
+        // Questa riga è corretta, ma non viene eseguita: il programma non nasce.
         System.out.println("Totale: " + prezzo * quantita);
+        // sconto non è stato dichiarato: il compilatore lo scopre prima della partenza.
         System.out.println("Sconto: " + sconto);
     }
 }
@@ -226,34 +331,59 @@ public class Main {
 :::
 :::assembly
 ```esempio errore="sconto"
+; Contiene un errore nell’ultima riga: un nome che non esiste. Mostra quando viene scoperto.
+
+; Da qui in poi ci sono le istruzioni del programma.
 section .text
+; Rende visibile al sistema il punto di partenza.
 global _start
 
+; Il programma comincia da qui.
 _start:
-    mov rax, 12         ; prezzo
-    imul rax, 3         ; quantità
+    ; Il prezzo di un pezzo.
+    mov rax, 12
+    ; Moltiplica per il numero dei pezzi.
+    imul rax, 3
+    ; sconto non è stato definito: l’assemblatore lo scopre prima della partenza.
     sub rax, [sconto]
 
+    ; Prepara la richiesta al sistema numero 60: terminare il programma.
     mov rax, 60
+    ; Il codice 0 dice che tutto è andato bene.
     mov rdi, 0
+    ; Chiede al sistema di eseguire: qui il programma finisce.
     syscall
 ```
 :::
 :::arm
 ```esempio errore="sconto"
+// Contiene un errore nell’ultima riga: un nome che non esiste. Mostra quando viene scoperto.
+
+// Da qui in poi ci sono le istruzioni del programma.
 .text
+// Rende visibile al sistema il punto di partenza.
 .global _start
 
+// Il programma comincia da qui.
 _start:
-    mov x0, #12         // prezzo
-    mov x1, #3          // quantità
+    // Il prezzo di un pezzo.
+    mov x0, #12
+    // Quanti pezzi.
+    mov x1, #3
+    // Calcola il totale.
     mul x0, x0, x1
+    // sconto non è stato definito: l’assemblatore lo scopre prima della partenza.
     ldr x2, =sconto
+    // Queste righe sono corrette, ma il programma non nasce.
     ldr x2, [x2]
+    // Toglierebbe lo sconto dal totale.
     sub x0, x0, x2
 
+    // Il codice 0 dice che tutto è andato bene.
     mov x0, #0
+    // Prepara la richiesta al sistema numero 93: terminare il programma.
     mov x8, #93
+    // Chiede al sistema di eseguire: qui il programma finisce.
     svc #0
 ```
 :::

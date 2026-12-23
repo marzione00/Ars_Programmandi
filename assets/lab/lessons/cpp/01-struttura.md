@@ -5,11 +5,18 @@ obiettivo: Compilare, eseguire e scrivere sullo schermo.
 Il C++ è un linguaggio compilato. Il compilatore legge l’intero programma, lo controlla e lo traduce in istruzioni per il processore; l’esecuzione comincia soltanto se la traduzione è riuscita. Gli errori di scrittura emergono quindi prima che il programma parta.
 
 ```esempio
+// Il primo programma: scrive un saluto e il risultato di una somma.
+
+// Aggiunge gli strumenti per scrivere sullo schermo e leggere dalla tastiera.
 #include <iostream>
 
+// Il programma comincia da qui: main è la prima funzione eseguita.
 int main() {
+    // std::cout è lo schermo e << vi manda ciò che segue; \n manda a capo.
     std::cout << "Benvenuti nel laboratorio\n";
+    // Un calcolo senza virgolette: si scrive il risultato.
     std::cout << 7 + 5 << "\n";
+    // Restituisce 0 al sistema: il programma è finito senza errori.
     return 0;
 }
 ```
@@ -36,13 +43,20 @@ Il prefisso `std::` indica che `cout` appartiene alla libreria standard. Molti t
 `\n` è il carattere che termina la riga. Il simbolo `<<` si può ripetere per scrivere più valori uno dopo l’altro, senza spazi aggiunti.
 
 ```esempio
+// Scrive tre calcoli e mostra che la divisione fra interi perde i decimali.
+
+// Aggiunge gli strumenti per scrivere sullo schermo e leggere dalla tastiera.
 #include <iostream>
 
+// Il programma comincia da qui: main è la prima funzione eseguita.
 int main() {
     // Le parti separate da << finiscono sulla stessa riga
     std::cout << "7 + 5 = " << 7 + 5 << "\n";
+    // Fra due numeri interi la divisione dà un intero: 3.
     std::cout << "7 / 2 = " << 7 / 2 << "\n";
+    // Se uno dei due ha la virgola il risultato è 3.5.
     std::cout << "7.0 / 2 = " << 7.0 / 2 << "\n";
+    // Restituisce 0 al sistema: il programma è finito senza errori.
     return 0;
 }
 ```

@@ -11,22 +11,38 @@ Un programma non accede direttamente allo schermo o alla tastiera: chiede un ser
 | terminare | 60 | codice di uscita | | |
 
 ```esempio
+; Scrive un testo sullo schermo chiedendolo al sistema operativo.
+
+; Da qui in poi ci sono i dati, già scritti in memoria alla partenza.
 section .data
-    testo db "Benvenuti nel laboratorio", 10    ; 10 è il carattere di fine riga
+    ; db mette in memoria i caratteri uno dopo l’altro; 10 è il codice che manda a capo.
+    testo db "Benvenuti nel laboratorio", 10
+    ; $ è il punto attuale: meno l’inizio dà la lunghezza del testo.
     lunghezza equ $ - testo
 
+; Da qui in poi ci sono le istruzioni del programma.
 section .text
+; Rende visibile al sistema il punto di partenza.
 global _start
 
+; Il programma comincia da qui.
 _start:
+    ; Richiesta numero 1: scrivere.
     mov rax, 1
+    ; Dove: 1 è lo schermo.
     mov rdi, 1
+    ; L’indirizzo del testo.
     mov rsi, testo
+    ; Quanti byte scrivere.
     mov rdx, lunghezza
+    ; Passa la richiesta al sistema operativo.
     syscall
 
+    ; Prepara la richiesta al sistema numero 60: terminare il programma.
     mov rax, 60
+    ; Il codice 0 dice che tutto è andato bene.
     mov rdi, 0
+    ; Chiede al sistema di eseguire: qui il programma finisce.
     syscall
 ```
 ```uscita
@@ -40,43 +56,78 @@ Benvenuti nel laboratorio
 Dopo la lettura `rax` contiene il numero di byte ricevuti, compreso il carattere di fine riga. Il programma seguente trasforma in maiuscole le lettere minuscole: nella codifica ASCII le due serie distano 32.
 
 ```esempio
+; Legge una riga dalla tastiera e la riscrive in maiuscolo.
+
+; Da qui in poi c’è memoria riservata, che alla partenza vale zero.
 section .bss
+    ; Lo spazio per cento caratteri.
     riga resb 100
 
+; Da qui in poi ci sono le istruzioni del programma.
 section .text
+; Rende visibile al sistema il punto di partenza.
 global _start
 
+; Il programma comincia da qui.
 _start:
-    mov rax, 0              ; leggere
+    ; Richiesta numero 0: leggere.
+    mov rax, 0
+    ; Da dove: 0 è la tastiera.
     mov rdi, 0
+    ; Dove mettere i caratteri.
     mov rsi, riga
+    ; Al massimo cento.
     mov rdx, 100
+    ; Aspetta la riga.
     syscall
-    mov r12, rax            ; quanti byte sono arrivati
+    ; rax dice quanti byte sono arrivati: li conserva.
+    mov r12, rax
 
+    ; L’indice del carattere da esaminare.
     mov rcx, 0
+; L’inizio del ciclo.
 .giro:
+    ; Confronta l’indice con il numero dei caratteri.
     cmp rcx, r12
+    ; Se sono finiti va a scrivere.
     jge .scrivi
+    ; Legge un carattere.
     mov al, [riga + rcx]
+    ; Lo confronta con la lettera a.
     cmp al, 'a'
+    ; Se viene prima non è una minuscola.
     jb .avanti
+    ; Lo confronta con la lettera z.
     cmp al, 'z'
+    ; Se viene dopo non è una minuscola.
     ja .avanti
+    ; Fra una minuscola e la sua maiuscola ci sono 32 posti.
     sub byte [riga + rcx], 32
+; Il carattere è a posto.
 .avanti:
+    ; Passa al seguente.
     inc rcx
+    ; Continua.
     jmp .giro
 
+; La riga è pronta.
 .scrivi:
+    ; Richiesta numero 1: scrivere.
     mov rax, 1
+    ; Sullo schermo.
     mov rdi, 1
+    ; L’indirizzo della riga.
     mov rsi, riga
+    ; Tanti caratteri quanti ne sono arrivati.
     mov rdx, r12
+    ; Passa la richiesta.
     syscall
 
+    ; Prepara la richiesta al sistema numero 60: terminare il programma.
     mov rax, 60
+    ; Il codice 0 dice che tutto è andato bene.
     mov rdi, 0
+    ; Chiede al sistema di eseguire: qui il programma finisce.
     syscall
 ```
 ```ingresso
@@ -91,34 +142,61 @@ CIAO, MONDO 2026
 Lo schermo riceve caratteri, quindi un numero va convertito nelle sue cifre. Dividendo per 10 si ottiene come resto l’ultima cifra; sommando 48, il codice del carattere `0`, la si trasforma in un carattere. Le cifre emergono dall’ultima alla prima, per questo il testo si riempie partendo dal fondo.
 
 ```esempio
+; Scrive un numero: prima lo trasforma in caratteri, una cifra alla volta.
+
+; Da qui in poi c’è memoria riservata, che alla partenza vale zero.
 section .bss
+    ; Lo spazio per le cifre.
     cifre resb 20
 
+; Da qui in poi ci sono le istruzioni del programma.
 section .text
+; Rende visibile al sistema il punto di partenza.
 global _start
 
+; Il programma comincia da qui.
 _start:
-    mov rax, 4096           ; numero da scrivere
+    ; Il numero da scrivere.
+    mov rax, 4096
+    ; L’indirizzo dell’ultimo byte dello spazio: le cifre si trovano da destra a sinistra.
     lea rsi, [cifre + 19]
-    mov byte [rsi], 10      ; fine della riga
+    ; In fondo mette l’a capo.
+    mov byte [rsi], 10
+    ; Dividere per 10 separa l’ultima cifra.
     mov rcx, 10
+; L’inizio del ciclo.
 .giro:
+    ; Azzera la parte alta del numero da dividere.
     mov rdx, 0
-    div rcx                 ; rax = quoziente, rdx = cifra
+    ; In rax resta il quoziente, in rdx la cifra.
+    div rcx
+    ; Dal valore della cifra al suo carattere.
     add dl, '0'
+    ; Arretra di un byte.
     dec rsi
+    ; Scrive il carattere in memoria.
     mov [rsi], dl
+    ; Controlla se restano cifre.
     test rax, rax
+    ; Se il quoziente non è zero continua.
     jnz .giro
 
+    ; La fine dello spazio…
     mov rdx, cifre + 20
-    sub rdx, rsi            ; numero di caratteri
+    ; … meno l’inizio delle cifre dà il numero dei caratteri.
+    sub rdx, rsi
+    ; Richiesta numero 1: scrivere.
     mov rax, 1
+    ; Sullo schermo.
     mov rdi, 1
+    ; Passa la richiesta; rsi indica già la prima cifra.
     syscall
 
+    ; Prepara la richiesta al sistema numero 60: terminare il programma.
     mov rax, 60
+    ; Il codice 0 dice che tutto è andato bene.
     mov rdi, 0
+    ; Chiede al sistema di eseguire: qui il programma finisce.
     syscall
 ```
 ```uscita

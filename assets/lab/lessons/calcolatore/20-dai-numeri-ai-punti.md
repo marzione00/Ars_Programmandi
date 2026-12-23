@@ -11,9 +11,15 @@ Un carattere tipografico è un archivio di forme. Nei primi calcolatori ogni for
 Il programma disegna una A da sette numeri. In binario 14 è `01110` e 17 è `10001`: ogni 1 è un punto acceso.
 :::r
 ```esempio vista="schermo"
-forma <- c(14, 17, 17, 31, 17, 17, 17)       # le sette righe della lettera A
+# Disegna la lettera A punto per punto: ogni riga della lettera è un numero, e i suoi bit dicono quali punti accendere.
+
+# Le sette righe della lettera: 14 in base due è 01110.
+forma <- c(14, 17, 17, 31, 17, 17, 17)
+# Disegna una riga alla volta.
 for (riga in forma) {
+  # Esamina i cinque bit, da sinistra: TRUE dove il bit vale 1.
   accesi <- bitwAnd(bitwShiftR(riga, 4:0), 1) == 1
+  # Scrive un cancelletto per i punti accesi e un punto per gli altri.
   cat(ifelse(accesi, "#", "."), "\n", sep = "")
 }
 ```
@@ -29,11 +35,19 @@ for (riga in forma) {
 :::
 :::python
 ```esempio vista="schermo"
-forma = [14, 17, 17, 31, 17, 17, 17]     # le sette righe della lettera A
+# Disegna la lettera A punto per punto: ogni riga della lettera è un numero, e i suoi bit dicono quali punti accendere.
+
+# Le sette righe della lettera: 14 in base due è 01110.
+forma = [14, 17, 17, 31, 17, 17, 17]
+# Disegna una riga alla volta.
 for riga in forma:
+    # La riga da comporre, per ora vuota.
     punti = ""
+    # I cinque bit, da sinistra: 4, 3, 2, 1, 0.
     for colonna in range(4, -1, -1):
+        # Se il bit vale 1 il punto è acceso.
         punti += "#" if riga >> colonna & 1 else "."
+    # Mostra la riga.
     print(punti)
 ```
 ```uscita
@@ -48,13 +62,22 @@ for riga in forma:
 :::
 :::cpp
 ```esempio vista="schermo"
+// Disegna la lettera A punto per punto: ogni riga della lettera è un numero, e i suoi bit dicono quali punti accendere.
+
+// Aggiunge gli strumenti per scrivere sullo schermo e leggere dalla tastiera.
 #include <iostream>
 
+// Il programma comincia da qui: main è la prima funzione eseguita.
 int main() {
-    int forma[] = {14, 17, 17, 31, 17, 17, 17};     // le sette righe della lettera A
+    // Le sette righe della lettera: 14 in base due è 01110.
+    int forma[] = {14, 17, 17, 31, 17, 17, 17};
+    // Disegna una riga alla volta.
     for (int riga : forma) {
+        // I cinque bit, da sinistra.
         for (int colonna = 4; colonna >= 0; --colonna)
+            // Se il bit vale 1 il punto è acceso.
             std::cout << (riga >> colonna & 1 ? '#' : '.');
+        // Va a capo.
         std::cout << "\n";
     }
 }
@@ -71,13 +94,23 @@ int main() {
 :::
 :::java
 ```esempio vista="schermo"
+// Disegna la lettera A punto per punto: ogni riga della lettera è un numero, e i suoi bit dicono quali punti accendere.
+
+// In Java tutto il codice sta dentro una classe: questa si chiama Main.
 public class Main {
+    // Il programma comincia da qui: main è il primo metodo eseguito.
     public static void main(String[] args) {
-        int[] forma = {14, 17, 17, 31, 17, 17, 17};     // le sette righe della lettera A
+        // Le sette righe della lettera: 14 in base due è 01110.
+        int[] forma = {14, 17, 17, 31, 17, 17, 17};
+        // Disegna una riga alla volta.
         for (int riga : forma) {
+            // La riga da comporre, per ora vuota.
             String punti = "";
+            // I cinque bit, da sinistra.
             for (int colonna = 4; colonna >= 0; colonna--)
+                // Se il bit vale 1 il punto è acceso.
                 punti += (riga >> colonna & 1) == 1 ? "#" : ".";
+            // Mostra la riga.
             System.out.println(punti);
         }
     }
@@ -95,40 +128,73 @@ public class Main {
 :::
 :::assembly
 ```esempio vista="schermo"
+; Disegna la lettera A punto per punto: ogni riga della lettera è un numero, e i suoi bit dicono quali punti accendere.
+
+; Da qui in poi ci sono i dati, già scritti in memoria alla partenza.
 section .data
-forma db 14, 17, 17, 31, 17, 17, 17     ; le sette righe della lettera A
+; Le sette righe della lettera: 14 in base due è 01110.
+forma db 14, 17, 17, 31, 17, 17, 17
+; La riga da mostrare: cinque punti e l’a capo.
 punti db ".....", 10
 
+; Da qui in poi ci sono le istruzioni del programma.
 section .text
+; Rende visibile al sistema il punto di partenza.
 global _start
 
+; Il programma comincia da qui.
 _start:
-    mov r12, 0                  ; riga della lettera
+    ; Quale riga della lettera.
+    mov r12, 0
+; Il ciclo delle righe.
 riga:
+    ; Legge i bit della riga.
     movzx rax, byte [forma + r12]
-    mov rcx, 5                  ; cinque punti, a partire dall’ultimo
+    ; Cinque punti, a partire dall’ultimo.
+    mov rcx, 5
+; Il ciclo dei punti.
 punto:
+    ; Il segno di un punto spento.
     mov dl, '.'
+    ; Esamina l’ultimo bit.
     test al, 1
+    ; Se è zero il segno va bene.
     jz scrivi
+    ; Altrimenti il punto è acceso.
     mov dl, '#'
+; Il segno è deciso.
 scrivi:
+    ; Lo mette al suo posto nella riga.
     mov [punti + rcx - 1], dl
+    ; Porta in fondo il bit seguente.
     shr al, 1
+    ; Un punto in meno.
     dec rcx
+    ; Se ne restano ripete.
     jnz punto
 
+    ; Richiesta numero 1: scrivere.
     mov rax, 1
+    ; Sullo schermo.
     mov rdi, 1
+    ; La riga composta.
     mov rsi, punti
+    ; Sei byte.
     mov rdx, 6
+    ; Passa la richiesta.
     syscall
+    ; Passa alla riga seguente.
     inc r12
+    ; Confronta con 7.
     cmp r12, 7
+    ; Se ne restano ripete.
     jne riga
 
+    ; Prepara la richiesta al sistema numero 60: terminare il programma.
     mov rax, 60
+    ; Il codice 0 dice che tutto è andato bene.
     mov rdi, 0
+    ; Chiede al sistema di eseguire: qui il programma finisce.
     syscall
 ```
 ```uscita
@@ -143,41 +209,75 @@ scrivi:
 :::
 :::arm
 ```esempio vista="schermo"
+// Disegna la lettera A punto per punto: ogni riga della lettera è un numero, e i suoi bit dicono quali punti accendere.
+
+// Da qui in poi ci sono i dati, già scritti in memoria alla partenza.
 .data
-forma: .byte 14, 17, 17, 31, 17, 17, 17     // le sette righe della lettera A
+// Le sette righe della lettera: 14 in base due è 01110.
+forma: .byte 14, 17, 17, 31, 17, 17, 17
+// La riga da mostrare: cinque punti e l’a capo.
 punti: .ascii ".....\n"
 
+// Da qui in poi ci sono le istruzioni del programma.
 .text
+// Rende visibile al sistema il punto di partenza.
 .global _start
 
+// Il programma comincia da qui.
 _start:
+    // L’indirizzo della lettera.
     ldr x19, =forma
+    // L’indirizzo della riga da comporre.
     ldr x20, =punti
-    mov x21, #0                 // riga della lettera
+    // Quale riga della lettera.
+    mov x21, #0
+// Il ciclo delle righe.
 riga:
+    // Legge i bit della riga.
     ldrb w0, [x19, x21]
-    mov x1, #5                  // cinque punti, a partire dall’ultimo
+    // Cinque punti, a partire dall’ultimo.
+    mov x1, #5
+// Il ciclo dei punti.
 punto:
+    // Il segno di un punto spento.
     mov w2, #'.'
+    // Se l’ultimo bit è zero il segno va bene.
     tbz w0, #0, scrivi
+    // Altrimenti il punto è acceso.
     mov w2, #'#'
+// Il segno è deciso.
 scrivi:
+    // Un punto in meno.
     sub x1, x1, #1
+    // Mette il segno al suo posto nella riga.
     strb w2, [x20, x1]
+    // Porta in fondo il bit seguente.
     lsr w0, w0, #1
+    // Se restano punti ripete.
     cbnz x1, punto
 
+    // Sullo schermo.
     mov x0, #1
+    // La riga composta.
     mov x1, x20
+    // Sei byte.
     mov x2, #6
+    // Richiesta numero 64: scrivere.
     mov x8, #64
+    // Passa la richiesta.
     svc #0
+    // Passa alla riga seguente.
     add x21, x21, #1
+    // Confronta con 7.
     cmp x21, #7
+    // Se ne restano ripete.
     b.ne riga
 
+    // Il codice 0 dice che tutto è andato bene.
     mov x0, #0
+    // Prepara la richiesta al sistema numero 93: terminare il programma.
     mov x8, #93
+    // Chiede al sistema di eseguire: qui il programma finisce.
     svc #0
 ```
 ```uscita

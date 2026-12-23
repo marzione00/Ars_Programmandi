@@ -23,6 +23,11 @@ export const GRAMMARS={
     ['type',word('boolean byte char double float int long short void String Integer Double Object')],
     ['constant',word('true false null')],['number',NUMBER],['function',/[A-Za-z_$][\w$]*(?=\s*\()/y],['',NAME],
   ],
+  r:[
+    ['comment',/#[^\n]*/y],['string',/[rR]"(-*)\([\s\S]*?\)\1"|"(?:\\[\s\S]|[^"\\])*"?|'(?:\\[\s\S]|[^'\\])*'?/y],['',/`[^`\n]*`?/y],
+    ['keyword',/(?:if|else|for|while|repeat|function|in|next|break)(?![\w.])/y],['constant',/(?:TRUE|FALSE|NULL|NA(?:_integer_|_real_|_character_)?|NaN|Inf)(?![\w.])/y],
+    ['number',/(?:0x[\da-fA-F]+|\d+(?:\.\d*)?(?:[eE][+-]?\d+)?|\.\d+(?:[eE][+-]?\d+)?)[Li]?/y],['function',/[A-Za-z.\u00c0-\u024f][\w.\u00c0-\u024f]*(?=\s*\()/y],['',/[A-Za-z.\u00c0-\u024f][\w.\u00c0-\u024f]*/y],
+  ],
   assembly:[
     ['comment',/[;#][^\n]*|\/\/[^\n]*/y],['string',/"(?:\\.|[^"\\\n])*\\?(?:"|(?=\n)|$)|'(?:\\.|[^'\\\n])*\\?(?:'|(?=\n)|$)|`(?:\\.|[^`\\\n])*\\?(?:`|(?=\n)|$)/y],
     ['function',/^[ \t]*[.\w$@?]+(?=:)/my],

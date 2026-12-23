@@ -5,19 +5,34 @@ obiettivo: Costruire una decisione con cmp, i salti condizionati e csel.
 Il processore esegue le istruzioni nell’ordine in cui sono scritte, finché un salto non indica un altro punto. `b` salta sempre; `b.lt`, `b.eq` e gli altri salti condizionati leggono i flag e saltano soltanto se la condizione è vera. `cmp a, b` prepara i flag calcolando `a - b` senza conservare il risultato.
 
 ```esempio
+// Trova il maggiore di due numeri con un salto.
+
+// Da qui in poi ci sono le istruzioni del programma.
 .text
+// Rende visibile al sistema il punto di partenza.
 .global _start
 
+// Il programma comincia da qui.
 _start:
-    mov x0, #12                 // primo numero
-    mov x1, #30                 // secondo numero
-    mov x19, x0                 // si suppone che il primo sia il maggiore
+    // Il primo numero.
+    mov x0, #12
+    // Il secondo numero.
+    mov x1, #30
+    // Per ora si suppone che il primo sia il maggiore.
+    mov x19, x0
+    // Confronta il secondo con quello scelto: cmp accende i flag.
     cmp x1, x19
-    b.le fine                   // se x1 <= x19 non c'è altro da fare
+    // b.le salta se il secondo non è più grande: non c’è altro da fare.
+    b.le fine
+    // Altrimenti il maggiore è il secondo.
     mov x19, x1
+// Un’etichetta: il nome di questo punto del programma.
 fine:
+    // Il codice 0 dice che tutto è andato bene.
     mov x0, #0
+    // Prepara la richiesta al sistema numero 93: terminare il programma.
     mov x8, #93
+    // Chiede al sistema di eseguire: qui il programma finisce.
     svc #0
 ```
 ```registri
@@ -39,19 +54,34 @@ La distinzione è necessaria perché gli stessi bit possono rappresentare numeri
 Il confronto con zero è così frequente da avere istruzioni proprie: `cbz` salta se il registro è zero, `cbnz` se non lo è. `tbz` e `tbnz` controllano un solo bit. Nessuna di esse usa i flag.
 
 ```esempio
+// Dice se un numero è dispari guardando il suo ultimo bit.
+
+// Da qui in poi ci sono le istruzioni del programma.
 .text
+// Rende visibile al sistema il punto di partenza.
 .global _start
 
+// Il programma comincia da qui.
 _start:
+    // Il numero da esaminare.
     mov x0, #17
-    tbz x0, #0, pari            // il bit 0 vale 0 nei numeri pari
-    mov x19, #1                 // il numero è dispari
+    // tbz salta se il bit indicato vale zero: il bit 0 è zero nei numeri pari.
+    tbz x0, #0, pari
+    // Si arriva qui se il numero è dispari.
+    mov x19, #1
+    // Salta oltre l’altro caso.
     b fine
+// Il caso del numero pari.
 pari:
+    // La risposta è 0.
     mov x19, #0
+// Qui i due casi si riuniscono.
 fine:
+    // Il codice 0 dice che tutto è andato bene.
     mov x0, #0
+    // Prepara la richiesta al sistema numero 93: terminare il programma.
     mov x8, #93
+    // Chiede al sistema di eseguire: qui il programma finisce.
     svc #0
 ```
 ```registri
@@ -65,18 +95,31 @@ La struttura «se… altrimenti» richiede due salti: uno condizionato, che port
 `csel` copia uno di due registri secondo una condizione. `cset` scrive 1 o 0. Il primo esempio diventa più breve e l’esecuzione percorre sempre la stessa strada:
 
 ```esempio
+// Trova il maggiore di due numeri senza salti.
+
+// Da qui in poi ci sono le istruzioni del programma.
 .text
+// Rende visibile al sistema il punto di partenza.
 .global _start
 
+// Il programma comincia da qui.
 _start:
+    // Il primo numero.
     mov x0, #12
+    // Il secondo numero.
     mov x1, #30
+    // Li confronta.
     cmp x0, x1
-    csel x19, x0, x1, gt        // x0 se è maggiore, altrimenti x1
-    cset x20, eq                // 1 se erano uguali
+    // csel sceglie il primo se è maggiore, altrimenti il secondo.
+    csel x19, x0, x1, gt
+    // cset mette 1 se erano uguali, altrimenti 0.
+    cset x20, eq
 
+    // Il codice 0 dice che tutto è andato bene.
     mov x0, #0
+    // Prepara la richiesta al sistema numero 93: terminare il programma.
     mov x8, #93
+    // Chiede al sistema di eseguire: qui il programma finisce.
     svc #0
 ```
 ```registri

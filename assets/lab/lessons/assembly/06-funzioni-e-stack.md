@@ -5,25 +5,42 @@ obiettivo: Chiamare una funzione, passare argomenti e salvare i registri.
 `call` salta a un’etichetta e conserva l’indirizzo dell’istruzione successiva; `ret` riprende da quell’indirizzo. Il luogo in cui viene conservato è lo stack, una zona di memoria in cui l’ultimo valore depositato è il primo a essere ripreso.
 
 ```esempio
+; Definisce una funzione che calcola il quadrato di un numero e la chiama due volte.
+
+; Da qui in poi ci sono le istruzioni del programma.
 section .text
+; Rende visibile al sistema il punto di partenza.
 global _start
 
 ; quadrato: riceve un numero in rdi, restituisce il quadrato in rax
 quadrato:
+    ; Copia il numero ricevuto.
     mov rax, rdi
+    ; Lo moltiplica per sé stesso: il risultato resta in rax.
     imul rax, rdi
+    ; ret torna all’istruzione dopo la chiamata.
     ret
 
+; Il programma comincia da qui.
 _start:
+    ; Prepara il primo argomento.
     mov rdi, 9
+    ; call salta alla funzione e mette sullo stack l’indirizzo a cui tornare.
     call quadrato
+    ; Conserva il primo risultato, 81.
     mov rbx, rax
+    ; Prepara il secondo argomento.
     mov rdi, 4
+    ; Chiama di nuovo la funzione.
     call quadrato
-    add rbx, rax        ; 81 + 16
+    ; Aggiunge il secondo risultato: 81 + 16.
+    add rbx, rax
 
+    ; Prepara la richiesta al sistema numero 60: terminare il programma.
     mov rax, 60
+    ; Il codice 0 dice che tutto è andato bene.
     mov rdi, 0
+    ; Chiede al sistema di eseguire: qui il programma finisce.
     syscall
 ```
 ```registri
@@ -46,35 +63,61 @@ Affinché funzioni scritte da persone diverse possano collaborare, su Linux si s
 `push` diminuisce `rsp`, il registro che indica la cima dello stack, di 8 byte e deposita un valore all’indirizzo che ne risulta; `pop` compie l’operazione inversa. Una funzione che usa `rbx` lo salva all’inizio e lo ripristina prima di `ret`.
 
 ```esempio
+; Una funzione che ne chiama un’altra e mette al sicuro i registri che le servono.
+
+; Da qui in poi ci sono le istruzioni del programma.
 section .text
+; Rende visibile al sistema il punto di partenza.
 global _start
 
 ; somma_quadrati: rdi^2 + rsi^2
 somma_quadrati:
-    push rbx            ; salva il valore di chi ha chiamato
-    push rsi            ; il secondo argomento servirà dopo la chiamata
+    ; Mette sullo stack il valore di rbx, che appartiene a chi ha chiamato.
+    push rbx
+    ; Il secondo argomento servirà dopo la chiamata.
+    push rsi
+    ; Calcola il quadrato del primo argomento, già in rdi.
     call quadrato
+    ; Conserva il risultato.
     mov rbx, rax
-    pop rdi             ; riprende il secondo argomento
+    ; Riprende dallo stack il secondo argomento e lo mette al posto del primo.
+    pop rdi
+    ; Calcola il secondo quadrato.
     call quadrato
+    ; Somma i due risultati.
     add rax, rbx
-    pop rbx             ; ripristina, in ordine inverso
+    ; Rimette rbx com’era: gli ultimi valori messi sullo stack sono i primi a uscire.
+    pop rbx
+    ; Torna a chi ha chiamato.
     ret
 
+; La funzione che calcola un quadrato.
 quadrato:
+    ; Copia il numero ricevuto.
     mov rax, rdi
+    ; Lo moltiplica per sé stesso.
     imul rax, rdi
+    ; Torna a chi ha chiamato.
     ret
 
+; Il programma comincia da qui.
 _start:
+    ; Un valore che non deve andare perso.
     mov rbx, 1000
+    ; Il primo argomento.
     mov rdi, 3
+    ; Il secondo argomento.
     mov rsi, 4
+    ; Chiama la funzione.
     call somma_quadrati
+    ; Il risultato è 25, e rbx vale ancora 1000.
     mov r12, rax
 
+    ; Prepara la richiesta al sistema numero 60: terminare il programma.
     mov rax, 60
+    ; Il codice 0 dice che tutto è andato bene.
     mov rdi, 0
+    ; Chiede al sistema di eseguire: qui il programma finisce.
     syscall
 ```
 ```registri
@@ -89,30 +132,52 @@ I `pop` si scrivono in ordine inverso rispetto ai `push` e devono essere altrett
 Una funzione può chiamare se stessa, perché ogni chiamata deposita sullo stack il proprio indirizzo di ritorno e i propri dati.
 
 ```esempio
+; Calcola il fattoriale di 5 con una funzione che richiama sé stessa.
+
+; Da qui in poi ci sono le istruzioni del programma.
 section .text
+; Rende visibile al sistema il punto di partenza.
 global _start
 
 ; fattoriale: n in rdi, risultato in rax
 fattoriale:
+    ; Confronta il numero con 1.
     cmp rdi, 1
+    ; Se è più grande serve un’altra chiamata.
     jg .ricorsione
-    mov rax, 1          ; caso che si risolve subito
+    ; Il caso che si risolve subito: il fattoriale di 1 è 1.
+    mov rax, 1
+    ; Torna a chi ha chiamato.
     ret
+; Il caso che richiede un’altra chiamata.
 .ricorsione:
+    ; Mette da parte il numero: la chiamata userà rdi.
     push rdi
+    ; Il numero precedente.
     dec rdi
-    call fattoriale     ; rax = (n-1)!
+    ; In rax arriva il fattoriale del numero precedente.
+    call fattoriale
+    ; Riprende il numero.
     pop rdi
+    ; Lo moltiplica per il risultato.
     imul rax, rdi
+    ; Torna a chi ha chiamato.
     ret
 
+; Il programma comincia da qui.
 _start:
+    ; Il numero di cui calcolare il fattoriale.
     mov rdi, 5
+    ; Chiama la funzione.
     call fattoriale
+    ; Conserva il risultato, 120.
     mov rbx, rax
 
+    ; Prepara la richiesta al sistema numero 60: terminare il programma.
     mov rax, 60
+    ; Il codice 0 dice che tutto è andato bene.
     mov rdi, 0
+    ; Chiede al sistema di eseguire: qui il programma finisce.
     syscall
 ```
 ```registri

@@ -15,7 +15,7 @@ export default {
   engine:()=>new AssemblyEngine(processor),processor,
   start:'Preparazione del simulatore',
   debug:true,
-  template:'.data\ntesto:  .ascii "Ciao!\\n"\n        lunghezza = . - testo\n\n.text\n.global _start\n\n_start:\n    mov x0, #1              // 1 = schermo\n    ldr x1, =testo          // indirizzo del testo\n    mov x2, #lunghezza      // quanti byte\n    mov x8, #64             // servizio 64: write\n    svc #0\n\n    mov x0, #0              // codice 0 = tutto bene\n    mov x8, #93             // servizio 93: exit\n    svc #0\n',
+  template:'// Scrivi qui il tuo programma e premi Esegui.\n\n// Da qui in poi ci sono i dati.\n.data\n// Il testo da mostrare; \\n manda a capo.\ntesto:  .ascii "Ciao!\\n"\n        // La sua lunghezza: il punto attuale meno l’inizio.\n        lunghezza = . - testo\n\n// Da qui in poi ci sono le istruzioni.\n.text\n.global _start\n\n// Il programma comincia da qui.\n_start:\n    // Dove scrivere: 1 è lo schermo.\n    mov x0, #1\n    // L’indirizzo del testo.\n    ldr x1, =testo\n    // Quanti byte.\n    mov x2, #lunghezza\n    // Servizio numero 64 del sistema: scrivere.\n    mov x8, #64\n    // Passa la richiesta al sistema operativo.\n    svc #0\n\n    // Il codice 0 dice che tutto è andato bene.\n    mov x0, #0\n    // Servizio numero 93: terminare il programma.\n    mov x8, #93\n    // Qui il programma finisce.\n    svc #0\n',
   // A check is written after the program of the student, in the same source.
   checkFile:'verifica.s',checkPrefix:'@SORGENTE@\n.text\n',
   errors:[],

@@ -18,6 +18,16 @@
 .sample { background: var(--deep); border: 1px solid var(--line); padding: 12px 14px; overflow: auto; font-size: .92rem; line-height: 1.6; tab-size: 4; white-space: pre; }
 .example .sample { border-left: 3px solid var(--gold); } .example-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .caption { font: 500 .75rem/1.6 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+/* A program with its comments: on a phone what a line does stands above it, on a wide panel beside it. */
+.explained { background: var(--deep); border: 1px solid var(--line); border-left: 3px solid var(--gold); container-type: inline-size; padding: 6px 0; }
+.explained .note { padding: 9px 14px 2px; font-size: .95rem; line-height: 1.5; color: var(--soft); } .explained .note p + p { margin-top: 6px; }
+.explained .whole .note { padding: 8px 14px 12px; margin-bottom: 4px; border-bottom: 1px solid var(--line); color: var(--ink); }
+.explained pre { margin: 0; padding: 2px 14px 7px; overflow-x: auto; font-size: .92rem; line-height: 1.6; tab-size: 4; white-space: pre; }
+@container (min-width: 660px) {
+  .explained .line:not(.whole) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 40%); align-items: start; }
+  .explained .line:not(.whole):hover { background: var(--raised); }
+  .explained .line:not(.whole) .note { order: 2; padding: 4px 14px 4px 12px; border-left: 1px solid var(--line); font-size: .9rem; } .explained .line:not(.whole) pre { grid-column: 1; padding: 4px 14px; }
+}
 .sample-output .sample { border-left: 3px solid var(--cyan-line); }
 .k-keyword { color: var(--k-keyword); font-weight: 600; } .k-string { color: var(--k-string); } .k-comment { color: var(--k-comment); font-style: italic; } .k-number { color: var(--k-number); } .k-function { color: var(--k-function); } .k-type { color: var(--k-type); } .k-constant { color: var(--k-constant); }
 /* The collection of examples: the search, the list of a theme, one program after the other. */

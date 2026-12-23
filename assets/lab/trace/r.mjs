@@ -10,22 +10,26 @@ const VECTORS=['vettori','filtro','scelta','riassunto','elementi'];
 
 export class ScriptRecording extends Recording{
   // The states come whole: here equal frames and equal objects become one, as the drawing expects.
-  constructor(data,source){
+  // shown: how much of the text on the page belongs to each event, when it is more than what the script prints.
+  constructor(data,source,shown=null){
     const tables={frames:new Map(),objects:new Map()},index=(table,item)=>{const key=JSON.stringify(item);if(!table.has(key))table.set(key,table.size);return table.get(key);};
     const bytes=new TextEncoder().encode(text(data.output,5e6)),decoder=new TextDecoder(),seen=new Map(),written=n=>{if(!seen.has(n))seen.set(n,decoder.decode(bytes.subarray(0,n)).length);return seen.get(n);};
     const state=item=>({stack:array(item?.stack).map(([id,...frame])=>[id,index(tables.frames,frame)]),hidden:0,heap:array(item?.heap).map(([id,...object])=>[id,index(tables.objects,object)]),out:written(whole(item?.out))});
     const events=array(data.events),steps=events.slice(1).map(event=>({event:event.event,at:event.at,name:event.name,error:event.error,...(event.result===undefined?{}:{result:[event.result,0]}),...state(event.state)})),before=state(events[0]?.state);
-    super({statements:data.statements,frames:[...tables.frames.keys()].map(key=>JSON.parse(key)),objects:[...tables.objects.keys()].map(key=>JSON.parse(key)),before,steps,first:0,pending:-1},new Map([['',source]]),text(data.output,5e6));
-    this.more=data.more===true;
+    super({statements:data.statements,frames:[...tables.frames.keys()].map(key=>JSON.parse(key)),objects:[...tables.objects.keys()].map(key=>JSON.parse(key)),before,steps,first:whole(data.first),pending:Number.isInteger(data.pending)?data.pending:-1},new Map([['',source]]),text(data.output,5e6));
+    this.more=data.more===true;this.shown=shown;this.lines=array(data.lines).map(whole);
     this.steps.forEach((step,i)=>{
-      const {reads,sums,whole:value,test,loop,warning,message,draws,state:now}=events[i+1];
+      const {reads,sums,whole:value,test,loop,round,warning,message,draws,state:now}=events[i+1];
       Object.assign(step,{reads:array(reads).filter(Array.isArray).map(([name,shown,ref])=>({name:text(name,120),text:text(shown),ref:whole(ref)})),sums:array(sums).filter(Boolean).map(sum=>({name:text(sum.f,40),kind:text(sum.kind),source:text(sum.e,120),operands:array(sum.a).slice(0,6).map(operand),result:operand(sum.r),taken:array(sum.p).map(whole)})),
-        value:value?operand(value):null,test:text(test),item:loop===undefined?null:text(loop),warning:text(warning),message:text(message),draws:Boolean(draws),plots:whole(now?.plots)-whole(events[i].state?.plots)});
+        value:value?operand(value):null,test:text(test),item:loop===undefined?null:text(loop),round:whole(round),warning:text(warning),message:text(message),draws:Boolean(draws),plots:whole(now?.plots)-whole(events[i].state?.plots)});
     });
     this.statements.forEach((statement,i)=>this.#place(statement,text(array(data.statements[i])[8],130)));
     this.bench=this.steps.some(({sums})=>sums.some(({kind})=>VECTORS.includes(kind)));
   }
   tale(){return new ScriptTale(this);}
+  // How much of what the page has received was written after n steps: messages and warnings are counted too.
+  reached(n){return this.shown?.[n-this.first]??this.state(n).out;}
+  stops(wanted){return new Set(wanted.flatMap(([,line])=>{const next=this.lines.find(item=>item>=line);return next===undefined?[]:[':'+next];}));}
   // A branch without braces has the position of the whole if: its text says where it begins and ends.
   #place(statement,expression){
     if(!expression||expression.endsWith('…'))return;
@@ -86,7 +90,7 @@ export const VOICE={
     return `${cap(the(object.title.replace(/ \d+ × \d+$/,'')))}${called.length?' di '+list(called.slice(0,3)):''} cambia: ${list(said)||'ha un contenuto diverso'}.`;
   },
   gone:labels=>`${labels.length>1?'I nomi':'Il nome'} ${list(labels)} non ${labels.length>1?'esistono':'esiste'} più.`,
-  loopTakes:(round,shown)=>`Giro ${round} del ciclo: l’elemento preso dalla sequenza è ${cut(shown,40)}.`,
+  loopTakes:(round,shown)=>`${round?`Giro ${round}`:'Un altro giro'} del ciclo: l’elemento preso dalla sequenza è ${cut(shown,40)}.`,
   entra(name,frame){
     const values=frame.vars.slice(0,4).map(({label,text:shown})=>shown==='…'?`${label} ancora da calcolare`:`${label} = ${cut(shown,24)}`);
     return `Comincia ${name}: nasce un ambiente${values.length?' con '+list(values):' vuoto per i suoi nomi'}. Chi ha chiamato resta in attesa.${frame.vars.some(({text:shown})=>shown==='…')?' R calcola un argomento solo quando la funzione lo usa.':''}`;
@@ -169,8 +173,8 @@ class ScriptTale extends Tale{
     const cells=/\u001f/;if(cells.test(more.formula))more.formula='';more.moves=more.moves?.map(move=>cells.test(move.tag)?{...move,tag:''}:move);
     super.add(phase,said,more);if(bench)this.made.at(-1).bench=bench;}
   round(step,n){
-    const {recording,before,after}=this;let round=1,value=null;
-    for(let k=n-1;k>0;k--){const past=recording.step(k);if(past.at!==step.at||recording.state(k-1).stack.length!==before.stack.length)continue;if(past.event==='riga'){value=past;break;}round++;}
+    const {recording,before,after}=this,{round}=step;let value=null;
+    for(let k=n-1;k>recording.first&&!value;k--){const past=recording.step(k);if(past.event==='riga'&&past.at===step.at&&recording.state(k-1).stack.length===before.stack.length)value=past;}
     const source=[...before.heap.values()].find(({id,form,items})=>form==='sequenza'&&value?.reads.some(({ref})=>ref===id)&&items[round-1]?.text===step.item),at=source?`parte:${source.id}:${round-1}`:'conto';
     this.add('Legge',VOICE.loopTakes(round,step.item),{to:before,lit:[at],moves:source?[this.move(at,'conto',cut(step.item,14))]:[],formula:`${this.statement.names[0]} = ${cut(step.item,40)}`,told:true});
     this.after=after;
@@ -182,4 +186,18 @@ class ScriptTale extends Tale{
     if(!others.length||now?.ref!==objects[0].id)return '';
     return `${name} e ${list(others.slice(0,2))} indicavano ${the(this.before.heap.get(old.ref).title)} in comune: prima di cambiarlo R ne fa una copia per ${name}, e ${list(others.slice(0,2))} resta com’era.`;
   }
+}
+
+// R code from the same release as the page: the one that records a script, and the one that gives the
+// instructions of its statements.
+async function source(name){
+  const answer=await fetch(new URL('../engines/'+name,import.meta.url));
+  if(!answer.ok)throw Error('Il file che segue lo script non è disponibile. Controlla la rete e riprova.');
+  return answer.text();
+}
+export const recorder=()=>source('observe.R'),translator=()=>source('bytecode.R');
+// The instructions of a script for the lens. ask(texts): a promise of the instructions of each statement.
+export async function scriptCode(recording,ask){
+  const {statements}=recording,rows=await ask(statements.map(({path,line,column,endLine,endColumn})=>recording.slice(path,line,column,endLine,endColumn)));
+  return {of:statement=>{const found=statement.kind==='FunctionDef'&&!rows[statements.indexOf(statement)]?.some(([,,name])=>name==='SETVAR')?[]:rows[statements.indexOf(statement)];return found?.length?[{title:'',rows:found}]:[];}};
 }

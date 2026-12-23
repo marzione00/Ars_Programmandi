@@ -3,14 +3,15 @@
 <head>
 <meta charset="utf-8">
 <!-- The policy also covers the engines: their workers start from this page and inherit it. No code built
-from text, no site except this one and, for the packages of Python, the distribution of Pyodide. -->
+from text, no site except this one and, for the packages of Python, the distribution of Pyodide. The worker of R is a file
+of the site and does not inherit it: assets/r-worker.js confines it. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob:; font-src 'self'; connect-src 'self' https://cdn.jsdelivr.net/pyodide/v314.0.8/full/; worker-src 'self' blob:; manifest-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types default">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta name="author" content="Marzio De Corato">
 <meta name="theme-color" content="#0c0b09">
 <meta name="color-scheme" content="dark light">
-<meta name="description" content="Laboratorio di programmazione nel browser: Python, C++, Java e assembly x86.">
+<meta name="description" content="Laboratorio di programmazione nel browser: R, Python, C++, Java, assembly x86 e ARM.">
 <title>Laboratorio di programmazione · Ars Programmandi</title>
 <link rel="license" href="https://creativecommons.org/licenses/by-nc-sa/4.0/">
 <link rel="manifest" href="manifest.webmanifest">
@@ -22,10 +23,10 @@ from text, no site except this one and, for the packages of Python, the distribu
 <link rel="stylesheet" href="assets/fonts.css" integrity="sha384-2fe4Cal4MPdVH6d2bqchMKDV4eU/t0CMkeVirBX6k7rpBObot8IEVi80UyNzCnbP">
 <link rel="stylesheet" href="assets/theme.css" integrity="sha384-nMAQZXvvwK5rtbakgfZcvQc8Qu7AQefyWqIjHrm3r1VPJ6BjvzuW9w9iknzko1t/">
 <link rel="stylesheet" href="assets/lab/lab.css" integrity="sha384-+KeBSuvrhbjWwUeTh/H7T1CT9qxaMxBtPGh8hAuIzV+is0PniBLR1FQaorx74UTQ">
-<link rel="stylesheet" href="assets/lab/study.css" integrity="sha384-e8Aj2PCyXTtTdOcjZ85rONA7BdOP8FPaxUQ8Jue3g0X8d4HxN2JTvcjkHIjQp8/I">
-<link rel="stylesheet" href="assets/lab/trace.css" integrity="sha384-p4V8z+7vntoPiOMP9S3bogzg8u48Qbbccmf2fO6ifcmEzQnYrDcMXcUtSjXo8nfR">
+<link rel="stylesheet" href="assets/lab/study.css" integrity="sha384-kow5/tUrbhgZunu+6aV3CKTMMkttflE5SAEQOp5Nr/xJjTJkzyyP+p8cb+jxJCDw">
+<link rel="stylesheet" href="assets/lab/trace.css" integrity="sha384-rEstxyP9hDao1cM2MdBlXNLblBGe3fUkzh1EtBPbNrI02jOMHqKpFvkHYEfRw7qv">
 <link rel="stylesheet" href="assets/signature.css" integrity="sha384-mclxAVskH3kxN3LUFc3qXBb9FnitghQ9TNwFbUdjIGKaulj7Y4UlccKQTTbZcDTs">
-<script type="module" src="assets/lab/app.mjs" integrity="sha384-kvaaGnaEiCRhpKmlpafzVEDXCGT8acCqUvJRytoP52EFase0CCmt34n/Cq46eopP"></script>
+<script type="module" src="assets/lab/app.mjs" integrity="sha384-FLPYB6Z5CXzstREwS+jvw9UwP298C6jbny5laBwzo+NMtLjEExatI56GW/jqSFCQ"></script>
 </head>
 <body>
 <a class="skip" href="#editor">Vai all’editor</a>
@@ -58,7 +59,7 @@ from text, no site except this one and, for the packages of Python, the distribu
       </div>
       <div id="file-list"></div>
       <h3>Dati nel browser</h3>
-      <p>Il comando cancella i file di Python, C++, Java e dei due assembly conservati da questo browser e le copie dei motori. Il laboratorio di R ha un comando proprio.</p>
+      <p>Il comando cancella i file dei sei laboratori conservati da questo browser e le copie dei motori. Il banco di analisi di R ha un comando proprio.</p>
       <button type="button" id="erase">Cancella i dati locali</button>
       <input type="file" id="file-picker" multiple hidden>
       <input type="file" id="project-picker" accept=".zip,application/zip" hidden>

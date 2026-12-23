@@ -105,3 +105,12 @@ Nuove superfici: nove viste, tutte riordinate in sei livelli, due disegni del ca
 - **Nessun nuovo ingresso.** Le viste usano ciò che la registrazione conteneva già: accessi alla memoria, richieste al kernel, testo sullo schermo. Non leggono componenti, sensori o prestazioni del dispositivo, e la pagina dice che il calcolatore disegnato è un modello.
 - **Testo del programma nel disegno.** Nomi, file e caratteri scritti dal programma entrano nel disegno come nodi di testo o come punti calcolati da una tabella fissa, mai come marcatura. Le regole di `assets/guard.js` e la politica di sicurezza delle pagine non cambiano.
 - **Tempo e memoria.** Un disegno mostra al massimo tre dispositivi per passaggio e pochi caratteri dell'uscita, qualunque sia il programma; lo stato dei banchi della RAM ha una voce per banco.
+
+## Delta 4.3.0
+
+Nuove superfici: motore di R nella pagina dei laboratori, dieci lezioni di R, cento programmi completi, commenti mostrati accanto al codice.
+
+- **R nella pagina comune.** webR parte soltanto dentro `assets/r-worker.js`, lo stesso worker confinato del banco di analisi: niente `eval_js`, niente JavaScript scelto dal codice R, rete limitata al repository dei pacchetti e ai file del sito. La pagina non passa a R alcun oggetto del documento. I messaggi che chiudono un'esecuzione portano un contrassegno casuale, nuovo ogni volta: il testo scritto da un programma non si confonde con essi. La verifica degli esercizi resta un aiuto per chi studia e non una prova d'esame: un programma può alterarne l'esito.
+- **Pacchetti.** Il nome ammesso ha soltanto lettere, cifre e punti; lo scaricamento parte dopo la conferma e non da un esempio o da un file aperto.
+- **Limiti.** Un programma che scrive più di un milione di caratteri viene fermato (in R anche oltre 65.000 righe, che costano quanto righe lunghe); i disegni di R partono dal worker a un ritmo limitato e dopo quarantotto fogli non partono più, così un ciclo che disegna non riempie la memoria del browser; **Ferma** chiude il worker. Una registrazione ha un numero fisso di passaggi e riprende da dove si è arrivati.
+- **Commenti.** Il testo dei commenti, anche in un file ricevuto da altri, entra nella pagina come testo: nessun collegamento, nessuna marcatura, nessuna esecuzione all'apertura.

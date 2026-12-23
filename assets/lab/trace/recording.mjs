@@ -10,7 +10,8 @@ const text=(value,length=400)=>typeof value==='string'?value.slice(0,length):'',
 // the first row of a variable with fields.
 const box=([label,shown,reference,more])=>({label:text(label,80),text:text(shown),ref:whole(reference),...(more?details(more):{})});
 const details=({at,to,part,alias,own,head,type,exact})=>({at:whole(at),...(type?{type:text(type,8)}:{}),...(exact?{exact:text(exact,40)}:{}),...(Array.isArray(to)?{to:[whole(to[0]),text(to[1],80)]}:{}),...(Number.isInteger(part)?{part}:{}),alias:Boolean(alias),own:Boolean(own),head:Boolean(head)});
-// END: a recording that starts only when the program ends. KEPT: steps already seen that stay within reach.
+// END: a recording that starts only when the program ends. KEPT: steps already seen that stay within reach,
+// half of a full recording at most: the next one must go further.
 const END=1e15,KEPT=1000;
 
 // What the worker sends is data of the program of the user: it is checked here, once.
@@ -76,15 +77,18 @@ export class Recorder{
     const {recording:data,...answer}=result;
     this.#request.tape=result.tape??this.#request.tape;this.#answer=answer;
     if(!data||!data.before){this.machine=null;return answer;}
-    const decoder=new TextDecoder(),recording=new Recording(data,new Map(files.map(([path,bytes])=>[path,decoder.decode(bytes)])),this.#output.map(([,part])=>part).join(''));
+    const decoder=new TextDecoder(),sources=new Map(files.map(([path,bytes])=>[path,decoder.decode(bytes)])),
+      // R tells its steps in its own way: its engine knows how to read them.
+      recording=this.engine.read?.(data,sources.get(entry),this.#output)??new Recording(data,sources,this.#output.map(([,part])=>part).join(''));
     this.recording=recording;this.#at(recording.first);
     return {status:'pronto'};
   }
-  // The instructions of the program, asked once: the engine does one thing at a time, and the others wait.
-  translate(){
-    if(!this.#code){
+  // The instructions of the program, asked once: the engine does one thing at a time, and the others wait. texts: the
+  // statements, for an engine that translates them one by one.
+  translate(texts=null){
+    if(!this.#code||texts){
       const {files,entry}=this.#request,waiting=new Promise(resolve=>{const look=()=>this.engine.running?setTimeout(look,100):resolve();look();});
-      const work=waiting.then(()=>this.engine.translate({files,entry})).then(({code})=>{if(!Array.isArray(code))throw Error('la traduzione è stata interrotta.');return code;});
+      const work=waiting.then(()=>this.engine.translate(texts?{texts}:{files,entry})).then(({code})=>{if(!Array.isArray(code))throw Error('la traduzione è stata interrotta.');return code;});
       this.#code=work;this.#translating=work.catch(()=>{if(this.#code===work)this.#code=null;}).finally(()=>{this.#translating=null;});
     }
     return this.#code;
@@ -98,7 +102,7 @@ export class Recorder{
       status:!end||status==='oltre'?'pronto':status==='input'?'ingresso':status==='error'?'errore':status==='limit'?'limite':'finito',
       instruction:next?{line:next.line,path:next.path,source:recording.source(next)}:null,
     };
-    this.reached=Math.max(this.reached,last);this.#reveal(end?this.#written:recording.state(n).out);
+    this.reached=Math.max(this.reached,last);this.#reveal(end?this.#written:recording.reached?.(n)??recording.state(n).out);
     if(end&&!['input','oltre'].includes(status))for(const png of this.#images.splice(0))this.#handlers.image?.(png);
     return this.machine.status;
   }
@@ -116,7 +120,7 @@ export class Recorder{
   async closeInput(){this.#request.closed=true;await this.#again();}
   // The program runs again with the answers given so far, and the recording goes on from where it was.
   async #again(stops=[]){
-    const {steps}=this.machine,loaded=await this.#record(stops.length?steps+1:Math.max(this.recording.first,steps-KEPT),stops);
+    const {steps}=this.machine,{first,last}=this.recording,loaded=await this.#record(stops.length?steps+1:Math.max(first,steps-(this.#answer.status==='oltre'?Math.min(KEPT,last-first>>1):KEPT)),stops);
     if(loaded.status!=='pronto'||this.recording.last<steps)throw Error('Il programma non ha ripetuto lo stesso percorso: premi di nuovo Passo o Al rallentatore.');
     if(!stops.length)this.#at(steps);
   }

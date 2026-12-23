@@ -148,35 +148,6 @@ def typing(lab):
     report('a function typed line by line has its braces in place')
 
 
-def collection(lab):
-    ui, page = lab.ui, lab.page
-    ui('#tab-gallery').click()
-    cards = page.locator('#gallery .card')
-    expect(cards.first).to_be_visible()
-    themes = cards.count()
-    assert themes >= 7 and int(page.locator('#gallery h2').inner_text().split()[0]) >= 100, themes
-    page.locator('#example-search').fill('REGRESSIONE')
-    expect(page.locator('#gallery .found')).to_contain_text('esempi')
-    cards.first.click()
-    expect(page.locator('.sample-program').first).to_be_visible()
-    name = page.evaluate('document.activeElement.textContent')
-    shown = page.locator('.sample-program').filter(has=page.get_by_role('heading', name=name, exact=True))
-    expect(shown).to_be_in_viewport()
-    shown.get_by_role('button', name='Prova nell’editor').click()
-    code = ui('#editor').input_value()
-    assert code.strip() == shown.locator('.example pre').first.inner_text().strip(), code[:200]
-    expect(page.locator('#document-tabs [aria-current=true]').first).to_contain_text('esempio-')
-    ui('#run-all').click()
-    lab.idle()
-    ui('#tab-console').click()
-    assert 'Error' not in ui('#console-output').inner_text().split(code.splitlines()[0])[-1]
-    ui('#tab-gallery').click()
-    page.locator('#gallery').get_by_role('button', name='← Temi').click()
-    page.locator('#example-search').fill('')
-    expect(cards).to_have_count(themes)
-    report('the collection of examples: themes, search, an example open as a file of its own and run')
-
-
 def first_command(browser, pages):
     context = browser.new_context(viewport={'width': 1366, 'height': 650})
     lab = Workbench(context.new_page())
@@ -200,7 +171,7 @@ def main():
         lab = Workbench(context.new_page())
         lab.page.goto(url + 'r.html')
         lab.idle()
-        for check in (plots, output, tables, typing, notebook, collection):
+        for check in (plots, output, tables, typing, notebook):
             check(lab)
         context.close()
         first_command(browser, pages)

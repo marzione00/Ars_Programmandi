@@ -38,9 +38,15 @@ Il programma calcola un prezzo scontato.
 
 :::python
 ```esempio vista=perche
+# Calcola un prezzo scontato: tre valori, una sottrazione, un risultato da mostrare.
+
+# Mette da parte il prezzo.
 prezzo = 42
+# Mette da parte lo sconto.
 sconto = 7
+# Legge i due valori, li sottrae e conserva il risultato.
 finale = prezzo - sconto
+# Scrive il risultato sullo schermo.
 print(finale)
 ```
 ```uscita
@@ -49,13 +55,22 @@ print(finale)
 :::
 :::cpp
 ```esempio vista=perche
+// Calcola un prezzo scontato: tre valori, una sottrazione, un risultato da mostrare.
+
+// Aggiunge gli strumenti per scrivere sullo schermo e leggere dalla tastiera.
 #include <iostream>
 
+// Il programma comincia da qui: main è la prima funzione eseguita.
 int main() {
+    // int riserva quattro byte per un numero intero e vi scrive il prezzo.
     int prezzo = 42;
+    // Lo stesso per lo sconto.
     int sconto = 7;
+    // Legge i due valori, li sottrae e conserva il risultato.
     int finale = prezzo - sconto;
+    // Scrive il risultato sullo schermo.
     std::cout << finale << "\n";
+    // Restituisce 0 al sistema: il programma è finito senza errori.
     return 0;
 }
 ```
@@ -65,11 +80,19 @@ int main() {
 :::
 :::java
 ```esempio vista=perche
+// Calcola un prezzo scontato: tre valori, una sottrazione, un risultato da mostrare.
+
+// In Java tutto il codice sta dentro una classe: questa si chiama Main.
 public class Main {
+    // Il programma comincia da qui: main è il primo metodo eseguito.
     public static void main(String[] args) {
+        // int riserva quattro byte per un numero intero e vi scrive il prezzo.
         int prezzo = 42;
+        // Lo stesso per lo sconto.
         int sconto = 7;
+        // Legge i due valori, li sottrae e conserva il risultato.
         int finale = prezzo - sconto;
+        // Scrive il risultato sullo schermo.
         System.out.println(finale);
     }
 }
@@ -80,9 +103,15 @@ public class Main {
 :::
 :::r
 ```esempio vista=perche
+# Calcola un prezzo scontato: tre valori, una sottrazione, un risultato da mostrare.
+
+# Mette da parte il prezzo.
 prezzo <- 42
+# Mette da parte lo sconto.
 sconto <- 7
+# Legge i due valori, li sottrae e conserva il risultato.
 finale <- prezzo - sconto
+# Scrive il risultato sullo schermo.
 print(finale)
 ```
 ```uscita
@@ -91,22 +120,38 @@ print(finale)
 :::
 :::assembly
 ```esempio vista=perche
+; Calcola un prezzo scontato: tre valori, una sottrazione, un risultato da mostrare.
+
+; Da qui in poi ci sono i dati, già scritti in memoria alla partenza.
 section .data
+    ; Otto byte di memoria che contengono il prezzo.
     prezzo dq 42
+    ; Altri otto con lo sconto.
     sconto dq 7
+    ; Il posto per il risultato, che per ora vale zero.
     finale dq 0
 
+; Da qui in poi ci sono le istruzioni del programma.
 section .text
+; Rende visibile al sistema il punto di partenza.
 global _start
 
+; Il programma comincia da qui.
 _start:
-    mov rax, [prezzo]       ; dalla RAM a un registro
-    sub rax, [sconto]       ; la ALU sottrae
-    mov [finale], rax       ; dal registro alla RAM
+    ; Porta il prezzo dalla RAM a un registro: la CPU calcola soltanto sui registri.
+    mov rax, [prezzo]
+    ; Legge lo sconto e la ALU lo sottrae.
+    sub rax, [sconto]
+    ; Riporta il risultato dal registro alla RAM.
+    mov [finale], rax
+    ; Lo rilegge, per controllo.
     mov rbx, [finale]
 
+    ; Prepara la richiesta al sistema numero 60: terminare il programma.
     mov rax, 60
+    ; Il codice 0 dice che tutto è andato bene.
     mov rdi, 0
+    ; Chiede al sistema di eseguire: qui il programma finisce.
     syscall
 ```
 ```registri
@@ -115,24 +160,42 @@ rbx = 35
 :::
 :::arm
 ```esempio vista=perche
+// Calcola un prezzo scontato: tre valori, una sottrazione, un risultato da mostrare.
+
+// Da qui in poi ci sono i dati, già scritti in memoria alla partenza.
 .data
+// Otto byte di memoria che contengono il prezzo.
 prezzo: .quad 42
+// Altri otto con lo sconto.
 sconto: .quad 7
+// Il posto per il risultato, che per ora vale zero.
 finale: .quad 0
 
+// Da qui in poi ci sono le istruzioni del programma.
 .text
+// Rende visibile al sistema il punto di partenza.
 .global _start
 
+// Il programma comincia da qui.
 _start:
+    // L’indirizzo del prezzo.
     ldr x0, =prezzo
-    ldr x1, [x0]            // dalla RAM a un registro
-    ldr x2, [x0, #8]        // il valore seguente: lo sconto
-    sub x1, x1, x2          // la ALU sottrae
-    str x1, [x0, #16]       // dal registro alla RAM
+    // Porta il prezzo dalla RAM a un registro: la CPU calcola soltanto sui registri.
+    ldr x1, [x0]
+    // Legge il valore seguente, lo sconto.
+    ldr x2, [x0, #8]
+    // La ALU sottrae.
+    sub x1, x1, x2
+    // Riporta il risultato dal registro alla RAM.
+    str x1, [x0, #16]
+    // Lo rilegge, per controllo.
     ldr x19, [x0, #16]
 
+    // Il codice 0 dice che tutto è andato bene.
     mov x0, #0
+    // Prepara la richiesta al sistema numero 93: terminare il programma.
     mov x8, #93
+    // Chiede al sistema di eseguire: qui il programma finisce.
     svc #0
 ```
 ```registri
@@ -172,9 +235,15 @@ Il programma seguente contiene una decisione. `cmp` confronta i due numeri e las
 
 :::python
 ```esempio vista=perche
+# Decide se accendere un ventilatore: il programma prende una strada o l’altra secondo un confronto.
+
+# La temperatura misurata.
 temperatura = 31
+# Confronta: la riga rientrata si esegue soltanto se la condizione è vera.
 if temperatura > 28:
+    # Qui la condizione è vera.
     print("Accendi il ventilatore")
+# Questa riga si esegue in ogni caso.
 print("Fine")
 ```
 ```uscita
@@ -184,14 +253,23 @@ Fine
 :::
 :::cpp
 ```esempio vista=perche
+// Decide se accendere un ventilatore: il programma prende una strada o l’altra secondo un confronto.
+
+// Aggiunge gli strumenti per scrivere sullo schermo e leggere dalla tastiera.
 #include <iostream>
 
+// Il programma comincia da qui: main è la prima funzione eseguita.
 int main() {
+    // La temperatura misurata.
     int temperatura = 31;
+    // Confronta: il blocco fra graffe si esegue soltanto se la condizione è vera.
     if (temperatura > 28) {
+        // Qui la condizione è vera.
         std::cout << "Accendi il ventilatore\n";
     }
+    // Questa riga si esegue in ogni caso.
     std::cout << "Fine\n";
+    // Restituisce 0 al sistema: il programma è finito senza errori.
     return 0;
 }
 ```
@@ -202,12 +280,20 @@ Fine
 :::
 :::java
 ```esempio vista=perche
+// Decide se accendere un ventilatore: il programma prende una strada o l’altra secondo un confronto.
+
+// In Java tutto il codice sta dentro una classe: questa si chiama Main.
 public class Main {
+    // Il programma comincia da qui: main è il primo metodo eseguito.
     public static void main(String[] args) {
+        // La temperatura misurata.
         int temperatura = 31;
+        // Confronta: il blocco fra graffe si esegue soltanto se la condizione è vera.
         if (temperatura > 28) {
+            // Qui la condizione è vera.
             System.out.println("Accendi il ventilatore");
         }
+        // Questa riga si esegue in ogni caso.
         System.out.println("Fine");
     }
 }
@@ -219,10 +305,16 @@ Fine
 :::
 :::r
 ```esempio vista=perche
+# Decide se accendere un ventilatore: il programma prende una strada o l’altra secondo un confronto.
+
+# La temperatura misurata.
 temperatura <- 31
+# Confronta: il blocco fra graffe si esegue soltanto se la condizione è vera.
 if (temperatura > 28) {
+  # Qui la condizione è vera.
   cat("Accendi il ventilatore\n")
 }
+# Questa riga si esegue in ogni caso.
 cat("Fine\n")
 ```
 ```uscita
@@ -232,18 +324,32 @@ Fine
 :::
 :::assembly
 ```esempio vista=perche
+; Decide se accendere un ventilatore: il programma prende una strada o l’altra secondo un confronto.
+
+; Da qui in poi ci sono le istruzioni del programma.
 section .text
+; Rende visibile al sistema il punto di partenza.
 global _start
 
+; Il programma comincia da qui.
 _start:
+    ; 0 significa ventilatore spento.
     mov rbx, 0
-    mov rax, 31         ; temperatura
+    ; La temperatura misurata.
+    mov rax, 31
+    ; La confronta con 28: il risultato accende o spegne dei bit chiamati flag.
     cmp rax, 28
+    ; jle guarda i flag e salta a fine se la temperatura non supera 28.
     jle fine
-    mov rbx, 1          ; ventilatore acceso
+    ; Si arriva qui soltanto se non c’è stato il salto: 1 significa acceso.
+    mov rbx, 1
+; Il punto in cui le due strade si riuniscono.
 fine:
+    ; Prepara la richiesta al sistema numero 60: terminare il programma.
     mov rax, 60
+    ; Il codice 0 dice che tutto è andato bene.
     mov rdi, 0
+    ; Chiede al sistema di eseguire: qui il programma finisce.
     syscall
 ```
 ```registri
@@ -252,18 +358,32 @@ rbx = 1
 :::
 :::arm
 ```esempio vista=perche
+// Decide se accendere un ventilatore: il programma prende una strada o l’altra secondo un confronto.
+
+// Da qui in poi ci sono le istruzioni del programma.
 .text
+// Rende visibile al sistema il punto di partenza.
 .global _start
 
+// Il programma comincia da qui.
 _start:
+    // 0 significa ventilatore spento.
     mov x19, #0
-    mov x0, #31         // temperatura
+    // La temperatura misurata.
+    mov x0, #31
+    // La confronta con 28: il risultato accende o spegne dei bit chiamati flag.
     cmp x0, #28
+    // b.le guarda i flag e salta a fine se la temperatura non supera 28.
     b.le fine
-    mov x19, #1         // ventilatore acceso
+    // Si arriva qui soltanto se non c’è stato il salto: 1 significa acceso.
+    mov x19, #1
+// Il punto in cui le due strade si riuniscono.
 fine:
+    // Il codice 0 dice che tutto è andato bene.
     mov x0, #0
+    // Prepara la richiesta al sistema numero 93: terminare il programma.
     mov x8, #93
+    // Chiede al sistema di eseguire: qui il programma finisce.
     svc #0
 ```
 ```registri

@@ -1996,6 +1996,21 @@ f(3)
 suppressWarnings(f(4))
 withCallingHandlers(f(5), warning = function(w) { cat("preso:", conditionMessage(w), "\\n"); invokeRestart("muffleWarning") })
 `},
+    {name:"un’altra cartella",code:`cat(file.exists(file.path(tempdir(), "nota.txt")), "\\n")
+setwd(tempdir())
+writeLines(c("uno", "due"), "nota.txt")
+dir.create("dentro")
+cat(basename(list.files(pattern = "txt$|^dentro$")), "\\n")
+rev(readLines("nota.txt"))
+`,expected:'FALSE \ndentro nota.txt \n[1] "due" "uno"\n'},
+    {name:"avvisi ed errori dentro le funzioni",code:`radice <- function(v) { if (v < 0) warning("valore negativo: ", v); sqrt(abs(v)) }
+radici <- function(v, giri = 2) { for (i in seq_len(giri)) v <- radice(v - 1); v }
+radici(3)
+radici(radice(-4))
+divide <- function(a, b) { if (b == 0) stop("divisione per zero"); a / b }
+divide(8, 2)
+divide(radice(9), 0)
+`},
     {name:"messaggi",code:`message("inizio")
 print("a")
 message("fine")

@@ -52,7 +52,7 @@ def main():
                 if page is None:
                     page = browser.new_page()
                     page.set_default_timeout(0)
-                    page.goto(url + ('r.html' if args.linguaggio == 'r' else 'lab.html?linguaggio=' + args.linguaggio))
+                    page.goto(url + 'lab.html?linguaggio=' + args.linguaggio)
                     page.evaluate("async id => { window.corpus = await import(new URL('tests/corpus.mjs', location.href).href); await corpus.prepare(id); }", args.linguaggio)
                 result = page.evaluate('program => corpus.probe(program)', {'code': code, 'input': ''.join(f'{n}\n' for n in range(3, 23))})
             except Error as error:

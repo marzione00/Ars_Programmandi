@@ -32,7 +32,7 @@ export const common={
     const yes=truth(text),said=name?`${name} ${/^0x/.test(text)?'contiene un indirizzo':`vale ${cut(text,30)}`} e conta come ${yes?'vero':'falso'}. `:'';
     return said+(kind==='If'?yes?'La condizione è vera: si entra nel blocco.':'La condizione è falsa: il blocco viene saltato.':yes?'La condizione è vera: il ciclo fa un altro giro.':'La condizione è falsa: il ciclo termina.');
   },
-  loopTakes:(round,text,names)=>`Giro ${round} del ciclo: l’elemento preso dalla sequenza è ${cut(text,40)}.`,
+  loopTakes:(round,text,names)=>`${round?`Giro ${round}`:'Un altro giro'} del ciclo: l’elemento preso dalla sequenza è ${cut(text,40)}.`,
   loopEnds:round=>round===1?'La sequenza è vuota: il ciclo non fa nessun giro.':`La sequenza non ha altri elementi: il ciclo termina dopo ${count(round-1,'giro','giri')}.`,
   creates(objects){
     const groups=new Map();for(const {title,size} of objects){const key=title+(KNOWN.test(title)&&!/^array/.test(title)?size?` con ${count(size,'elemento','elementi')}`:' senza elementi':'');groups.set(key,[title,(groups.get(key)?.[1]??0)+1]);}

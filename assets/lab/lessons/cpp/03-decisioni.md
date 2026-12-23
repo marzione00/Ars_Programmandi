@@ -5,16 +5,26 @@ obiettivo: Scegliere fra più casi con if, else e switch.
 `if` esegue un blocco soltanto se la condizione fra parentesi è vera; `else` indica che cosa fare nel caso contrario. Il blocco è delimitato dalle parentesi graffe, mentre il rientro serve soltanto a chi legge.
 
 ```esempio
+// Legge un voto e dice se l’esame è superato.
+
+// Aggiunge gli strumenti per scrivere sullo schermo e leggere dalla tastiera.
 #include <iostream>
 
+// Il programma comincia da qui: main è la prima funzione eseguita.
 int main() {
+    // La variabile che riceverà il voto.
     int voto = 0;
+    // Legge il voto dalla tastiera.
     std::cin >> voto;
+    // La condizione sta fra parentesi tonde.
     if (voto >= 18) {
+        // Il primo blocco si esegue se la condizione è vera.
         std::cout << "Esame superato\n";
     } else {
+        // Il blocco di else si esegue se è falsa.
         std::cout << "Esame da ripetere\n";
     }
+    // Restituisce 0 al sistema: il programma è finito senza errori.
     return 0;
 }
 ```
@@ -30,19 +40,32 @@ I confronti sono `==`, `!=`, `<`, `<=`, `>`, `>=`. Le condizioni si combinano co
 ## Più casi in ordine
 
 ```esempio
+// Descrive una temperatura con una parola, scegliendo fra quattro casi.
+
+// Aggiunge gli strumenti per scrivere sullo schermo e leggere dalla tastiera.
 #include <iostream>
 
+// Il programma comincia da qui: main è la prima funzione eseguita.
 int main() {
+    // La temperatura da descrivere.
     double temperatura = 12;
+    // Il primo caso: sotto zero.
     if (temperatura < 0) {
+        // Si scrive soltanto se il primo caso è vero.
         std::cout << "gelo\n";
+    // «Altrimenti, se»: si controlla quando il primo è falso.
     } else if (temperatura < 15) {
+        // Il secondo caso.
         std::cout << "freddo\n";
+    // Il terzo controllo.
     } else if (temperatura < 25) {
+        // Il terzo caso.
         std::cout << "mite\n";
     } else {
+        // Nessuna delle condizioni era vera.
         std::cout << "caldo\n";
     }
+    // Restituisce 0 al sistema: il programma è finito senza errori.
     return 0;
 }
 ```
@@ -57,13 +80,21 @@ Le condizioni vengono esaminate dall’alto e la prima vera esclude tutte le suc
 Scrivere `=` al posto di `==` è permesso dal linguaggio, perché l’assegnazione è un’espressione con un valore. Il compilatore lo segnala con un avviso:
 
 ```esempio avviso
+// Mostra un errore di battitura: un solo segno di uguale dentro la condizione.
+
+// Aggiunge gli strumenti per scrivere sullo schermo e leggere dalla tastiera.
 #include <iostream>
 
+// Il programma comincia da qui: main è la prima funzione eseguita.
 int main() {
+    // Il valore di partenza.
     int x = 3;
+    // Un = assegna: x diventa 5, e un numero diverso da zero conta come vero. Il confronto si scrive ==.
     if (x = 5) {
+        // Si arriva sempre qui, e x non vale più 3.
         std::cout << "x vale " << x << "\n";
     }
+    // Restituisce 0 al sistema: il programma è finito senza errori.
     return 0;
 }
 ```
@@ -78,17 +109,29 @@ La condizione ha cambiato `x` ed è risultata vera, dato che ogni numero diverso
 `switch` confronta un intero o un carattere con un elenco di valori. Ogni caso termina con `break`: se manca, l’esecuzione prosegue nel caso successivo.
 
 ```esempio
+// Una piccola calcolatrice che sceglie l’operazione con switch.
+
+// Aggiunge gli strumenti per scrivere sullo schermo e leggere dalla tastiera.
 #include <iostream>
 
+// Il programma comincia da qui: main è la prima funzione eseguita.
 int main() {
+    // Il segno dell’operazione.
     char operazione = '*';
+    // I due numeri.
     double a = 6, b = 4;
+    // switch confronta il valore con ogni caso.
     switch (operazione) {
+        // Il caso della somma; break esce dallo switch.
         case '+': std::cout << a + b << "\n"; break;
+        // Il caso della differenza.
         case '-': std::cout << a - b << "\n"; break;
+        // Il caso del prodotto: è quello scelto.
         case '*': std::cout << a * b << "\n"; break;
+        // default raccoglie tutti gli altri valori.
         default: std::cout << "operazione sconosciuta\n";
     }
+    // Restituisce 0 al sistema: il programma è finito senza errori.
     return 0;
 }
 ```

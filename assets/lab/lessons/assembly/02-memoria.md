@@ -5,24 +5,41 @@ obiettivo: Dichiarare dati, leggerli e scriverli con le parentesi quadre.
 I registri sono pochi, quindi i dati di un programma stanno in memoria. La sezione `.data` contiene i valori iniziali, la sezione `.bss` riserva spazio inizialmente nullo. Un’etichetta dà un nome all’indirizzo del dato che la segue.
 
 ```esempio
+; Legge due valori dalla memoria, calcola la differenza e la scrive in memoria.
+
+; Da qui in poi ci sono i dati, già scritti in memoria alla partenza.
 section .data
-    prezzo dq 42            ; otto byte che contengono 42
+    ; dq riserva otto byte che contengono 42; prezzo è il nome del loro indirizzo.
+    prezzo dq 42
+    ; Altri otto byte, che contengono 7.
     sconto dq 7
 
+; Da qui in poi c’è memoria riservata, che alla partenza vale zero.
 section .bss
-    finale resq 1           ; spazio per un valore di otto byte
+    ; resq 1 riserva lo spazio per un valore di otto byte.
+    finale resq 1
 
+; Da qui in poi ci sono le istruzioni del programma.
 section .text
+; Rende visibile al sistema il punto di partenza.
 global _start
 
+; Il programma comincia da qui.
 _start:
-    mov rax, [prezzo]       ; legge il valore dalla memoria
+    ; Le parentesi quadre significano «il contenuto di»: legge 42.
+    mov rax, [prezzo]
+    ; Toglie il contenuto di sconto.
     sub rax, [sconto]
-    mov [finale], rax       ; scrive il risultato in memoria
+    ; Scrive il risultato in memoria.
+    mov [finale], rax
 
+    ; Lo rilegge, per controllo.
     mov rbx, [finale]
+    ; Prepara la richiesta al sistema numero 60: terminare il programma.
     mov rax, 60
+    ; Il codice 0 dice che tutto è andato bene.
     mov rdi, 0
+    ; Chiede al sistema di eseguire: qui il programma finisce.
     syscall
 ```
 ```registri
@@ -43,20 +60,34 @@ Le parentesi quadre distinguono il contenuto dall’indirizzo: `mov rax, [prezzo
 Dentro le parentesi si può scrivere una somma: un registro di base, un indice moltiplicato per 1, 2, 4 o 8, e una costante.
 
 ```esempio
-section .data
-    v dq 10, 20, 30, 40     ; quattro valori consecutivi
+; Raggiunge gli elementi di un array calcolandone l’indirizzo.
 
+; Da qui in poi ci sono i dati, già scritti in memoria alla partenza.
+section .data
+    ; Quattro valori consecutivi, di otto byte ciascuno.
+    v dq 10, 20, 30, 40
+
+; Da qui in poi ci sono le istruzioni del programma.
 section .text
+; Rende visibile al sistema il punto di partenza.
 global _start
 
+; Il programma comincia da qui.
 _start:
-    mov rbx, [v + 8]        ; secondo elemento
+    ; Il secondo elemento comincia otto byte dopo il primo.
+    mov rbx, [v + 8]
+    ; L’indice dell’elemento voluto, contando da 0.
     mov rcx, 3
-    mov r12, [v + rcx*8]    ; elemento di indice 3
-    lea r13, [rcx + rcx*4]  ; soltanto il calcolo: 3 + 3 * 4
+    ; Il processore calcola l’indirizzo: inizio più indice per 8.
+    mov r12, [v + rcx*8]
+    ; lea esegue soltanto il calcolo, senza leggere la memoria: 3 + 3 × 4.
+    lea r13, [rcx + rcx*4]
 
+    ; Prepara la richiesta al sistema numero 60: terminare il programma.
     mov rax, 60
+    ; Il codice 0 dice che tutto è andato bene.
     mov rdi, 0
+    ; Chiede al sistema di eseguire: qui il programma finisce.
     syscall
 ```
 ```registri
@@ -72,20 +103,34 @@ r13 = 15
 Quando nessun operando è un registro la dimensione va indicata: `mov byte [r], 1` scrive un byte, `mov qword [r], 1` ne scrive otto. Un valore di più byte è conservato a partire dal byte meno significativo, secondo l’ordine detto little endian.
 
 ```esempio
+; Mostra in quale ordine stanno in memoria i byte di un numero.
+
+; Da qui in poi ci sono i dati, già scritti in memoria alla partenza.
 section .data
+    ; dd riserva quattro byte.
     n dd 0x11223344
 
+; Da qui in poi ci sono le istruzioni del programma.
 section .text
+; Rende visibile al sistema il punto di partenza.
 global _start
 
+; Il programma comincia da qui.
 _start:
-    movzx rbx, byte [n]     ; il primo byte in memoria
-    movzx r12, byte [n + 3] ; l'ultimo
-    mov byte [n], 0         ; cambia un solo byte
+    ; movzx legge un byte e riempie di zeri il resto: il primo in memoria è 0x44, il meno importante.
+    movzx rbx, byte [n]
+    ; L’ultimo in memoria è 0x11, il più importante.
+    movzx r12, byte [n + 3]
+    ; Cambia un solo byte; la parola byte dice quanto scrivere.
+    mov byte [n], 0
+    ; Rilegge i quattro byte: è cambiata soltanto la fine del numero.
     mov r13d, [n]
 
+    ; Prepara la richiesta al sistema numero 60: terminare il programma.
     mov rax, 60
+    ; Il codice 0 dice che tutto è andato bene.
     mov rdi, 0
+    ; Chiede al sistema di eseguire: qui il programma finisce.
     syscall
 ```
 ```registri
@@ -101,13 +146,22 @@ r13 = 0x11223300
 Un registro usato fra parentesi quadre deve contenere un indirizzo. Se contiene altro, il sistema operativo interrompe il programma con un errore di segmentazione:
 
 ```esempio errore="indirizzo"
+; Mostra che cosa accade leggendo a un indirizzo che non appartiene al programma.
+
+; Da qui in poi ci sono le istruzioni del programma.
 section .text
+; Rende visibile al sistema il punto di partenza.
 global _start
 
+; Il programma comincia da qui.
 _start:
+    ; Un numero qualunque.
     mov rbx, 5
-    mov rax, [rbx]          ; 5 non è un indirizzo del programma
+    ; Lo usa come indirizzo: il sistema operativo ferma il programma.
+    mov rax, [rbx]
+    ; Prepara la richiesta al sistema numero 60: terminare il programma.
     mov rax, 60
+    ; Chiede al sistema di eseguire: qui il programma finisce.
     syscall
 ```
 

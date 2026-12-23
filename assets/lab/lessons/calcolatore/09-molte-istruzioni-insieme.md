@@ -23,17 +23,29 @@ Un salto condizionato mette in difficoltà la catena: finché il confronto non �
 La previsione più semplice conserva per ogni salto un contatore da 0 a 3: sale quando il salto avviene, scende quando non avviene, e si prevede il salto se vale almeno 2. Il programma lo applica a due sequenze di confronti: una ordinata, come quella che si ottiene da dati ordinati, e una alternata.
 :::r
 ```esempio vista="perche"
+# Conta quante volte un processore sbaglia a prevedere un salto, con una sequenza ordinata e con una alternata.
+
+# Riceve l’elenco dei salti: TRUE se il salto avviene.
 errori <- function(salti) {
+  # Un contatore da 0 a 3: da 2 in su il processore prevede che il salto avvenga.
   contatore <- 2
+  # Le previsioni sbagliate.
   sbagliate <- 0
+  # Esamina un salto alla volta.
   for (avviene in salti) {
+    # Se previsione e realtà sono diverse conta un errore.
     if ((contatore >= 2) != avviene) sbagliate <- sbagliate + 1
+    # Il contatore sale se il salto è avvenuto, scende se non lo è, e resta fra 0 e 3.
     contatore <- if (avviene) min(3, contatore + 1) else max(0, contatore - 1)
   }
+  # Restituisce il conto.
   sbagliate
 }
+# Dieci salti che avvengono, poi dieci che non avvengono.
 ordinata <- c(rep(TRUE, 10), rep(FALSE, 10))
+# Un salto sì e uno no, per venti volte.
 alternata <- rep(c(TRUE, FALSE), 10)
+# Confronta i due casi.
 c(ordinata = errori(ordinata), alternata = errori(alternata))
 ```
 ```uscita
@@ -43,16 +55,28 @@ c(ordinata = errori(ordinata), alternata = errori(alternata))
 :::
 :::python
 ```esempio vista="perche"
+# Conta quante volte un processore sbaglia a prevedere un salto, con una sequenza ordinata e con una alternata.
+
+# Riceve l’elenco dei salti: True se il salto avviene.
 def errori(salti):
+    # Un contatore da 0 a 3: da 2 in su il processore prevede che il salto avvenga. E il conto degli errori.
     contatore, sbagliate = 2, 0
+    # Esamina un salto alla volta.
     for avviene in salti:
+        # Previsione e realtà sono diverse?
         if (contatore >= 2) != avviene:
+            # Conta un errore.
             sbagliate += 1
+        # Il contatore sale se il salto è avvenuto, scende se non lo è, e resta fra 0 e 3.
         contatore = min(3, contatore + 1) if avviene else max(0, contatore - 1)
+    # Restituisce il conto.
     return sbagliate
 
+# Dieci salti che avvengono, poi dieci che non avvengono.
 ordinata = [True] * 10 + [False] * 10
+# Un salto sì e uno no, per venti volte.
 alternata = [True, False] * 10
+# Confronta i due casi.
 print("ordinata", errori(ordinata), "alternata", errori(alternata))
 ```
 ```uscita
@@ -61,25 +85,42 @@ ordinata 2 alternata 10
 :::
 :::cpp
 ```esempio vista="perche"
+// Conta quante volte un processore sbaglia a prevedere un salto, con una sequenza ordinata e con una alternata.
+
+// Aggiunge gli strumenti per scrivere sullo schermo e leggere dalla tastiera.
 #include <iostream>
+// Aggiunge vector, un elenco che può crescere.
 #include <vector>
+// Aggiunge funzioni pronte come sort, find e max.
 #include <algorithm>
 
+// Riceve l’elenco dei salti: true se il salto avviene.
 int errori(const std::vector<bool>& salti) {
+    // Un contatore da 0 a 3: da 2 in su il processore prevede che il salto avvenga. E il conto degli errori.
     int contatore = 2, sbagliate = 0;
+    // Esamina un salto alla volta.
     for (bool avviene : salti) {
+        // Se previsione e realtà sono diverse conta un errore.
         if ((contatore >= 2) != avviene) ++sbagliate;
+        // Il contatore sale se il salto è avvenuto, scende se non lo è, e resta fra 0 e 3.
         contatore = avviene ? std::min(3, contatore + 1) : std::max(0, contatore - 1);
     }
+    // Restituisce il conto.
     return sbagliate;
 }
 
+// Il programma comincia da qui: main è la prima funzione eseguita.
 int main() {
+    // Due sequenze di venti salti.
     std::vector<bool> ordinata(20), alternata(20);
+    // Le riempie insieme.
     for (int i = 0; i < 20; ++i) {
+        // La prima: dieci salti che avvengono, poi dieci che non avvengono.
         ordinata[i] = i < 10;
+        // La seconda: un salto sì e uno no.
         alternata[i] = i % 2 == 0;
     }
+    // Confronta i due casi.
     std::cout << "ordinata " << errori(ordinata) << " alternata " << errori(alternata) << "\n";
 }
 ```
@@ -89,22 +130,37 @@ ordinata 2 alternata 10
 :::
 :::java
 ```esempio vista="perche"
+// Conta quante volte un processore sbaglia a prevedere un salto, con una sequenza ordinata e con una alternata.
+
+// In Java tutto il codice sta dentro una classe: questa si chiama Main.
 public class Main {
+    // Riceve l’elenco dei salti: true se il salto avviene.
     static int errori(boolean[] salti) {
+        // Un contatore da 0 a 3: da 2 in su il processore prevede che il salto avvenga. E il conto degli errori.
         int contatore = 2, sbagliate = 0;
+        // Esamina un salto alla volta.
         for (boolean avviene : salti) {
+            // Se previsione e realtà sono diverse conta un errore.
             if ((contatore >= 2) != avviene) sbagliate++;
+            // Il contatore sale se il salto è avvenuto, scende se non lo è, e resta fra 0 e 3.
             contatore = avviene ? Math.min(3, contatore + 1) : Math.max(0, contatore - 1);
         }
+        // Restituisce il conto.
         return sbagliate;
     }
 
+    // Il programma comincia da qui: main è il primo metodo eseguito.
     public static void main(String[] args) {
+        // Due sequenze di venti salti.
         boolean[] ordinata = new boolean[20], alternata = new boolean[20];
+        // Le riempie insieme.
         for (int i = 0; i < 20; i++) {
+            // La prima: dieci salti che avvengono, poi dieci che non avvengono.
             ordinata[i] = i < 10;
+            // La seconda: un salto sì e uno no.
             alternata[i] = i % 2 == 0;
         }
+        // Confronta i due casi.
         System.out.println("ordinata " + errori(ordinata) + " alternata " + errori(alternata));
     }
 }
@@ -115,48 +171,87 @@ ordinata 2 alternata 10
 :::
 :::assembly
 ```esempio vista="perche"
+; Conta quante volte un processore sbaglia a prevedere un salto, con una sequenza ordinata e con una alternata.
+
+; Da qui in poi ci sono i dati, già scritti in memoria alla partenza.
 section .data
+; Dieci salti che avvengono, poi dieci che non avvengono; un byte ciascuno.
 ordinata  db 1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0
+; Un salto sì e uno no.
 alternata db 1,0,1,0,1,0,1,0,1,0,1,0,1,0,1,0,1,0,1,0
 
+; Da qui in poi ci sono le istruzioni del programma.
 section .text
+; Rende visibile al sistema il punto di partenza.
 global _start
 
 ; errori: previsioni sbagliate per i 20 salti che cominciano a rdi
 errori:
+    ; Le previsioni sbagliate.
     mov rax, 0
-    mov rsi, 2              ; contatore
+    ; Un contatore da 0 a 3: da 2 in su il processore prevede che il salto avvenga.
+    mov rsi, 2
+    ; La posizione nella sequenza.
     mov rcx, 0
+; L’inizio del ciclo.
 .giro:
+    ; Legge che cosa è accaduto davvero.
     movzx rdx, byte [rdi + rcx]
+    ; Confronta il contatore con 2.
     cmp rsi, 2
-    setae r8b               ; previsione: 1 se il salto è probabile
+    ; La previsione: 1 se il salto è probabile.
+    setae r8b
+    ; Confronta la previsione con la realtà.
     cmp r8b, dl
+    ; Se coincidono salta il conto dell’errore.
     je .giusta
+    ; Conta un errore.
     inc rax
+; Da qui i due casi proseguono insieme.
 .giusta:
-    lea rsi, [rsi + rdx*2 - 1]  ; più uno o meno uno
+    ; Aggiunge 1 se il salto è avvenuto, toglie 1 se non lo è.
+    lea rsi, [rsi + rdx*2 - 1]
+    ; Il valore massimo.
     mov r9, 3
+    ; Lo confronta con il contatore.
     cmp rsi, r9
+    ; Se è stato superato torna a 3.
     cmovg rsi, r9
+    ; Il valore minimo.
     mov r9, 0
+    ; Lo confronta con il contatore.
     cmp rsi, r9
+    ; Se è sceso sotto torna a 0.
     cmovl rsi, r9
+    ; Passa al salto seguente.
     inc rcx
+    ; Confronta con 20.
     cmp rcx, 20
+    ; Se ne restano ripete.
     jl .giro
+    ; Torna a chi ha chiamato.
     ret
 
+; Il programma comincia da qui.
 _start:
+    ; L’indirizzo della sequenza ordinata.
     mov rdi, ordinata
+    ; Conta gli errori.
     call errori
+    ; Li conserva.
     mov rbx, rax
+    ; L’indirizzo di quella alternata.
     mov rdi, alternata
+    ; Conta gli errori.
     call errori
+    ; Li conserva.
     mov r12, rax
 
+    ; Prepara la richiesta al sistema numero 60: terminare il programma.
     mov rax, 60
+    ; Il codice 0 dice che tutto è andato bene.
     mov rdi, 0
+    ; Chiede al sistema di eseguire: qui il programma finisce.
     syscall
 ```
 ```registri
@@ -166,45 +261,81 @@ r12 = 10
 :::
 :::arm
 ```esempio vista="perche"
+// Conta quante volte un processore sbaglia a prevedere un salto, con una sequenza ordinata e con una alternata.
+
+// Da qui in poi ci sono i dati, già scritti in memoria alla partenza.
 .data
+// Dieci salti che avvengono, poi dieci che non avvengono; un byte ciascuno.
 ordinata:  .byte 1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0
+// Un salto sì e uno no.
 alternata: .byte 1,0,1,0,1,0,1,0,1,0,1,0,1,0,1,0,1,0,1,0
 
+// Da qui in poi ci sono le istruzioni del programma.
 .text
+// Rende visibile al sistema il punto di partenza.
 .global _start
 
 // errori: previsioni sbagliate per i 20 salti che cominciano a x0
 errori:
+    // Le previsioni sbagliate.
     mov x1, #0
-    mov x2, #2              // contatore
+    // Un contatore da 0 a 3: da 2 in su il processore prevede che il salto avvenga.
+    mov x2, #2
+    // Quanti salti restano.
     mov x3, #20
+    // Il valore massimo del contatore.
     mov x7, #3
+// L’inizio del ciclo: legge che cosa è accaduto davvero.
 1:  ldrb w4, [x0], #1
+    // Confronta il contatore con 2.
     cmp x2, #2
-    cset x5, ge             // previsione: 1 se il salto è probabile
+    // La previsione: 1 se il salto è probabile.
+    cset x5, ge
+    // Confronta la previsione con la realtà.
     cmp x5, x4
+    // Se sono diverse conta un errore.
     cinc x1, x1, ne
-    add x2, x2, x4, lsl #1  // più uno o meno uno
+    // Aggiunge 2 se il salto è avvenuto…
+    add x2, x2, x4, lsl #1
+    // … e toglie 1 in ogni caso: in tutto più uno o meno uno.
     sub x2, x2, #1
+    // Confronta con il massimo.
     cmp x2, #3
+    // Se è stato superato torna a 3.
     csel x2, x7, x2, gt
+    // Confronta con il minimo.
     cmp x2, #0
+    // Se è sceso sotto torna a 0.
     csel x2, xzr, x2, lt
+    // Un salto in meno.
     subs x3, x3, #1
+    // Se ne restano ripete.
     b.ne 1b
+    // Il risultato va in x0.
     mov x0, x1
+    // Torna a chi ha chiamato.
     ret
 
+// Il programma comincia da qui.
 _start:
+    // L’indirizzo della sequenza ordinata.
     ldr x0, =ordinata
+    // Conta gli errori.
     bl errori
+    // Li conserva.
     mov x19, x0
+    // L’indirizzo di quella alternata.
     ldr x0, =alternata
+    // Conta gli errori.
     bl errori
+    // Li conserva.
     mov x20, x0
 
+    // Il codice 0 dice che tutto è andato bene.
     mov x0, #0
+    // Prepara la richiesta al sistema numero 93: terminare il programma.
     mov x8, #93
+    // Chiede al sistema di eseguire: qui il programma finisce.
     svc #0
 ```
 ```registri
@@ -238,23 +369,40 @@ La macchina virtuale le inserisce da sé nei cicli semplici ed eseguiti molte vo
 In x86 lavorano sui registri `xmm`, larghi 16 byte: `paddd` li considera quattro interi di 32 bit e li somma tutti insieme.
 
 ```esempio vista="perche"
+; Somma quattro coppie di numeri con una sola istruzione.
+
+; Da qui in poi ci sono i dati, già scritti in memoria alla partenza.
 section .data
+; Mette i dati a un indirizzo multiplo di 16, come richiedono queste istruzioni.
 align 16
+; Quattro numeri di quattro byte.
 a dd 1, 2, 3, 4
+; Altri quattro.
 b dd 10, 20, 30, 40
 
+; Da qui in poi ci sono le istruzioni del programma.
 section .text
+; Rende visibile al sistema il punto di partenza.
 global _start
 
+; Il programma comincia da qui.
 _start:
-    movdqa xmm0, [a]        ; quattro numeri con una lettura
-    paddd xmm0, [b]         ; quattro somme con un'istruzione
+    ; Legge quattro numeri in una volta: xmm0 contiene 16 byte.
+    movdqa xmm0, [a]
+    ; Quattro somme insieme.
+    paddd xmm0, [b]
+    ; Scrive i quattro risultati.
     movdqa [a], xmm0
-    mov ebx, [a]            ; il primo
-    mov r12d, [a+12]        ; il quarto
+    ; Il primo risultato, 11.
+    mov ebx, [a]
+    ; Il quarto, 44.
+    mov r12d, [a+12]
 
+    ; Prepara la richiesta al sistema numero 60: terminare il programma.
     mov rax, 60
+    ; Il codice 0 dice che tutto è andato bene.
     mov rdi, 0
+    ; Chiede al sistema di eseguire: qui il programma finisce.
     syscall
 ```
 ```registri

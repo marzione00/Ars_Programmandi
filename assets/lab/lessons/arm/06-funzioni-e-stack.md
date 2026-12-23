@@ -5,24 +5,40 @@ obiettivo: Chiamare una funzione, passare argomenti e salvare i registri.
 `bl` salta a un’etichetta e mette in `x30` l’indirizzo dell’istruzione successiva; `ret` riprende da quell’indirizzo. Una funzione che non ne chiama altre non tocca la memoria.
 
 ```esempio
+// Definisce una funzione che calcola il quadrato di un numero e la chiama due volte.
+
+// Da qui in poi ci sono le istruzioni del programma.
 .text
+// Rende visibile al sistema il punto di partenza.
 .global _start
 
 // quadrato: riceve un numero in x0, restituisce il quadrato in x0
 quadrato:
+    // Moltiplica il numero per sé stesso: il risultato resta in x0.
     mul x0, x0, x0
+    // ret torna all’istruzione dopo la chiamata.
     ret
 
+// Il programma comincia da qui.
 _start:
+    // Prepara il primo argomento.
     mov x0, #9
+    // bl salta alla funzione e mette in x30 l’indirizzo a cui tornare.
     bl quadrato
+    // Conserva il primo risultato, 81.
     mov x19, x0
+    // Prepara il secondo argomento.
     mov x0, #4
+    // Chiama di nuovo la funzione.
     bl quadrato
-    add x19, x19, x0            // 81 + 16
+    // Aggiunge il secondo risultato: 81 + 16.
+    add x19, x19, x0
 
+    // Il codice 0 dice che tutto è andato bene.
     mov x0, #0
+    // Prepara la richiesta al sistema numero 93: terminare il programma.
     mov x8, #93
+    // Chiede al sistema di eseguire: qui il programma finisce.
     svc #0
 ```
 ```registri
@@ -46,36 +62,63 @@ Affinché funzioni scritte da persone diverse possano collaborare si segue una c
 Una seconda chiamata riscrive `x30`. Una funzione che ne chiama un’altra deve quindi conservarlo sullo stack, una zona di memoria in cui l’ultimo valore depositato è il primo a essere ripreso. Il registro `sp` ne indica la cima e deve restare un multiplo di 16: per questo si salvano due registri per volta, con `stp` e `ldp`.
 
 ```esempio
+// Una funzione che ne chiama un’altra e mette al sicuro i registri che le servono.
+
+// Da qui in poi ci sono le istruzioni del programma.
 .text
+// Rende visibile al sistema il punto di partenza.
 .global _start
 
 // somma_quadrati: x0 al quadrato più x1 al quadrato
 somma_quadrati:
-    stp x29, x30, [sp, #-32]!   // riserva 32 byte e salva i primi due registri
-    stp x19, x20, [sp, #16]     // altri due, nella parte restante
-    mov x19, x1                 // il secondo argomento servirà dopo la chiamata
+    // Riserva 32 byte sullo stack e vi salva due registri; x30 è l’indirizzo di ritorno, che la prossima chiamata cambierebbe.
+    stp x29, x30, [sp, #-32]!
+    // Salva altri due registri, che appartengono a chi ha chiamato.
+    stp x19, x20, [sp, #16]
+    // Il secondo argomento servirà dopo la chiamata.
+    mov x19, x1
+    // Calcola il quadrato del primo argomento, già in x0.
     bl quadrato
+    // Conserva il risultato.
     mov x20, x0
+    // Prepara il secondo argomento.
     mov x0, x19
+    // Calcola il secondo quadrato.
     bl quadrato
+    // Somma i due risultati.
     add x0, x0, x20
-    ldp x19, x20, [sp, #16]     // riprende i valori di chi ha chiamato
+    // Rimette i registri com’erano.
+    ldp x19, x20, [sp, #16]
+    // Riprende l’indirizzo di ritorno e restituisce lo spazio dello stack.
     ldp x29, x30, [sp], #32
+    // Torna a chi ha chiamato.
     ret
 
+// La funzione che calcola un quadrato.
 quadrato:
+    // Moltiplica il numero per sé stesso.
     mul x0, x0, x0
+    // Torna a chi ha chiamato.
     ret
 
+// Il programma comincia da qui.
 _start:
+    // Un valore che non deve andare perso.
     mov x19, #1000
+    // Il primo argomento.
     mov x0, #3
+    // Il secondo argomento.
     mov x1, #4
+    // Chiama la funzione.
     bl somma_quadrati
+    // Il risultato è 25, e x19 vale ancora 1000.
     mov x21, x0
 
+    // Il codice 0 dice che tutto è andato bene.
     mov x0, #0
+    // Prepara la richiesta al sistema numero 93: terminare il programma.
     mov x8, #93
+    // Chiede al sistema di eseguire: qui il programma finisce.
     svc #0
 ```
 ```registri
@@ -92,29 +135,50 @@ Che cosa succede senza salvare `x30`? La funzione torna all’istruzione che seg
 Una funzione può chiamare se stessa, perché ogni chiamata deposita sullo stack il proprio indirizzo di ritorno e i propri dati.
 
 ```esempio
+// Calcola il fattoriale di 5 con una funzione che richiama sé stessa.
+
+// Da qui in poi ci sono le istruzioni del programma.
 .text
+// Rende visibile al sistema il punto di partenza.
 .global _start
 
 // fattoriale: n in x0, risultato in x0
 fattoriale:
+    // Confronta il numero con 1.
     cmp x0, #1
+    // Se è più grande serve un’altra chiamata.
     b.gt 1f
-    mov x0, #1                  // caso che si risolve subito
+    // Il caso che si risolve subito: il fattoriale di 1 è 1.
+    mov x0, #1
+    // Torna a chi ha chiamato.
     ret
-1:  stp x0, x30, [sp, #-16]!    // n e l'indirizzo di ritorno
+// Mette sullo stack il numero e l’indirizzo di ritorno: la chiamata li cambierebbe.
+1:  stp x0, x30, [sp, #-16]!
+    // Il numero precedente.
     sub x0, x0, #1
-    bl fattoriale               // x0 = (n-1)!
-    ldp x1, x30, [sp], #16      // x1 = n
+    // In x0 arriva il fattoriale del numero precedente.
+    bl fattoriale
+    // Riprende il numero e l’indirizzo di ritorno.
+    ldp x1, x30, [sp], #16
+    // Moltiplica il numero per il risultato.
     mul x0, x0, x1
+    // Torna a chi ha chiamato.
     ret
 
+// Il programma comincia da qui.
 _start:
+    // Il numero di cui calcolare il fattoriale.
     mov x0, #5
+    // Chiama la funzione.
     bl fattoriale
+    // Conserva il risultato, 120.
     mov x19, x0
 
+    // Il codice 0 dice che tutto è andato bene.
     mov x0, #0
+    // Prepara la richiesta al sistema numero 93: terminare il programma.
     mov x8, #93
+    // Chiede al sistema di eseguire: qui il programma finisce.
     svc #0
 ```
 ```registri

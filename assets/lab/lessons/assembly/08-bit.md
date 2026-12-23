@@ -12,19 +12,33 @@ Le operazioni logiche lavorano su ogni coppia di bit in modo indipendente. Combi
 | `not` | inverte ogni bit | |
 
 ```esempio
+; Spegne, accende e inverte singoli bit.
+
+; Da qui in poi ci sono le istruzioni del programma.
 section .text
+; Rende visibile al sistema il punto di partenza.
 global _start
 
+; Il programma comincia da qui.
 _start:
+    ; Un numero scritto in base due.
     mov rbx, 0b11010110
-    and rbx, 0b00001111     ; restano i quattro bit bassi
+    ; and conserva i bit dove il secondo numero ha 1: restano i quattro più bassi.
+    and rbx, 0b00001111
+    ; Lo stesso numero di partenza.
     mov r12, 0b11010110
-    or r12, 0b00000001      ; imposta il bit 0
+    ; or accende i bit dove il secondo numero ha 1: qui l’ultimo.
+    or r12, 0b00000001
+    ; Ancora lo stesso numero.
     mov r13, 0b11010110
-    xor r13, 0b11111111     ; inverte gli otto bit bassi
+    ; xor inverte i bit dove il secondo numero ha 1: tutti e otto.
+    xor r13, 0b11111111
 
+    ; Prepara la richiesta al sistema numero 60: terminare il programma.
     mov rax, 60
+    ; Il codice 0 dice che tutto è andato bene.
     mov rdi, 0
+    ; Chiede al sistema di eseguire: qui il programma finisce.
     syscall
 ```
 ```registri
@@ -40,19 +54,33 @@ r13 = 0b00101001
 `shl` sposta i bit a sinistra e riempie con zeri: ogni posizione equivale a una moltiplicazione per 2. `shr` li sposta a destra e divide per 2 un numero senza segno; `sar` conserva il segno.
 
 ```esempio
+; Moltiplica e divide per potenze di due spostando i bit.
+
+; Da qui in poi ci sono le istruzioni del programma.
 section .text
+; Rende visibile al sistema il punto di partenza.
 global _start
 
+; Il programma comincia da qui.
 _start:
+    ; Il numero di partenza.
     mov rbx, 5
-    shl rbx, 3              ; 5 * 8
+    ; Tre posti a sinistra: 5 × 8 = 40.
+    shl rbx, 3
+    ; Un altro numero.
     mov r12, 200
-    shr r12, 2              ; 200 / 4
+    ; Due posti a destra: 200 / 4 = 50.
+    shr r12, 2
+    ; Un numero negativo.
     mov r13, -40
-    sar r13, 3              ; -40 / 8
+    ; sar conserva il segno: −40 / 8 = −5.
+    sar r13, 3
 
+    ; Prepara la richiesta al sistema numero 60: terminare il programma.
     mov rax, 60
+    ; Il codice 0 dice che tutto è andato bene.
     mov rdi, 0
+    ; Chiede al sistema di eseguire: qui il programma finisce.
     syscall
 ```
 ```registri
@@ -68,17 +96,29 @@ Quando il numero di posizioni non è noto in anticipo deve trovarsi in `cl`: `sh
 Un colore può occupare tre byte: rosso, verde e blu. Per estrarre il verde si spostano i bit di otto posizioni e si conservano gli otto bassi.
 
 ```esempio
+; Estrae il verde da un colore scritto in un solo numero.
+
+; Da qui in poi ci sono le istruzioni del programma.
 section .text
+; Rende visibile al sistema il punto di partenza.
 global _start
 
+; Il programma comincia da qui.
 _start:
-    mov rdi, 0x3A7FC2       ; rosso 3A, verde 7F, blu C2
+    ; Tre componenti di 8 bit: rosso 3A, verde 7F, blu C2.
+    mov rdi, 0x3A7FC2
+    ; Copia il colore.
     mov rbx, rdi
+    ; Sposta il verde negli otto bit più bassi.
     shr rbx, 8
+    ; Spegne tutti gli altri bit: resta 7F.
     and rbx, 0xFF
 
+    ; Prepara la richiesta al sistema numero 60: terminare il programma.
     mov rax, 60
+    ; Il codice 0 dice che tutto è andato bene.
     mov rdi, 0
+    ; Chiede al sistema di eseguire: qui il programma finisce.
     syscall
 ```
 ```registri

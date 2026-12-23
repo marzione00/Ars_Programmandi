@@ -15,11 +15,12 @@ import {TraceView} from './trace/view.mjs';
 import {VOICES} from './trace/voice.mjs';
 import {evaluate} from './checks.mjs';
 import {themeButton} from './theme.mjs';
+import {fit} from './notes.mjs';
 import {makeZip} from '../zip.mjs';
 import {readArchive} from './archive.mjs';
 
 if(window.top!==window.self){document.body.replaceChildren('Apri il laboratorio in una scheda propria.');throw Error('Il laboratorio non si apre dentro un’altra pagina.');}
-const requested=new URLSearchParams(location.search).get('linguaggio'),info=languageOf(requested);
+const asked=new URLSearchParams(location.search),info=languageOf(asked.get('linguaggio'));
 if(!info){location.replace('./');await new Promise(()=>{/* the entry page is about to replace this one */});}
 try{localStorage.setItem(LAST_KEY,info.id);}catch{}
 
@@ -154,7 +155,7 @@ $('project-picker').onchange=async event=>{
 };
 
 $('erase').onclick=async()=>{
-  if(!confirm('Cancellare da questo browser i file di Python, C++, Java e dei due assembly? Scarica prima ciò che vuoi conservare: l’operazione non si può annullare.'))return;
+  if(!confirm('Cancellare da questo browser i file dei sei laboratori? Il banco di analisi di R ha un comando proprio. Scarica prima ciò che vuoi conservare: l’operazione non si può annullare.'))return;
   saver.closed=true;engine.stop();
   try{
     await eraseAll();
@@ -267,7 +268,7 @@ function describe(result,text,unit,bad){
   else if(place&&!result.missing)output.explain({title:result.status==='compile'?'Errore nel testo del programma':'Errore durante l’esecuzione',text:'Il messaggio indica il punto del programma da controllare.',place});
 }
 function offerPackage(name){
-  output.explain({title:'Pacchetto da scaricare',text:`${name} non è incluso nel sito. Si può scaricare dalla distribuzione di Pyodide, ospitata da jsDelivr. Il file viene controllato con l’impronta pubblicata da Pyodide.`,extra:[button('Scarica '+name+' ed esegui di nuovo',async event=>{
+  output.explain({title:'Pacchetto da scaricare',text:`${name} non è incluso nel sito. Si può scaricare ${language.packages.from}.`,extra:[button('Scarica '+name+' ed esegui di nuovo',async event=>{
     event.target.disabled=true;state.running=true;state.phase='avvio';controls();
     try{await engine.install({name},{progress:({label,loaded,total})=>say(total?`${label} ${Math.round(100*loaded/total)}%`:label)});state.running=false;run();}
     catch(error){failed(error);end();}
@@ -429,12 +430,15 @@ function place(unit,files,replace){
   for(const [name,text] of Object.entries(files))if(replace||!project.files.has(unit+name))project.write(unit+name,encode(text));
   project.show(unit+Object.keys(files)[0]);showActive();area('code');
 }
+// The comments are as wide as the editor: on a phone nobody has to scroll sideways to read them.
+function fitted(code){return fit(code,language.grammar,Math.max(30,Math.min(96,editor.columns)));}
 function openExample(lesson,number,example){
   keep();
-  const unit=lesson.collection?`esempi/${lesson.id.slice(0,2)}-${example.id}/`:folder('lezioni',lesson,'esempio-'+number),path=unit+language.file,old=project.files.get(path);
-  if(old&&decode(old)!==example.code&&!confirm('Hai modificato questo esempio. Sostituirlo con il testo originale?')){project.show(path);showActive();area('code');return;}
+  const unit=lesson.collection?`esempi/${lesson.id.slice(0,2)}-${example.id}/`:folder('lezioni',lesson,'esempio-'+number),path=unit+language.file,old=project.files.get(path),written=old&&decode(old),plain=text=>fit(text,language.grammar,1e6).replace(/\s+(?:#|\/\/|;)?\s*/g,' '),
+    code=fitted(example.code);
+  if(old&&written!==code&&plain(written)!==plain(example.code)&&!confirm('Hai modificato questo esempio. Sostituirlo con il testo originale?')){project.show(path);showActive();area('code');return;}
   for(const open of [...project.open])if(/^(?:lezioni|esempi)\//.test(open)&&!open.startsWith(unit))project.close(open);
-  place(unit,{[language.file]:example.code,...example.files},true);
+  place(unit,{[language.file]:code,...example.files},true);
   $('input-field').value=project.input=example.input;say('Esempio aperto. Premi Esegui.'+(example.input?' I valori che legge sono già nella scheda Ingresso.':''));
 }
 // An example followed at once: the view of the machine that the lesson talks about is already open.
@@ -500,6 +504,8 @@ $('console').onsubmit=async event=>{
 $('console-field').onkeydown=event=>{if(event.key!=='ArrowUp'&&event.key!=='ArrowDown')return;event.preventDefault();past=Math.max(0,Math.min(history.length,past+(event.key==='ArrowUp'?-1:1)));$('console-field').value=history[past]??'';};
 
 // ---- Guide
+// Another page for the same language, where there is one.
+const beside=()=>language.aside?[el('h3',{},language.aside.title),el('p',{},language.aside.text),el('a',{class:'button',href:language.aside.href},language.aside.link)]:[];
 function renderGuide(){
   const list=el('div',{}),search=el('input',{type:'search',id:'guide-search',autocomplete:'off',oninput:()=>fill(search.value)});
   const code=text=>study.code(text);
@@ -510,7 +516,7 @@ function renderGuide(){
     list.replaceChildren(...(cards.length||tables.length?[...cards,...tables]:[el('p',{class:'empty'},'Nessuna voce corrisponde alla ricerca.')]));
   };
   fill('');scrollable($('panel-guide'));
-  $('panel-guide').replaceChildren(el('p',{class:'eyebrow'},'Guida'),el('h2',{},'In breve: '+language.name),el('label',{for:'guide-search'},'Cerca nella guida'),search,list,el('h3',{},'Limiti del laboratorio'),el('p',{},language.limits),
+  $('panel-guide').replaceChildren(el('p',{class:'eyebrow'},'Guida'),el('h2',{},'In breve: '+language.name),el('label',{for:'guide-search'},'Cerca nella guida'),search,list,el('h3',{},'Limiti del laboratorio'),el('p',{},language.limits),...beside(),
     el('p',{class:'about'},'Ars Programmandi, di Marzio De Corato, 2026. ',el('a',{href:'crediti.html'},'Licenza e crediti'),'.'));
 }
 
@@ -548,7 +554,7 @@ if(tracer){
   $('tab-inspector').hidden=$('debug-tools').hidden=$('near-steps').hidden=$('widen').hidden=false;
   // On a phone the editor and the drawing are not visible together: the commands are in both places.
   $('near-steps').append(...['watch','step','back','resume'].map(id=>button($(id).textContent,()=>$(id).click(),{data:{for:id}})));
-  machineView=language.debug?new MachineView($('inspector'),{language:info.id,processor:language.processor,describe:language.describe,seek,lesson}):new TraceView($('inspector'),{language:info.id,translate:()=>tracer.translate(),lesson,voice:VOICES[language.trace],seek,title:path=>pathOf({path})===state.source?'':path});machineView.show(null);
+  machineView=language.debug?new MachineView($('inspector'),{language:info.id,processor:language.processor,describe:language.describe,seek,lesson}):new TraceView($('inspector'),{language:info.id,translate:recording=>language.translate?.(recording,tracer)??tracer.translate(),lesson,voice:language.voice??VOICES[language.trace],seek,title:path=>pathOf({path})===state.source?'':path});machineView.show(null);
 }
 if(language.console)$('console-field').placeholder=language.console;
 
@@ -566,12 +572,15 @@ try{project=new Project(stored);}catch{project=new Project();say('La copia salva
 // The last changes of a page closed too soon, kept apart by the saver.
 const draft=mine?takeDraft(info.id):null;
 if(draft?.path)try{project.show(project.write(draft.path,encode(draft.text)));}catch{/* the file can no longer have that name */}
-if(!project.files.size){project.write(language.file,encode(language.template));project.show(language.file);}
+if(!project.files.size){project.write(language.file,encode(fitted(language.template)));project.show(language.file);}
 if(!project.active)project.show([...project.files.keys()][0]);
 {const shared={language,openExample,follow:tracer?followExample:null};study=new Study({host:$('panel-path'),...shared,openExercise,check,stop});gallery=new Gallery({host:$('panel-examples'),...shared});}
-showActive();renderGuide();
+$('file-list').after(...beside());showActive();renderGuide();
 await study.index();
-if(await recognise(project.active))await study.open(exerciseOf(project.active).lesson.id+'.md',false);
+// The address can ask for a lesson, as the R workbench does.
+const wanted=/^(?:calcolatore\/|sicurezza\/)?[\w-]+\.md$/.exec(asked.get('lezione')??'')?.[0];
+if(wanted)await study.open(wanted,false);
+else if(await recognise(project.active))await study.open(exerciseOf(project.active).lesson.id+'.md',false);
 if(!$('status').dataset.error||$('status').dataset.error==='false')say(`Pronto. Il motore di ${language.name} si carica alla prima esecuzione (${info.size}).`);
 // On the first visit the service worker arrives after the files of the page: it is told which ones to keep,
 // so that the laboratory opens without network from the second visit on.

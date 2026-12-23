@@ -1,43 +1,59 @@
-# 4.2.0 · Stato delle verifiche
+# 4.3.0 · Stato delle verifiche
 
 Verifica del 23 dicembre 2026.
 
 ## Che cosa cambia
 
-L’esecuzione al rallentatore esce dal processore e mostra tutto il calcolatore, per qualunque programma e in ogni linguaggio.
+R entra nella stessa pagina degli altri linguaggi, gli esempi diventano 653 e ogni programma è spiegato riga per riga.
 
-- **Scheda madre.** Il disegno si accende a ogni passaggio secondo ciò che il programma fa: quali blocchi escono dalle cache, quale chiamata di sistema raggiunge il disco, la grafica o la tastiera, quanto dura il viaggio. Nell’assembly ogni tratto comincia con la fase a cui appartiene. Su uno schermo piccolo l’inquadratura segue il dato.
-- **Due calcolatori.** Quello da tavolo accompagna R, Python, C++, Java e assembly x86. I programmi in assembly ARM hanno un calcolatore su una sola scheda, con nuclei e grafica nello stesso chip.
-- **Dentro i componenti.** Nucleo, RAM, disco, schermo, tastiera, alimentazione: ogni vista prende dal passaggio ciò che attraversa quel componente. La RAM ricava canale, banco, riga e colonna dall’indirizzo e ricorda le righe aperte.
-- **Tempi e accensione.** Una torre per ogni durata, con un piano ogni volta che il tempo si moltiplica per dieci; sette tappe dal pulsante al programma.
-- **Viste in ordine.** Sedici viste in sei livelli, dal testo alla macchina: Programma, Processore, Memoria, Sistema, Dispositivi, Calcolatore. Un quadratino segnala i livelli in cui il passaggio fa succedere qualcosa. La scheda che le contiene si chiama **Passo passo** in tutti i laboratori; prima era Variabili, Memoria o Processore.
-- **Animazioni.** Più lente e più regolari, in tutti i laboratori. Una scena dura quanto serve per leggere la sua frase; una vista con più movimenti rallenta il passaggio. Ciò che si muove sta su un piano separato dal disegno, così il telefono ridisegna soltanto quello; oggetti, righe e frecce compaiono, si spostano e svaniscono gradualmente; il testo occupa sempre lo stesso spazio e ciò che sta sotto non salta.
-- **Lezioni.** Cinque nuove in «Come funziona un calcolatore»: scheda madre, RAM, disco, schermo, corrente e calore. Le lezioni del percorso sono ventuno.
+- **R come Python.** `lab.html?linguaggio=r` ha percorso, esempi, file, guida, uscita, ingresso, console, punti di arresto e **Passo passo** con le sedici viste in sei livelli, scheda madre compresa. Un programma più lungo di mille passaggi prosegue da dove si è arrivati. La pagina di prima resta come **Banco di analisi**, con notebook, progetti e pacchetti.
+- **Lezioni di R.** Dieci lezioni sul linguaggio, con esercizi controllati dalla pagina, oltre a quelle comuni sul calcolatore e sul codice sicuro.
+- **Esempi commentati.** Ogni programma comincia dicendo che cosa fa; poi ogni istruzione ha una frase che la spiega a chi non conosce il linguaggio. Nella galleria e nelle lezioni la spiegazione sta sopra la riga a cui si riferisce, nell’editor diventa un commento che segue la larghezza dello schermo, al rallentatore compare accanto alla riga in corso. Lo stesso vale per i programmi delle lezioni e per quello con cui si apre ogni laboratorio.
+- **Programmi completi.** Cento programmi nuovi e più lunghi, nei sei linguaggi: analisi di dati, giochi, simulatori, archivi, piccoli interpreti, strutture di dati, routine in assembly.
 
-Il calcolatore disegnato è un modello: tempi tipici, cache in miniatura, indirizzi presi in ordine. La pagina lo dice, e dice che il browser non può leggere i componenti di chi guarda.
+| Linguaggio | Esempi |
+|---|---|
+| R | 141 |
+| Python | 163 |
+| C++ | 107 |
+| Java | 98 |
+| Assembly x86 | 72 |
+| Assembly ARM | 72 |
 
 ## Verifiche automatiche
 
 | Verifica | Esito e perimetro |
 |---|---|
-| JavaScript | 263 test Node superati. I nuovi controllano il percorso di ogni passaggio, che ogni tratto usi parti e strade disegnate in entrambi i calcolatori, la scomposizione degli indirizzi, le righe aperte, la scala dei tempi, i caratteri a punti. |
-| Confronto con l’esecuzione ordinaria | `tests/execution.py`: Python 284 programmi e 19.079 passaggi; C++ 223 programmi e 21.034; Java 216 programmi e 20.088; R 223 programmi e 7.120; assembly x86 149 programmi e 18.133; assembly ARM 150 programmi e 15.617. Stesso esito e stesso testo con e senza osservazione. A ogni passaggio esaminato si aprono le viste consuete e la scheda madre; le altre otto parti del calcolatore a turno. |
-| Visita alle nuove viste | Nei due assembly: scheda madre, tocco su un componente, RAM, schermo, tempi, accensione, livelli che restano fermi; su un telefono l’inquadratura che segue il dato e la vista intera. |
-| Lezioni ed esempi | `tests/lessons.py`: 815 programmi eseguiti in Python, C++, Java e nei due assembly, 82 soluzioni e 192 risposte da respingere. Gli esempi di R sono in `tests/execution.py`. |
-| Programmi scritti da altri | Quattrocento programmi pubblici, cento per ciascuno fra Python, R, C++ e Java (`tests/corpus.py`): 258 si eseguono e 256 vengono seguiti con tutte le viste. Gli altri due sono un programma che misura tempi e uno fatto soltanto di commenti e testi. Ripetuta su metà dei programmi dopo l’ultima modifica alle animazioni, la prova dà lo stesso esito. |
-| Fluidità | Su un processore rallentato quattro volte, con uno schermo da telefono: disegno dell’assembly da 20 a 59 immagini al secondo, vista Cache da 20 a 59, disegno di Python da 28 a 59; la scheda madre da 9 a 58 rispetto alla sua prima versione. Misura eseguita fuori dal repository. |
-| Accessibilità | axe-core su tutte le sedici viste, in Python e in assembly ARM, da computer e da telefono, nei due temi: nessuna violazione. Prova eseguita fuori dal repository. |
-| Chromium, motori reali | Le quindici suite di `python3 tools/check.py --browser` superate. Dopo gli ultimi due ritocchi alla scheda madre sono state ripetute le visite ai due assembly e a Python e, dopo il primo, tutti i programmi in assembly. |
+| JavaScript | 280 test Node superati. I nuovi controllano che ogni programma di esempi e lezioni abbia l’introduzione e che nessuna istruzione resti senza spiegazione, l’adattamento dei commenti alla larghezza, la ripresa delle registrazioni lunghe, il ritmo dei disegni di R. |
+| Lezioni ed esempi | `tests/lessons.py`: 1.104 programmi eseguiti nei sei linguaggi, ciascuno con l’uscita scritta nella pagina; 102 soluzioni accettate e 239 risposte da respingere. |
+| Confronto con l’esecuzione ordinaria | `tests/execution.py`: Python 306 programmi e 32.454 passaggi; C++ 236 programmi e 27.089; Java 229 programmi e 23.248; R 318 programmi e 11.534; assembly x86 157 programmi e 23.245; assembly ARM 158 programmi e 20.586; banco di analisi 299 programmi e 11.412. Stesso esito, stesso testo e, in R, stesse variabili e stessi disegni con e senza osservazione. Un programma su tre viene registrato anche da metà in avanti. |
+| Programmi scritti da altri | Duecento programmi pubblici in R (`tests/corpus.py`) con il motore del nuovo laboratorio: 165 si eseguono e 162 vengono seguiti con tutte le viste. Degli altri tre uno misura tempi, uno chiede cinque miliardi di divisioni, uno cerca di proposito il limite della ricorsione. Ventidue chiedono un pacchetto o un servizio che manca, tredici non sono programmi interi. |
+| Codice nativo | I programmi completi in assembly x86 danno la stessa uscita anche fuori dal simulatore; quelli ARM sono accettati da clang; quelli C++ si compilano con `-Wall -Wextra` senza avvisi. Prova eseguita fuori dal repository. |
+| Accessibilità | axe-core su percorso, esempi, file e guida in R, Python e C++, e su tutte le viste di R, da computer e da telefono, nei due temi: nessuna violazione. Prova eseguita fuori dal repository. |
+| Chromium, motori reali | Le quindici suite di `python3 tools/check.py --browser` superate, con i sei laboratori, in più passate. Python, C++ e assembly al rallentatore sono stati seguiti prima degli ultimi ritocchi, che riguardano il motore di R e il livello dei titoli nelle sue viste; tutto ciò che usa R è stato ripetuto dopo. |
 | Integrità | SHA-256 di tutti i file e SRI delle risorse locali rigenerati e verificati. I file di `vendor/` sono invariati. |
+
+## Difetti trovati e corretti
+
+- Un programma R che disegna in un ciclo, per esempio tremila punti uno alla volta, esauriva la memoria del browser: ogni comando spediva alla pagina un’immagine intera. Ora i disegni partono a un ritmo limitato e l’ultimo arriva sempre; il risultato è uguale a quello di un solo comando.
+- Un programma R che cambiava cartella con `setwd()` poteva interrompere il motore, e i file temporanei restavano per l’esecuzione successiva.
+- Le registrazioni di R oltre i mille passaggi non proseguivano, e il racconto si fermava con un errore se cominciava a metà di un ciclo.
+- Senza rete il laboratorio di R restava in attesa. Ora dice che cosa manca.
+- Un avviso nato in una funzione seguita al rallentatore nominava una copia interna; ora nomina la chiamata scritta nel programma.
+- Una ricorsione arrivava meno a fondo al rallentatore che in un’esecuzione ordinaria.
+- Un programma R che scrive senza fine veniva fermato con il messaggio sbagliato e, con righe molto corte, solo dopo minuti. In ogni linguaggio la prova ora comprende un programma di questo tipo.
+- Sul telefono i titoli delle viste di R saltavano due livelli per chi usa un lettore di schermo.
 
 ## Limiti noti
 
-- **Modello.** In R, Python e Java gli indirizzi non sono visibili: quelli della RAM vengono dal modello usato nella vista Cache. Disco, schermo e tastiera mostrano il percorso tipico: il laboratorio non sa se un file sia già in memoria, e lo dice.
-- **Un passaggio, tre dispositivi.** Se una riga chiede più servizi, la scheda madre mostra gli ultimi tre; la vista **Sistema operativo** li elenca tutti.
-- Restano gli altri limiti descritti nella [4.1.0](REPORT-4.1.0.md).
+- **R ha bisogno della rete.** Gli altri cinque laboratori, una volta aperti, funzionano anche senza. Il motore di R legge i propri file mentre lavora con richieste che non passano dalla copia conservata dal browser.
+- **Ricorsione in R.** Una funzione che richiama sé stessa arriva a circa cento livelli; oltre, R nel browser si ferma con il messaggio «evaluation nested too deeply».
+- **Banco di analisi.** Notebook, progetti e pacchetti di R restano nella pagina di prima.
+- Restano gli altri limiti descritti nella [4.2.0](REPORT-4.2.0.md).
 
 ## Non verificati
 
+- Scaricamento di un pacchetto R da `repo.r-wasm.org` nel nuovo laboratorio: da qui il sito non è raggiungibile.
 - Telefoni e tablet reali, Safari di Apple, Firefox, lettori di schermo.
 
-Il protocollo per le prove manuali è in [COLLAUDO.md](COLLAUDO.md). Risultati storici: [4.1.0](REPORT-4.1.0.md), [4.0.0](REPORT-4.0.0.md), [3.8.1](REPORT-3.8.1.md), [3.8.0](REPORT-3.8.0.md), [3.7.0](REPORT-3.7.0.md), [3.6.0](REPORT-3.6.0.md), [3.5.0](REPORT-3.5.0.md), [3.4.0](REPORT-3.4.0.md), [3.3.0](REPORT-3.3.0.md), [3.2.0](REPORT-3.2.0.md), [3.1.0](REPORT-3.1.0.md), [3.0.0](REPORT-3.0.0.md), [2.3.3](REPORT-2.3.3.md), [2.3.0](REPORT-2.3.0.md), [2.2.0](REPORT-2.2.0.md), [2.1.0](REPORT-2.1.0.md), [2.0.2](REPORT-2.0.2.md), [2.0.1](REPORT-2.0.1.md).
+Il protocollo per le prove manuali è in [COLLAUDO.md](COLLAUDO.md). Risultati storici: [4.2.0](REPORT-4.2.0.md), [4.1.0](REPORT-4.1.0.md), [4.0.0](REPORT-4.0.0.md), [3.8.1](REPORT-3.8.1.md), [3.8.0](REPORT-3.8.0.md), [3.7.0](REPORT-3.7.0.md), [3.6.0](REPORT-3.6.0.md), [3.5.0](REPORT-3.5.0.md), [3.4.0](REPORT-3.4.0.md), [3.3.0](REPORT-3.3.0.md), [3.2.0](REPORT-3.2.0.md), [3.1.0](REPORT-3.1.0.md), [3.0.0](REPORT-3.0.0.md), [2.3.3](REPORT-2.3.3.md), [2.3.0](REPORT-2.3.0.md), [2.2.0](REPORT-2.2.0.md), [2.1.0](REPORT-2.1.0.md), [2.0.2](REPORT-2.0.2.md), [2.0.1](REPORT-2.0.1.md).

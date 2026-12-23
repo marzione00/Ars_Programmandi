@@ -35,6 +35,7 @@ function engine(page='https://lab.example/R_Lab/') {
   self.fetch=input=>{calls.fetch.push(typeof input==='string'?input:input.url);return Promise.resolve('sent');};
   self.importScripts=(...urls)=>{calls.scripts.push(...urls);};
   self.postMessage=data=>calls.reports.push(data);
+  self.performance={now:()=>calls.time??0};
   // Emscripten's allocate(): copies the bytes into the heap of the engine and returns their address.
   self.allocate=(bytes,kind)=>{calls.records.push([Array.from(bytes),kind]);return 0x10000+8*calls.records.length;};
   self.Request=class Request{constructor(url){this.url=url;}};
@@ -404,4 +405,30 @@ test('the allow-list is exactly the JavaScript text carried by the pinned engine
   assert.ok(carried.length>=60);
   // The arguments webR prints into the eval_js call are the ones the gate recognises.
   assert.ok(source.includes('const EVAL_JS = /^globalThis\\.Module\\.webr\\.evalJs\\(0x[0-9a-f]+, [01]\\)$/;'));
+});
+
+test('a program that draws without rest sends the page a few pictures, and the last one is never lost',()=>{
+  const lab=engine(),{self,calls,message}=lab,sent=()=>calls.reports.splice(0).map(report=>report.type==='canvas'?report.data.event==='canvasImage'?`${report.data.image.join('')}`:'pagina':report.type);
+  const picture=self.eval(TRUSTED.find(code=>code.includes("event: 'canvasImage'"))),page=self.eval(TRUSTED.find(code=>code.includes("event: 'canvasNewPage'"))),remove=self.eval(TRUSTED.find(code=>code.includes('delete Module.webr.canvas[')));
+  // Each picture carries what was drawn since the one before.
+  let drawn=[];const sheet={offscreen:{transferToImageBitmap:()=>drawn.splice(0)}};
+  self.Module.webr={canvas:{1:sheet},channel:{write:(data,transfer)=>self.postMessage(data,transfer)}};
+  const draw=what=>{drawn.push(what);picture(1);};
+  page(1);for(let i=0;i<3000;i++)draw('.');
+  const burst=sent();assert.equal(burst[0],'pagina');assert.equal(burst.length,25);assert.equal(drawn.length,3000-24);
+  // Text does not hurry the pictures; time does.
+  self.postMessage({type:'stdout',data:'ciao'});assert.deepEqual(sent(),['stdout']);
+  calls.time=100;draw('x');assert.deepEqual(sent(),['.'.repeat(3000-24)+'x']);
+  // The end of a run, a new sheet, a sheet that closes and the answer to a request come after what is waiting.
+  draw('a');self.postMessage({type:'stdout',data:'\u0001abc123:e"avviso"'});assert.deepEqual(sent(),['stdout']);
+  self.postMessage({type:'stdout',data:'\u0001abc123:f{"status":"ok"}'});assert.deepEqual(sent(),['a','stdout']);
+  draw('b');page(1);assert.deepEqual(sent(),['b','pagina']);
+  draw('c');self.postMessage({type:'response'});assert.deepEqual(sent(),['c','response']);
+  draw('d');remove(1);assert.deepEqual(sent(),['d']);assert.equal(self.Module.webr.canvas[1],undefined);
+  // Sheets without end: after some of them nothing leaves, until the page asks for something else.
+  self.Module.webr.canvas[1]=sheet;message({type:'request'});for(let i=0;i<500;i++){page(1);draw('.');}
+  self.postMessage({type:'response'});assert.equal(sent().filter(what=>what==='pagina').length,48);
+  message({type:'request'});drawn=[];page(1);draw('e');self.postMessage({type:'response'});assert.deepEqual(sent(),['pagina','e','response']);
+  // A sheet that R keeps for itself sends nothing.
+  self.Module.webr.canvas[1]={capture:true};page(1);picture(1);self.postMessage({type:'response'});assert.deepEqual(sent(),['response']);
 });

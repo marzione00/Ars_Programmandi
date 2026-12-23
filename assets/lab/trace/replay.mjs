@@ -1,22 +1,8 @@
 // The commands that move along the recording of a script of R. The script has already run: here nothing is
 // executed, and going back is always possible.
 import {$} from '../dom.mjs';
-import {ScriptRecording,VOICE} from './r.mjs';
+import {ScriptRecording,VOICE,scriptCode} from './r.mjs';
 import {TraceView} from './view.mjs';
-
-// R code from the same release as the page: the one that records a script, and the one that gives the
-// instructions of its statements.
-async function source(name){
-  const answer=await fetch(new URL('../engines/'+name,import.meta.url));
-  if(!answer.ok)throw Error('Il file che segue lo script non è disponibile. Controlla la rete e riprova.');
-  return answer.text();
-}
-export const recorder=()=>source('observe.R'),translator=()=>source('bytecode.R');
-// The instructions of a script for the lens. ask(texts): a promise of the instructions of each statement.
-export async function scriptCode(recording,ask){
-  const {statements}=recording,rows=await ask(statements.map(({path,line,column,endLine,endColumn})=>recording.slice(path,line,column,endLine,endColumn)));
-  return {of:statement=>{const found=statement.kind==='FunctionDef'&&!rows[statements.indexOf(statement)]?.some(([,,name])=>name==='SETVAR')?[]:rows[statements.indexOf(statement)];return found?.length?[{title:'',rows:found}]:[];}};
-}
 
 export class Replay{
   #turn=0;
@@ -24,7 +10,7 @@ export class Replay{
   // statements. lesson(file): opens a lesson.
   constructor(moved,{ask,lesson}={}){
     this.moved=moved;this.recording=null;this.steps=0;this.playing=false;
-    this.view=new TraceView($('trace-view'),{voice:VOICE,language:'r',translate:recording=>scriptCode(recording,ask),lesson,seek:n=>{this.pause();this.#at(n);},title:()=>''});
+    this.view=new TraceView($('trace-view'),{voice:VOICE,language:'r',translate:recording=>scriptCode(recording,ask),lesson,below:3,seek:n=>{this.pause();this.#at(n);},title:()=>''});
     $('trace-play').onclick=()=>this.playing?this.pause():this.play();
     $('trace-step').onclick=()=>{this.pause();if(this.steps<this.recording.last){this.#at(this.steps+1);this.view.play();}};
     $('trace-back').onclick=()=>{this.pause();this.#at(this.steps-1);};

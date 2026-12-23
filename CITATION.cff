@@ -6,7 +6,7 @@ abstract: "Laboratori di programmazione nel browser per R, Python, C++, Java e a
 authors:
   - given-names: Marzio
     family-names: De Corato
-version: 4.2.0
+version: 4.3.0
 date-released: 2026-12-23
 license: CC-BY-NC-SA-4.0
 url: "https://marzione00.github.io/R_Lab/"

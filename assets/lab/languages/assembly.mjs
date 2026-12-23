@@ -15,7 +15,7 @@ export default {
   engine:()=>new AssemblyEngine(processor),processor,
   start:'Preparazione del simulatore',
   debug:true,
-  template:'section .data\n    testo db "Ciao!", 10\n    lunghezza equ $ - testo\n\nsection .text\nglobal _start\n\n_start:\n    mov rax, 1          ; servizio 1: write\n    mov rdi, 1          ; 1 = schermo\n    mov rsi, testo      ; indirizzo del testo\n    mov rdx, lunghezza  ; quanti byte\n    syscall\n\n    mov rax, 60         ; servizio 60: exit\n    mov rdi, 0          ; codice 0 = tutto bene\n    syscall\n',
+  template:'; Scrivi qui il tuo programma e premi Esegui.\n\n; Da qui in poi ci sono i dati.\nsection .data\n    ; Il testo da mostrare; 10 è il codice che manda a capo.\n    testo db "Ciao!", 10\n    ; La sua lunghezza: il punto attuale meno l’inizio.\n    lunghezza equ $ - testo\n\n; Da qui in poi ci sono le istruzioni.\nsection .text\nglobal _start\n\n; Il programma comincia da qui.\n_start:\n    ; Servizio numero 1 del sistema: scrivere.\n    mov rax, 1\n    ; Dove: 1 è lo schermo.\n    mov rdi, 1\n    ; L’indirizzo del testo.\n    mov rsi, testo\n    ; Quanti byte.\n    mov rdx, lunghezza\n    ; Passa la richiesta al sistema operativo.\n    syscall\n\n    ; Servizio numero 60: terminare il programma.\n    mov rax, 60\n    ; Il codice 0 dice che tutto è andato bene.\n    mov rdi, 0\n    ; Qui il programma finisce.\n    syscall\n',
   // A check is written after the program of the student, in the same source.
   checkFile:'verifica.asm',checkPrefix:'@SORGENTE@\nsection .text\n',
   errors:[],
