@@ -6,6 +6,7 @@ import {Editor} from './editor.mjs';
 import {OutputView,explanation} from './output.mjs';
 import {MachineView,variables} from './inspector.mjs';
 import {Study} from './study.mjs';
+import {Gallery} from './gallery.mjs';
 import {Saver,read,takeDraft,eraseAll} from './store.mjs';
 import {execute} from './session.mjs';
 import {Stopped} from './engines/worker-engine.mjs';
@@ -27,7 +28,7 @@ const engine=language.engine();
 // Who goes through a program one step at a time: the simulator of the processor, or the recorder that stands
 // in front of an engine. An ordinary run of the languages with a recorder does not pass through it.
 const tracer=language.debug?engine:language.trace?new Recorder(engine):null;
-let project,saver,editor,output,study,machineView,packages={},session=null;
+let project,saver,editor,output,study,gallery,machineView,packages={},session=null;
 // shown: the file in the editor. source: the program of the last run, to which its messages refer. stops: the
 // breakpoints of the files that are not in the editor. phase: what the engine says it is doing.
 const state={running:false,paused:false,watching:false,sized:false,exercises:new Map(),shown:'',source:'',stops:new Map(),phase:'',focus:null};
@@ -38,6 +39,8 @@ const say=(text,error=false)=>{$('status').textContent=text;$('status').dataset.
 document.title=`${language.name} · Ars Programmandi`;
 $('title').textContent='Laboratorio di '+language.name;
 $('languages').append(...LANGUAGES.map(item=>el('a',{href:item.href,'aria-current':item.id===info.id?'page':null},item.name)));
+// On a phone the row is longer than the screen: the language in use must be in sight.
+{const row=$('languages'),here=row.querySelector('[aria-current]');row.scrollLeft=here.offsetLeft+here.offsetWidth-row.clientWidth;}
 themeButton($('theme'));
 function area(name,focus){
   $('lab').dataset.area=name;
@@ -58,6 +61,7 @@ for(const list of document.querySelectorAll('[role=tablist]')){
 function show(id){
   const chosen=$(id);
   for(const tab of chosen.closest('[role=tablist]').querySelectorAll('[role=tab]')){const active=tab===chosen;tab.setAttribute('aria-selected',String(active));tab.tabIndex=active?0:-1;$(tab.getAttribute('aria-controls')).hidden=!active;}
+  if(id==='tab-examples')gallery?.show();
 }
 function controls(){
   $('run').disabled=state.running||!project.active||!isSource(project.active);
@@ -91,7 +95,7 @@ function showActive(){
 // Examples and exercises have the same file name: the tab says which one it is.
 function label(path){
   const unit=unitOf(path),name=path.slice(unit.length);if(!unit)return name;
-  const example=/^lezioni\/(pc-)?(\d+)-.*-(\d+)\/$/.exec(unit),title=example?`Esempio ${example[1]?'PC ':''}${Number(example[2])}.${example[3]}`:'Esercizio '+(exerciseOf(path)?.exercise.title??unit.split('/')[1].replace(/^\d+-/,''));
+  const example=/^lezioni\/(pc-|sic-)?(\d+)-.*-(\d+)\/$/.exec(unit),title=unit.startsWith('esempi/')?unit.split('/')[1].replace(/^\d+-/,'').replaceAll('-',' '):example?`Esempio ${{'pc-':'PC ','sic-':'SIC '}[example[1]]??''}${Number(example[2])}.${example[3]}`:'Esercizio '+(exerciseOf(path)?.exercise.title??unit.split('/')[1].replace(/^\d+-/,''));
   return name===language.file?title:title+' · '+name;
 }
 function fileRow([path,bytes]){
@@ -150,7 +154,7 @@ $('project-picker').onchange=async event=>{
 };
 
 $('erase').onclick=async()=>{
-  if(!confirm('Cancellare da questo browser i file di Python, C++, Java e assembly? Scarica prima ciò che vuoi conservare: l’operazione non si può annullare.'))return;
+  if(!confirm('Cancellare da questo browser i file di Python, C++, Java e dei due assembly? Scarica prima ciò che vuoi conservare: l’operazione non si può annullare.'))return;
   saver.closed=true;engine.stop();
   try{
     await eraseAll();
@@ -402,9 +406,9 @@ function seek(n){
 }
 const cap=text=>text[0].toUpperCase()+text.slice(1);
 // The lesson that explains what a view of the drawing shows.
-async function lesson(file){show('tab-path');area('study');if($('lab').dataset.wide==='true')widen(false);await study.open('calcolatore/'+file);}
+async function lesson(file){show('tab-path');area('study');if($('lab').dataset.wide==='true')widen(false);await study.open(file.includes('/')?file:'calcolatore/'+file);}
 // The drawing needs room: the lessons can leave theirs.
-function widen(wide){$('lab').dataset.wide=String(wide);$('widen').textContent=wide?'Mostra il percorso':'Allarga il disegno';}
+function widen(wide){$('lab').dataset.wide=String(wide);$('widen').textContent=wide?'Mostra lezioni ed esempi':'Allarga il disegno';}
 
 // ---- Exercises and examples
 const folder=(kind,lesson,name)=>`${kind}/${lesson.id}-${name}/`;
@@ -427,9 +431,9 @@ function place(unit,files,replace){
 }
 function openExample(lesson,number,example){
   keep();
-  const unit=folder('lezioni',lesson,'esempio-'+number),path=unit+language.file,old=project.files.get(path);
-  if(old&&decode(old)!==example.code&&!confirm('Hai modificato questo esempio. Sostituirlo con il testo della lezione?')){project.show(path);showActive();area('code');return;}
-  for(const open of [...project.open])if(open.startsWith('lezioni/')&&!open.startsWith(unit))project.close(open);
+  const unit=lesson.collection?`esempi/${lesson.id.slice(0,2)}-${example.id}/`:folder('lezioni',lesson,'esempio-'+number),path=unit+language.file,old=project.files.get(path);
+  if(old&&decode(old)!==example.code&&!confirm('Hai modificato questo esempio. Sostituirlo con il testo originale?')){project.show(path);showActive();area('code');return;}
+  for(const open of [...project.open])if(/^(?:lezioni|esempi)\//.test(open)&&!open.startsWith(unit))project.close(open);
   place(unit,{[language.file]:example.code,...example.files},true);
   $('input-field').value=project.input=example.input;say('Esempio aperto. Premi Esegui.'+(example.input?' I valori che legge sono già nella scheda Ingresso.':''));
 }
@@ -501,7 +505,7 @@ function renderGuide(){
   const code=text=>study.code(text);
   const fill=query=>{
     const words=query.toLowerCase().split(/\s+/).filter(Boolean),fits=text=>words.every(word=>text.toLowerCase().includes(word));
-    const cards=[language.guide[0],BESIDE,...language.guide.slice(1)].filter(item=>fits(item.join(' '))).map(([title,sample,text])=>el('article',{class:'entry'},el('h3',{},title),code(sample),el('p',{},text)));
+    const cards=[language.guide[0],...BESIDE,...language.guide.slice(1)].filter(item=>fits(item.join(' '))).map(([title,sample,text])=>el('article',{class:'entry'},el('h3',{},title),code(sample),el('p',{},text)));
     const tables=(language.reference??[]).map(([group,rows])=>[group,rows.filter(([name,text])=>fits(name+' '+text))]).filter(([,rows])=>rows.length).map(([group,rows])=>el('table',{class:'data reference'},el('caption',{},group),el('tbody',{},...rows.map(([name,text])=>el('tr',{},el('th',{scope:'row'},name),el('td',{},text))))));
     list.replaceChildren(...(cards.length||tables.length?[...cards,...tables]:[el('p',{class:'empty'},'Nessuna voce corrisponde alla ricerca.')]));
   };
@@ -544,7 +548,7 @@ if(tracer){
   $('tab-inspector').hidden=$('debug-tools').hidden=$('near-steps').hidden=$('widen').hidden=false;$('tab-inspector').textContent=language.inspector;
   // On a phone the editor and the drawing are not visible together: the commands are in both places.
   $('near-steps').append(...['watch','step','back','resume'].map(id=>button($(id).textContent,()=>$(id).click(),{data:{for:id}})));
-  machineView=language.debug?new MachineView($('inspector'),{describe:language.describe,seek,lesson}):new TraceView($('inspector'),{language:info.id,translate:()=>tracer.translate(),lesson,voice:VOICES[language.trace],seek,title:path=>pathOf({path})===state.source?'':path});machineView.show(null);
+  machineView=language.debug?new MachineView($('inspector'),{language:info.id,processor:language.processor,describe:language.describe,seek,lesson}):new TraceView($('inspector'),{language:info.id,translate:()=>tracer.translate(),lesson,voice:VOICES[language.trace],seek,title:path=>pathOf({path})===state.source?'':path});machineView.show(null);
 }
 if(language.console)$('console-field').placeholder=language.console;
 
@@ -564,7 +568,7 @@ const draft=mine?takeDraft(info.id):null;
 if(draft?.path)try{project.show(project.write(draft.path,encode(draft.text)));}catch{/* the file can no longer have that name */}
 if(!project.files.size){project.write(language.file,encode(language.template));project.show(language.file);}
 if(!project.active)project.show([...project.files.keys()][0]);
-study=new Study({host:$('panel-path'),language,openExample,follow:tracer?followExample:null,openExercise,check,stop});
+{const shared={language,openExample,follow:tracer?followExample:null};study=new Study({host:$('panel-path'),...shared,openExercise,check,stop});gallery=new Gallery({host:$('panel-examples'),...shared});}
 showActive();renderGuide();
 await study.index();
 if(await recognise(project.active))await study.open(exerciseOf(project.active).lesson.id+'.md',false);

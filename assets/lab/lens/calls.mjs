@@ -14,14 +14,14 @@ export const HOSTS={
   r:{between:'Interprete e libreria',start:[['execve','Rscript','Rscript", "script.R'],['openat','script.R']],waits:false,says:'R consegna il testo alla libreria'},
   java:{between:'Macchina virtuale',start:[['execve','java','java", "Main'],['openat','Main.class']],waits:false,says:'System.out consegna il testo alla macchina virtuale'},
   cpp:{between:'Libreria di C++',start:[['execve','./programma','./programma']],waits:true,says:'std::cout consegna il testo alla libreria'},
-  assembly:{between:'',start:[['execve','./programma','./programma']],waits:false,says:''},
+  processore:{between:'',start:[['execve','./programma','./programma']],waits:false,says:''},
 };
 const PROCESS={
   python:'Il processo che nasce è l’interprete, un programma già tradotto. Il tuo script è un file di testo: l’interprete lo apre e lo legge.',
   r:'Il processo che nasce è l’interprete, un programma già tradotto. Il tuo script è un file di testo: l’interprete lo apre e lo legge.',
   java:'Il processo che nasce è la macchina virtuale, un programma già tradotto. Il bytecode è un file che la macchina virtuale apre e legge.',
   cpp:'Il processo che nasce è il tuo programma: il file eseguibile contiene già le istruzioni del processore.',
-  assembly:'Il processo che nasce è il tuo programma: il file eseguibile contiene già le istruzioni del processore.',
+  processore:'Il processo che nasce è il tuo programma: il file eseguibile contiene già le istruzioni del processore.',
 };
 // The expressions that ask something of the operating system, besides those that write on the screen.
 const INPUT={python:/\binput\s*\(|\bstdin\b/,cpp:/\bcin\b|\bgetline\s*\(/,java:/\.(?:next(?:Int|Line|Double|Long|Boolean)|readLine)\s*\(/,r:/\breadline\s*\(|\bstdin\b/};
@@ -40,8 +40,8 @@ const writes=(descriptor,text)=>call('write','schermo',`${descriptor}, ${quoted(
 const told=(text,{between})=>({...writes(2,text),report:true,said:`Nessuno ha raccolto l’eccezione. ${{'Macchina virtuale':'La macchina virtuale','Libreria di C++':'La libreria'}[between]??'L’interprete'} scrive il messaggio sul descrittore 2, quello degli errori, poi termina il processo.`});
 const ends=code=>call('exit_group','processi',`${code}) = ?`,`Il kernel chiude il processo: riprende la memoria, chiude i file rimasti aperti e conserva il codice di uscita, ${code}, per chi ha avviato il programma. Da questa chiamata non si torna.`,{asks:'codice '+code,over:true});
 const aborts=(why,lost)=>call('tgkill','processi','pid, tid, SIGABRT) = 0',`${why} La libreria chiama abort, che chiede al kernel di inviare al processo il segnale SIGABRT: il kernel lo chiude.${lost?' Il testo rimasto nel buffer non raggiunge lo schermo; il laboratorio lo mostra ugualmente.':''}`,{asks:'SIGABRT',over:true});
-const starts=([name,file,rest],language)=>name==='execve'
-  ?call(name,'processi',`"${file}", ["${rest}"], …) = 0`,'Il kernel prepara il processo: gli assegna una memoria tutta sua, vi copia le istruzioni dal disco, prepara lo stack e scrive in rip l’indirizzo da cui cominciare. '+PROCESS[language],{asks:file,answers:'processo pronto',start:true})
+const starts=([name,file,rest],language,pc='rip')=>name==='execve'
+  ?call(name,'processi',`"${file}", ["${rest}"], …) = 0`,'Il kernel prepara il processo: gli assegna una memoria tutta sua, vi copia le istruzioni dal disco, prepara lo stack e scrive in '+pc+' l’indirizzo da cui cominciare. '+PROCESS[language],{asks:file,answers:'processo pronto',start:true})
   :call(name,'file',`AT_FDCWD, "${file}", O_RDONLY) = 3`,'Il kernel apre il file e risponde con un numero, il descrittore, che lo identificherà nelle richieste seguenti.',{asks:file,answers:'descrittore 3',start:true});
 function onFile({name,file='',writing=false,number=3,before='',missing=false}){
   if(missing)return refuses(file,'La libreria lo annota nella variabile, che da questo momento vale falso in una condizione, e il programma prosegue.');
@@ -55,13 +55,14 @@ function fileCall(name,file,writing,number){
   if(name==='close')return call(name,'file',number+') = 0','Il file non serve più: il kernel libera il descrittore.'+(writing?' I dati scritti arrivano al disco poco dopo.':''),{asks:'descrittore '+number,answers:'0'});
   return call(name,'file',number+(name==='read'?', …, 4096) = numero di byte letti':', …) = numero di byte scritti'),name==='read'?'Il kernel copia i byte dal disco alla memoria del programma. Se il file è stato usato da poco ne ha già una copia nella RAM, e il disco non serve.':'Il kernel copia i byte dalla memoria del programma alla propria, e più tardi li scrive sul disco.',{asks:'descrittore '+number,answers:'byte'});
 }
-// The exceptions of the processor: their name, their number in the table, and the signal of Linux.
+// The exceptions of an x86-64 processor: their name, their number in the table, and the signal of Linux.
 const TRAPS={
   divide:{vector:'#DE',number:0,title:'divisione impossibile',signal:'SIGFPE',shell:'Floating point exception'},
   segfault:{vector:'#PF',number:14,title:'indirizzo non accessibile',signal:'SIGSEGV',shell:'Segmentation fault'},
   illegal:{vector:'#UD',number:6,title:'istruzione sconosciuta',signal:'SIGILL',shell:'Illegal instruction'},
 };
-const trap=(kind,extra='')=>{const item=TRAPS[kind];return {type:'eccezione',...item,said:`L’istruzione non può essere completata. La CPU passa in modalità kernel e cerca, nella tabella che il kernel ha preparato all’avvio, la voce ${item.number}: ${item.title}. Il kernel invia al processo il segnale ${item.signal}; se il programma non ha una funzione che lo gestisce, il processo viene chiuso e la shell scrive «${item.shell}».${extra}`};};
+const looksUp=item=>`cerca, nella tabella che il kernel ha preparato all’avvio, la voce ${item.number}: ${item.title}`;
+const trap=(kind,extra='',traps=TRAPS,looks=looksUp)=>{const item=traps[kind];return {type:'eccezione',mark:`${item.vector}, voce ${item.number}`,...item,said:`L’istruzione non può essere completata. La CPU passa in modalità kernel e ${looks(item)}. Il kernel invia al processo il segnale ${item.signal}; se il programma non ha una funzione che lo gestisce, il processo viene chiuso e la shell scrive «${item.shell}».${extra}`};};
 
 const TICK='Un orologio, intanto, interrompe il processore da cento a mille volte al secondo: ogni volta il kernel può dare il turno a un altro programma.';
 const nothing=()=>({type:'niente',said:'Questo passaggio usa soltanto il processore e la memoria del programma: il kernel non interviene. '+TICK});
@@ -160,21 +161,23 @@ export class ProgramCalls{
 }
 
 // ---- The simulator of the processor.
-const SERVICES={0:['read','tastiera'],1:['write','schermo'],60:['exit','processi'],231:['exit_group','processi']},ANSWERS={'-9':'EBADF, il descrittore non è aperto','-14':'EFAULT, l’indirizzo non appartiene al programma','-38':'ENOSYS, il servizio non esiste'};
+const ANSWERS={'-9':'EBADF, il descrittore non è aperto','-14':'EFAULT, l’indirizzo non appartiene al programma','-38':'ENOSYS, il servizio non esiste'};
 export class MachineCalls{
+  constructor(processor){this.processor=processor;}
   at(machine){
-    const {status,last,fault,exitCode}=machine,host=HOSTS.assembly,counts=new Map([['execve',1]]);
-    for(const {service} of machine.history)if(service){const [name]=SERVICES[service.number]??['altro'];counts.set(name,(counts.get(name)??0)+1);}
+    const {names,pc,system:{names:services,entering:enters,traps,looks}}=this.processor,{status,last,fault,exitCode,arch:{call:[number,first,second,third,back]}}=machine,host=HOSTS.processore,counts=new Map([['execve',1]]);
+    for(const {service} of machine.history)if(service){const [name]=services[service.number]??['altro'];counts.set(name,(counts.get(name)??0)+1);}
     let events;
-    if(status==='errore')events=TRAPS[fault.kind]?[trap(fault.kind)]:[nothing()];
-    else if(!last)events=host.start.map(item=>starts(item,'assembly'));
+    if(status==='errore')events=(traps??TRAPS)[fault.kind]?[trap(fault.kind,'',traps??TRAPS,looks)]:[nothing()];
+    else if(!last)events=host.start.map(item=>starts(item,'processore',pc));
     else if(!last.service)events=[nothing()];
     else{
-      const {number,bytes:list,answer}=last.service,[name,device]=SERVICES[number]??[null,'processi'],text=list?new TextDecoder().decode(list):'',size=list?.length??0,register=r=>last.regs[r],entering=`In rax c’è ${number}, il numero di ${name??'un servizio'}. syscall conserva rip e i flag, passa in modalità kernel e salta a un indirizzo che il kernel ha scelto all’avvio. `;
-      if(number===60||number===231)events=[{...ends(exitCode),name,line:`${name}(${exitCode}) = ?`,before:entering}];
-      else if(answer<0n)events=[call(name??'syscall',device,name?`${register(7)}, 0x${register(6).toString(16)}, ${register(2)}) = ${answer}`:`${number}) = ${answer}`,`Il kernel rifiuta la richiesta e lascia in rax ${answer}: ${ANSWERS[answer]??'un errore'}. Il programma prosegue, e sta a lui controllare la risposta.`,{asks:'servizio '+number,answers:String(answer),before:entering,refused:true})];
-      else if(name==='write')events=[{...writes(Number(register(7)),text),before:entering}];
-      else if(name==='read')events=[call('read','tastiera',`0, ${quoted(text)}, ${register(2)}) = ${size}`,`Il kernel copia i caratteri nella memoria del programma e lascia in rax il loro numero, ${size}. Finché non si preme Invio il programma resta fermo e il processore lavora per altri.`,{asks:`${register(2)} byte al massimo`,answers:String(size),before:entering})];
+      const {number:asked,kind,bytes:list,answer}=last.service,[name,device]=services[asked]??[null,'processi'],text=list?new TextDecoder().decode(list):'',size=list?.length??0,register=r=>last.regs[r],entering=`In ${names[number]} c’è ${asked}, il numero di ${name??'un servizio'}. ${enters} `;
+      if(kind==='exit')events=[{...ends(exitCode),name,line:`${name}(${exitCode}) = ?`,before:entering}];
+      else if(answer<0n)events=[call(name??'syscall',device,name?`${register(first)}, 0x${register(second).toString(16)}, ${register(third)}) = ${answer}`:`${asked}) = ${answer}`,`Il kernel rifiuta la richiesta e lascia in ${names[back]} ${answer}: ${ANSWERS[answer]??'un errore'}. Il programma prosegue, e sta a lui controllare la risposta.`,{asks:'servizio '+asked,answers:String(answer),before:entering,refused:true})];
+      else if(kind==='write')events=[{...writes(Number(register(first)),text),before:entering}];
+      else if(kind==='read')events=[call('read','tastiera',`0, ${quoted(text)}, ${register(third)}) = ${size}`,`Il kernel copia i caratteri nella memoria del programma e lascia in ${names[back]} il loro numero, ${size}. Finché non si preme Invio il programma resta fermo e il processore lavora per altri.`,{asks:`${register(third)} byte al massimo`,answers:String(size),before:entering})];
+      else if(kind==='pid')events=[call('getpid','processi',`) = ${answer}`,`Il kernel risponde con il numero che identifica il processo, ${answer}, e lo lascia in ${names[back]}.`,{asks:'numero del processo',answers:String(answer),before:entering})];
       else events=[nothing()];
     }
     return {events,counts,waiting:'',host};

@@ -97,6 +97,31 @@ r13 = 4
 
 La vista **Bit** segue il registro appena modificato; dal menu se ne può scegliere un altro. Gli stessi bit si leggono con segno o senza: la vista mostra entrambe le letture. In `r13b`, che ha otto bit, il risultato 260 non entra: il nono bit finisce nel flag CF e resta 4.
 :::
+:::arm
+```esempio vista=bit
+.text
+.global _start
+
+_start:
+    mov x1, #5
+    mov x19, #-300
+    add x19, x19, x1
+    ldr w20, =4000000000
+    adds w20, w20, w20          // 32 bit: 8 miliardi non entrano
+    cset x21, cs                // il riporto, dal flag C
+
+    mov x0, #0
+    mov x8, #93
+    svc #0
+```
+```registri
+x19 = -295
+x20 = 3705032704
+x21 = 1
+```
+
+La vista **Bit** segue il registro appena modificato; dal menu se ne può scegliere un altro. Gli stessi bit si leggono con segno o senza: la vista mostra entrambe le letture. In `w20`, che ha 32 bit, il risultato 8 000 000 000 non entra: il trentatreesimo bit finisce nel flag C e nel registro resta il numero diminuito di $2^{32}$.
+:::
 
 ## I numeri con la virgola
 
@@ -189,6 +214,30 @@ rbx = 37
 r12 = 0
 ```
 :::
+:::arm
+Il simulatore esegue soltanto istruzioni su interi. In un processore reale i numeri con la virgola hanno registri propri, da `d0` a `d31`, e istruzioni proprie, come `fadd`. Quando bastano pochi decimali si può lavorare con interi, scegliendo un’unità più piccola: 12,10 euro diventano 1210 centesimi.
+
+```esempio vista=bit
+.text
+.global _start
+
+_start:
+    mov x0, #1210               // 12,10 euro in centesimi
+    mov x1, #2490               // 24,90 euro
+    add x0, x0, x1
+    mov x2, #100
+    udiv x19, x0, x2            // euro
+    msub x20, x19, x2, x0       // centesimi
+
+    mov x0, #0
+    mov x8, #93
+    svc #0
+```
+```registri
+x19 = 37
+x20 = 0
+```
+:::
 
 :::python cpp java r
 Per questo motivo due numeri con la virgola si confrontano ammettendo una piccola differenza. Gli importi di denaro si conservano di solito in centesimi, come interi.
@@ -273,6 +322,33 @@ rbx = 6
 r12 = 67
 r13 = 0xC3
 r14 = 0xA0
+```
+:::
+:::arm
+```esempio vista=bit
+.data
+nome:   .ascii "Città"
+        lunghezza = . - nome
+
+.text
+.global _start
+
+_start:
+    mov x19, #lunghezza
+    ldr x1, =nome
+    ldrb w20, [x1]              // C
+    ldrb w21, [x1, #4]          // primo byte di à
+    ldrb w22, [x1, #5]          // secondo byte di à
+
+    mov x0, #0
+    mov x8, #93
+    svc #0
+```
+```registri
+x19 = 6
+x20 = 67
+x21 = 0xC3
+x22 = 0xA0
 ```
 :::
 

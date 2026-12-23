@@ -20,9 +20,9 @@ export function preview(bytes){
   return `File non testuale (${size}).`;
 }
 
-// Lessons and exercises live each in a folder of their own, lezioni/NAME/ and esercizi/NAME/, so that two
+// Lessons and exercises live each in a folder of their own, lezioni/NAME/, esempi/NAME/ and esercizi/NAME/, so that two
 // programs with a class called Main never meet. Every other file belongs to the free project.
-const UNIT=/^(?:lezioni|esercizi)\/[^/]+\//;
+const UNIT=/^(?:lezioni|esercizi|esempi)\/[^/]+\//;
 export const unitOf=path=>UNIT.exec(path)?.[0]??'';
 export function unitFiles(files,path){
   const unit=unitOf(path);

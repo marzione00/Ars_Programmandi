@@ -73,7 +73,7 @@ test('the page loads the script first and the offline shell keeps it', () => {
   const head = html.slice(0, html.indexOf('</head>'));
   // Before the style sheets and the module: it must be listening when their integrity check fails.
   assert.match(/<(?:script|link rel="stylesheet")\b[^>]*>/.exec(head)[0], /^<script src="assets\/recover\.js"/);
-  assert.match(head,/<script src="assets\/recover\.js" integrity="sha384-[A-Za-z0-9+/=]+"><\/script>\n<link rel="stylesheet" href="assets\/fonts\.css"/);
+  assert.match(head,/<script src="assets\/recover\.js" integrity="sha384-[A-Za-z0-9+/=]+"><\/script>\n<script src="assets\/guard\.js" integrity="sha384-[A-Za-z0-9+/=]+"><\/script>\n<link rel="stylesheet" href="assets\/fonts\.css"/);
   assert.ok(sw.includes("'assets/recover.js'"));
   assert.ok(!/\b(?:innerHTML|outerHTML|insertAdjacentHTML|createContextualFragment|srcdoc)\b|document\.write|(?<![:.\w])eval\s*\(|new\s+Function\b/.test(source));
 });

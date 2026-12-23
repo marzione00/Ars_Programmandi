@@ -12,6 +12,7 @@ const WAYS={
   cpp:{translator:'Compilatore',made:'Eseguibile',runner:'Processore',from:'main',comment:/^\s*(?:\/\/|$)/},
   java:{translator:'Compilatore',made:'Bytecode',runner:'Macchina virtuale',from:'main',comment:/^\s*(?:\/\/|$)/},
   assembly:{translator:'Assemblatore',made:'Codice macchina',runner:'CPU',from:'_start',comment:/^\s*(?:;|$)/},
+  arm:{translator:'Assemblatore',made:'Codice macchina',runner:'CPU',from:'_start',comment:/^\s*(?:\/\/|$)/},
 };
 const BEFORE='prima dell’esecuzione, una volta sola',DURING='durante l’esecuzione';
 const WIDE={width:880,h:54,script:{text:[8,20,330],reader:[388,20],out:[606,20,266],height:80},program:{source:[8,20,176],translator:[232,20],made:[446,20,218],runner:[712,20],gate:428,height:80}};

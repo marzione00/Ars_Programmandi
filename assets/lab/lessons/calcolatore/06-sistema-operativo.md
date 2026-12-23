@@ -16,7 +16,7 @@ Quando si esegue uno script il processo è l’interprete: lo script è un file 
 :::java
 Quando si esegue un programma in Java il processo è la macchina virtuale: il bytecode è un file, che la macchina virtuale apre e legge.
 :::
-:::cpp assembly
+:::cpp assembly arm
 Il file eseguibile contiene già il codice macchina, quindi il processo è il programma stesso.
 :::
 
@@ -53,6 +53,34 @@ Ciao
 ```
 
 Durante `syscall` il processore conserva `rip` in `rcx` e i flag in `r11`, passa alla modalità privilegiata e salta al kernel. Il kernel controlla che gli indirizzi appartengano al programma, compie il lavoro e restituisce il controllo. In `rax` lascia un risultato: quanti byte ha scritto, oppure un numero negativo che indica l’errore.
+:::
+:::arm
+Sui processori ARM l’istruzione è `svc #0`. Il numero del servizio va in `x8`, gli argomenti in `x0`, `x1`, `x2`.
+
+```esempio vista=sistema
+.data
+testo:  .ascii "Ciao\n"
+        lunghezza = . - testo
+
+.text
+.global _start
+
+_start:
+    mov x0, #1              // dove: lo schermo
+    ldr x1, =testo          // da quale indirizzo
+    mov x2, #lunghezza      // quanti byte
+    mov x8, #64             // servizio 64: scrivere
+    svc #0
+
+    mov x0, #0
+    mov x8, #93             // servizio 93: terminare
+    svc #0
+```
+```uscita
+Ciao
+```
+
+ARM chiama livelli le modalità di lavoro: i programmi stanno al livello EL0, il kernel al livello EL1. Durante `svc` il processore conserva il `pc` e i flag in due registri riservati al kernel, sale a EL1 e salta all’indirizzo stabilito dal sistema. Il kernel controlla che gli indirizzi appartengano al programma, compie il lavoro e restituisce il controllo. In `x0` lascia un risultato: quanti byte ha scritto, oppure un numero negativo che indica l’errore.
 :::
 :::python cpp java r
 Nei linguaggi ad alto livello la chiamata è nascosta dentro una funzione di libreria. La funzione che stampa compie tre passaggi: trasforma i valori in caratteri, li raccoglie in un’area di memoria detta buffer, consegna il buffer al kernel.
@@ -337,6 +365,24 @@ _start:
 ```
 
 `idiv` non può essere completata. La CPU legge la voce 0 della tabella preparata dal kernel, quella delle divisioni, e vi trova l’indirizzo da cui proseguire in modalità kernel. Linux invia al processo il segnale SIGFPE e lo chiude; il simulatore si ferma nello stesso punto con una spiegazione. Chi scrive in assembly controlla quindi il divisore prima di dividere.
+:::
+:::arm
+In assembly esistono soltanto le eccezioni del processore. La divisione per zero, che su x86 ne provoca una, su ARM dà 0 e il programma prosegue. Un indirizzo che non appartiene al programma, invece, la provoca su entrambi.
+
+```esempio vista=sistema errore="indirizzo"
+.text
+.global _start
+
+_start:
+    mov x1, #0          // un indirizzo mai assegnato
+    ldr x0, [x1]        // qui la lettura non può avvenire
+
+    mov x0, #0
+    mov x8, #93
+    svc #0
+```
+
+`ldr` non può essere completata. La CPU annota il motivo in un registro riservato al kernel, `ESR`, e salta alla tabella che il kernel ha preparato all’avvio. Linux invia al processo il segnale SIGSEGV e lo chiude; il simulatore si ferma nello stesso punto con una spiegazione.
 :::
 
 :::python java r

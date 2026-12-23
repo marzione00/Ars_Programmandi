@@ -1,7 +1,7 @@
 // The names of the variables of a method, by the place where the virtual machine keeps them. The compiler of
 // the laboratory leaves only the numbers of those places: here they are given out again in its order, which is
 // the one of the declarations, and a name is used only when the instructions agree with it.
-import {parser} from '../../../vendor/java/lezer-java.mjs';
+import {treeOf} from './java-tree.mjs';
 
 const children=node=>{const out=[];for(let child=node.firstChild;child;child=child.nextSibling)out.push(child);return out;};
 const BODIES={MethodDeclaration:'Block',ConstructorDeclaration:'ConstructorBody',CompactConstructorDeclaration:'Block',StaticInitializer:'Block',LambdaExpression:''};
@@ -13,7 +13,7 @@ export function naming(text,methods){
   const line=offset=>{let low=0,high=starts.length-1;while(low<high){const middle=low+high+1>>1;if(starts[middle]<=offset)low=middle;else high=middle-1;}return low+1;};
   const said=node=>node?text.slice(node.from,node.to):'',bodies=[];
   const label=node=>node.name==='MethodDeclaration'?said(node.getChild('Definition')):node.name==='LambdaExpression'?'lambda':node.name==='StaticInitializer'?'<clinit>':'<init>';
-  (function find(node){if(node.name in BODIES)bodies.push({node,name:label(node),from:line(node.from),to:line(node.to)});for(const child of children(node))find(child);})(parser.parse(text).topNode);
+  (function find(node){if(node.name in BODIES)bodies.push({node,name:label(node),from:line(node.from),to:line(node.to)});for(const child of children(node))find(child);})(treeOf(text));
   return methods.map(([name,rows,isStatic,wide])=>{
     const lines=rows.map(([at])=>at).filter(Boolean),low=Math.min(...lines),high=Math.max(...lines);
     const body=bodies.filter(item=>item.name===(name.startsWith('lambda$')?'lambda':name)&&item.from<=low&&item.to>=high).sort((a,b)=>a.to-a.from-(b.to-b.from))[0];

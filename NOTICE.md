@@ -22,9 +22,9 @@ La struttura del laboratorio di R deriva da **GeoStat Lab**, Marzio De Corato, 2
 | [`vendor/clang/`](vendor/clang/README.md) | Clang e LLD 22, libc++ | Apache 2.0 con eccezioni LLVM, MIT per la libreria C |
 | [`vendor/java/`](vendor/java/README.md) | javac 25, TeaVM 0.14.1, Lezer | GNU GPL 2 con Classpath Exception, Apache 2.0, MIT |
 
-Il simulatore x86-64 in `assets/lab/x86/` è codice originale di Ars Programmandi.
+I simulatori x86-64 in `assets/lab/x86/` e AArch64 in `assets/lab/arm/` sono codice originale di Ars Programmandi.
 
-Il motore webR e R sono inclusi nella directory `vendor/webr/`. La versione webR 0.6.0 contiene R 4.6.0 per WebAssembly. Il testo delle licenze distribuito dal progetto webR e le copie di AUTHORS, COPYING e COPYRIGHTS della distribuzione R sono in `vendor/notices/`. I pacchetti aggiunti dall’utente mantengono le licenze indicate nei loro file DESCRIPTION.
+Il motore webR e R sono inclusi nella directory `vendor/webr/`, senza la console dimostrativa della distribuzione originale (`index.html`, `repl.*` e le loro immagini). La versione webR 0.6.0 contiene R 4.6.0 per WebAssembly. Il testo delle licenze distribuito dal progetto webR e le copie di AUTHORS, COPYING e COPYRIGHTS della distribuzione R sono in `vendor/notices/`. I pacchetti aggiunti dall’utente mantengono le licenze indicate nei loro file DESCRIPTION.
 
 Distribuzione e sorgenti upstream:
 

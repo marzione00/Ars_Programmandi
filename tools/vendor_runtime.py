@@ -10,6 +10,10 @@ from tempfile import TemporaryDirectory
 ROOT = Path(__file__).resolve().parents[1]
 TARGET = ROOT / 'vendor' / 'webr'
 MANIFEST = 'VERIFIED_SHA256SUMS'
+# The distribution also contains webR's own console: a page without the policy of the laboratory, which runs
+# the code carried by a link in the origin of the site. It must never be published.
+CONSOLE = {'index.html', 'repl.html', 'repl.js', 'repl.js.map', 'repl.css', 'repl.css.map',
+           'assets/banner.png', 'assets/favicon.ico', 'assets/favicon.svg', 'assets/webR.png'}
 
 def hashes(folder, exclude_manifest=False):
     entries = {}
@@ -35,14 +39,17 @@ def main():
         expected[match[2]] = match[1]
     if not {'webr.mjs', 'R.js', 'R.wasm', 'webr-worker.js'} <= expected.keys() or hashes(args.dist) != expected:
         raise SystemExit('Distribuzione incompleta o diversa dal manifesto')
+    engine = {name: value for name, value in expected.items() if name not in CONSOLE}
     if TARGET.exists():
-        if hashes(TARGET, exclude_manifest=True) != expected or (TARGET / MANIFEST).read_text() != manifest_text:
+        if hashes(TARGET, exclude_manifest=True) != engine or (TARGET / MANIFEST).read_text() != manifest_text:
             raise SystemExit('Il runtime presente differisce dalla distribuzione indicata.')
     else:
         TARGET.parent.mkdir(exist_ok=True)
         with TemporaryDirectory(dir=TARGET.parent) as temporary:
             stage = Path(temporary) / 'webr'
-            shutil.copytree(args.dist, stage)
+            for name in engine:
+                (stage / name).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(args.dist / name, stage / name)
             (stage / MANIFEST).write_text(manifest_text, encoding='utf-8')
             stage.rename(TARGET)
     print('Runtime webR 0.6.0 verificato. Controllare la release con tools/verify_release.py.')

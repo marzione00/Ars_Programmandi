@@ -45,7 +45,7 @@ export function forLanguage(source,id){
   return out.join('\n').replace(/\n{3,}/g,'\n\n');
 }
 
-const REGISTER=/^(?:r(?:[abcd]x|[sd]i|[sb]p|8|9|1[0-5]))$/;
+const REGISTER=/^(?:r(?:[abcd]x|[sd]i|bp|sp|8|9|1[0-5])|x(?:[12]?\d|30))$/;
 function exercise(title,body,language,position){
   const [,name,id]=/^(.*?)\s*(?:\{#([\w-]+)\})?\s*$/.exec(title),item={id:id??String(position),title:name,text:[],start:'',solution:'',wrong:[],hints:[],rules:[],checks:[],files:{}};
   for(const part of parts(body)){
@@ -61,7 +61,7 @@ function exercise(title,body,language,position){
       if(!pattern||!part.text)throw Error(name+': la regola richiede un’espressione e un messaggio.');
       // Registers and instructions are the same in capital letters. ovunque: the rule also reads the texts
       // between quotes, where a result can be written by hand.
-      item.rules.push({[a.richiede?'need':'forbid']:new RegExp(pattern,language.id==='assembly'?'i':''),whole:Boolean(a.ovunque),message:part.text});
+      item.rules.push({[a.richiede?'need':'forbid']:new RegExp(pattern,language.processor?'i':''),whole:Boolean(a.ovunque),message:part.text});
     }else if(part.kind==='prova'||part.kind==='verifica'){
       const check={label:a.nome??'',input:a.ingresso??''};
       if(part.kind==='verifica'){
@@ -82,16 +82,22 @@ function exercise(title,body,language,position){
   return item;
 }
 
-export function readLesson(source,language,id){
-  source=forLanguage(source.replace(/\r\n?/g,'\n'),language.id);
+// The heading of a file, and the text that is left.
+function heading(source,id){
+  source=forLanguage(source.replace(/\r\n?/g,'\n'),id);
   const head=/^---\n([\s\S]*?)\n---\n/.exec(source);
-  if(!head)throw Error('Manca l’intestazione della lezione.');
+  if(!head)throw Error('Manca l’intestazione.');
   const info=Object.fromEntries(head[1].split('\n').map(line=>/^(\w+):\s*(.*)$/.exec(line)).filter(Boolean).map(m=>[m[1],m[2]]));
-  if(!info.titolo)throw Error('Manca il titolo della lezione.');
-  const sections=source.slice(head[0].length).split(/^## Esercizio: /m);
+  if(!info.titolo)throw Error('Manca il titolo.');
+  return {title:info.titolo,goal:info.obiettivo??'',text:source.slice(head[0].length)};
+}
+const PARTS=['testo','codice','esempio','uscita','ingresso','registri','file'];
+export function readLesson(source,language,id){
+  const {title,goal,text}=heading(source,language.id);
+  const sections=text.split(/^## Esercizio: /m);
   const body=parts(sections[0]);
-  for(const part of body)if(!['testo','codice','esempio','uscita','ingresso','registri','file'].includes(part.kind))throw Error('Il blocco '+part.kind+' appartiene a un esercizio (riga '+part.line+').');
-  return {id,title:info.titolo,goal:info.obiettivo??'',body,exercises:sections.slice(1).map((section,i)=>{const end=section.indexOf('\n');return exercise(section.slice(0,end).trim(),section.slice(end+1),language,i+1);})};
+  for(const part of body)if(!PARTS.includes(part.kind))throw Error('Il blocco '+part.kind+' appartiene a un esercizio (riga '+part.line+').');
+  return {id,title,goal,body,exercises:sections.slice(1).map((section,i)=>{const end=section.indexOf('\n');return exercise(section.slice(0,end).trim(),section.slice(end+1),language,i+1);})};
 }
 // Lines like "rax = 12": the registers at the end of an example in assembly.
 const registers=text=>Object.fromEntries(text.split('\n').filter(Boolean).map(line=>{const [,name,value]=/^(\w+) = (-?\w+)$/.exec(line)??[];if(!name)throw Error('Registro non leggibile: '+line);return [name,BigInt(value)];}));
@@ -106,4 +112,19 @@ export function examples(lesson){
     out.push(item);
   });
   return out;
+}
+// A theme of the collection of examples: each one begins with «## Title {#name}» and has a sentence, one
+// program and what it writes. The result can take the place of a lesson when a program is opened.
+export function readCollection(source,language,id){
+  const {title,goal,text}=heading(source,language.id),[before,...sections]=text.split(/^## /m),names=new Set();
+  if(before.trim())throw Error('Prima del primo esempio non deve esserci testo.');
+  const items=sections.map((section,k)=>{
+    const end=section.indexOf('\n'),found=/^(.+?)\s*\{#([a-z0-9-]+)\}$/.exec(section.slice(0,end).trim());
+    if(!found||names.has(found[2]))throw Error(`Il titolo dell’esempio ${k+1} deve avere un nome proprio, come {#nome}.`);
+    names.add(found[2]);const body=parts(section.slice(end+1)),odd=body.find(part=>!PARTS.includes(part.kind)),programs=examples({body});
+    if(odd||programs.length!==1||body[0]?.kind!=='testo')throw Error(`${found[1]}: servono una frase e un solo programma.`);
+    return {...programs[0],id:found[2],title:found[1],text:body[0].text,shown:body.filter(({kind})=>['ingresso','uscita','registri'].includes(kind))};
+  });
+  if(!items.length)throw Error('La raccolta è vuota.');
+  return {id,title,goal,collection:true,items};
 }

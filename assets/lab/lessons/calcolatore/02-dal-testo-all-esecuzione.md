@@ -19,7 +19,7 @@ Il bytecode è un codice pensato per una macchina che non esiste come oggetto, l
 :::python cpp java r
 Il programma calcola una media. La vista **Istruzioni** mostra, per la riga in esecuzione, le istruzioni in cui è stata tradotta.
 :::
-:::assembly
+:::assembly arm
 Il programma calcola una media fra interi. La vista **Istruzioni** mostra i byte in cui è stata tradotta la riga in esecuzione.
 :::
 
@@ -124,6 +124,36 @@ rbx = 15
 
 L’istruzione `inc rcx` diventa tre byte, `48 FF C1`: il primo annuncia operandi a 64 bit, il secondo è il codice dell’operazione, il terzo indica il registro. L’istruzione `add` è più lunga perché contiene anche l’indirizzo di `misure`. Il salto `jl giro` contiene una distanza: quanti byte sommare a `rip` per tornare indietro.
 :::
+:::arm
+```esempio vista=istruzioni
+.data
+misure: .quad 12, 15, 18
+
+.text
+.global _start
+
+_start:
+    ldr x1, =misure
+    mov x0, #0
+    mov x2, #3
+giro:
+    ldr x3, [x1], #8
+    add x0, x0, x3
+    subs x2, x2, #1
+    b.ne giro
+    mov x2, #3
+    sdiv x19, x0, x2
+
+    mov x0, #0
+    mov x8, #93
+    svc #0
+```
+```registri
+x19 = 15
+```
+
+Ogni istruzione occupa 32 bit, divisi in campi. In `add x0, x0, x3` cinque bit indicano la destinazione, cinque il primo operando, cinque il secondo; i rimanenti dicono che si tratta di una somma fra registri a 64 bit. Il salto `b.ne giro` contiene la distanza contata in istruzioni, −3. L’indirizzo di `misure`, che da solo occupa 64 bit, non può stare in un’istruzione: l’assemblatore lo conserva dopo il codice e `ldr` lo legge da lì.
+:::
 
 ## Script e programmi
 
@@ -166,7 +196,7 @@ print(sconto)
 
 Prima di cominciare l’interprete ha controllato la forma del testo: una parentesi mancante avrebbe impedito la partenza. Che `sconto` non esista dipende invece da ciò che è accaduto prima, perciò lo si scopre durante l’esecuzione.
 :::
-:::cpp java assembly
+:::cpp java assembly arm
 Il compilatore ha già letto tutto il testo quando il programma parte. Nel codice seguente l’ultima riga contiene un nome sbagliato: il programma non viene prodotto, quindi nemmeno le righe corrette vengono eseguite.
 :::
 :::cpp
@@ -209,6 +239,24 @@ _start:
     syscall
 ```
 :::
+:::arm
+```esempio errore="sconto"
+.text
+.global _start
+
+_start:
+    mov x0, #12         // prezzo
+    mov x1, #3          // quantità
+    mul x0, x0, x1
+    ldr x2, =sconto
+    ldr x2, [x2]
+    sub x0, x0, x2
+
+    mov x0, #0
+    mov x8, #93
+    svc #0
+```
+:::
 
 ## Dai pezzi al programma
 
@@ -226,7 +274,7 @@ Python carica un modulo quando incontra `import`: ne esegue il codice una volta 
 :::r
 R carica un pacchetto quando incontra `library`. Molte funzioni di base, come `sum` e `mean`, contengono codice macchina prodotto da un compilatore C o Fortran, e questo spiega la loro velocità.
 :::
-:::assembly
+:::assembly arm
 Quando un programma è diviso in più file, un ultimo passaggio, il collegamento, unisce i pezzi e scrive gli indirizzi definitivi. Il risultato è il file eseguibile, che il sistema operativo copia nella RAM.
 :::
 

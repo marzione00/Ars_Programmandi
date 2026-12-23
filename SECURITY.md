@@ -1,6 +1,10 @@
 # Politica di sicurezza
 
-La versione verificata e i risultati sono in `tests/REPORT.md`. Non è un servizio di esecuzione remota né una sandbox per contenuti non fidati. I laboratori di R, Python, C++, Java e assembly sono un ambiente didattico per programmi e pacchetti scelti consapevolmente dagli studenti; non impiegarlo per dati sensibili o come servizio multi-tenant isolato.
+La versione verificata e i risultati sono in `tests/REPORT.md`. Non è un servizio di esecuzione remota né una sandbox per contenuti non fidati. I laboratori di R, Python, C++, Java e assembly (x86 e ARM) sono un ambiente didattico per programmi e pacchetti scelti consapevolmente dagli studenti; non impiegarlo per dati sensibili o come servizio multi-tenant isolato.
+
+## Versioni corrette
+
+Riceve correzioni soltanto la versione pubblicata sul sito. Le versioni fino alla 3.8.1 pubblicavano la pagina dimostrativa di webR, che eseguiva codice R ricevuto da un collegamento: chi ha copiato una di esse deve eliminare `vendor/webr/index.html` e i file `vendor/webr/repl.*`, oppure passare alla 4.0.0.
 
 ## Segnalazioni
 

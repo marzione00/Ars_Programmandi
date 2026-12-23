@@ -1,7 +1,7 @@
 // Prepares a Java program to be followed one step at a time. A small parser finds statements and expressions
 // with their positions; calls to labtrace.LabTrace (observe.java) go between the characters of the source, without
 // adding lines, so that the program does the same things and also tells them.
-import {parser} from '../../../vendor/java/lezer-java.mjs';
+import {treeOf} from './java-tree.mjs';
 
 const T='labtrace.LabTrace.';
 const BINARY={ArithOp:'BinOp',BitOp:'BinOp',CompareOp:'Compare',LogicOp:'BoolOp'},LITERAL=/Literal$|^null$|^TextBlock$/;
@@ -17,7 +17,7 @@ const statementsOf=block=>children(block).filter(({name})=>!/^[{}]$/.test(name))
 // prepared texts and what is needed to read the recording.
 export function instrument(sources,{main='',expressions=true}={}){
   const statements=[],nodes=[],changes=[],scopes=[],inner=[],tests=[],methods=[],files=new Map(),classes=new Map(),trees=new Map();
-  for(const [path,text] of sources){const tree=parser.parse(text).topNode;trees.set(path,tree);collect(tree,text,classes);}
+  for(const [path,text] of sources){const tree=treeOf(text);trees.set(path,tree);collect(tree,text,classes);}
   for(const [path,text] of sources)files.set(path,new Writer(path,text).file(trees.get(path)));
   return {files,statements,nodes,changes,scopes,inner,tests,methods,main:methods.findIndex(({name,owner})=>name==='main()'&&(!main||owner===main))};
 

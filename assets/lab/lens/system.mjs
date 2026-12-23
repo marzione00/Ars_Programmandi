@@ -26,7 +26,7 @@ export class SystemDrawing extends Sketch{
       const last=this.index===this.parts-1,text=event.buffer?'buffer: '+event.buffer:event.type==='attesa'||last&&view.waiting?`buffer: ${view.waiting.replace(/\n/g,'↵')}`:event.type==='memoria'?'gestore della memoria':'';
       library=this.sheet(BETWEEN,host.between);this.write(library,BETWEEN,text);
     }
-    const kernel=this.sheet(KERNEL,'Kernel',call?event.name:event.type==='eccezione'?`${event.vector}, voce ${event.number}`:'',calm?'over':''),centre=ROOM/2+device*ROOM+4;
+    const kernel=this.sheet(KERNEL,'Kernel',call?event.name:event.type==='eccezione'?event.mark:'',calm?'over':''),centre=ROOM/2+device*ROOM+4;
     this.write(kernel,KERNEL,calm?'non interviene':event.type==='eccezione'?[[0,''],[.42,event.title+', segnale '+event.signal]]:[[0,''],[.42,event.asks??'']]);
     const cubes=DEVICES.map((name,k)=>{const x=ROOM/2+k*ROOM+4;this.lane([x,158],[x,184]);const cube=this.cube(x,188,20,'');const text=this.label(x,230,name,{'text-anchor':'middle'});if(calm||k!==device){cube.classList.add('over');text.classList.add('over');}return cube;});
     const into=alone?null:this.lane([PROGRAM[0]+PROGRAM[2],43],[BETWEEN[0],43]),ask=this.lane([down,66],[down,112]),answer=this.lane([up,112],[up,66]),reach=[[centre,158],[centre,184]];

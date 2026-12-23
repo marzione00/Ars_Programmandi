@@ -32,7 +32,7 @@ Un esempio con `vista=nome` si apre anche al rallentatore, con la vista indicata
 
 ## Le lezioni comuni
 
-La cartella `calcolatore` contiene il percorso «Come funziona un calcolatore», uguale per tutti i laboratori, R compreso. Un file solo serve ai cinque linguaggi: ciò che riguarda soltanto alcuni di essi sta fra una riga `:::python cpp` e una riga `:::`. Il testo fuori da queste parti compare sempre.
+Le cartelle `calcolatore` («Come funziona un calcolatore») e `sicurezza` («Codice sicuro») contengono i percorsi uguali per tutti i laboratori, R compreso. Un file solo serve ai sei linguaggi: ciò che riguarda soltanto alcuni di essi sta fra una riga `:::python cpp` e una riga `:::`. Il testo fuori da queste parti compare sempre.
 
 ```
 :::python r
@@ -59,4 +59,25 @@ Un esercizio comincia con `## Esercizio: Titolo {#nome}`. Il nome contiene lette
 
 Nella verifica `@PROGRAMMA@` indica il file dello studente e `@MODULO@` il suo nome senza estensione. In C++ il file dello studente è già incluso e la sua `main` riceve un altro nome, quindi il blocco contiene soltanto gli `#include` che gli servono e una nuova `main`. In Java il blocco contiene la classe pubblica `Verifica`.
 
-Nell’assembly una prova può chiamare una funzione e controllare i registri: `prova chiama=quadrato rdi=5 atteso-rax=25`.
+Nell’assembly una prova può chiamare una funzione e controllare i registri: `prova chiama=quadrato rdi=5 atteso-rax=25` per x86, `prova chiama=quadrato x0=5 atteso-x0=25` per ARM.
+
+Le lezioni di «Codice sicuro» mostrano l’errore, il suo effetto nel laboratorio e la correzione. Non contengono programmi utilizzabili per attaccare un sistema.
+
+# Aggiungere esempi
+
+Le raccolte stanno in `assets/lab/examples/`, una cartella per linguaggio e un file per tema, con la stessa intestazione delle lezioni. Il disegno accanto al tema è la voce `simbolo` di `indice.json`. Ogni esempio ha un titolo con un nome, una frase, il programma e ciò che produce:
+
+````
+## Somma dei primi cento numeri {#somma-cento}
+
+Il ciclo aggiunge un numero alla volta.
+
+```esempio
+print(sum(range(1, 101)))
+```
+```uscita
+5050
+```
+````
+
+Valgono gli stessi blocchi delle lezioni (`ingresso`, `registri`, `file nome=…`, `esempio errore="…"`). Dopo ogni modifica `node tools/example_index.mjs` riscrive gli indici usati dalla ricerca e conserva i disegni scelti; il controllo automatico esegue ogni esempio e ne confronta l’uscita.

@@ -6,6 +6,7 @@ import {readFileSync} from 'node:fs';
 import {represent,meaning} from '../assets/lab/lens/bits.mjs';
 import {Hierarchy,LEVELS} from '../assets/lab/lens/levels.mjs';
 import {ProgramCalls,MachineCalls,HOSTS} from '../assets/lab/lens/calls.mjs';
+import processor from '../assets/lab/x86/processor.mjs';
 import {Recording} from '../assets/lab/trace/recording.mjs';
 import {assemble} from '../assets/lab/x86/assembler.mjs';
 import {Machine} from '../assets/lab/x86/machine.mjs';
@@ -78,14 +79,14 @@ test('Un file resta aperto finché serve: il kernel riceve apertura, lettura, sc
 test('Il processo che nasce è l’interprete per uno script, il programma per C++',()=>{
   const first=language=>new ProgramCalls(language).at(program('x',['']),0,{status:'pronto'}).events.map(({line})=>line);
   assert.deepEqual(first('python'),['execve("python3", ["python3", "programma.py"], …) = 0','openat(AT_FDCWD, "programma.py", O_RDONLY) = 3']);
-  assert.deepEqual(first('cpp'),['execve("./programma", ["./programma"], …) = 0']);assert.equal(HOSTS.assembly.between,'');
+  assert.deepEqual(first('cpp'),['execve("./programma", ["./programma"], …) = 0']);assert.equal(HOSTS.processore.between,'');
 });
 test('Un’eccezione del linguaggio che nessuno raccoglie termina il processo con codice 1',()=>{
   const {events}=new ProgramCalls('python').at(program('1/0',['Traceback\nZeroDivisionError: division by zero\n'],{0:{error:'ZeroDivisionError: division by zero'}}),1,{status:'errore'});
   assert.deepEqual(names({events}),['ZeroDivisionError','write','exit_group']);assert.equal(events[0].phase,'nasce');assert.match(events[1].line,/^write\(2, /);assert.match(events[2].line,/^exit_group\(1\)/);
 });
 test('Un’eccezione del processore passa dal kernel',()=>{
-  const run=(code,steps)=>{const machine=new Machine(assemble('section .text\nglobal _start\n_start:\n'+code));for(let k=0;k<steps;k++)machine.step(true);return new MachineCalls().at(machine).events[0];};
+  const run=(code,steps)=>{const machine=new Machine(assemble('section .text\nglobal _start\n_start:\n'+code));for(let k=0;k<steps;k++)machine.step(true);return new MachineCalls(processor).at(machine).events[0];};
   const zero=run('mov rax, 1\ncqo\nmov rbx, 0\nidiv rbx',4);assert.equal(zero.type,'eccezione');assert.deepEqual([zero.vector,zero.number,zero.signal],['#DE',0,'SIGFPE']);
   const lost=run('mov rax, [8]',1);assert.deepEqual([lost.vector,lost.number,lost.signal],['#PF',14,'SIGSEGV']);
   assert.equal(run('mov rax, 60\nmov rdi, 3\nsyscall',3).line,'exit(3) = ?');assert.equal(run('mov rax, 1',1).type,'niente');
@@ -95,8 +96,9 @@ test('Le parti di una lezione seguono il linguaggio',()=>{
   assert.equal(forLanguage(source,'python').replace(/\n+/g,' ').trim(),'uno due quattro');assert.equal(forLanguage(source,'cpp').replace(/\n+/g,' ').trim(),'uno tre quattro');
 });
 test('Ogni lezione comune ha una versione per ciascun linguaggio, con i suoi esempi',()=>{
-  const folder=new URL('../assets/lab/lessons/calcolatore/',import.meta.url);
-  for(const {file} of JSON.parse(readFileSync(new URL('indice.json',folder),'utf8')))for(const id of ['python','cpp','java','r','assembly']){const text=forLanguage(readFileSync(new URL(file,folder),'utf8'),id);assert.ok(!/^:::/m.test(text),file+' '+id);assert.ok(/^```esempio/m.test(text),file+' '+id+': nessun esempio');}
+  for(const path of ['calcolatore','sicurezza']){const folder=new URL(`../assets/lab/lessons/${path}/`,import.meta.url);
+  for(const {file} of JSON.parse(readFileSync(new URL('indice.json',folder),'utf8')))for(const id of ['python','cpp','java','r','assembly','arm']){const text=forLanguage(readFileSync(new URL(file,folder),'utf8'),id);assert.ok(!/^:::/m.test(text),file+' '+id);assert.ok(/^```esempio/m.test(text),file+' '+id+': nessun esempio');}
+  }
 });
 test('Le variabili di Java ritrovano il nome dal posto che occupano',()=>{
   // A constant has no place; the name given by instanceof leaves its place at the end of the statement.

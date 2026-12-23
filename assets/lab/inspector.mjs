@@ -1,10 +1,9 @@
 // The panel beside the output: the variables of Python, or the simulated processor with its memory.
 import {el,button} from './dom.mjs';
-import {REGISTER_NAMES} from './x86/isa.mjs';
-import {DATA} from './x86/assembler.mjs';
-import {STACK_TOP} from './x86/machine.mjs';
-import {story,place,short} from './x86/story.mjs';
-import {Scene,PHASES,bare} from './scene.mjs';
+import {DATA} from './asm/text.mjs';
+import {STACK_TOP} from './asm/computer.mjs';
+import {place,short} from './asm/values.mjs';
+import {Scene,PHASES} from './scene.mjs';
 import {Player} from './player.mjs';
 import {Lens} from './lens/lens.mjs';
 
@@ -15,24 +14,24 @@ export function variables(rows){
 }
 
 const hex=(value,digits=16)=>value.toString(16).padStart(digits,'0');
-const FLAGS=[['zf','ZF','zero'],['sf','SF','segno'],['cf','CF','riporto'],['of','OF','traboccamento'],['pf','PF','parità']];
 const printable=byte=>byte>=32&&byte<127?String.fromCharCode(byte):'·';
 
 // The processor: the drawing of what the last instruction did, its phases in words, and below registers,
 // flags, stack and data in full. seek(n) brings the program to its instruction number n.
 const PREFACE='Prima dell’esecuzione l’assemblatore legge tutto il testo e scrive il codice macchina, un’istruzione dopo l’altra. Il processore vedrà soltanto quello.';
 export class MachineView extends Player{
-  constructor(host,{describe,seek,lesson}){
-    super(host,{unit:'Istruzione',preface:PREFACE,lens:new Lens({language:'assembly',lesson}),phases:PHASES,seek,drawing:stage=>new Scene(stage),empty:[
+  // language: its id; processor: the one that is simulated, see x86/processor.mjs.
+  constructor(host,{language,processor,describe,seek,lesson}){
+    super(host,{unit:'Istruzione',preface:PREFACE,lens:new Lens({language,processor,lesson}),phases:PHASES,seek,drawing:stage=>new Scene(stage,processor),empty:[
       el('p',{},'Il disegno mostra che cosa succede nella RAM, nella CPU e sullo schermo mentre il tuo programma viene eseguito.'),
       el('p',{},el('strong',{},'Al rallentatore'),' percorre il programma una fase alla volta. ',el('strong',{},'Passo'),' esegue un’istruzione e si ferma. Dopo ',el('strong',{},'Esegui'),' la barra del tempo riporta a qualunque istruzione.')]});
-    this.describe=describe;this.base='dec';this.machine=null;
+    this.processor=processor;this.describe=describe;this.base='dec';this.machine=null;
   }
   // The state after the last instruction, without movement. reached: how far the program has already gone.
   show(machine,reached=machine?.steps??0){
     this.hurry();this.machine=machine;this.empty.hidden=Boolean(machine);this.body.hidden=!machine;
     if(!machine)return;
-    this.scenes=story(machine,this.describe);
+    this.scenes=this.processor.story(machine,this.describe);
     this.clock(machine.steps,machine.steps-machine.history.length,Math.max(reached,machine.steps));
     this.whole();this.lens.show({machine,scenes:this.scenes});this.fill();
     const {program,steps,status,last}=machine,done=status==='errore'?machine.instruction:last?.instruction;
@@ -40,46 +39,46 @@ export class MachineView extends Player{
   }
   scene(index,still){this.drawing.show({machine:this.machine,scenes:this.scenes,index,still});}
   // The instruction shown: the last one, or the one that has failed.
-  title(){const {machine}=this,done=machine.status==='errore'?machine.instruction:machine.last?.instruction;this.heading(done&&bare(done.source),`riga ${done?.line}`);}
+  title(){const {machine}=this,done=machine.status==='errore'?machine.instruction:machine.last?.instruction;this.heading(done&&this.processor.bare(done.source),`riga ${done?.line}`);}
   whole(){
     const {machine}=this,{last}=machine,failed=machine.status==='errore',next=machine.status==='pronto'||machine.status==='ingresso'?machine.instruction:null;
     this.drawing.show({machine,scenes:this.scenes,index:this.scenes.length,whole:true});this.title();this.chips(-1);
-    this.say(failed?machine.fault.message:!last?'L’assemblatore ha tradotto tutto il testo e il codice macchina è nella RAM. Il registro rip indica la prima istruzione, quella di _start.':this.changes(machine,last),failed);
-    this.next.hidden=false;this.next.replaceChildren(...(next?[el('strong',{},'Prossima: '),`riga ${next.line}, `,el('code',{},bare(next.source))]:machine.status==='finito'?[el('strong',{},'Programma terminato'),` con codice ${machine.exitCode}.`]:[]));
+    this.say(failed?machine.fault.message:!last?'L’assemblatore ha tradotto tutto il testo e il codice macchina è nella RAM. Il registro '+this.processor.pc+' indica la prima istruzione, quella di _start.':this.changes(machine,last),failed);
+    this.next.hidden=false;this.next.replaceChildren(...(next?[el('strong',{},'Prossima: '),`riga ${next.line}, `,el('code',{},this.processor.bare(next.source))]:machine.status==='finito'?[el('strong',{},'Programma terminato'),` con codice ${machine.exitCode}.`]:[]));
   }
   changes(machine,last){
-    const {service}=last,registers=REGISTER_NAMES.flatMap((name,r)=>last.regs[r]===machine.regs[r]||service&&r!==0?[]:[`${name}: ${this.number(last.regs[r])} → ${this.number(machine.regs[r])}`]);
+    const {service}=last,registers=this.processor.names.flatMap((name,r)=>last.regs[r]===machine.regs[r]||service&&r!==0?[]:[`${name}: ${this.number(last.regs[r])} → ${this.number(machine.regs[r])}`]);
     if(service?.bytes&&service.number===1)registers.unshift(`Scritti ${service.bytes.length} byte sullo schermo`);
     if(service?.bytes&&service.number===0)registers.unshift(`Letti ${service.bytes.length} byte dalla tastiera`);
     if(!service&&last.writes.length)registers.push(...last.writes.slice(0,2).map(([,,old,address,value])=>`${place(machine.program,address)?.name??hex(address,12)}: ${short(machine.program,value,old.length)}`));
-    const flags=FLAGS.filter(([key])=>last.flags[key]!==machine[key]).map(([key,name])=>`${name} = ${machine[key]?1:0}`);
+    const flags=this.processor.flags.filter(([key])=>last.flags[key]!==machine[key]).map(([key,name])=>`${name} = ${machine[key]?1:0}`);
     return [...registers,...flags].join(' · ')||(machine.status==='finito'?'Il sistema operativo chiude il programma.':'Registri, flag e memoria restano come prima.');
   }
   fill(){
-    const {machine}=this,last=machine.last,touched=new Set(last?REGISTER_NAMES.filter((name,i)=>last.regs[i]!==machine.regs[i]):[]);
+    const {machine}=this,last=machine.last,touched=new Set(last?this.processor.names.filter((name,i)=>last.regs[i]!==machine.regs[i]):[]);
     this.tables.replaceChildren(this.registers(machine,touched),
       button(this.base==='dec'?'Mostra in esadecimale':'Mostra in decimale',()=>{this.base=this.base==='dec'?'hex':'dec';this.fill();this.tables.querySelector('.base').focus();},{class:'base'}),
-      this.flags(machine,last),this.stack(machine,last),this.data(machine,last));
+      this.flags(machine,last),this.stack(machine),this.data(machine));
   }
   number(value){return this.base==='dec'?short(this.machine.program,value):'0x'+value.toString(16);}
   registers(machine,touched){
-    return el('table',{class:'data registers'},el('caption',{},'Registri'),el('tbody',{},...REGISTER_NAMES.map((name,i)=>{
+    return el('table',{class:'data registers'},el('caption',{},'Registri'),el('tbody',{},...this.processor.names.map((name,i)=>{
       const target=place(machine.program,machine.regs[i]);
       return el('tr',{class:touched.has(name)?'touched':''},el('th',{scope:'row'},name),el('td',{class:'value'},this.base==='dec'?BigInt.asIntN(64,machine.regs[i]).toString():hex(machine.regs[i])),target?el('td',{class:'target'},'→ '+(target.area==='stack'?'stack':target.name)):null,touched.has(name)?el('td',{class:'sr-only'},'cambiato'):null);
     })));
   }
   flags(machine,last){
-    return el('ul',{class:'flags','aria-label':'Flag'},...FLAGS.map(([key,name,meaning])=>el('li',{class:(machine[key]?'on ':'')+(last&&last.flags[key]!==machine[key]?'touched':'')},el('strong',{},name),` ${machine[key]?1:0} `,el('small',{},meaning))));
+    return el('ul',{class:'flags','aria-label':'Flag'},...this.processor.flags.map(([key,name,meaning])=>el('li',{class:(machine[key]?'on ':'')+(last&&last.flags[key]!==machine[key]?'touched':'')},el('strong',{},name),` ${machine[key]?1:0} `,el('small',{},meaning))));
   }
-  stack(machine,last){
-    const top=machine.regs[4],rows=[];
+  stack(machine){
+    const {names,sp,fp}=this.processor,top=machine.regs[this.processor.sp],rows=[];
     for(let i=-1n;i<8n;i++){
       const address=top+i*8n;
       if(address>=STACK_TOP||address<STACK_TOP-(1n<<20n))continue;
       let value;try{value=machine.load(address,8);}catch{continue;}
-      rows.push(el('tr',{class:i<0n?'past':''},el('th',{scope:'row'},hex(address,12)),el('td',{class:'value'},this.base==='dec'?BigInt.asIntN(64,value).toString():hex(value)),el('td',{},i===0n?'← rsp':address===machine.regs[5]?'← rbp':'')));
+      rows.push(el('tr',{class:i<0n?'past':''},el('th',{scope:'row'},hex(address,12)),el('td',{class:'value'},this.base==='dec'?BigInt.asIntN(64,value).toString():hex(value)),el('td',{},i===0n?'← '+names[sp]:address===machine.regs[fp]?'← '+names[fp]:'')));
     }
-    return el('table',{class:'data'},el('caption',{},'Stack, dalla cima'),el('tbody',{},...(rows.length?rows:[el('tr',{},el('td',{},'rsp non indica un punto dello stack.'))])));
+    return el('table',{class:'data'},el('caption',{},'Stack, dalla cima'),el('tbody',{},...(rows.length?rows:[el('tr',{},el('td',{},names[sp]+' non indica un punto dello stack.'))])));
   }
   data(machine){
     const size=machine.program.data.length,labels=[...machine.program.symbols].filter(([,at])=>at>=DATA&&at<DATA+BigInt(size)).sort((a,b)=>a[1]<b[1]?-1:1);
@@ -87,7 +86,7 @@ export class MachineView extends Player{
     const starts=labels.length?labels:[['dati',DATA]];
     return el('table',{class:'data memory'},el('caption',{},'Dati in memoria'),el('tbody',{},...starts.slice(0,40).map(([name,at],i)=>{
       const from=Number(at-DATA),last=i+1<starts.length?Number(starts[i+1][1]-DATA):size,cell=machine.program.cells.get(from)??1,end=Math.min(last,from+(cell>1?32*cell:64)),bytes=[...machine.data.subarray(from,Math.max(end,from+1))];
-      // Values are shown with the size they were declared with: db, dw, dd or dq.
+      // Values are shown with the size they were declared with, as dq or .quad.
       const read={2:'getInt16',4:'getInt32',8:'getBigInt64'}[cell];
       const words=read&&bytes.length>=cell?Array.from({length:Math.floor(bytes.length/cell)},(_,k)=>BigInt(machine.dataView[read](from+cell*k,true))).map(v=>this.base==='dec'?v.toString():'0x'+BigInt.asUintN(8*cell,v).toString(16)).join(', '):'';
       const rest=last-Math.max(end,from+1);

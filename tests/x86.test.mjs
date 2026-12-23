@@ -4,13 +4,14 @@ import {readFileSync} from 'node:fs';
 import {assemble} from '../assets/lab/x86/assembler.mjs';
 import {Machine} from '../assets/lab/x86/machine.mjs';
 import {AssemblyEngine} from '../assets/lab/engines/assembly.mjs';
+import processor from '../assets/lab/x86/processor.mjs';
 import {instruction,REGISTER_NAMES} from '../assets/lab/x86/isa.mjs';
 import {story} from '../assets/lab/x86/story.mjs';
 import {differences} from './x86_real.mjs';
 
 const encode=text=>new TextEncoder().encode(text);
 const program=body=>'section .text\nglobal _start\n_start:\n'+body+'\n    mov rax, 60\n    mov rdi, 0\n    syscall\n';
-const run=(source,request={})=>new AssemblyEngine().run({files:[['p.asm',encode(source)]],entry:'p.asm',closed:true,...request},request.handlers);
+const run=(source,request={})=>new AssemblyEngine(processor).run({files:[['p.asm',encode(source)]],entry:'p.asm',closed:true,...request},request.handlers);
 
 test('sixty random sequences give the results recorded from a real processor',()=>{
   const {source,output,undefinedFlags}=JSON.parse(readFileSync(new URL('./fixtures/x86-real.json',import.meta.url),'utf8'));
@@ -58,7 +59,7 @@ test('input, output and exit code pass through the system calls',async()=>{
 
 test('every step can be undone, memory included',()=>{
   const machine=new Machine(assemble('section .data\nv dq 1\nsection .text\nglobal _start\n_start:\n mov rbx, 7\n mov [v], rbx\n push rbx\n pop rcx\n add rcx, rbx\n mov rax, 60\n syscall\n'));
-  const picture=()=>[machine.rip,[...machine.regs].join(),machine.data.slice(0,8).join(),machine.zf,machine.cf].join('|'),states=[];
+  const picture=()=>[machine.pc,[...machine.regs].join(),machine.data.slice(0,8).join(),machine.zf,machine.cf].join('|'),states=[];
   for(let i=0;i<5;i++){states.push(picture());machine.step(true);}
   while(states.length){machine.back();assert.equal(picture(),states.pop());}
 });
@@ -114,7 +115,7 @@ test('every instruction is told by phases, with values that agree with the machi
       const scenes=story(machine,name=>instruction(name).text),{last}=machine,{name}=last.instruction,phases=scenes.map(({phase})=>phase),done=scenes.flatMap(item=>item.done);
       seen.add(name);
       assert.equal(phases[0],'Fetch');assert.equal(phases[1],'Decode');assert.ok(machine.status==='finito'||phases.at(-1)==='PC',name);
-      for(const item of ['rip','flags','memory','screen',...REGISTER_NAMES.map((_,r)=>'reg:'+r)])assert.ok(done.includes(item),name+' '+item);
+      for(const item of ['pc','flags','memory','screen',...REGISTER_NAMES.map((_,r)=>'reg:'+r)])assert.ok(done.includes(item),name+' '+item);
       // A register that changes and a cell that is written have a scene of their own.
       REGISTER_NAMES.forEach((_,r)=>{if(last.regs[r]!==machine.regs[r])assert.ok(scenes.some(({phase,lit})=>phase==='Write back'&&lit.includes('scritto:reg:'+r)),name+' '+r);});
       if(last.writes.length)assert.ok(scenes.some(({phase,lit})=>phase==='Memory'&&lit.some(part=>part.startsWith('scritto:'))),name);
@@ -130,7 +131,7 @@ test('every instruction is told by phases, with values that agree with the machi
 });
 
 test('the program can be taken to any of its instructions, and its text is written once',async()=>{
-  const engine=new AssemblyEngine();let text='';
+  const engine=new AssemblyEngine(processor);let text='';
   engine.load({files:[['p.asm',encode('section .data\nt db "ab", 10\nsection .text\nglobal _start\n_start:\n mov rbx, 3\n.g:\n mov rax, 1\n mov rdi, 1\n mov rsi, t\n mov rdx, 3\n syscall\n dec rbx\n jnz .g\n mov rax, 60\n syscall\n')]],entry:'p.asm'},{output:(_,part)=>{text+=part;}});
   assert.equal(await engine.resume({record:true}),'finito');
   const {machine}=engine,end=machine.steps,picture=[...machine.regs].join();

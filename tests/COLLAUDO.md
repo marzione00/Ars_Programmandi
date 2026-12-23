@@ -85,7 +85,7 @@ Da eseguire sul sito pubblicato, con gli strumenti di sviluppo aperti sulla sche
 
 Su Chrome, Firefox e Safari per computer, su un iPhone, un iPad e un telefono Android reali:
 
-1. Aprire il sito: devono comparire i cinque linguaggi. Aprirne uno, tornare all'inizio e verificare **Riprendi con**. Provare un vecchio collegamento, per esempio `…/R_Lab/#guida`.
+1. Aprire il sito: devono comparire i sei linguaggi. Aprirne uno, tornare all'inizio e verificare **Riprendi con**. Provare un vecchio collegamento, per esempio `…/R_Lab/#guida`.
 2. Per ciascun linguaggio aprire il primo esempio ed eseguirlo. Annotare i secondi del primo avvio su rete mobile e quelli del secondo.
 3. Eseguire il programma iniziale, che chiede il nome: la tastiera deve comparire e la risposta deve proseguire il programma.
 4. Risolvere un esercizio, prima con un errore e poi correttamente. Ricaricare la pagina: il codice deve essere ancora presente.
@@ -152,3 +152,13 @@ Su Chrome, Firefox e Safari per computer, su un iPhone, un iPad e un telefono An
 5. Con **Sistema operativo** aperto scrivere un file e rileggerlo: l’apertura, una sola scrittura alla chiusura, una sola lettura anche per più righe. Aprire un file che non esiste: il kernel risponde −1 e solo dopo nasce l’eccezione del linguaggio.
 6. Ripetere con «riduci movimento» attivo: ogni vista mostra subito lo stato finale del passaggio.
 7. Ripetere su un telefono, in verticale e in orizzontale, e nella scheda **Passo passo** di R.
+
+## Autore, ARM, esempi e sicurezza 4.0.0
+
+1. In fondo a ogni pagina (inizio, R, ciascun laboratorio, crediti) devono comparire «Marzio De Corato» e la licenza; sul telefono la riga non deve coprire i comandi.
+2. In **Assembly ARM** premere **Al rallentatore** sul programma iniziale: le fasi si susseguono, `Ciao!` compare sullo schermo disegnato. Aprire la vista **Bit** e controllare i campi della parola di 32 bit.
+3. Aprire lo stesso esempio di «Due famiglie di processori» in **Assembly x86** e in **Assembly ARM** e confrontare registri e numero di istruzioni.
+4. In ogni laboratorio aprire **Esempi**, cercare una parola con e senza accento, aprire un risultato, eseguirlo e seguirlo al rallentatore. In R l'esempio si apre in uno script a parte.
+5. Nella scheda delle lezioni raggiungere «Come funziona un calcolatore» e «Codice sicuro» con i pulsanti in alto e aprire una lezione di ciascun percorso.
+6. Aprire `…/R_Lab/vendor/webr/index.html`: GitHub deve rispondere che la pagina non esiste.
+7. Con la 3.8.1 già visitata aprire il sito aggiornato: programmi, progetti e tema devono essere ancora presenti.

@@ -1,6 +1,6 @@
-# Ars Programmandi 3.8.1
+# Ars Programmandi 4.0.0
 
-Laboratorio per imparare a programmare e per lavorare direttamente nel browser, su computer, tablet e telefono, in **R, Python, C++, Java e assembly x86**. La pagina iniziale chiede quale linguaggio usare. I programmi vengono eseguiti sul dispositivo: non servono account, installazioni o server di calcolo.
+Laboratorio per imparare a programmare e per lavorare direttamente nel browser, su computer, tablet e telefono, in **R, Python, C++, Java, assembly x86 e assembly ARM**. La pagina iniziale chiede quale linguaggio usare. I programmi vengono eseguiti sul dispositivo: non servono account, installazioni o server di calcolo.
 
 Sito: <https://marzione00.github.io/R_Lab/>. Autore: Marzio De Corato, 2026. Licenza: [CC BY-NC-SA 4.0](LICENSE.md).
 
@@ -11,12 +11,14 @@ Sito: <https://marzione00.github.io/R_Lab/>. Autore: Marzio De Corato, 2026. Lic
 | C++ | `lab.html?linguaggio=cpp` | Clang 22, standard C++23 | circa 40 MB |
 | Java | `lab.html?linguaggio=java` | javac 25 e TeaVM 0.14.1 | circa 9 MB |
 | Assembly x86-64 | `lab.html?linguaggio=assembly` | simulatore del laboratorio | nessuno |
+| Assembly ARM (AArch64) | `lab.html?linguaggio=arm` | simulatore del laboratorio | nessuno |
 
 ## Python, C++, Java e assembly
 
-I quattro laboratori hanno la stessa pagina e gli stessi comandi.
+I cinque laboratori hanno la stessa pagina e gli stessi comandi.
 
-- **Percorso.** 35 lezioni in italiano, 115 esempi da aprire nell’editor e 66 esercizi. A queste si aggiunge «Come funziona un calcolatore», sette lezioni comuni ai cinque laboratori con esempi in ciascun linguaggio: parti e ciclo, traduzione, bit, memoria, cache, sistema operativo, costo. **Verifica** esegue il programma dello studente con dati diversi, oppure ne chiama le funzioni, e mostra il risultato atteso accanto a quello ottenuto. Suggerimenti e soluzione compaiono su richiesta.
+- **Percorso.** 43 lezioni in italiano con esempi da aprire nell’editor e 82 esercizi. A queste si aggiungono due percorsi comuni a tutti i laboratori, R compreso, con esempi in ciascun linguaggio. «Come funziona un calcolatore», sedici lezioni: parti e ciclo, traduzione, bit, memoria, cache, sistema operativo, costo, porte logiche, pipeline, memoria virtuale, concorrenza, dischi, avvio, compilazione, confronto fra x86 e ARM, rete. «Codice sicuro», otto lezioni: controllo dei dati, scritture oltre un array, traboccamento, iniezioni, password, cifratura, corse critiche, errori. **Verifica** esegue il programma dello studente con dati diversi, oppure ne chiama le funzioni, e mostra il risultato atteso accanto a quello ottenuto. Suggerimenti e soluzione compaiono su richiesta.
+- **Esempi.** 553 programmi brevi e completi, divisi per tema, nella scheda **Esempi** di ogni laboratorio: 141 in Python, 105 in R, 94 in C++, 85 in Java, 64 in assembly x86 e 64 in assembly ARM. Si cercano con una parola, si aprono nell’editor come file a parte e si seguono al rallentatore. L’uscita mostrata accanto a ciascuno viene confrontata con quella del motore dal controllo automatico.
 - **Editor.** Evidenziazione, rientri, commenti con Ctrl/⌘+/, annullamento di ogni modifica, segni sulle righe con errori. Esc e poi Tab portano fuori dall’editor.
 - **Ingresso.** Quando il programma legge dalla tastiera il laboratorio chiede il valore. I valori si possono anche preparare nella scheda **Ingresso**.
 - **Errori.** Sotto il messaggio originale compare una spiegazione in italiano, con il collegamento alla riga. In C++ vengono controllati durante l’esecuzione indici, puntatori nulli, divisioni per zero e traboccamenti; in Java le eccezioni riportano classe, messaggio e riga.
@@ -25,12 +27,12 @@ I quattro laboratori hanno la stessa pagina e gli stessi comandi.
 - **C++.** Lo stesso comando mostra la memoria: variabili dello stack con il loro indirizzo, array e contenitori, blocchi chiesti con `new`, puntatori, riferimenti, costruttori e distruttori.
 - **Java.** Il disegno mostra lo stack dei metodi e lo heap: oggetti con i loro campi, array e raccolte, riferimenti condivisi, il metodo scelto dalla classe dell’oggetto, le eccezioni che risalgono da un metodo all’altro, gli oggetti che nessuno indica più.
 - **R.** Lo script viene eseguito una volta nell’ambiente di lavoro e poi raccontato un’istruzione alla volta nella scheda **Passo passo**: operazioni su interi vettori elemento per elemento, riciclo, filtri, riassunti, copie fatte solo quando servono, liste e tabelle, funzioni con gli argomenti calcolati al momento dell’uso.
-- **Assembly.** Il comando **Al rallentatore** disegna, per qualunque programma, ciò che si muove fra RAM, CPU, ALU, registri, stack e schermo, una fase alla volta e ciascuna con un colore proprio (Fetch, Decode, Execute, Memory, Write back, PC); una barra del tempo riporta a ogni istruzione già eseguita. Restano l’esecuzione passo per passo, avanti e indietro, e i punti di arresto. Sintassi Intel, nella forma di NASM e in quella dell’assembler GNU.
-- **Sotto il programma.** In tutti i linguaggi, e per qualunque programma, una fascia mostra la differenza fra uno script, che un interprete esegue una riga alla volta, e un programma tradotto prima della partenza. Accanto al disegno si aprono sei viste: **Perché** (il motivo di ogni fase), **Istruzioni** (bytecode di Python, Java e R, WebAssembly per C++, byte x86-64), **Bit**, **Cache** (L1, L2, L3 e RAM), **Sistema operativo** (chiamate di sistema, kernel, eccezioni), **Lavoro**.
+- **Assembly.** Il comando **Al rallentatore** disegna, per qualunque programma, ciò che si muove fra RAM, CPU, ALU, registri, stack e schermo, una fase alla volta e ciascuna con un colore proprio (Fetch, Decode, Execute, Memory, Write back, PC); una barra del tempo riporta a ogni istruzione già eseguita. Restano l’esecuzione passo per passo, avanti e indietro, e i punti di arresto. Per x86-64 la sintassi è quella Intel, nella forma di NASM e in quella dell’assembler GNU; per ARM quella dell’assembler GNU. I due simulatori condividono disegno, viste e comandi, così lo stesso calcolo si può confrontare sulle due famiglie.
+- **Sotto il programma.** In tutti i linguaggi, e per qualunque programma, una fascia mostra la differenza fra uno script, che un interprete esegue una riga alla volta, e un programma tradotto prima della partenza. Accanto al disegno si aprono sei viste: **Perché** (il motivo di ogni fase), **Istruzioni** (bytecode di Python, Java e R, WebAssembly per C++, byte x86-64, parole di 32 bit ARM), **Bit**, **Cache** (L1, L2, L3 e RAM), **Sistema operativo** (chiamate di sistema, kernel, eccezioni), **Lavoro**.
 
 Le lezioni sono file Markdown in `assets/lab/lessons/`. [LEGGIMI.md](assets/lab/lessons/LEGGIMI.md) spiega come correggerle o aggiungerne; il controllo automatico esegue ogni esempio, ogni soluzione e ogni risposta sbagliata.
 
-Limiti: un solo processo, senza thread, socket e librerie native esterne. Java richiede un browser con WebAssembly GC (Chrome 119, Firefox 120, Safari 18.2 o successivi). Le istruzioni in virgola mobile e vettoriali non sono disponibili nel simulatore di assembly.
+Limiti: un solo processo, senza thread, socket e librerie native esterne. Java richiede un browser con WebAssembly GC (Chrome 119, Firefox 120, Safari 18.2 o successivi). Le istruzioni in virgola mobile e vettoriali non sono disponibili nei simulatori di assembly.
 
 ## Struttura
 
@@ -38,7 +40,9 @@ Limiti: un solo processo, senza thread, socket e librerie native esterne. Java r
 index.html                  scelta del linguaggio
 crediti.html                licenza, attribuzioni, componenti di terzi
 r.html                      laboratorio di R (assets/app.mjs e moduli collegati)
-lab.html                    laboratorio di Python, C++, Java e assembly
+lab.html                    laboratorio di Python, C++, Java, assembly x86 e ARM
+assets/guard.js             regole del browser sui contenuti inseriti nelle pagine (Trusted Types)
+assets/signature.css        autore e licenza in fondo a ogni pagina
 assets/theme.css            colori, caratteri e comandi comuni
 assets/lab/app.mjs          pagina: collega file, editor, motore e lezioni
 assets/lab/project.mjs      file del progetto
@@ -55,18 +59,23 @@ assets/lab/trace/           esecuzione registrata: passaggi, racconto, disegno d
 assets/lab/lens/            fascia e viste accanto al disegno: perché, istruzioni, bit, cache, sistema operativo, lavoro
 assets/lab/lesson.mjs       lettura delle lezioni
 assets/lab/study.mjs        percorso ed esercizi
+assets/lab/gallery.mjs      raccolta di esempi: temi, ricerca, apertura nell’editor
 assets/lab/checks.mjs       verifica degli esercizi
 assets/lab/session.mjs      esecuzione con ingresso dalla tastiera
 assets/lab/languages/       un file per linguaggio: comandi, messaggi spiegati, guida
 assets/lab/engines/         un motore per linguaggio, dietro la stessa interfaccia
-assets/lab/x86/             assemblatore, simulatore x86-64 e racconto delle fasi (story.mjs)
-assets/lab/lessons/         lezioni, divise per linguaggio; calcolatore/ contiene quelle comuni
+assets/lab/asm/             parti comuni ai due simulatori: sorgente, memoria, sistema, racconto delle fasi
+assets/lab/x86/             x86-64: assemblatore, codice macchina, esecuzione, racconto (story.mjs), descrizione (processor.mjs)
+assets/lab/arm/             AArch64: le stesse parti
+assets/lab/lessons/         lezioni, divise per linguaggio; calcolatore/ e sicurezza/ contengono quelle comuni
+assets/lab/examples/        raccolte di esempi, una cartella per linguaggio
+tools/example_index.mjs     ricava gli indici delle raccolte dai loro testi
 vendor/                     motori, ciascuno con provenienza e licenza
 ```
 
 Alcuni nomi interni conservano quello originario del progetto, Lab_R: il formato degli archivi di R, i database del browser e l’indirizzo della repository. Cambiarli renderebbe illeggibili i lavori già salvati o interromperebbe i collegamenti pubblicati.
 
-Per aggiungere un linguaggio servono una definizione in `languages/`, un motore che accetti la stessa richiesta degli altri e una cartella di lezioni.
+Per aggiungere un linguaggio servono una definizione in `languages/`, un motore che accetti la stessa richiesta degli altri, una cartella di lezioni e una di esempi. Per un altro processore basta un descrittore come `arm/processor.mjs`: disegno, viste e comandi lo leggono da lì.
 
 # Laboratorio di R
 
@@ -139,9 +148,11 @@ Sospendere il salvataggio non elimina dati precedenti. Per un dispositivo condiv
 python3 tools/check.py
 ```
 
-Il controllo esegue test Node e verifica SHA-256/SRI. Per le quattordici suite browser, installare le dipendenze di `tests/requirements.txt` e Chromium in un ambiente di test, quindi usare `python3 tools/check.py --browser`. Servono anche OpenSSL e `pdftotext`. Il comando segnala errore se il browser manca; non installa software automaticamente.
+Il controllo esegue test Node e verifica SHA-256/SRI. Per le quindici suite browser, installare le dipendenze di `tests/requirements.txt` e Chromium in un ambiente di test, quindi usare `python3 tools/check.py --browser`. Servono anche OpenSSL e `pdftotext`. Il comando segnala errore se il browser manca; non installa software automaticamente.
 
 [Esiti e limiti del collaudo](tests/REPORT.md) · [Protocollo manuale](tests/COLLAUDO.md) · [Revisione correttiva 2.0.2](REVISIONE_2.0.2.md)
+
+La 4.0.0 porta l’autore e la licenza in fondo a ogni pagina, irrobustisce il sito e ne moltiplica i contenuti. Ogni pagina ammette soltanto testo passato dalle regole di `assets/guard.js`; il service worker consegna una copia conservata soltanto se la sua impronta è quella pubblicata; la console dimostrativa di webR, che eseguiva codice ricevuto da un collegamento, non viene più pubblicata. Nuovi sono il laboratorio di assembly ARM, nove lezioni di «Come funziona un calcolatore», il percorso «Codice sicuro» e le raccolte di esempi. `tests/arm_real.py` confronta il simulatore ARM con Keystone e Unicorn.
 
 La 3.8.1 è la revisione didattica della 3.8.0: spiegazioni e lezioni sono state confrontate con ciò che fanno Linux, i compilatori e le macchine virtuali. `assets/lab/lens/files.mjs` segue ogni file aperto fino alla chiusura.
 
@@ -173,6 +184,6 @@ La 2.1.0 include le correzioni 2.0.2 per rinomina dei progetti, concorrenza del 
 
 ## Provenienza e licenze
 
-Il motore di R proviene da [webR v0.6.0](https://github.com/r-wasm/webr/releases/tag/v0.6.0). SHA-256 dell’archivio upstream: `04c56d16c3ad29265a2c4ffcb800ee0b72ab6dd64dd678c9c8fec81a832cb8cc`. I 149 file originali e il manifesto `VERIFIED_SHA256SUMS` sono conservati. Provenienza e licenze degli altri motori sono nei file `README.md` di `vendor/pyodide/`, `vendor/clang/` e `vendor/java/`.
+Il motore di R proviene da [webR v0.6.0](https://github.com/r-wasm/webr/releases/tag/v0.6.0). SHA-256 dell’archivio upstream: `04c56d16c3ad29265a2c4ffcb800ee0b72ab6dd64dd678c9c8fec81a832cb8cc`. Il motore è conservato senza modifiche, con il manifesto originale `VERIFIED_SHA256SUMS`; la console dimostrativa di webR, che eseguirebbe codice ricevuto da un collegamento, non viene pubblicata (`CONSOLE` in `tools/vendor_runtime.py`). Provenienza e licenze degli altri motori sono nei file `README.md` di `vendor/pyodide/`, `vendor/clang/` e `vendor/java/`.
 
 [Licenza](LICENSE.md) · [Provenienza e componenti di terzi](NOTICE.md). I testi delle licenze di terzi sono in `vendor/notices/`.

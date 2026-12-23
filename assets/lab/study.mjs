@@ -6,9 +6,12 @@ import {highlight} from './highlight.mjs';
 const BASE=new URL('./lessons/',import.meta.url).href;
 async function text(path){const answer=await fetch(BASE+path);if(!answer.ok)throw Error('Lezione non raggiungibile. Controlla la connessione e riprova.');return answer.text();}
 
-// The path on how a computer works is the same for every language, with the examples of the one in use. Its
-// files are named with their folder.
-const COMMON='calcolatore',COMMON_TITLE='Come funziona un calcolatore';
+// These paths are the same for every language, with the examples of the one in use. Their files are named with
+// their folder; mark is how the names of their examples begin in the project.
+const COMMON=[
+  {folder:'calcolatore',mark:'pc-',title:'Come funziona un calcolatore',here:'Il calcolatore',about:'Che cosa accade nella macchina mentre un programma lavora, dalle porte logiche al sistema operativo.'},
+  {folder:'sicurezza',mark:'sic-',title:'Scrivere codice sicuro',here:'Codice sicuro',about:'Gli errori che aprono la strada a chi attacca, visti dall’interno, e il modo di evitarli.'},
+];
 const split=path=>path.includes('/')?path.split('/'):['',path];
 
 export class Study{
@@ -24,13 +27,14 @@ export class Study{
   }
   async index(){
     let own,common;
-    try{[own,common]=await Promise.all([this.alone?null:this.list(''),this.list(COMMON)]);}
+    try{[own,...common]=await Promise.all([this.alone?null:this.list(''),...COMMON.map(({folder})=>this.list(folder))]);}
     catch(error){this.host.replaceChildren(el('p',{class:'empty'},error.message),button('Riprova',()=>this.index()));return;}
     this.current=null;
-    const list=(items,folder)=>el('ol',{class:'lesson-list'},...items.map((item,i)=>el('li',{},this.card(item,i+1,folder))));
-    const about=[el(own?'h3':'h2',own?{class:'second-path',tabIndex:-1}:{tabIndex:-1},COMMON_TITLE),el('p',{},'Sei lezioni comuni a tutti i linguaggi: che cosa accade nella macchina mentre un programma lavora. Gli esempi sono in '+this.language.name+'.'),list(common,COMMON+'/')];
+    const list=(items,folder)=>el('ol',{class:'lesson-list'},...items.map((item,i)=>el('li',{},this.card(item,i+1,folder)))),titles=COMMON.map(({title})=>el(own?'h3':'h2',{class:'second-path',tabIndex:-1},title));
+    const paths=COMMON.flatMap(({folder,about},k)=>[titles[k],el('p',{},`${about} ${common[k].length} lezioni comuni a tutti i linguaggi, con esempi in ${this.language.name}.`),list(common[k],folder+'/')]);
+    const jump=(k,name=COMMON[k].title+' ↓')=>button(name,()=>{titles[k].scrollIntoView({block:'start'});titles[k].focus({preventScroll:true});},{class:'quiet to-second'});
     this.host.replaceChildren(el('p',{class:'eyebrow'},'Percorso di studio'),...(own?[el('h2',{tabIndex:-1},this.language.name),
-      el('p',{},'Puoi cominciare da qualunque lezione. Gli esempi si aprono nell’editor e gli esercizi vengono controllati eseguendo il tuo programma.'),button(COMMON_TITLE+' ↓',()=>{const title=this.host.querySelector('.second-path');title.scrollIntoView({block:'start'});title.focus({preventScroll:true});},{class:'quiet to-second'}),list(own,'')]:[]),...about);
+      el('p',{},'Puoi cominciare da qualunque lezione. Gli esempi si aprono nell’editor e gli esercizi vengono controllati eseguendo il tuo programma.'),el('div',{class:'jumps'},...COMMON.map((_,k)=>jump(k))),list(own,'')]:[el('div',{class:'jumps'},...COMMON.slice(1).map((_,k)=>jump(k+1)))]),...paths);
   }
   card({file,titolo,obiettivo,simbolo},number,folder){
     const id=file.replace(/\.md$/,''),solved=folder?0:[...this.solved].filter(key=>key.startsWith(id+'/')).length;
@@ -39,7 +43,7 @@ export class Study{
   }
   async lesson(path){
     const [folder,file]=split(path);
-    if(!this.cache.has(path))this.cache.set(path,readLesson(await text((folder||this.language.id)+'/'+file),this.language,(folder?'pc-':'')+file.replace(/\.md$/,'')));
+    if(!this.cache.has(path))this.cache.set(path,readLesson(await text((folder||this.language.id)+'/'+file),this.language,(COMMON.find(item=>item.folder===folder)?.mark??'')+file.replace(/\.md$/,'')));
     return this.cache.get(path);
   }
   async open(path,focus=true){
@@ -51,7 +55,7 @@ export class Study{
     const title=el('h2',{tabIndex:-1},lesson.title);
     this.host.replaceChildren(
       el('nav',{class:'lesson-nav','aria-label':'Lezioni'},button('← Percorso',()=>this.index()),at>0&&button('Precedente',()=>this.open(prefix+lessons[at-1].file)),at<lessons.length-1&&button('Successiva',()=>this.open(prefix+lessons[at+1].file))),
-      el('div',{class:'lesson-head'},el('span',{class:'stand'},symbol(lessons[at]?.simbolo??'terminale',58)),el('div',{},el('p',{class:'eyebrow'},(folder?'Il calcolatore, lezione ':'Lezione ')+`${at+1} di ${lessons.length}`),title,el('p',{},lesson.goal))),
+      el('div',{class:'lesson-head'},el('span',{class:'stand'},symbol(lessons[at]?.simbolo??'terminale',58)),el('div',{},el('p',{class:'eyebrow'},(folder?COMMON.find(item=>item.folder===folder).here+', lezione ':'Lezione ')+`${at+1} di ${lessons.length}`),title,el('p',{},lesson.goal))),
       el('div',{class:'prose'},...lesson.body.flatMap(part=>{
         if(part.kind==='testo')return [markup(part.text)];
         if(part.kind==='esempio'){
@@ -62,9 +66,11 @@ export class Study{
         return [this.block(part)];
       })),
       ...lesson.exercises.map((exercise,i)=>this.exercise(lesson,exercise,i+1)));
-    this.host.closest('.panel')?.scrollTo?.(0,0);
+    this.top();
     if(focus)title.focus({preventScroll:true});
   }
+  // A new page begins from its title, also where the panel does not scroll by itself.
+  top(){const panel=this.host.closest('.panel');if(panel)panel.scrollTo?.(0,0);else if(this.host.getBoundingClientRect().top<0)this.host.scrollIntoView({block:'start'});}
   code(text,grammar=this.language.grammar){return el('pre',{class:'sample'},el('code',{},...(grammar&&this.language.paint?this.language.paint(text):grammar?highlight(text,grammar):[['',text]]).map(([kind,piece])=>kind?el('span',{class:'k-'+kind},piece):piece)));}
   block(part){
     if(part.kind==='codice')return this.code(part.text);

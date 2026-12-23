@@ -21,7 +21,7 @@ Student, serve, report = (common[name] for name in ('Student', 'serve', 'report'
 def follow(browser, url, language, only):
     page = browser.new_page()
     page.goto(url + ('r.html' if language == 'r' else f'lab.html?linguaggio={language}'))
-    result = page.evaluate("async ([id, only]) => { const runs = await import(new URL('tests/lessons-run.mjs', location.href).href); return id === 'r' ? runs.followScripts(only) : id === 'assembly' ? runs.followProcessor(only) : runs.follow(id, only); }", [language, only])
+    result = page.evaluate("async ([id, only]) => { const runs = await import(new URL('tests/lessons-run.mjs', location.href).href); return id === 'r' ? runs.followScripts(only) : ['assembly', 'arm'].includes(id) ? runs.followProcessor(id, only) : runs.follow(id, only); }", [language, only])
     page.close()
     assert not result['problems'], '\n'.join(result['problems'])
     count = result['count']
@@ -564,7 +564,7 @@ def main():
     with serve(ROOT) as (url, pin), sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path=os.environ.get('CHROMIUM') or shutil.which('chromium'),
                                              args=['--disable-dev-shm-usage', '--ignore-certificate-errors-spki-list=' + pin])
-        for choice in sys.argv[1:] or [*VISITS, 'assembly']:
+        for choice in sys.argv[1:] or [*VISITS, 'assembly', 'arm']:
             language, _, only = choice.partition(':')
             if only != 'visita':
                 follow(browser, url, language, only)

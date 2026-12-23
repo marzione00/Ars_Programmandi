@@ -34,14 +34,14 @@ export class ProgramWork extends Work{
 }
 // The simulator of the processor.
 export class MachineWork extends Work{
+  constructor(processor){super();this.processor=processor;}
   read(machine){
-    const {history,steps}=machine,first=steps-history.length;
+    const {families,calls,may}=this.processor.work,{history,steps}=machine,first=steps-history.length;
     return this.until(machine.program,this.key===machine.program&&this.first<=first&&this.at>=first&&this.at<=steps?this.first:first,steps,(work,k)=>{
       const {instruction:i,next}=history[k-first-1];
-      work.line(':'+i.line);work.kind(FAMILIES.find(([pattern])=>pattern.test(i.name))?.[1]??'altro');
-      if(i.name==='call')work.calls++;
-      if(i.family==='j')work.kind(next===i.next?'salti non avvenuti':'salti avvenuti');
+      work.line(':'+i.line);work.kind(families.find(([pattern])=>pattern.test(i.name))?.[1]??'altro');
+      if(calls.test(i.name))work.calls++;
+      if(may.test(i.name))work.kind(next===i.next?'salti non avvenuti':'salti avvenuti');
     });
   }
 }
-const FAMILIES=[[/^(?:mov(?!s[bwdq]$)|lea|xchg|cmov|set)/,'copie fra registri e memoria'],[/^(?:push|pop|call|ret|leave)$/,'operazioni sullo stack'],[/^(?:j|loop|cmp|test)/,'confronti e salti'],[/^syscall$/,'chiamate al sistema'],[/^(?:movs|stos|lods|scas|cmps)/,'operazioni su sequenze'],[/^(?:nop|hlt|cl[cd]|st[cd]|cmc)$/,'altro'],[/./,'calcoli']];

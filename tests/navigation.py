@@ -1,4 +1,4 @@
-"""What a student does while moving around the laboratories of Python, C++, Java and assembly.
+"""What a student does while moving around the laboratories of Python, C++, Java and assembly, x86 and ARM.
 
 Each check comes from a problem found by using the published site: work that was lost, correct programs with
 a wrong result, exercises judged wrongly, explanations about the wrong line, controls out of reach.
@@ -17,7 +17,7 @@ from playwright.sync_api import expect, sync_playwright
 ROOT = Path(os.environ.get('LAB_R_ROOT', Path(__file__).resolve().parents[1])).resolve()
 common = runpy.run_path(str(ROOT / 'tests/languages.py'))
 Lab, serve, report, NAMES = (common[name] for name in ('Lab', 'serve', 'report', 'NAMES'))
-FILES = {'python': 'programma.py', 'cpp': 'main.cpp', 'java': 'Main.java', 'assembly': 'programma.asm'}
+FILES = {'python': 'programma.py', 'cpp': 'main.cpp', 'java': 'Main.java', 'assembly': 'programma.asm', 'arm': 'programma.s'}
 
 
 class Student(Lab):

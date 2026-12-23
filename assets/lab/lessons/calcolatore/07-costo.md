@@ -139,6 +139,44 @@ rbx = 3
 
 La vista **Lavoro** conta quante volte viene eseguita ogni riga: quelle del ciclo interno sono le più frequenti. Il ciclo interno compie dieci giri: un’istruzione tolta da lì ne risparmia dieci, e con più dati molte di più.
 :::
+:::arm
+```esempio vista=lavoro
+.data
+codici: .quad 7, 3, 9, 4, 3
+        quanti = (. - codici) / 8
+
+.text
+.global _start
+
+_start:
+    ldr x9, =codici
+    mov x10, #quanti
+    mov x19, #-1                    // doppione
+    mov x1, #1                      // i
+esterno:
+    ldr x3, [x9, x1, lsl #3]
+    mov x2, #0                      // j
+interno:
+    ldr x4, [x9, x2, lsl #3]
+    cmp x3, x4
+    csel x19, x3, x19, eq
+    add x2, x2, #1
+    cmp x2, x1
+    b.lt interno
+    add x1, x1, #1
+    cmp x1, x10
+    b.lt esterno
+
+    mov x0, #0
+    mov x8, #93
+    svc #0
+```
+```registri
+x19 = 3
+```
+
+La vista **Lavoro** conta quante volte viene eseguita ogni riga: quelle del ciclo interno sono le più frequenti. Il ciclo interno compie dieci giri: un’istruzione tolta da lì ne risparmia dieci, e con più dati molte di più. Per questo `codici[i]` viene letto una volta sola, nel ciclo esterno.
+:::
 
 ## Il peso di ciascuna operazione
 
