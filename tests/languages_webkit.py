@@ -1,4 +1,4 @@
-"""The laboratories of Python, C++, Java and assembly in WebKitGTK, the engine family of Safari.
+"""The laboratories of Python, C++, Java and assembly (x86 and ARM) in WebKitGTK, the engine family of Safari.
 
 Optional, like tests/security_webkit.py, whose requirements and variables apply here too:
 
@@ -30,6 +30,7 @@ LOOP = {
     'cpp': 'int main() { volatile int i = 0; while (true) i = i + 1; }\n',
     'java': 'public class Main {\n    public static void main(String[] args) { int i = 0; while (true) i++; }\n}\n',
     'assembly': 'section .text\nglobal _start\n_start:\n jmp _start\n',
+    'arm': '.text\n.global _start\n_start:\n b _start\n',
 }
 
 
@@ -63,7 +64,7 @@ def main():
             find = partial(driver.find_element, By.ID)
             status = lambda: find('status').text
             until(lambda: status().startswith('Pronto'), 'pagina pronta')
-            if language != 'assembly':  # the first program asks for a name
+            if language not in ('assembly', 'arm'):  # the first program asks for a name
                 find('run').click()
                 until(lambda: find('answer').is_displayed(), 'richiesta del valore')
                 find('answer-field').send_keys('Ada', Keys.ENTER)

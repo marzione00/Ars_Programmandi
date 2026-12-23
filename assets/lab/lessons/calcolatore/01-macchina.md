@@ -113,6 +113,32 @@ _start:
 rbx = 35
 ```
 :::
+:::arm
+```esempio vista=perche
+.data
+prezzo: .quad 42
+sconto: .quad 7
+finale: .quad 0
+
+.text
+.global _start
+
+_start:
+    ldr x0, =prezzo
+    ldr x1, [x0]            // dalla RAM a un registro
+    ldr x2, [x0, #8]        // il valore seguente: lo sconto
+    sub x1, x1, x2          // la ALU sottrae
+    str x1, [x0, #16]       // dal registro alla RAM
+    ldr x19, [x0, #16]
+
+    mov x0, #0
+    mov x8, #93
+    svc #0
+```
+```registri
+x19 = 35
+```
+:::
 
 Con **Al rallentatore** il programma avanza una fase alla volta e la vista **Perché** spiega che cosa accade nella macchina in quel momento.
 
@@ -128,8 +154,8 @@ Nel disegno i colori delle fasi corrispondono alle parti del calcolatore.
 
 Una sola riga del programma richiede quindi più passi, e ogni passo richiede a sua volta una o più istruzioni del processore.
 :::
-:::assembly
-In assembly ogni riga è una sola istruzione, quindi le sei fasi si vedono direttamente. La prima istruzione usa la fase Memory per leggere, la terza per scrivere. Una fase tratteggiata non serve all’istruzione in corso.
+:::assembly arm
+In assembly ogni riga è una sola istruzione, quindi le sei fasi si vedono direttamente. Alcune istruzioni usano la fase Memory per leggere, altre per scrivere. Una fase tratteggiata non serve all’istruzione in corso.
 :::
 
 ## Le stesse parti in ogni programma
@@ -139,6 +165,9 @@ Il programma seguente contiene una decisione. Il processore confronta i due nume
 :::
 :::assembly
 Il programma seguente contiene una decisione. `cmp` confronta i due numeri e lascia l’esito nei flag; il salto condizionato li legge e, se la condizione è vera, scrive un altro indirizzo in `rip`, il contatore di programma di x86-64.
+:::
+:::arm
+Il programma seguente contiene una decisione. `cmp` confronta i due numeri e lascia l’esito nei flag; il salto condizionato li legge e, se la condizione è vera, scrive un altro indirizzo nel `pc`, il contatore di programma.
 :::
 
 :::python
@@ -219,6 +248,26 @@ fine:
 ```
 ```registri
 rbx = 1
+```
+:::
+:::arm
+```esempio vista=perche
+.text
+.global _start
+
+_start:
+    mov x19, #0
+    mov x0, #31         // temperatura
+    cmp x0, #28
+    b.le fine
+    mov x19, #1         // ventilatore acceso
+fine:
+    mov x0, #0
+    mov x8, #93
+    svc #0
+```
+```registri
+x19 = 1
 ```
 :::
 

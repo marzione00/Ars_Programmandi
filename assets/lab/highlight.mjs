@@ -1,12 +1,12 @@
 // Colours of the code: a list of patterns for each language, tried in order from the current position.
 const word=list=>new RegExp('\\b(?:'+list.split(' ').join('|')+')\\b','y');
 const NUMBER=/\b(?:0[xX][\da-fA-F_']+|0[bB][01_']+|\d[\d_']*(?:\.[\d_']*)?(?:[eE][+-]?\d+)?)[uUlLfFdDjJ]*\b|\.\d+(?:[eE][+-]?\d+)?[fFdD]?/y;
-const C_LIKE=[['comment',/\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$)/y],['string',/"(?:\\.|[^"\\\n])*(?:"|(?=\n)|$)|'(?:\\.|[^'\\\n])*(?:'|(?=\n)|$)/y]];
+const C_LIKE=[['comment',/\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$)/y],['string',/"(?:\\.|[^"\\\n])*\\?(?:"|(?=\n)|$)|'(?:\\.|[^'\\\n])*\\?(?:'|(?=\n)|$)/y]];
 const NAME=/[A-Za-z_$\u00c0-\u024f][\w$\u00c0-\u024f]*/y;
 export const GRAMMARS={
   python:[
     ['comment',/#[^\n]*/y],
-    ['string',/(?:[rRbBuUfFtT]{0,2})(?:"""[\s\S]*?(?:"""|$)|'''[\s\S]*?(?:'''|$)|"(?:\\[\s\S]|[^"\\\n])*(?:"|(?=\n)|$)|'(?:\\[\s\S]|[^'\\\n])*(?:'|(?=\n)|$))/y],
+    ['string',/(?:[rRbBuUfFtT]{0,2})(?:"""[\s\S]*?(?:"""|$)|'''[\s\S]*?(?:'''|$)|"(?:\\[\s\S]|[^"\\\n])*\\?(?:"|(?=\n)|$)|'(?:\\[\s\S]|[^'\\\n])*\\?(?:'|(?=\n)|$))/y],
     ['keyword',word('and as assert async await break case class continue def del elif else except finally for from global if import in is lambda match nonlocal not or pass raise return try while with yield')],
     ['constant',word('True False None self')],
     ['type',/@[A-Za-z_][\w.]*/y],['number',NUMBER],['function',/[A-Za-z_\u00c0-\u024f][\w\u00c0-\u024f]*(?=\s*\()/y],['',NAME],
@@ -24,12 +24,19 @@ export const GRAMMARS={
     ['constant',word('true false null')],['number',NUMBER],['function',/[A-Za-z_$][\w$]*(?=\s*\()/y],['',NAME],
   ],
   assembly:[
-    ['comment',/[;#][^\n]*|\/\/[^\n]*/y],['string',/"(?:\\.|[^"\\\n])*(?:"|(?=\n)|$)|'(?:\\.|[^'\\\n])*(?:'|(?=\n)|$)|`(?:\\.|[^`\\\n])*(?:`|(?=\n)|$)/y],
+    ['comment',/[;#][^\n]*|\/\/[^\n]*/y],['string',/"(?:\\.|[^"\\\n])*\\?(?:"|(?=\n)|$)|'(?:\\.|[^'\\\n])*\\?(?:'|(?=\n)|$)|`(?:\\.|[^`\\\n])*\\?(?:`|(?=\n)|$)/y],
     ['function',/^[ \t]*[.\w$@?]+(?=:)/my],
     ['constant',/\b(?:[re]?(?:ax|bx|cx|dx|si|di|bp|sp)|[abcd][lh]|(?:si|di|bp|sp)l|r(?:8|9|1[0-5])[dwb]?|rip)\b/iy],
     ['type',/\b(?:section|segment|global|globl|extern|default|bits|equ|times|d[bwdq]|res[bwdq]|byte|word|dword|qword|ptr|rel|offset)\b|\.(?:text|data|bss|rodata|section|globa?l|intel_syntax|byte|word|short|long|int|quad|ascii|asciz|string|zero|skip|space|equ|set|align|balign)\b/iy],
     ['number',/\b(?:0x[\da-f_]+|[\da-f]+h|0b[01_]+|[01]+b|\d[\d_]*)\b/iy],
-    ['keyword',/(?<=(?:^|:)[ \t]*(?:rep(?:n?[ez])?[ \t]+)?)[a-z]\w*/imy],['',/[.\w$@?]+/y],
+    ['keyword',/(?=[a-z])(?<=(?:^|:)[ \t]*(?:rep(?:n?[ez])?[ \t]+)?)[a-z]\w*/imy],['',/[.\w$@?]+/y],
+  ],
+  arm:[
+    ...C_LIKE,['function',/^[ \t]*[.\w$]+(?=:)/my],
+    ['constant',/\b(?:[xw](?:[12]?\d|30|zr)|w?sp|lr|fp|ip[01])\b/iy],
+    ['type',/\.(?:text|data|bss|rodata|section|globa?l|byte|hword|short|word|int|long|xword|dword|quad|ascii|asciz|string|zero|skip|space|equ|set|align|p2align|balign|size|type)\b|\b(?:[su]xt[bhwx]|ls[lr]|asr|ror)\b(?<=,[ \t]{0,9}\w{3,4})/iy],
+    ['number',/#?-?\b(?:0x[\da-f_]+|0b[01_]+|\d[\d_]*)\b/iy],
+    ['keyword',/(?=[a-z])(?<=(?:^|:)[ \t]*)[a-z][\w.]*/imy],['',/[.\w$]+/y],
   ],
 };
 // [class, text] pairs that give back the whole code.

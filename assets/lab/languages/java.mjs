@@ -38,7 +38,7 @@ const ERRORS=[
   [/missing return statement/,'Manca un return','In almeno un caso il metodo termina senza restituire il valore promesso.'],
   [/non-static (?:method|variable) (\S+) cannot be referenced from a static context/,'Serve un oggetto',m=>`${m[1]} appartiene agli oggetti della classe, mentre main è static: crea prima un oggetto con new.`],
   [/unreported exception (\S+);/,'Eccezione da dichiarare',m=>`Il metodo può lanciare ${m[1]}: racchiudi la chiamata in try/catch oppure aggiungi throws ${m[1]} al metodo.`],
-  [/(\w+) is not abstract and does not override abstract method (\S+)/,'Metodo mancante',m=>`La classe ${m[1]} ha promesso di fornire ${m[2]} ma non lo contiene.`],
+  [/\b(\w+) is not abstract and does not override abstract method (\S+)/,'Metodo mancante',m=>`La classe ${m[1]} ha promesso di fornire ${m[2]} ma non lo contiene.`],
   [/has private access in (\w+)/,'Membro privato',m=>`Un membro privato si usa soltanto dentro la classe ${m[1]}: dall’esterno serve un metodo pubblico.`],
   [/Manca il metodo da cui comincia/,'Manca main','Il programma comincia da public static void main(String[] args), dentro una classe pubblica.'],
   [/ArrayIndexOutOfBoundsException: Index (-?\d+) out of bounds for length (\d+)/,'Indice fuori dall’array',m=>m[2]==='0'?`L’array è vuoto e non ha alcun elemento: è stato chiesto l’elemento ${m[1]}. args è vuoto quando il programma parte senza argomenti, come qui.`:`L’array ha ${m[2]} elementi, quindi gli indici vanno da 0 a ${m[2]-1}. È stato chiesto l’elemento ${m[1]}.`],

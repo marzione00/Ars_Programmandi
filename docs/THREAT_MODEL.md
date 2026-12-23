@@ -68,3 +68,19 @@ Nuove superfici: copia del testo in `localStorage` alla chiusura della pagina, a
 - **Service worker.** Il messaggio `lab-r:keep` aggiunge alla cache soltanto indirizzi della cartella del sito, scaricati di nuovo dal service worker; il contenuto non arriva dalla pagina.
 - **Motori.** La politica della pagina, il confinamento dei worker e `vendor/webr/` sono invariati. Le classi Java aggiunte fanno parte del programma compilato e hanno gli stessi limiti.
 - **Pacchetti di R.** `library()` cerca ancora un pacchetto assente soltanto in `repo.r-wasm.org`; se manca anche lì, R segnala l'errore e il programma si ferma.
+
+## Delta 4.0.0
+
+Constatazione. Fino alla 3.8.1 il sito pubblicava, insieme al motore di R, la pagina dimostrativa di webR (`vendor/webr/index.html`). Quella pagina non ha la politica di sicurezza del laboratorio ed esegue il codice R contenuto nel proprio indirizzo: un collegamento preparato da altri bastava per eseguire codice nell'origine del sito, fuori dal confinamento di `assets/r-worker.js` e accanto ai progetti salvati nel browser. I file della pagina dimostrativa sono stati tolti; quelli del motore restano identici agli originali.
+
+Contromisure.
+
+- **Nessun documento oltre alle cinque pagine del laboratorio.** `tests/pages.test.mjs` respinge ogni altro file HTML, XML o PDF, uno script dentro un SVG e ogni pagina priva della politica comune. `tools/vendor_runtime.py` scarta la pagina dimostrativa a ogni aggiornamento del motore.
+- **Trusted Types.** Ogni pagina dichiara `require-trusted-types-for 'script'` e una sola regola, in `assets/guard.js`: possono partire soltanto i worker del sito e un testo può essere letto soltanto da un analizzatore che non esegue nulla. Un testo che diventasse codice o marcatura viene rifiutato dal browser, anche se un errore futuro del laboratorio lo permettesse.
+- **Copie verificate.** `sw.js` contiene l'impronta SHA-256 di ogni file che può conservare. Le cache del browser sono comuni a tutti i siti della stessa origine: una copia modificata da un'altra pagina viene riconosciuta, eliminata e scaricata di nuovo.
+- **Lettori.** Le espressioni regolari che con un testo costruito ad arte richiedevano un tempo quadratico sono state riscritte. `tests/robustness.test.mjs` sottopone a ogni lettore (evidenziazione, lezioni, notebook, archivi, assemblatori) testi casuali e testi costruiti per rallentarlo.
+- **Prove di attacco.** `tests/attack.py` ripete in Chromium, con i motori veri, i tentativi di chi prepara un collegamento, altera l'archivio del browser, cambia le copie conservate, incornicia le pagine o scrive un programma ostile.
+
+Nuove superfici: simulatore ARM, raccolte di esempi, lezioni «Codice sicuro». Il simulatore è JavaScript senza accesso alla rete né all'archivio e ha gli stessi limiti di memoria e di passi di quello x86. Gli esempi sono file del sito, coperti da `SHA256SUMS`, letti dallo stesso lettore delle lezioni; aprirli non li esegue. Le lezioni di sicurezza mostrano l'errore, il suo effetto innocuo nel laboratorio e la correzione, senza programmi di attacco.
+
+Residui. Trusted Types agisce in Chrome, Edge, Safari e Firefox nelle versioni che lo comprendono; negli altri browser resta la sola politica di sicurezza, che vieta comunque script in linea e codice costruito da testo. Il worker di R non eredita la politica della pagina e dipende dal proprio confinamento. Una pagina dello stesso dominio `github.io` può ancora leggere e modificare i progetti salvati nel browser, o registrarne di falsi: il laboratorio li controlla prima di aprirli e non li esegue, ma soltanto un dominio dedicato li separa. La console dimostrativa rimane nella storia della repository, che GitHub Pages non pubblica.

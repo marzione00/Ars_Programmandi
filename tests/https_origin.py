@@ -184,8 +184,9 @@ def main():
             context.set_offline(False)
             report('offline, links with a fragment or a query open the shell of the laboratory')
 
-            # 6. The shell in the cache does not match the page, as after a new release seen through the
-            # worker of the previous one: the page drops that worker and loads again from the network.
+            # 6. A copy of the shell that is not the one of this release: the worker recognises it and takes the
+            # file from the network, so the page has no need to load twice. The worker of an older release, which
+            # does not look at its copies, is in tests/upgrade.py.
             page.goto(app + 'r.html')
             ready()
             page.locator('#editor').fill('dato_conservato <- 1')
@@ -198,14 +199,14 @@ def main():
             }''')
             page.goto(app + 'r.html?utm_source=lab_geo')
             ready()
-            assert page.evaluate("sessionStorage.getItem('lab-r-recovery') !== null")
+            assert page.evaluate("sessionStorage.getItem('lab-r-recovery')") is None
             assert page.locator('#editor').input_value() == 'dato_conservato <- 1'
             page.evaluate('navigator.serviceWorker.ready')
             served = (ROOT / 'assets/app.mjs').read_text(encoding='utf-8')
             cached = page.evaluate("caches.match(new URL('assets/app.mjs', location.href).href).then(r => r.text())")
             assert cached == served, cached[:80]
             assert not state['errors'], state['errors']
-            report('a copy of the shell that does not match the page is replaced: one reload from the network, project kept')
+            report('a copy of the shell that does not match the page is recognised and replaced, project kept')
             print('Browser:', browser.version, flush=True)
             browser.close()
         for server in servers:

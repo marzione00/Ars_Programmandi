@@ -75,9 +75,9 @@ export default {
   // files: the whole program, whose own headers can include the names it uses.
   advice(source,files=[]){
     const readable=new TextDecoder(),headers=files.filter(([path])=>/\.(?:h|hpp)$/i.test(path)).map(([,bytes])=>readable.decode(bytes));
-    const code=bare(source,'cpp').replace(/^\s*#.*$/gm,'')+'\n'+[...source.matchAll(/^\s*#\s*include\s*<\w+>/gm)].concat(/^\s*#\s*include\s*"/m.test(source)?headers.flatMap(text=>[...text.matchAll(/^\s*#\s*include\s*<\w+>/gm)]):[]).map(m=>m[0]).join('\n');
+    const code=bare(source,'cpp').replace(/^[ \t]*#.*$/gm,'')+'\n'+[...source.matchAll(/^[ \t]*#\s*include\s*<\w+>/gm)].concat(/^[ \t]*#\s*include\s*"/m.test(source)?headers.flatMap(text=>[...text.matchAll(/^[ \t]*#\s*include\s*<\w+>/gm)]):[]).map(m=>m[0]).join('\n');
     const own=name=>new RegExp('[\\w>&*\\]]\\s+[*&]*'+name+'\\s*\\([^;{}]*\\)\\s*(?:const\\s*)?\\{').test(code);
-    const included=new Set([...code.matchAll(/^\s*#\s*include\s*<(\w+)>/gm)].map(m=>m[1]));
+    const included=new Set([...code.matchAll(/^[ \t]*#\s*include\s*<(\w+)>/gm)].map(m=>m[1]));
     for(const name of [...included])for(const other of GIVES[name]??[])included.add(other);
     const std=/using\s+namespace\s+std\b/.test(code),missing=[];
     for(const [header,names] of Object.entries(HEADERS)){

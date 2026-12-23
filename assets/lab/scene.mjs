@@ -1,16 +1,12 @@
 // The drawing of the machine: memory, processor and screen as solids seen from above, in the style of the
 // symbols of the site, with flat labels where a value must be read. It shows one scene of story.mjs at a
 // time; the caller decides how much of the scene has passed.
-import {REGISTER_NAMES} from './x86/isa.mjs';
-import {DATA,TEXT} from './x86/assembler.mjs';
-import {STACK_TOP,EXIT} from './x86/machine.mjs';
-import {hex,place,short} from './x86/story.mjs';
+import {DATA,TEXT} from './asm/text.mjs';
+import {STACK_TOP,EXIT} from './asm/computer.mjs';
+import {hex,place,short} from './asm/values.mjs';
 import {s,line,round,plane,face,prism,cut,plate as sheet,colour,COLOURS,Packet,COS,SLOPE,MONO} from './draw.mjs';
 
-const FLAGS=['zf','sf','cf','of','pf'];
 export const PHASES=['Fetch','Decode','Execute','Memory','Write back','PC'];
-// The instruction without its comment; a semicolon between quotes is a character.
-export const bare=source=>/^(?:[^;#'"]|'[^']*'|"[^"]*")*/.exec(source)[0].trim()||source;
 
 // Two arrangements: side by side, and one above the other for a phone or a narrow panel.
 const WIDE={width:880,height:492,chip:[648,14,1],trunk:398,port:[50,250],side:'right',slab:{x:74,k:1},
@@ -22,8 +18,9 @@ const TALL={width:400,height:496,chip:[212,196,.82],trunk:10,port:[0,190],side:'
 const ROW=18,LANE=165,TOP=16;
 
 export class Scene{
-  constructor(host){
-    this.host=host;this.layout=null;this.view=null;
+  // processor: what x86/processor.mjs or arm/processor.mjs say of the simulated one.
+  constructor(host,processor){
+    this.host=host;this.processor=processor;this.flags=processor.flags.map(([key])=>key);this.arrange(null);this.layout=null;this.view=null;
     this.svg=s('svg',{class:'machine-drawing','aria-hidden':'true',focusable:'false'});host.append(this.svg);
     new ResizeObserver(()=>this.fit()).observe(host);
   }
@@ -33,7 +30,13 @@ export class Scene{
     if(layout!==this.layout){this.layout=layout;this.build();if(this.view)this.show(this.view,true);}
   }
 
-  // ---- What never changes
+  // The registers have sixteen places: which ones are drawn can depend on the program.
+  arrange(program){
+    this.tiles=this.processor.tiles(program);this.spots=new Map(this.tiles.flatMap(([,registers],k)=>registers.map(r=>[r,[96+k%4*36,14+Math.floor(k/4)*36]])));
+    this.arranged=program;
+  }
+
+  // ---- What never changes for a program
   build(){
     const {width,height,chip,plates,slab}=this.layout,at=this.at=plane(...chip);
     this.parts=new Map();this.digits=new Map();this.rows={};
@@ -43,8 +46,8 @@ export class Scene{
     // Pins under the visible edges, then the body of the processor.
     const pins=s('g',{class:'pins'});
     for(let i=1;i<13;i++)for(const [x,y] of [[250,i*19.2],[i*19.2,250]]){const [px,py]=at(x,y);pins.append(s('path',{d:line([[px,py-2],[px,py+9*chip[2]]])}));}
-    const registers=REGISTER_NAMES.map((name,r)=>{const x=96+r%4*36,y=14+Math.floor(r/4)*36;return part('reg:'+r,...prism(at,x,y,TOP,30,30,6),word(name,top(x+15,y+15,1.5)));});
-    const flags=FLAGS.map((key,k)=>{const x=34,y=8+k*24,lamp=part('flag:'+key,...prism(at,x,y,TOP,20,20,9),word('0',top(x+10,y+10,5.5)),word(key.toUpperCase(),top(x-11,y+19,3),'on-chip'));this.digits.set(key,lamp.children[3]);return lamp;});
+    const registers=this.tiles.map(([name,held])=>{const [x,y]=this.spots.get(held[0]),tile=part('reg:'+held[0],...prism(at,x,y,TOP,30,30,6),word(name,top(x+15,y+15,1.5)));for(const r of held)this.parts.set('reg:'+r,tile);return tile;});
+    const flags=this.processor.flags.map(([key,name],k)=>{const x=34,y=8+k*24,lamp=part('flag:'+key,...prism(at,x,y,TOP,20,20,9),word('0',top(x+10,y+10,5.5)),word(name,top(x-11,y+19,3),'on-chip'));this.digits.set(key,lamp.children[3]);return lamp;});
     const alu=[[0,0],[42,0],[51,15],[60,0],[102,0],[80,56],[22,56]].map(([x,y])=>[x+126,y+182]),h=20;
     const body=part('alu',face('side-l',[top(...alu[6],h),top(...alu[5],h),top(...alu[5]),top(...alu[6])]),face('side-r',[top(...alu[4],h),top(...alu[5],h),top(...alu[5]),top(...alu[4])]),face('top',alu.map(point=>top(...point,h))),word('ALU',top(177,216,h-4),'on-big'));
     const control=part('controllo',...prism(at,16,140,TOP,62,90,14),word('controllo',top(47,185,11),'on-big'));
@@ -82,8 +85,8 @@ export class Scene{
   // ---- Paths. Inside the processor they follow the lanes; outside, the bus.
   exit(name){
     const {port}=this.layout,[kind,which]=name.split(':');
-    if(kind==='reg'){const r=Number(which),x=96+r%4*36+15,y=14+Math.floor(r/4)*36+15;return [[x,y,8],[x+18,y,0],[x+18,LANE,0]];}
-    if(kind==='flag'){const y=8+FLAGS.indexOf(which)*24+10;return [[44,y,9],[87,y,0],[87,LANE,0]];}
+    if(kind==='reg'){const [x,y]=this.spots.get(Number(which)).map(value=>value+15);return [[x,y,8],[x+18,y,0],[x+18,LANE,0]];}
+    if(kind==='flag'){const y=8+this.flags.indexOf(which)*24+10;return [[44,y,9],[87,y,0],[87,LANE,0]];}
     if(kind==='controllo')return [[78,185,6],[87,185,0],[87,LANE,0]];
     if(name==='alu.a')return [[147,186,20],[147,LANE,0]];
     if(name==='alu.b')return [[207,186,20],[207,LANE,0]];
@@ -94,7 +97,7 @@ export class Scene{
   // From the edge of the processor to a part of the memory, or to the row that holds an address.
   outside(name){
     const {plates,trunk,port}=this.layout,[area,address]=name.split(':'),plate=plates[area],[px,py]=this.at(...port,TOP/2),right=this.layout.side==='right';
-    const row=area==='istruzioni'?this.fetchRow:address===undefined?null:this.rowOf(area,BigInt(address)),y=row?this.rows[area][row-1].y:plate.y+12;
+    const row=this.rowOf(area,address),y=row?this.rows[area][row-1].y:plate.y+12;
     const joint=[trunk,py+Math.abs(px-trunk)*(right?SLOPE:-SLOPE)];
     if(plate.below)return [[px,py],joint,[trunk,plate.below],[plate.x+30,plate.below],[plate.x+30,plate.y+plate.rows*ROW+8]];
     return [[px,py],joint,[trunk,y],[right?plate.x+plate.w:plate.x,y]];
@@ -121,6 +124,7 @@ export class Scene{
   // view: {machine, scenes, index, whole}. Scenes before index have happened; whole: the instruction is over.
   show(view,still=false){
     this.view=view;if(!this.layout){this.fit();if(!this.layout)return;}
+    if(this.arranged!==view.machine.program){const old=this.tiles;this.arrange(view.machine.program);if(this.tiles.some(([name],k)=>name!==old[k][0]))this.build();}
     const {machine,scenes,index,whole}=view,scene=whole?null:scenes[index],done=new Set((whole?scenes:scenes.slice(0,index)).flatMap(item=>item.done));
     this.flows.replaceChildren();this.packets.replaceChildren();this.labels.replaceChildren();this.moving=[];this.revealed=false;
     for(const node of this.parts.values())node.classList?.remove('lit','written','wrong',...COLOURS);
@@ -158,9 +162,9 @@ export class Scene{
       const wrong=name.startsWith('errore:'),written=name.startsWith('scritto:'),key=name.replace(/^(?:errore|scritto):/,''),mark=wrong?'wrong':written?'written':'lit',[area,address]=key.split(':');
       if(key==='ram'){for(const part of ['istruzioni','dati','stack'])paint(this.parts.get('ram:'+part),'wrong');continue;}
       if(area==='istruzioni'||area==='dati'||area==='stack'){
-        const offset=area==='istruzioni'?this.fetched-TEXT:address===undefined?null:BigInt(address)-DATA,cell=offset===null?null:area==='istruzioni'?Number(offset/8n)%8:area==='dati'?Number(offset/8n)%8:null;
+        const from=area==='dati'?DATA:TEXT,where=address===undefined?area==='istruzioni'?this.fetched:null:BigInt(address),cell=area==='stack'||where===null?null:Number((where-from)/8n)%8;
         paint(cell===null?area==='stack'?this.parts.get('stack-top'):null:this.parts.get(`cell:${area}:${cell}`),mark);
-        const row=area==='istruzioni'?this.fetchRow:address===undefined?null:this.rowOf(area,BigInt(address));if(row)paint(this.rows[area][row-1].back,mark);
+        const row=this.rowOf(area,address);if(row)paint(this.rows[area][row-1].back,mark);
         continue;
       }
       paint(this.parts.get(key),mark);
@@ -169,7 +173,7 @@ export class Scene{
   tag(tags,phase){
     const taken=[];
     this.labels.replaceChildren(...tags.map(({at,text,done})=>{
-      const [kind,which]=at.split(':'),r=Number(which),[x,y]=kind==='reg'?this.at(96+r%4*36+15,14+Math.floor(r/4)*36+15,TOP+8):this.at(47,185,TOP+16),shown=cut(text,16),width=shown.length*13*MONO+12,left=Math.min(Math.max(x-width/2,2),this.layout.width-width-2);
+      const [kind,which]=at.split(':'),[left0,top0]=this.spots.get(Number(which))??[],[x,y]=kind==='reg'?this.at(left0+15,top0+15,TOP+8):this.at(47,185,TOP+16),shown=cut(text,16),width=shown.length*13*MONO+12,left=Math.min(Math.max(x-width/2,2),this.layout.width-width-2);
       // A label that would cover another one goes higher.
       let up=y-34;while(taken.some(([l,r,t])=>left<r+3&&left+width>l-3&&Math.abs(up-t)<22))up-=22;taken.push([left,left+width,up]);
       return s('g',{class:`tag ${colour(phase)}${done?' done':''}`},s('path',{class:'leader',d:line([[x,y-4],[x,up+20]])}),s('rect',{x:round(left),y:round(up),width,height:20}),s('text',{x:round(left+width/2),y:round(up+14.5),'text-anchor':'middle'},shown));
@@ -179,25 +183,25 @@ export class Scene{
 
   // The registers, the flags and the memory as they are once the parts in `done` have happened.
   content(machine,done,whole){
-    const before=machine.last,past=name=>whole||!before||done.has(name),{program}=machine,regs=machine.regs.map((value,r)=>past('reg:'+r)?value:before.regs[r]),flags=past('flags')?machine:before.flags,old=past('memory')?[]:before.writes;
-    for(const key of FLAGS){this.parts.get('flag:'+key).classList.toggle('on',flags[key]);this.digits.get(key).textContent=Number(flags[key]);}
-    const running=past('rip')?machine.status==='pronto'||machine.status==='ingresso'||machine.status==='errore'?machine.instruction:null:before.instruction,shown=running??machine.last?.instruction??program.instructions[0];
+    const before=machine.last,past=name=>whole||!before||done.has(name),{program}=machine,{sp,fp,pc,names,bare}=this.processor,regs=machine.regs.map((value,r)=>past('reg:'+r)?value:before.regs[r]),flags=past('flags')?machine:before.flags,old=past('memory')?[]:before.writes;
+    for(const key of this.flags){this.parts.get('flag:'+key).classList.toggle('on',flags[key]);this.digits.get(key).textContent=Number(flags[key]);}
+    const running=past('pc')?machine.status==='pronto'||machine.status==='ingresso'||machine.status==='errore'?machine.instruction:null:before.instruction,shown=running??machine.last?.instruction??program.instructions[0];
     this.instruction.textContent=cut((machine.status==='errore'?shown:before?.instruction??shown).name,9);
     // Instructions around the current one.
     const {instructions}=program,at=shown.index,count=this.rows.istruzioni.length,from=Math.max(0,Math.min(at-Math.floor((count-1)/2),instructions.length-count));
-    // The path of the fetch ends at the instruction that was read, also when rip already points to the next.
+    // The path of the fetch ends at the instruction that was read, also when the pc already points to the next.
     this.fetched=(before?.instruction&&machine.status!=='errore'?before.instruction:shown).address;const read=(program.at.get(this.fetched)?.index??-1)-from+1;this.fetchRow=read>0&&read<=count?read:null;
-    this.rows.istruzioni.forEach((row,r)=>{const item=instructions[from+r];this.row(row,item?String(item.line).padStart(3)+' '+bare(item.source):'',item===running?'rip':'',item===running?'now':item===before?.instruction?'past':'');});
+    this.rows.istruzioni.forEach((row,r)=>{const item=instructions[from+r];this.row(row,item?String(item.line).padStart(3)+' '+bare(item.source):'',item===running?pc:'',item===running?'now':item===before?.instruction?'past':'');});
     // Memory before the instruction has written: the old bytes take the place of the new ones.
     const byte=(view,offset)=>{let value=view.getUint8(offset);for(let w=old.length-1;w>=0;w--){const [where,start,bytes]=old[w];if(where===view&&offset>=start&&offset<start+bytes.length)value=bytes[offset-start];}return value;};
     const word=(view,offset,size)=>{let value=0n;for(let k=size-1;k>=0;k--)value=value<<8n|BigInt(byte(view,offset+k));return value;};
     this.dataRows(machine,byte,word);
-    // A push has already written below rsp, which moves a moment later: the new cell is shown as well.
-    const low=STACK_TOP-BigInt(machine.stack.length),pushed=past('memory')?before?.writes.map(([,,,address])=>address).find(address=>address<regs[4]&&address>=regs[4]-64n&&address>=machine.regs[4]):undefined,top=pushed??regs[4];this.stackFrom=top;
+    // A push has already written below the top of the stack, which moves a moment later: the new cell is shown as well.
+    const low=STACK_TOP-BigInt(machine.stack.length),pushed=past('memory')?before?.writes.map(([,,,address])=>address).find(address=>address<regs[sp]&&address>=regs[sp]-64n&&address>=machine.regs[sp]):undefined,top=pushed??regs[sp];this.stackFrom=top;
     this.rows.stack.forEach((row,r)=>{
       const address=top+BigInt(r)*8n;if(address<low||address+8n>STACK_TOP){this.row(row,'','','');return;}
       const value=word(machine.stackView,Number(address-low),8),where=place(program,value);
-      this.row(row,'…'+hex(address).slice(-4)+' '+(where?.area==='istruzioni'?(row.chars<22?'→ ':'torna a ')+where.name.replace(/^.*, /,''):short(program,value)),address===regs[4]?'rsp':address===regs[5]?'rbp':'',address===regs[4]?'top':'');
+      this.row(row,'…'+hex(address).slice(-4)+' '+(where?.area==='istruzioni'?(row.chars<22?'→ ':'torna a ')+where.name.replace(/^.*, /,''):short(program,value)),address===regs[sp]?names[sp]:address===regs[fp]?names[fp]:'',address===regs[sp]?'top':'');
     });
     this.pile(Number((STACK_TOP-64n-top)/8n));
     // The last lines of the screen.
@@ -212,7 +216,7 @@ export class Scene{
   // A line for each name of the program, in groups: the one used by the instruction is always there.
   dataRows(machine,byte,word){
     const {program}=machine,size=program.data.length,rows=this.rows.dati,labels=[...program.symbols].filter(([,at])=>at>=DATA&&at<DATA+BigInt(size)).sort((a,b)=>a[1]<b[1]?-1:1),starts=labels.length?labels:size?[['dati',DATA]]:[];
-    const touched=[...(machine.last?.reads??[]),...(machine.last?.writes??[]).map(([,,,address])=>({address}))].map(item=>item.address).find(address=>address>=DATA&&address<DATA+BigInt(size))??(machine.last?.service?.bytes?machine.last.regs[6]:undefined);
+    const touched=[...(machine.last?.reads??[]),...(machine.last?.writes??[]).map(([,,,address])=>({address}))].map(item=>item.address).find(address=>address>=DATA&&address<DATA+BigInt(size))??(machine.last?.service?.bytes?machine.last.regs[machine.arch.call[2]]:undefined);
     const which=touched===undefined?-1:starts.findLastIndex(([,at])=>at<=touched),first=Math.max(0,Math.min(which-1,starts.length-rows.length));
     this.dataShown=[];
     rows.forEach((row,r)=>{
@@ -230,7 +234,10 @@ export class Scene{
       this.dataShown.push([at,DATA+BigInt(end)]);
     });
   }
-  rowOf(area,address){
+  // The row of a place, if it can be seen. Without an address: that of the instruction that was read.
+  rowOf(area,where){
+    if(where===undefined)return area==='istruzioni'?this.fetchRow:null;
+    const address=BigInt(where);
     if(area==='dati'){const r=(this.dataShown??[]).findIndex(([from,to])=>address>=from&&address<to);return r<0?null:r+1;}
     if(area==='stack'&&this.stackFrom!==undefined){const r=Number((address-this.stackFrom)/8n);return address>=this.stackFrom&&r<this.rows.stack.length?r+1:null;}
     return null;

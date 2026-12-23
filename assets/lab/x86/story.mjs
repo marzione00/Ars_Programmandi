@@ -1,65 +1,26 @@
-// What happens inside the computer during one instruction, told in the phases of the course on computer
-// architecture: fetch, decode, execute, memory, write back, PC. Everything comes from what the simulator
-// recorded for that instruction: nothing is invented for the drawing. A real processor overlaps many
-// instructions and keeps copies of the memory in its caches; here they follow one another.
+// The story of an instruction of x86-64: see asm/tale.mjs for the phases.
 import {REGISTER_NAMES,CONDITION,RSP} from './isa.mjs';
-import {TEXT,DATA} from './assembler.mjs';
-import {STACK_TOP,EXIT} from './machine.mjs';
+import {begin} from '../asm/tale.mjs';
+import {hex,brief,bytesText as shownBytes} from '../asm/values.mjs';
 
-const RAX=0,RCX=1,RDX=2,RBP=5,RSI=6,RDI=7,STACK_LOW=STACK_TOP-(1n<<20n);
+const RAX=0,RCX=1,RDX=2,RBP=5,RSI=6,RDI=7;
 const signed=(value,size)=>BigInt.asIntN(size*8,value);
 const OPERATORS={add:'+',adc:'+',sub:'−',sbb:'−',cmp:'−',and:'AND',or:'OR',xor:'XOR',test:'AND',imul:'×',shl:'<<',shr:'>>',sar:'>>',rol:'rol',ror:'ror'};
-const FLAG_NAMES={cf:'CF',pf:'PF',zf:'ZF',sf:'SF',of:'OF'};
+const WORDS={names:REGISTER_NAMES,flags:{cf:'CF',pf:'PF',zf:'ZF',sf:'SF',of:'OF'},pc:'rip'};
 // The flags each condition looks at.
 const TESTS={e:['zf'],ne:['zf'],l:['sf','of'],ge:['sf','of'],le:['zf','sf','of'],g:['zf','sf','of'],b:['cf'],ae:['cf'],be:['cf','zf'],a:['cf','zf'],s:['sf'],ns:['sf'],o:['of'],no:['of'],p:['pf'],np:['pf']};
-const list=items=>items.length<2?items.join(''):items.slice(0,-1).join(', ')+' e '+items.at(-1);
-// The last digits are enough to tell apart two addresses of the stack.
-const brief=value=>'…'+BigInt.asUintN(64,value).toString(16).slice(-4);
-export const hex=value=>'0x'+BigInt.asUintN(64,value).toString(16);
-
-// Where an address points: the part of the memory and the closest label of the program.
-export function place(program,address){
-  if(address===EXIT)return {area:'istruzioni',name:'fine del programma'};
-  if(address>=STACK_LOW&&address<STACK_TOP)return {area:'stack',name:'stack'};
-  if(address>=DATA&&address<DATA+BigInt(program.data.length||1)){
-    let name='',at=-1n;
-    for(const [label,where] of program.symbols)if(where>=DATA&&where<=address&&where>at){name=label.replace(/^.+(?=\.)/,'');at=where;}
-    return {area:'dati',name:at<0n?'dati':at===address?name:`${name} + ${address-at}`};
-  }
-  const instruction=program.at.get(address);
-  if(instruction){
-    const label=[...program.symbols].find(([,where])=>where===address)?.[0].replace(/^.+(?=\.)/,''),{line}=instruction;
-    return {area:'istruzioni',name:label?`${label}, riga ${line}`:`riga ${line}`};
-  }
-  return null;
-}
-// A number for a reader: an address in hexadecimal, anything else in decimal with its sign.
-export function short(program,value,size=8){
-  if(size===8&&place(program,value))return hex(value);
-  const number=signed(value,size);
-  return number>-(10n**12n)&&number<10n**12n?number.toString().replace('-','−'):hex(value);
-}
-export function long(program,value,size=8){
-  const where=size===8?place(program,value):null;
-  return where?`${hex(value)} (${where.name})`:short(program,value,size);
-}
+const ASKED={0:'read, leggere dalla tastiera',1:'write, scrivere sullo schermo',60:'exit, terminare il programma',231:'exit_group, terminare il programma'};
 
 // The state of the registers that an instruction names or uses without naming them.
 const register=(regs,o)=>{const mask=(1n<<BigInt(o.size*8))-1n;return (o.high?regs[o.reg]>>8n:regs[o.reg])&mask;};
 
 export function story(machine,describe=()=>''){
-  const failed=machine.status==='errore',before=failed?null:machine.last,i=failed?machine.instruction:before?.instruction,scenes=[];
-  if(!i)return scenes;
-  const {program}=machine,regs=before?.regs??machine.regs,after=machine.regs,flags=before?.flags??machine.flags(),reads=before?.reads??[],writes=(before?.writes??[]).map(([,,old,address,value])=>({address,value,size:old.length,old})),{service}=before??{};
-  const {name,size,ops,ops:[a,b,c]}=i,S=(value,n=8)=>short(program,value,n),L=(value,n=8)=>long(program,value,n);
-  const scene=(phase,text,{moves=[],lit=[],alu='',done=[],tags=[]}={})=>scenes.push({phase,text,moves,lit,alu,done,tags});
-  const reg=r=>'reg:'+r,called=r=>REGISTER_NAMES[r],areaOf=address=>place(program,address)?.area??'dati';
+  const tale=begin(machine,WORDS);if(!tale)return [];
+  const {i,scenes,regs,after,flags,now,reads,writes,service,S,L,reg,called,changed,scene,fetchData,storeData,writeBack,compute}=tale,{name,size,ops,ops:[a,b,c]}=i;
   const mem=ops.find(o=>o.kind==='mem'),valueOf=(o,n=o.size||size)=>o.kind==='reg'?register(regs,o):o.kind==='imm'?o.value&((1n<<BigInt(n*8))-1n):reads[0]?.value??0n;
   const addressOf=o=>(o.disp+(o.base>=0?regs[o.base]:0n)+(o.index>=0?regs[o.index]*o.scale:0n))&0xffffffffffffffffn;
 
-  // Fetch
-  scene('Fetch',`rip contiene ${hex(i.address)}, l’indirizzo della prossima istruzione. La CPU lo invia alla RAM e riceve l’istruzione della riga ${i.line}.`,
-    {moves:[{from:'controllo',to:'istruzioni',tag:hex(i.address),kind:'address',at:[0,.45]},{from:'istruzioni',to:'controllo',tag:name,kind:'code',at:[.5,1]}],lit:['istruzioni','controllo']});
+  tale.fetch();
 
   // Decode: the registers that will be read, with the value they hold now.
   const reading=new Map(),need=(r,n=8,shown=called(r))=>{if(r>=0&&!reading.has(r))reading.set(r,{shown,value:n===8?regs[r]:regs[r]&((1n<<BigInt(n*8))-1n),n});};
@@ -74,8 +35,7 @@ export function story(machine,describe=()=>''){
   if(['cbw','cwde','cdqe','cwd','cdq','cqo'].includes(name))need(RAX);
   if(name==='syscall'){need(RAX);need(RDI);if(service&&(service.number===0||service.number===1)){need(RSI);need(RDX);}}
   if(i.string){const kind=name.slice(0,-1);if(kind!=='stos'&&kind!=='scas')need(RSI);if(kind!=='lods')need(RDI);if(kind==='stos'||kind==='scas')need(RAX,i.string,{1:'al',2:'ax',4:'eax',8:'rax'}[i.string]);if(i.prefix)need(RCX);}
-  const values=[...reading.values()].map(({shown,value,n})=>`${shown} = ${L(value,n)}`);
-  scene('Decode',`${describe(name)||name}${values.length?` Legge ${list(values)}.`:''}`,{lit:['controllo',...[...reading.keys()].map(reg)],tags:[...reading].map(([r,{value,n}])=>({at:reg(r),text:S(value,n)}))});
+  tale.decode(reading,describe(name));
 
   // Execute: first the address, when the instruction computes one.
   const where=mem&&addressOf(mem),calculated=mem&&(mem.base>=0||mem.index>=0);
@@ -89,43 +49,11 @@ export function story(machine,describe=()=>''){
       {moves:[mem.base,mem.index].filter(r=>r>=0).map((r,k)=>({from:reg(r),to:k?'alu.b':'alu.a',tag:S(regs[r]),kind:'address',at:[0,.6]})),lit:['alu'],alu:`${formula} = ${S(where)}`});
   }
 
-  if(failed){
-    scene('Errore',machine.fault.message,{lit:[machine.fault.kind==='divide'?'errore:alu':machine.fault.kind==='segfault'&&(mem||['push','pop','call','ret','leave'].includes(name)||i.string)?'errore:ram':'errore:controllo']});
-    return scenes;
-  }
+  if(tale.failed)return tale.failure(machine.fault.kind==='divide'?'alu':machine.fault.kind==='segfault'&&(mem||['push','pop','call','ret','leave'].includes(name)||i.string)?'ram':'controllo');
 
   const source=o=>o.kind==='reg'?reg(o.reg):o.kind==='imm'?'controllo':'porta';
-  // Memory, reading.
-  const shownBytes=n=>n===1?'un byte':n+' byte';
-  function fetchData({address,size:n,value},text=''){
-    scene('Memory',text||`La RAM riceve l’indirizzo ${L(address)} e risponde con ${shownBytes(n)}: ${L(value,n)}.`,
-      {moves:[{from:'porta',to:areaOf(address)+':'+address,tag:hex(address),kind:'address',at:[0,.45]},{from:areaOf(address)+':'+address,to:'porta',tag:S(value,n),kind:'value',at:[.5,1]}],lit:[areaOf(address)+':'+address]});
-  }
-  // Memory, writing.
-  function storeData({address,size:n,value},from='alu.r',text=''){
-    scene('Memory',text||`Scrive ${L(value,n)} nella RAM all’indirizzo ${L(address)}, ${shownBytes(n)}.`,
-      {moves:[{from,to:areaOf(address)+':'+address,tag:S(value,n),kind:'value',at:[0,.9]}],lit:['scritto:'+areaOf(address)+':'+address],done:['memory']});
-  }
-  // Write back: the registers that receive a value, even when it is the one they already had.
-  function writeBack(items){
-    const changes=items.map(({r})=>regs[r]===after[r]?`${called(r)} resta ${L(after[r])}`:`${called(r)} passa da ${L(regs[r])} a ${L(after[r])}`);
-    scene('Write back',changes.length>1?list(changes)+'.':`Il valore entra nel registro: ${changes[0]}.`,
-      {moves:items.filter(({from})=>from).map(({r,from,tag})=>({from,to:reg(r),tag:tag??S(after[r]),kind:'value',at:[0,.85]})),lit:items.map(({r})=>'scritto:'+reg(r)),done:items.map(({r})=>reg(r)),tags:items.map(({r})=>({at:reg(r),text:S(after[r]),done:true}))});
-  }
-  const now=machine.flags(),changed=Object.keys(FLAG_NAMES).filter(key=>now[key]!==flags[key]);
-  const flagText=()=>' '+(changed.length?`Flag modificati: ${list(changed.map(key=>`${FLAG_NAMES[key]} = ${Number(now[key])}`))}.`:'I flag non cambiano.');
-  const flagLights=()=>changed.map(key=>'scritto:flag:'+key);
-  // Execute, in the ALU.
-  function compute(formula,inputs,text,{withFlags=true}={}){
-    scene('Execute',text+(withFlags?flagText():''),{moves:inputs.slice(0,2).map(({from,tag},k)=>({from,to:k?'alu.b':'alu.a',tag,kind:'value',at:[0,.6]})),lit:['alu',...(withFlags?flagLights():[])],alu:formula,done:withFlags?['flags']:[]});
-  }
   const input=(o,n=size)=>({from:source(o),tag:S(valueOf(o,n),n)});
-  function condition(alias){
-    const {test,text}=CONDITION.get(alias),holds=machine.condition(test),looked=TESTS[test];
-    scene('Execute',`Il controllo legge ${looked.length>1?'i flag':'il flag'} ${list(looked.map(key=>`${FLAG_NAMES[key]} = ${Number(flags[key])}`))}. La condizione «${text}» ${holds?'è vera':'è falsa'}.`,
-      {moves:looked.map(key=>({from:'flag:'+key,to:'controllo',tag:`${FLAG_NAMES[key]} ${Number(flags[key])}`,kind:'value',at:[0,.7]})),lit:looked.map(key=>'flag:'+key)});
-    return holds;
-  }
+  const condition=alias=>{const {test,text}=CONDITION.get(alias);return tale.condition(text,TESTS[test],machine.condition(test));};
   const destination=(o,from,value)=>{if(o.kind==='reg')writeBack([{r:o.reg,from,tag:value}]);else storeData(writes.at(-1),from);};
   const loaded=()=>{if(mem&&reads.length&&name!=='lea')fetchData(reads[0]);};
 
@@ -201,26 +129,10 @@ export function story(machine,describe=()=>''){
     if(moved.length)writeBack(moved.map(r=>({r,from:r===RAX?'porta':'alu.r'})));
   }
   else if(name==='syscall'){
-    const asked=n=>({0:'read, leggere dalla tastiera',1:'write, scrivere sullo schermo',60:'exit, terminare il programma',231:'exit_group, terminare il programma'}[n]??'un servizio non disponibile');
-    scene('Execute',`La CPU sospende il programma e passa il controllo al sistema operativo. In rax c’è ${service.number}: ${asked(service.number)}.`,{moves:[...reading].slice(0,2).map(([r,{value}])=>({from:reg(r),to:'controllo',tag:S(value),kind:'value',at:[0,.7]})),lit:['controllo']});
-    const text=service.bytes&&JSON.stringify(new TextDecoder().decode(service.bytes)).slice(1,-1),area=regs[RSI]&&areaOf(regs[RSI])+':'+regs[RSI];
-    if(service.number===1&&service.bytes)scene('Memory',`Il sistema operativo legge dalla RAM ${service.bytes.length} byte a partire da ${L(regs[RSI])} e li scrive sullo schermo: «${text.slice(0,60)}${text.length>60?'…':''}».`,{moves:[{from:area,to:'schermo',tag:text.length>12?text.slice(0,11)+'…':text||'0 byte',kind:'value',at:[0,.9]}],lit:[area,'schermo'],done:['screen']});
-    else if(service.number===0&&service.bytes)scene('Memory',service.bytes.length?`Il sistema operativo copia nella RAM, a partire da ${L(regs[RSI])}, i ${service.bytes.length} byte arrivati dalla tastiera: «${text.slice(0,60)}».`:'L’ingresso è finito: non arriva alcun byte.',{moves:service.bytes.length?[{from:'schermo',to:area,tag:text.length>12?text.slice(0,11)+'…':text,kind:'value',at:[0,.9]}]:[],lit:['schermo',...(service.bytes.length?['scritto:'+area]:[])],done:['memory']});
-    if(machine.status==='finito')scene('Memory',`Il sistema operativo chiude il programma e ne libera la memoria. Il codice di uscita è ${machine.exitCode}, preso da rdi.`,{moves:[{from:reg(RDI),to:'schermo',tag:'codice '+machine.exitCode,kind:'value',at:[0,.8]}],lit:['schermo']});
-    else writeBack([{r:RAX,from:'controllo'},{r:RCX,from:'controllo'},{r:11,from:'controllo'}]);
+    if(tale.system({number:'rax',asked:ASKED[service.number]??'un servizio non disponibile',reading,buffer:RSI,code:RDI}))writeBack([{r:RAX,from:'controllo'},{r:RCX,from:'controllo'},{r:11,from:'controllo'}]);
   }
   else if(name==='nop')scene('Execute','Nessuna unità lavora: l’istruzione occupa soltanto tempo.');
-  else if(changed.length||['clc','stc','cmc','cld','std'].includes(name))scene('Execute','Il controllo modifica il flag.'+(changed.length?flagText():''),{lit:flagLights(),done:['flags']});
+  else if(changed.length||['clc','stc','cmc','cld','std'].includes(name))scene('Execute','Il controllo modifica il flag.'+(changed.length?tale.flagText():''),{lit:tale.lights(),done:['flags']});
 
-  // The next instruction.
-  if(machine.status!=='finito'||before.next===EXIT){
-    const next=before.next,to=place(program,next),straight=next===i.next,back=!straight&&next<i.address,jumps=i.family==='j'||['jmp','call','ret','loop','jrcxz'].includes(name);
-    scene('PC',next===EXIT?'L’indirizzo di ritorno conduce alla fine del programma.'
-      :straight?`${i.family==='j'||name==='jrcxz'||name==='loop'?'Il salto non avviene: ':''}rip avanza a ${hex(next)}, l’istruzione che segue${to?`, ${to.name.replace(/^.*, /,'')}`:''}.`
-      :`${jumps?'Il salto avviene: ':''}rip prende l’indirizzo ${hex(next)}${to?` e l’esecuzione ${back?'torna':'passa'} a ${to.name}`:''}.`,{lit:['controllo'],done:['rip'],tags:[{at:'controllo',text:'rip '+hex(next),done:true}]});
-  }
-  // What is still to be shown at the end belongs to the last scene, so that nothing remains behind.
-  const last=scenes.at(-1),shown=new Set(scenes.flatMap(item=>item.done));
-  for(const item of ['flags','memory','screen','rip',...REGISTER_NAMES.map((_,r)=>reg(r))])if(!shown.has(item))last.done.push(item);
-  return scenes;
+  return tale.end({may:i.family==='j'||name==='jrcxz'||name==='loop',jumps:i.family==='j'||['jmp','call','ret','loop','jrcxz'].includes(name)});
 }

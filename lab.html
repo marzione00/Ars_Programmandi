@@ -4,9 +4,10 @@
 <meta charset="utf-8">
 <!-- The policy also covers the engines: their workers start from this page and inherit it. No code built
 from text, no site except this one and, for the packages of Python, the distribution of Pyodide. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob:; font-src 'self'; connect-src 'self' https://cdn.jsdelivr.net/pyodide/v314.0.8/full/; worker-src 'self' blob:; manifest-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob:; font-src 'self'; connect-src 'self' https://cdn.jsdelivr.net/pyodide/v314.0.8/full/; worker-src 'self' blob:; manifest-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types default">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
+<meta name="author" content="Marzio De Corato">
 <meta name="theme-color" content="#0c0b09">
 <meta name="color-scheme" content="dark light">
 <meta name="description" content="Laboratorio di programmazione nel browser: Python, C++, Java e assembly x86.">
@@ -16,13 +17,15 @@ from text, no site except this one and, for the packages of Python, the distribu
 <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="assets/icon-192.png">
 <script src="assets/recover.js" integrity="sha384-iDCXiIRB8y5tntWjGs0212ZKt2BemSMnwKO/a2dPjqcbH1wg6cA0+PG/zZpbrCtx"></script>
+<script src="assets/guard.js" integrity="sha384-NNX8yWFrkSUz/P5Z1gHMy+qg2RC84uuCX2EbiOLVcYrgVMQ7H5/9TFRDnNslmqUP"></script>
 <script src="assets/theme.js" integrity="sha384-4vsUfm17SZEwgOstH2m81z2/5r8vL5Stv5Av4cL9CqHLjNe9qmFRBPUJuM+AjbtG"></script>
 <link rel="stylesheet" href="assets/fonts.css" integrity="sha384-2fe4Cal4MPdVH6d2bqchMKDV4eU/t0CMkeVirBX6k7rpBObot8IEVi80UyNzCnbP">
 <link rel="stylesheet" href="assets/theme.css" integrity="sha384-nMAQZXvvwK5rtbakgfZcvQc8Qu7AQefyWqIjHrm3r1VPJ6BjvzuW9w9iknzko1t/">
 <link rel="stylesheet" href="assets/lab/lab.css" integrity="sha384-+KeBSuvrhbjWwUeTh/H7T1CT9qxaMxBtPGh8hAuIzV+is0PniBLR1FQaorx74UTQ">
-<link rel="stylesheet" href="assets/lab/study.css" integrity="sha384-nf+NgsSJKcqF77g+wEIS7Vioo+pq6HdCDKEtbXXVCjgPzNLDzW4O0ryX0ZSuKdCF">
+<link rel="stylesheet" href="assets/lab/study.css" integrity="sha384-e8Aj2PCyXTtTdOcjZ85rONA7BdOP8FPaxUQ8Jue3g0X8d4HxN2JTvcjkHIjQp8/I">
 <link rel="stylesheet" href="assets/lab/trace.css" integrity="sha384-1PXBsuVzmVve/ay3jdbd2ERamukEX5r5/y7KvSYyEnmjqL8Y5oINCdcUw9ib5XG7">
-<script type="module" src="assets/lab/app.mjs" integrity="sha384-hXMxXiKtqla0TiZSeY9fVYSHRbD0YPEOCpSahBHeqLhuazbVp0zbRoRDm8kHCfBb"></script>
+<link rel="stylesheet" href="assets/signature.css" integrity="sha384-mclxAVskH3kxN3LUFc3qXBb9FnitghQ9TNwFbUdjIGKaulj7Y4UlccKQTTbZcDTs">
+<script type="module" src="assets/lab/app.mjs" integrity="sha384-S/yfIUCCXff8fJOIJI0wB/weEm9/0cghpkrud6Hbu7Qj+j+vKeZ29ngpThHN5oov"></script>
 </head>
 <body>
 <a class="skip" href="#editor">Vai all’editor</a>
@@ -38,10 +41,12 @@ from text, no site except this one and, for the packages of Python, the distribu
   <section id="study" class="area" aria-label="Studio">
     <div class="tabs"><div role="tablist" aria-label="Studio">
       <button type="button" role="tab" id="tab-path" aria-controls="panel-path" aria-selected="true">Percorso</button>
+      <button type="button" role="tab" id="tab-examples" aria-controls="panel-examples" aria-selected="false" tabindex="-1">Esempi</button>
       <button type="button" role="tab" id="tab-files" aria-controls="panel-files" aria-selected="false" tabindex="-1">File</button>
       <button type="button" role="tab" id="tab-guide" aria-controls="panel-guide" aria-selected="false" tabindex="-1">Guida</button>
     </div></div>
     <div id="panel-path" class="panel" role="tabpanel" aria-labelledby="tab-path" tabindex="0"><p class="empty">Caricamento del percorso…</p></div>
+    <div id="panel-examples" class="panel" role="tabpanel" aria-labelledby="tab-examples" tabindex="0" hidden><p class="empty">Caricamento degli esempi…</p></div>
     <div id="panel-files" class="panel" role="tabpanel" aria-labelledby="tab-files" tabindex="0" hidden>
       <h2>File</h2>
       <p>I file restano in questo browser. Scarica il progetto per conservarne una copia.</p>
@@ -53,7 +58,7 @@ from text, no site except this one and, for the packages of Python, the distribu
       </div>
       <div id="file-list"></div>
       <h3>Dati nel browser</h3>
-      <p>Il comando cancella i file di Python, C++, Java e assembly conservati da questo browser e le copie dei motori. Il laboratorio di R ha un comando proprio.</p>
+      <p>Il comando cancella i file di Python, C++, Java e dei due assembly conservati da questo browser e le copie dei motori. Il laboratorio di R ha un comando proprio.</p>
       <button type="button" id="erase">Cancella i dati locali</button>
       <input type="file" id="file-picker" multiple hidden>
       <input type="file" id="project-picker" accept=".zip,application/zip" hidden>
@@ -108,6 +113,7 @@ from text, no site except this one and, for the packages of Python, the distribu
     </div>
   </section>
 </main>
+<footer class="signature slim"><a href="crediti.html" target="_blank" rel="noopener"><strong>Marzio De Corato</strong> · Licenza CC BY-NC-SA 4.0</a></footer>
 <nav class="areas-bar" aria-label="Parti del laboratorio">
   <button type="button" data-area="study" aria-pressed="true">Percorso</button>
   <button type="button" data-area="code" aria-pressed="false">Codice</button>

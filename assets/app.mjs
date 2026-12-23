@@ -84,7 +84,9 @@ function ui() {
 // The script told one step at a time, and the line of the editor that it has reached.
 let replay=null,stepLine=0,stepText='';
 function showTab(tab){activeTab=tab;document.body.dataset.tab=tab;for(const t of $('tabs').querySelectorAll('[role=tab]')){const active=t.id==='tab-'+tab;t.setAttribute('aria-selected',String(active));t.tabIndex=active?0:-1;const panel=$(t.getAttribute('aria-controls'));panel.hidden=!active&&!panel.classList.contains('desktop-console');}}
-$('tabs').addEventListener('click',e=>{const t=e.target.closest('[role=tab]');if(t)showTab(t.id.slice(4));if(t?.id==='tab-lessons')openLessons();});$('tabs').addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();const tabs=[...$('tabs').querySelectorAll('[role=tab]')],i=tabs.findIndex(t=>t.id==='tab-'+activeTab),n=e.key==='Home'?0:e.key==='End'?tabs.length-1:(i+(e.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length;showTab(tabs[n].id.slice(4));if(tabs[n].id==='tab-lessons')openLessons();tabs[n].focus();});
+// Lessons and examples are read when someone looks for them.
+function opened(id){if(id==='tab-lessons')openLessons();else if(id==='tab-gallery')openGallery();}
+$('tabs').addEventListener('click',e=>{const t=e.target.closest('[role=tab]');if(t)showTab(t.id.slice(4));opened(t?.id);});$('tabs').addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();const tabs=[...$('tabs').querySelectorAll('[role=tab]')],i=tabs.findIndex(t=>t.id==='tab-'+activeTab),n=e.key==='Home'?0:e.key==='End'?tabs.length-1:(i+(e.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length;showTab(tabs[n].id.slice(4));opened(tabs[n].id);tabs[n].focus();});
 function button(label,fn,requiresR=true){const b=document.createElement('button');b.type='button';b.textContent=label;if(requiresR){b.dataset.ready='';b.disabled=!ready||busy;}b.addEventListener('click',fn);return b;}
 function empty(parent,message){const p=document.createElement('p');p.className='empty';p.textContent=message;parent.replaceChildren(p);}
 function resource(parent,title,detail,actions=[]){if(purging)return;const row=document.createElement('div'),text=document.createElement('div'),strong=document.createElement('strong'),small=document.createElement('small'),tools=document.createElement('div');row.className='resource-item';text.className='resource-text';tools.className='resource-actions';strong.textContent=boundedText(title,1000);small.textContent=boundedText(detail,2000);text.append(strong,small);tools.append(...actions);row.append(text,tools);parent.append(row);}
@@ -956,16 +958,24 @@ async function instructionsOf(texts){
     return JSON.parse((await raw(`base::getOption("lab.codice")(base::c(${texts.map(rQuote).join(',')}))`))[0]);
   }finally{busy=false;ui();}
 }
-// The lessons on how a computer works, the same as in the other laboratories, with examples in R.
-let study=null;
-async function openLessons(file=''){
+// The lessons common to all the laboratories and the collection of examples, with the programs in R. name: how
+// the script that opens is called.
+let study=null,gallery=null;
+function shared(name){
+  const open=(lesson,number,example)=>openTab(example.code,name(lesson,number,example));
+  return {language:{id:'r',name:'R',extensions:['R'],grammar:true,paint:tokenize},openExample(...item){open(...item);$('quick-editor').click();},follow(...item){open(...item);runSlow(item[2].attributes.vista);}};
+}
+async function openLessons(path=''){
   showTab('lessons');
   try{
-    if(!study){
-      const {Study}=await import('./lab/study.mjs'),open=(lesson,number,example)=>openTab(example.code,`lezione-${lesson.id.slice(3,5)}-${number}.R`);
-      study=new Study({host:$('study'),language:{id:'r',name:'R',extensions:['R'],grammar:true,paint:tokenize},alone:true,openExample(...item){open(...item);$('quick-editor').click();},follow(...item){open(...item);runSlow(item[2].attributes.vista);}});
-    }
-    if(typeof file==='string'&&file)await study.open('calcolatore/'+file);else if(!study.current&&!$('study').querySelector('.card'))await study.index();
+    if(!study){const {Study}=await import('./lab/study.mjs');study=new Study({host:$('study'),alone:true,...shared((lesson,number)=>`${lesson.id.startsWith('sic-')?'sicurezza':'lezione'}-${/\d\d/.exec(lesson.id)[0]}-${number}.R`)});}
+    if(typeof path==='string'&&path)await study.open(path.includes('/')?path:'calcolatore/'+path);else if(!study.current&&!$('study').querySelector('.card'))await study.index();
+  }catch(e){status(errText(e),true);}
+}
+async function openGallery(){
+  try{
+    if(!gallery){const {Gallery}=await import('./lab/gallery.mjs');gallery=new Gallery({host:$('gallery'),...shared((theme,number,example)=>`esempio-${example.id}.R`)});}
+    await gallery.show();
   }catch(e){status(errText(e),true);}
 }
 async function loadRecorder(){

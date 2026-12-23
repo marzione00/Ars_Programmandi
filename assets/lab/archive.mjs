@@ -45,7 +45,7 @@ export async function readArchive(buffer){
   if(records.length>MAX_ENTRIES)throw Error('L’archivio contiene troppi file.');
   // A compressed folder has one name in front of every file: it is not part of the project.
   const top=records[0].name.split('/')[0]+'/';
-  if(!['lezioni/','esercizi/'].includes(top)&&records.every(({name})=>name.startsWith(top)&&name.length>top.length))for(const record of records)record.name=record.name.slice(top.length);
+  if(!['lezioni/','esercizi/','esempi/'].includes(top)&&records.every(({name})=>name.startsWith(top)&&name.length>top.length))for(const record of records)record.name=record.name.slice(top.length);
   checkedTree(records.map(({name})=>name));
   const files=new Map();
   for(const {name,method,crc,size,data} of records){

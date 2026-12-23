@@ -14,10 +14,10 @@ def included():
 def sri(path): return 'sha384-'+base64.b64encode(hashlib.sha384(path.read_bytes()).digest()).decode('ascii')
 # Local scripts and style sheets of each page. Modules imported by others are covered by SHA256SUMS only.
 PAGES = {
-    'index.html': ('assets/recover.js', 'assets/theme.js', 'assets/entry.js', 'assets/background.js', 'assets/fonts.css', 'assets/theme.css', 'assets/entry.css', 'assets/entry.mjs'),
-    'crediti.html': ('assets/recover.js', 'assets/theme.js', 'assets/background.js', 'assets/fonts.css', 'assets/theme.css', 'assets/entry.css'),
-    'r.html': ('assets/recover.js', 'assets/fonts.css', 'assets/workbench.css', 'assets/lab/trace.css', 'assets/lab/study.css', 'assets/workspace.css', 'assets/app.mjs'),
-    'lab.html': ('assets/recover.js', 'assets/theme.js', 'assets/fonts.css', 'assets/theme.css', 'assets/lab/lab.css', 'assets/lab/study.css', 'assets/lab/trace.css', 'assets/lab/app.mjs'),
+    'index.html': ('assets/guard.js', 'assets/recover.js', 'assets/theme.js', 'assets/entry.js', 'assets/background.js', 'assets/fonts.css', 'assets/theme.css', 'assets/entry.css', 'assets/signature.css', 'assets/entry.mjs'),
+    'crediti.html': ('assets/guard.js', 'assets/recover.js', 'assets/theme.js', 'assets/background.js', 'assets/fonts.css', 'assets/theme.css', 'assets/entry.css', 'assets/signature.css'),
+    'r.html': ('assets/guard.js', 'assets/recover.js', 'assets/fonts.css', 'assets/workbench.css', 'assets/lab/trace.css', 'assets/lab/study.css', 'assets/workspace.css', 'assets/signature.css', 'assets/app.mjs'),
+    'lab.html': ('assets/guard.js', 'assets/recover.js', 'assets/theme.js', 'assets/fonts.css', 'assets/theme.css', 'assets/lab/lab.css', 'assets/lab/study.css', 'assets/lab/trace.css', 'assets/signature.css', 'assets/lab/app.mjs'),
 }
 
 
@@ -36,10 +36,31 @@ def update_sri():
         p.write_text(h, encoding='utf-8')
 
 
+# The files that the service worker keeps carry their hash inside sw.js: other pages of the same origin can
+# write in the caches of the browser, and a copy that has been changed must not be served.
+def kept():
+    worker = (ROOT / 'sw.js').read_text(encoding='utf-8')
+    shell = re.search(r'const paths = \[(.*?)\];', worker, re.S).group(1)
+    names = {name for name in re.findall(r"'([^']+)'", shell) if name != './'}
+    names |= {p.relative_to(ROOT).as_posix() for p in included() if re.match(r'(?:lab\.html$|assets/lab/|vendor/(?:clang|java|pyodide)/)', p.relative_to(ROOT).as_posix()) and p.suffix != '.md' or p.match('assets/lab/lessons/**/*.md') or p.match('assets/lab/examples/**/*.md')}
+    return {name: base64.b64encode(hashlib.sha256((ROOT / name).read_bytes()).digest()).decode('ascii') for name in sorted(names)}
+
+
+def sums_text():
+    return 'const sums = {\n' + ''.join(f"  '{name}': '{value}',\n" for name, value in kept().items()) + '};'
+
+
+SUMS = re.compile(r'const sums = \{\n.*?\};', re.S)
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--refresh',action='store_true');args=parser.parse_args()
     if args.refresh:
         update_sri()
+        worker = ROOT / 'sw.js'
+        text = worker.read_text(encoding='utf-8')
+        assert len(SUMS.findall(text)) == 1
+        worker.write_text(SUMS.sub(lambda _: sums_text(), text), encoding='utf-8')
         MANIFEST.write_text(''.join(f'{sha(p)}  {p.relative_to(ROOT).as_posix()}\n' for p in included()),encoding='utf-8')
     expected={}
     for line in MANIFEST.read_text(encoding='utf-8').splitlines():
@@ -50,6 +71,9 @@ def main():
     if actual!=expected:
         for k in sorted(actual.keys()|expected.keys()):
             if actual.get(k)!=expected.get(k): print('DIFFERENZA:',k,file=sys.stderr)
+        return 1
+    if sums_text() not in (ROOT / 'sw.js').read_text(encoding='utf-8'):
+        print('Impronte di sw.js non aggiornate', file=sys.stderr)
         return 1
     for page, sources in PAGES.items():
         html = (ROOT / page).read_text(encoding='utf-8')

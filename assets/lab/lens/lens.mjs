@@ -4,17 +4,15 @@
 import {el,button} from '../dom.mjs';
 import {colour} from '../draw.mjs';
 import {represent,groups,meaning,hex} from './bits.mjs';
-import {explain,linesOf,MACHINES,FIELD_NAMES,fieldText} from './code.mjs';
-import {reason,machineReason,LESSONS} from './why.mjs';
+import {explain,linesOf,MACHINES} from './code.mjs';
+import {reason,LESSONS} from './why.mjs';
 import {ProgramWork,MachineWork} from './work.mjs';
 import {MemoryWork,LEVELS,areaOf} from './levels.mjs';
 import {ProgramCalls,MachineCalls} from './calls.mjs';
 import {CacheDrawing} from './cache.mjs';
 import {SystemDrawing} from './system.mjs';
-import {place} from '../x86/story.mjs';
-import {REGISTERS,REGISTER_NAMES} from '../x86/isa.mjs';
+import {place} from '../asm/values.mjs';
 
-const PARTS=REGISTER_NAMES.map((_,r)=>[8,4,2,1].map(size=>[...REGISTERS.values()].find(item=>item.reg===r&&item.size===size&&!item.high).name));
 const VIEWS=[['perche','Perché'],['istruzioni','Istruzioni'],['bit','Bit'],['cache','Cache'],['sistema','Sistema operativo'],['lavoro','Lavoro']];
 const METHODS={perche:'why',istruzioni:'code',bit:'bits',cache:'memory',sistema:'system',lavoro:'work'};
 const ORDER=['Errore','Chiama','Ritorna','Libera','Crea','Assegna','Filtra','Ricicla','Valuta','Stampa','Disegna','Legge'],ROWS=40;
@@ -24,11 +22,11 @@ const powers=text=>text.split(/(\d+\^−?\d+)/).map(part=>{const found=/^(\d+)\^
 
 export class Lens{
   #work;#code=null;#asked=null;#memory=new MemoryWork();#calls;
-  // language: its id. translate(recording): a promise of the instructions of the program. lesson(file): opens a
-  // lesson of the path on how a computer works.
-  constructor({language,translate,lesson}){
-    Object.assign(this,{language,translate,lesson});
-    this.open='';this.value='';this.view=null;this.index=-1;this.#work=language==='assembly'?new MachineWork():new ProgramWork();this.#calls=language==='assembly'?new MachineCalls():new ProgramCalls(language);
+  // language: its id. processor: the simulated one, for a program in assembly. translate(recording): a promise of
+  // the instructions of the program. lesson(file): opens a lesson of the path on how a computer works.
+  constructor({language,processor,translate,lesson}){
+    Object.assign(this,{language,processor,translate,lesson});
+    this.open='';this.value='';this.view=null;this.index=-1;this.#work=processor?new MachineWork(processor):new ProgramWork();this.#calls=processor?new MachineCalls(processor):new ProgramCalls(language);
     this.drawings={cache:new CacheDrawing(),sistema:new SystemDrawing()};
     this.buttons=new Map(VIEWS.map(([id,name])=>[id,button(name,()=>this.choose(this.open===id?'':id),{'aria-pressed':'false'})]));
     this.bar=el('div',{class:'lens-bar',role:'group','aria-label':'Guarda anche'},el('span',{},'Guarda anche'),...this.buttons.values());
@@ -76,7 +74,7 @@ export class Lens{
     const {scenes}=this.view,scene=scenes[this.index]??[...scenes].sort((a,b)=>ORDER.indexOf(a.phase)-ORDER.indexOf(b.phase))[0];
     if(!scene)return el('p',{class:'lens-note'},'Premi Passo o Al rallentatore: qui compare il motivo di ciò che accade a ogni fase.');
     let told;
-    if(this.machine){const last=this.machine.status==='errore'?{instruction:this.machine.instruction}:this.machine.last;const chosen=this.index<0?scenes.find(({phase})=>phase==='Errore')??scenes.find(({phase})=>phase==='Memory')??scenes.find(({phase})=>phase==='Execute')??scene:scene;told=[chosen,machineReason(chosen.phase,last)];}
+    if(this.machine){const last=this.machine.status==='errore'?{instruction:this.machine.instruction}:this.machine.last;const chosen=this.index<0?scenes.find(({phase})=>phase==='Errore')??scenes.find(({phase})=>phase==='Memory')??scenes.find(({phase})=>phase==='Execute')??scene:scene;told=[chosen,this.processor.reason(chosen.phase,last)];}
     else{const {recording,n}=this.view,{statement}=this,before=recording.state(n-1),after=recording.state(n);told=[scene,reason({language:this.language,scene,step:this.step,statement,before,after,printed:recording.printed(before.out,after.out),source:statement?recording.source(statement):''})];}
     const [at,why]=told;if(!why)return null;
     const file=LESSONS[why.lesson];
@@ -103,22 +101,22 @@ export class Lens{
     let left=ROWS;
     return [...head,line,...blocks.map(({title:name,rows})=>{const shown=rows.slice(0,Math.max(0,left));left-=rows.length;return shown.length?el('table',{class:'data under'},name&&blocks.length>1?el('caption',{},'In '+name):null,el('tbody',{},...shown.map(([,,op,argument])=>el('tr',{},el('th',{scope:'row'},op,argument?el('span',{class:'operand'},' '+cut(argument,34)):null),el('td',{},explain(this.language,op,argument)))))):null;}),total>ROWS?el('p',{class:'lens-note'},`Altre ${total-ROWS} istruzioni non sono mostrate.`):null];
   }
-  // The bytes of the instruction, divided in their fields.
+  // The machine code of the instruction, divided in its fields.
   bytes(){
-    const {machine}=this,i=(machine.status==='errore'?null:machine.last?.instruction)??machine.instruction??machine.program.instructions[0],{title,text}=MACHINES.assembly,size=Number(i.next-i.address),two=byte=>byte.toString(16).padStart(2,'0').toUpperCase();
+    const {machine,processor}=this,i=(machine.status==='errore'?null:machine.last?.instruction)??machine.instruction??machine.program.instructions[0],{title,text}=MACHINES.processore,size=Number(i.next-i.address),{cells,rows,note}=processor.anatomy(i);
     return [this.title(title),el('p',{class:'lens-note'},text),
-      el('p',{class:'lens-line'},el('code',{},i.source.replace(/\s*;.*$/,'')),` ${size===1?'occupa un byte':`occupa ${size} byte`} dall’indirizzo 0x${i.address.toString(16)}`),
-      el('div',{class:'byte-row','aria-hidden':'true'},...i.fields.flatMap(([name,bytes])=>bytes.map(byte=>el('span',{class:'byte field-'+name},el('b',{},two(byte)),el('small',{},byte.toString(2).padStart(8,'0')))))),
-      el('table',{class:'data under'},el('tbody',{},...i.fields.map(([name,bytes])=>el('tr',{},el('th',{scope:'row',class:'field-'+name},FIELD_NAMES[name],el('span',{class:'operand'},' '+bytes.map(two).join(' '))),el('td',{},fieldText(name,i,bytes)))))),
-      el('p',{class:'lens-note'},'I byte sono quelli che produce NASM.')];
+      el('p',{class:'lens-line'},el('code',{},processor.bare(i.source)),` ${size===1?'occupa un byte':`occupa ${size} byte`} dall’indirizzo 0x${i.address.toString(16)}`),
+      el('div',{class:'byte-row','aria-hidden':'true'},...cells.map(([above,below,tint])=>el('span',{class:'byte field-'+tint},el('b',{},above),el('small',{},below)))),
+      el('table',{class:'data under'},el('tbody',{},...rows.map(([name,value,tint,meaning])=>el('tr',{},el('th',{scope:'row',class:'field-'+tint},name,el('span',{class:'operand'},' '+value)),el('td',{},meaning))))),
+      el('p',{class:'lens-note'},note)];
   }
 
   // ---- A value bit by bit
   // What can be looked at now: [name, item, title of the sequence that contains it], the ones of the step first.
   values(){
     if(this.machine){
-      const {machine}=this,past=machine.last?.regs,changed=REGISTER_NAMES.filter((_,r)=>past&&past[r]!==machine.regs[r]&&r!==4),names=[...changed,...REGISTER_NAMES.filter(name=>!changed.includes(name))];
-      return {fresh:changed,all:names.map(name=>[name,{register:machine.regs[REGISTER_NAMES.indexOf(name)]}])};
+      const {machine,processor}=this,past=machine.last?.regs,changed=processor.names.filter((_,r)=>past&&past[r]!==machine.regs[r]&&r!==processor.sp),names=[...changed,...processor.names.filter(name=>!changed.includes(name))];
+      return {fresh:changed,all:names.map(name=>[name,{register:machine.regs[processor.names.indexOf(name)]}])};
     }
     const {recording,n}=this.view,state=recording.state(n),before=n>recording.first?recording.state(n-1):null,all=[],fresh=[];
     const top=state.stack.at(-1),frames=[top,...state.stack.filter(frame=>frame!==top&&frame.kind==='file')].filter(Boolean),can=(item,title)=>represent(item,this.language,title);
@@ -156,7 +154,7 @@ export class Lens{
     const bytes=Array.from({length:8},(_,k)=>Number(value>>BigInt(8*k)&255n)),text=bytes.slice(0,Math.max(...bytes.map((byte,k)=>byte?k+1:0))),shown=text.length&&text.every(byte=>byte>=32&&byte<127)?text.map(byte=>String.fromCharCode(byte)).join(''):'';
     return [['Con segno',BigInt.asIntN(64,value).toLocaleString('it-IT').replace('-','−')],['Senza segno',value.toLocaleString('it-IT')],...(shown?[['Come testo',`«${shown}»`]]:[])];
   }
-  registerText(value,name){const [,low32,low16,low8]=PARTS[REGISTER_NAMES.indexOf(name)];return value.value<0n?'Il primo bit è 1: letto con segno il numero è negativo, letto senza segno è molto grande. I bit sono gli stessi: la scelta spetta alle istruzioni, per esempio jl oppure jb.':`Le ultime 32 cifre binarie si chiamano ${low32}, le ultime 16 ${low16}, le ultime 8 ${low8}: sono nomi per una parte dello stesso registro.`;}
+  registerText(value,name){const {signs,parts}=this.processor;return value.value<0n?`Il primo bit è 1: letto con segno il numero è negativo, letto senza segno è molto grande. I bit sono gli stessi: la scelta spetta alle istruzioni, per esempio ${signs}.`:parts(name);}
   // The bits, a byte at a time, with the hexadecimal digits below.
   grid(parts,size){
     const bits=parts.flatMap(([name,text])=>[...text].map(bit=>[name,bit])),bytes=[];for(let k=0;k<size;k+=8)bytes.push(bits.slice(k,k+8));
@@ -181,13 +179,13 @@ export class Lens{
 
   // ---- The operating system and the exceptions
   system(){
-    const {called}=this,{events,counts,host}=called,source=this.machine?(this.machine.status==='errore'?this.machine.instruction:this.machine.last?.instruction)?.source.replace(/\s*;.*$/,'').trim()??'':this.statement?this.view.recording.source(this.statement):'';
+    const {called}=this,{events,counts,host}=called,source=this.machine?this.processor.bare((this.machine.status==='errore'?this.machine.instruction:this.machine.last?.instruction)?.source??''):this.statement?this.view.recording.source(this.statement):'';
     this.drawings.sistema.show({...called,source});
     const title=events.some(({type})=>type==='errore')?'Un’eccezione del linguaggio':events.some(({type})=>type==='eccezione')?'Un’eccezione del processore':events.some(({type})=>type==='chiamata')?events.filter(({type})=>type==='chiamata').length>1?'Più chiamate di sistema':'Una chiamata di sistema':'Il sistema operativo';
     const listed=[...counts].map(([name,n])=>`${name} ${n.toLocaleString('it-IT')}`),total=[...counts.values()].reduce((sum,n)=>sum+n,0);
     return [this.drawings.sistema.node,el('div',{class:'lens-text'},this.title(title),
       ...events.flatMap(({line,before,said,type,name,message})=>[line?el('p',{class:'call-line'},el('code',{},line)):type==='errore'?el('p',{class:'call-line'},el('code',{},[name,cut(message,80)].filter(Boolean).join(': '))):null,el('p',{},before?before+' ':'',said)]),
-      total?el('p',{class:'lens-note'},`Chiamate di sistema fin qui: ${listed.join(', ')}. Le righe sono scritte come le elenca strace su Linux, con un processore x86-64; nel laboratorio il ruolo del kernel è svolto dal browser.`):null,this.link('sistema'))];
+      total?el('p',{class:'lens-note'},`Chiamate di sistema fin qui: ${listed.join(', ')}. Le righe sono scritte come le elenca strace su Linux, con un processore ${this.processor?.architecture??'x86-64'}; nel laboratorio il ruolo del kernel è svolto dal browser.`):null,this.link('sistema'))];
   }
   link(lesson){return this.lesson?button('Leggi la lezione',()=>this.lesson(LESSONS[lesson]+'.md'),{class:'quiet'}):null;}
   meter(share,name){const bar=el('span',{class:'meter-bar'+(name?' '+name:'')});bar.style.width=(share?Math.max(2,100*share):0)+'%';return el('span',{class:'meter','aria-hidden':'true'},bar);}
@@ -197,7 +195,7 @@ export class Lens{
     const work=this.machine?this.#work.read(this.machine):this.#work.read(this.view.recording,this.view.n);
     const steps=work.at-work.first,lines=[...work.lines].sort((a,b)=>b[1]-a[1]),most=lines[0]?.[1]??1,unit=this.machine?'istruzioni':'passaggi';
     if(!steps)return el('p',{class:'lens-note'},'Qui si contano le righe eseguite, i calcoli, le letture e le scritture. Il conto parte dal primo passaggio.');
-    const source=key=>{const at=key.lastIndexOf(':'),line=Number(key.slice(at+1));if(this.machine)return this.machine.program.instructions.find(item=>item.line===line)?.source.replace(/\s*;.*$/,'')??'';return (this.view.recording.sources.get(key.slice(0,at))??'').split('\n')[line-1]?.trim()??'';};
+    const source=key=>{const at=key.lastIndexOf(':'),line=Number(key.slice(at+1));if(this.machine)return this.processor.bare(this.machine.program.instructions.find(item=>item.line===line)?.source??'');return (this.view.recording.sources.get(key.slice(0,at))??'').split('\n')[line-1]?.trim()??'';};
     const kinds=[...work.kinds].sort((a,b)=>b[1]-a[1]);
     return [this.title('Il lavoro fatto fin qui'),
       el('p',{},`${work.first?`Dal passaggio ${work.first.toLocaleString('it-IT')}, `:''}${count(steps,this.machine?'un’istruzione':'un passaggio',unit)} su ${count(lines.length,'una riga','righe diverse')}${work.calls?`, ${count(work.calls,'una chiamata','chiamate')} di funzione`:''}${work.deepest>1?`, fino a ${work.deepest} riquadri nello stack`:''}.`),

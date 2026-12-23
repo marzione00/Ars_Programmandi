@@ -1,4 +1,4 @@
-"""The entry page and the laboratories of Python, C++, Java and assembly, in Chromium with the real engines.
+"""The entry page and the laboratories of Python, C++, Java and assembly (x86 and ARM), in Chromium with the real engines.
 
 The pages are served over HTTPS under /Lab_R/, as on GitHub Pages, so that the service worker is active.
 The lessons have their own suite, tests/lessons.py.
@@ -15,19 +15,21 @@ from playwright.sync_api import expect, sync_playwright
 
 ROOT = Path(os.environ.get('LAB_R_ROOT', Path(__file__).resolve().parents[1])).resolve()
 serve = runpy.run_path(str(ROOT / 'tests/runtime.test.py'))['serve']
-NAMES = {'python': 'Python', 'cpp': 'C++', 'java': 'Java', 'assembly': 'Assembly x86'}
+NAMES = {'python': 'Python', 'cpp': 'C++', 'java': 'Java', 'assembly': 'Assembly x86', 'arm': 'Assembly ARM'}
 ENDED = re.compile(r'^(?:Programma terminato|Programma fermato|Il programma (?:si è interrotto|non è stato))')
 ANSWER = {
     'python': 'print(6 * 7)\n',
     'cpp': '#include <iostream>\nint main() { std::cout << 6 * 7 << "\\n"; }\n',
     'java': 'public class Main {\n    public static void main(String[] args) { System.out.println(6 * 7); }\n}\n',
     'assembly': 'section .data\nt db "42", 10\nsection .text\nglobal _start\n_start:\n mov rax, 1\n mov rdi, 1\n mov rsi, t\n mov rdx, 3\n syscall\n mov rax, 60\n mov rdi, 0\n syscall\n',
+    'arm': '.data\nt: .ascii "42\\n"\n.text\n.global _start\n_start:\n mov x8, #64\n mov x0, #1\n ldr x1, =t\n mov x2, #3\n svc #0\n mov x8, #93\n mov x0, #0\n svc #0\n',
 }
 LOOP = {
     'python': 'while True:\n    pass\n',
     'cpp': 'int main() { volatile int i = 0; while (true) i = i + 1; }\n',
     'java': 'public class Main {\n    public static void main(String[] args) { int i = 0; while (true) i++; }\n}\n',
     'assembly': 'section .text\nglobal _start\n_start:\n jmp _start\n',
+    'arm': '.text\n.global _start\n_start:\n b _start\n',
 }
 # A mistake, the line it is on and the title of the explanation.
 MISTAKE = {
@@ -35,6 +37,7 @@ MISTAKE = {
     'cpp': ('#include <iostream>\nint main() {\n    int a = 5\n    std::cout << a;\n}\n', 3, 'Manca un punto e virgola'),
     'java': ('public class Main {\n    public static void main(String[] args) {\n        int[] v = new int[2];\n        v[2] = 1;\n    }\n}\n', 4, 'Indice fuori'),
     'assembly': ('section .text\nglobal _start\n_start:\n mov rax, [rbx]\n', 4, ''),
+    'arm': ('.text\n.global _start\n_start:\n ldr x0, [x1]\n', 4, ''),
 }
 
 
@@ -94,7 +97,7 @@ def entry(lab):
     page = lab.page
     page.goto(lab.url)
     links = page.locator('#scelta h2 a')
-    assert [links.nth(i).inner_text() for i in range(5)] == ['R', *NAMES.values()]
+    assert [links.nth(i).inner_text() for i in range(links.count())] == ['R', *NAMES.values()]
     expect(page.locator('#again')).to_be_hidden()
     page.locator('#scelta-java').click(position={'x': 700, 'y': 60})
     expect(page).to_have_url(lab.url + 'lab.html?linguaggio=java')
@@ -114,7 +117,7 @@ def entry(lab):
     assert page.locator('html').get_attribute('data-theme') == 'chiaro'
     page.locator('#theme').click()
     assert page.locator('html').get_attribute('data-theme') is None
-    report('entry page: five languages, the last one remembered, old addresses and theme kept')
+    report('entry page: six languages, the last one remembered, old addresses and theme kept')
 
 
 def basics(lab, language):
@@ -304,6 +307,73 @@ def processor(lab):
     report('assembly: step, back, breakpoint, resume, exit code')
 
 
+def arm(lab):
+    ui, page = lab.ui, lab.page
+    lab.open('arm')
+    lab.write('.text\n.global _start\n_start:\n mov x19, #3\ngiro:\n subs x19, x19, #1\n b.ne giro\n mov x8, #93\n mov x0, #7\n svc #0\n')
+    ui('#step').click()  # the program is loaded
+    expect(ui('#status')).to_contain_text('Pronto')
+    ui('#step').click()
+    row = page.locator('.registers tr').filter(has=page.get_by_role('rowheader', name='x19', exact=True))
+    expect(row.locator('.value')).to_have_text('3')
+    ui('#step').click()
+    expect(row.locator('.value')).to_have_text('2')
+    ui('#back').click()
+    expect(row.locator('.value')).to_have_text('3')
+    ui('#editor').evaluate("e => { const i = e.value.indexOf('b.ne'); e.focus(); e.setSelectionRange(i, i); }")
+    page.keyboard.press('F9')
+    ui('#run').click()
+    expect(ui('#status')).to_contain_text('Fermo alla riga 7')
+    ui('#breakpoint').click()
+    ui('#resume').click()
+    lab.ended()
+    expect(ui('#status')).to_contain_text('codice 7')
+    # The processors do not share their projects.
+    lab.saved()
+    lab.open('assembly')
+    assert 'x19' not in ui('#editor').input_value()
+    lab.open('arm')
+    assert 'x19' in ui('#editor').input_value()
+    report('ARM: step, back, breakpoint, resume, exit code, a project of its own')
+
+
+def collections(lab):
+    ui, page = lab.ui, lab.page
+    for language, asked, title, answer in (('python', 'fattoriale', None, None), ('cpp', 'puntatore', None, None), ('java', 'coda', None, None), ('assembly', 'stack', None, None), ('arm', 'stack', None, None)):
+        lab.open(language)
+        ui('#tab-examples').click()
+        cards = page.locator('#panel-examples .card')
+        expect(cards.first).to_be_visible()
+        themes = cards.count()
+        total = int(page.locator('#panel-examples h2').inner_text().split()[0])
+        assert themes >= 7 and total >= 60, (language, themes, total)
+        search = page.locator('#example-search')
+        search.fill('parola che non compare')
+        expect(page.locator('#panel-examples .found')).to_have_text('Nessun esempio con queste parole.')
+        search.fill(asked.upper())
+        expect(cards.first).to_be_visible()
+        # The example found is the one in view, and it opens as a file of its own beside those of the user.
+        cards.first.click()
+        expect(page.locator('.sample-program').first).to_be_visible()
+        name = page.evaluate('document.activeElement.textContent')
+        shown = page.locator('.sample-program').filter(has=page.get_by_role('heading', name=name, exact=True)).first
+        expect(shown).to_be_in_viewport()
+        shown.get_by_role('button', name='Prova nell’editor').click()
+        assert ui('#editor').input_value().strip() == shown.locator('.example code').last.inner_text().strip() or shown.locator('.example').count() > 1
+        lab.run()
+        assert ui('#status').get_attribute('data-error') != 'true', (language, name, ui('#output').inner_text())
+        ui('#tab-examples').click()
+        shown.get_by_role('button', name='Al rallentatore').first.click()
+        expect(ui('#widen')).to_have_text('Mostra lezioni ed esempi', timeout=90000)
+        ui('#widen').click()
+        expect(shown).to_be_visible()
+        page.locator('#panel-examples').get_by_role('button', name='← Temi').click()
+        expect(search).to_have_value(asked.upper())  # the search is still the one left
+        search.fill('')
+        expect(cards).to_have_count(themes)
+    report('examples: themes, search, an example open in the editor, run and watched, in five laboratories')
+
+
 def two_tabs(context, url):
     first, second = Lab(context, url).open('java'), Lab(context, url)
     first.write('// prima\n')
@@ -397,6 +467,8 @@ def main():
         exercises(lab)
         python_console(lab)
         processor(lab)
+        arm(lab)
+        collections(lab)
         assert not lab.errors and not lab.outside, (lab.errors, lab.outside)
         lab.page.close()
         two_tabs(context, url)
@@ -404,7 +476,7 @@ def main():
         offline(context, url)
         print('Browser:', browser.version, flush=True)
         browser.close()
-    print('PASS: laboratori di Python, C++, Java e assembly')
+    print('PASS: laboratori di Python, C++, Java e assembly, x86 e ARM')
 
 
 if __name__ == '__main__':

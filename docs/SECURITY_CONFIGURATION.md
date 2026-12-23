@@ -76,3 +76,12 @@ A ogni aggiornamento di un motore:
 - [ ] eseguire `python3 tools/check.py --browser` e, su un computer x86-64 con `nasm`, `node tests/x86_real.mjs 1 50`.
 
 Non aggiungere `'unsafe-eval'`, `'unsafe-inline'` o altri siti alla politica di `lab.html`.
+
+## Pagine, copie e controlli (4.0.0)
+
+- [ ] Una pagina nuova deve avere la stessa politica delle altre, caricare `assets/guard.js` prima di ogni altro script e riportare autore e licenza; va aggiunta all'elenco `PAGES` di `tests/pages.test.mjs`.
+- [ ] Una libreria che inserisce marcatura nella pagina viene rifiutata dal browser. Non aggiungere eccezioni a `assets/guard.js`: costruire gli elementi con `el()` di `assets/lab/dom.mjs`.
+- [ ] Dopo ogni modifica eseguire `python3 tools/verify_release.py --refresh`, che riscrive `SHA256SUMS`, gli attributi `integrity` e le impronte in `sw.js`. Senza questo passaggio il browser rifiuta i file modificati.
+- [ ] Aggiungendo esempi eseguire `node tools/example_index.mjs`, poi il comando precedente.
+
+Impostazioni della repository verificate il 23 dicembre 2026: nessuna regola sul ramo `main`, segnalazione privata delle vulnerabilità e avvisi di Dependabot non attivi. Restano da attivare i punti della sezione 3.

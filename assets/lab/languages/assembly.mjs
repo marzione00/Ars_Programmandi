@@ -1,4 +1,5 @@
 import {AssemblyEngine} from '../engines/assembly.mjs';
+import processor from '../x86/processor.mjs';
 import {INSTRUCTIONS,instruction} from '../x86/isa.mjs';
 
 const GROUPS=['Trasferimento','Aritmetica','Bit','Confronto e salti','Stack','Funzioni','Stringhe','Altro'];
@@ -9,7 +10,7 @@ export default {
   id:'assembly',name:'Assembly x86',mark:'86',file:'programma.asm',extensions:['asm','s'],grammar:'assembly',comment:'; ',indent:'    ',
   opens:/^[.\w]+:\s*(?:;.*)?$/,
   symbols:['rax','rbx','rcx','rdx','rsi','rdi','[',']',',',':','+','*','0x',';'],
-  engine:()=>new AssemblyEngine(),
+  engine:()=>new AssemblyEngine(processor),processor,
   start:'Preparazione del simulatore',
   inspector:'Processore',debug:true,
   template:'section .data\n    testo db "Ciao!", 10\n    lunghezza equ $ - testo\n\nsection .text\nglobal _start\n\n_start:\n    mov rax, 1          ; servizio 1: write\n    mov rdi, 1          ; 1 = schermo\n    mov rsi, testo      ; indirizzo del testo\n    mov rdx, lunghezza  ; quanti byte\n    syscall\n\n    mov rax, 60         ; servizio 60: exit\n    mov rdi, 0          ; codice 0 = tutto bene\n    syscall\n',

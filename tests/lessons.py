@@ -14,7 +14,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(os.environ.get('LAB_R_ROOT', Path(__file__).resolve().parents[1])).resolve()
-LANGUAGES = ('python', 'cpp', 'java', 'assembly')
+LANGUAGES = ('python', 'cpp', 'java', 'assembly', 'arm')
 
 
 class Quiet(http.server.SimpleHTTPRequestHandler):
@@ -36,8 +36,8 @@ def main():
             count = result['count']
             for problem in result['problems']:
                 print('PROBLEMA', language, problem, flush=True)
-            failed = failed or bool(result['problems']) or not count['lessons']
-            print(f"{'FAIL' if result['problems'] else 'PASS'} {language}: {count['lessons']} lezioni, {count['examples']} esempi, "
+            failed = failed or bool(result['problems']) or not count['lessons'] + count['themes']
+            print(f"{'FAIL' if result['problems'] else 'PASS'} {language}: {count['lessons']} lezioni e {count['themes']} temi di esempi, {count['examples']} programmi, "
                   f"{count['exercises']} soluzioni, {count['wrong']} risposte da respingere", flush=True)
             page.close()
         browser.close()

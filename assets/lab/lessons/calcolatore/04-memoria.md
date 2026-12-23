@@ -121,6 +121,42 @@ rbx = 6
 
 Il registro `rsp` indica la cima dello stack, `rbp` l’inizio del riquadro in uso. All’indirizzo contenuto in `rbp` si trova il valore precedente di `rbp`, otto byte più avanti l’indirizzo di ritorno depositato da `call`; le variabili locali occupano gli indirizzi che precedono. Lo stack cresce infatti verso gli indirizzi più bassi.
 :::
+:::arm
+```esempio vista=perche
+.text
+.global _start
+
+// fattoriale: n in x0, risultato in x0
+fattoriale:
+    stp x29, x30, [sp, #-32]!   // un riquadro di 32 byte, con l'indirizzo di ritorno
+    mov x29, sp                 // da qui comincia il riquadro di questa chiamata
+    str x0, [x29, #16]          // una variabile locale
+    cmp x0, #1
+    b.le 1f
+    sub x0, x0, #1
+    bl fattoriale
+    ldr x1, [x29, #16]
+    mul x0, x0, x1
+    b 2f
+1:  mov x0, #1
+2:  ldp x29, x30, [sp], #32     // toglie il riquadro
+    ret
+
+_start:
+    mov x0, #3
+    bl fattoriale
+    mov x19, x0
+
+    mov x0, #0
+    mov x8, #93
+    svc #0
+```
+```registri
+x19 = 6
+```
+
+Il registro `sp` indica la cima dello stack, `x29` il riquadro in uso. L’istruzione `bl` mette l’indirizzo di ritorno in `x30`; poiché la chiamata seguente lo riscrive, la funzione lo deposita nel proprio riquadro insieme al valore precedente di `x29`. Lo stack cresce verso gli indirizzi più bassi, di 16 byte per volta o di un loro multiplo.
+:::
 
 Fermando l’esecuzione quando `n` vale 1 si vedono tre riquadri di `fattoriale`, ciascuno con il proprio `n`. Se la condizione di arresto manca, i riquadri aumentano fino a riempire lo spazio disponibile: è l’errore di stack esaurito.
 
@@ -130,13 +166,16 @@ Lo stesso riquadro contiene variabili e indirizzo di ritorno, uno vicino all’a
 :::assembly
 Variabili locali e indirizzo di ritorno sono vicini. Un programma che scrive oltre lo spazio di una variabile può modificare quell’indirizzo, e `ret` salterà dove dice il nuovo valore: su questo errore, il buffer overflow, si basano molti attacchi informatici.
 :::
+:::arm
+Variabili locali e indirizzo di ritorno sono vicini. Un programma che scrive oltre lo spazio di una variabile può modificare quell’indirizzo; quando `ldp` lo riporta in `x30`, `ret` salterà dove dice il nuovo valore. Su questo errore, il buffer overflow, si basano molti attacchi informatici. I processori ARM recenti possono firmare l’indirizzo prima di depositarlo e controllare la firma al ritorno.
+:::
 
 :::python cpp java r
 ## Lo heap e gli oggetti
 
 Una lista che cresce o un testo di lunghezza variabile non hanno una dimensione nota in anticipo. Il loro spazio si chiede durante l’esecuzione e si trova nello heap. Nello stack resta un riferimento, cioè la posizione dell’oggetto.
 :::
-:::assembly
+:::assembly arm
 ## I dati e lo heap
 
 La sezione `.data` contiene valori noti in anticipo. Quando la quantità di dati si conosce soltanto durante l’esecuzione, un programma chiede altra memoria al sistema operativo, con i servizi `brk` o `mmap`, e la divide in blocchi: questa zona è lo heap. Il simulatore non ha questi servizi, che i linguaggi ad alto livello usano al posto del programmatore.

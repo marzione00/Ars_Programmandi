@@ -20,3 +20,11 @@
 .caption { font: 500 .75rem/1.6 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
 .sample-output .sample { border-left: 3px solid var(--cyan-line); }
 .k-keyword { color: var(--k-keyword); font-weight: 600; } .k-string { color: var(--k-string); } .k-comment { color: var(--k-comment); font-style: italic; } .k-number { color: var(--k-number); } .k-function { color: var(--k-function); } .k-type { color: var(--k-type); } .k-constant { color: var(--k-constant); }
+/* The collection of examples: the search, the list of a theme, one program after the other. */
+.jumps { display: flex; flex-wrap: wrap; gap: 0 8px; }
+.search { display: grid; gap: 6px; margin-top: 16px; max-width: 420px; } .search label { color: var(--muted); }
+.search input { width: 100%; min-height: 44px; padding: 8px 12px; font: inherit; color: var(--bright); background: var(--deep); border: 1px solid var(--line-2); }
+.found { margin-top: 12px; color: var(--muted); } .found:empty { display: none; }
+.card.slim { min-height: 60px; }
+.example-index { list-style: none; padding: 0; margin: 0 0 8px; display: flex; flex-wrap: wrap; gap: 4px 8px; }
+.sample-program { margin-top: 30px; padding-top: 20px; border-top: 1px solid var(--line-2); } .sample-program h3 { font: 600 1.25rem/1.25 var(--title); color: var(--bright); scroll-margin-top: 12px; } .sample-program > * + * { margin-top: 12px; }

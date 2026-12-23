@@ -145,6 +145,7 @@ test('data that is not a recording gives an empty one',()=>{
 });
 
 import {instrument,Watcher as JavaWatcher,followable} from '../assets/lab/engines/java-trace.mjs';
+import {plainTypes} from '../assets/lab/engines/java-tree.mjs';
 const JAVA=`class Punto { int x; static int quanti = 0; Punto(int x) { this.x = x; quanti++; } int doppio() { return x * 2; } }
 public class Main {
   public static void main(String[] args) {
@@ -155,6 +156,25 @@ public class Main {
 }
 `;
 
+test('Java: types inside other types do not hide the statements',()=>{
+  const source=`import java.util.*;
+class Nodo<T extends Comparable<T>> { T valore; Nodo<T> prossimo; }
+public class Main {
+    static <K, V extends List<K>> Map<K, V> vuota(Map<K, List<V>> altra) { return new HashMap<>(); }
+    public static void main(String[] args) {
+        Map<String, List<Integer>> voti = new TreeMap<>();
+        for (Map.Entry<String, List<Integer>> voce : voti.entrySet()) System.out.println(voce);
+        int x = 8 >> 1;
+        boolean b = x < 3 && x >> 1 > 0;
+    }
+}
+`;
+  assert.equal(plainTypes(source).length,source.length);
+  for(const kept of ['8 >> 1','x < 3 && x >> 1 > 0','Nodo<T> prossimo'])assert.ok(plainTypes(source).includes(kept),kept);
+  const program=instrument(new Map([['Main.java',source]]),{main:'Main'}),text=program.files.get('Main.java');
+  assert.equal(text.replace(/labtrace\.LabTrace\.s\(\d+\);/g,'').split('\n')[5].trim(),'Map<String, List<Integer>> voti = labtrace.LabTrace.v(1,new TreeMap<>());labtrace.LabTrace.l(1,voti);',text);
+  assert.equal(program.statements.filter(([,line])=>line===6).length,1);
+});
 test('the calls that follow a Java program go between its characters, without moving its lines',()=>{
   const program=instrument(new Map([['Main.java',JAVA]]),{main:'Main'}),text=program.files.get('Main.java');
   assert.equal(text.split('\n').length,JAVA.split('\n').length);

@@ -5,5 +5,14 @@
   {"file": "04-memoria.md", "titolo": "La memoria di un programma", "obiettivo": "Distinguere stack e heap, copia e condivisione di un valore.", "simbolo": "memory"},
   {"file": "05-livelli-della-memoria.md", "titolo": "I livelli della memoria", "obiettivo": "Capire perché due accessi identici alla memoria possono costare tempi molto diversi.", "simbolo": "pila"},
   {"file": "06-sistema-operativo.md", "titolo": "Il sistema operativo", "obiettivo": "Seguire una richiesta fino al kernel e distinguere le due specie di eccezioni.", "simbolo": "terminale"},
-  {"file": "07-costo.md", "titolo": "Il costo di un programma", "obiettivo": "Contare le operazioni e riconoscere le righe che pesano di più.", "simbolo": "clock"}
+  {"file": "07-costo.md", "titolo": "Il costo di un programma", "obiettivo": "Contare le operazioni e riconoscere le righe che pesano di più.", "simbolo": "clock"},
+  {"file": "08-porte-logiche.md", "titolo": "Dalle porte logiche alla ALU", "obiettivo": "Costruire una somma con i circuiti elementari e capire che cosa scandisce il clock.", "simbolo": "gate"},
+  {"file": "09-molte-istruzioni-insieme.md", "titolo": "Molte istruzioni insieme", "obiettivo": "Capire come un processore sovrappone le istruzioni e perché un salto sbagliato costa.", "simbolo": "clock"},
+  {"file": "10-processi-e-memoria-virtuale.md", "titolo": "Processi e memoria virtuale", "obiettivo": "Tradurre un indirizzo virtuale e capire che cosa separa un programma dall’altro.", "simbolo": "storage"},
+  {"file": "11-piu-lavori-insieme.md", "titolo": "Più lavori insieme", "obiettivo": "Seguire due attività sugli stessi dati e riconoscere una corsa critica.", "simbolo": "dispositivo"},
+  {"file": "12-dischi-e-file.md", "titolo": "Dischi e file system", "obiettivo": "Seguire un file dal nome ai blocchi del disco.", "simbolo": "inode"},
+  {"file": "13-dall-accensione-al-programma.md", "titolo": "Dall’accensione al programma", "obiettivo": "Seguire l’avvio di un calcolatore e il modo in cui i dispositivi chiedono attenzione.", "simbolo": "flag"},
+  {"file": "14-dal-sorgente-all-eseguibile.md", "titolo": "Dal sorgente all’eseguibile", "obiettivo": "Attraversare le fasi di un compilatore costruendone uno minuscolo.", "simbolo": "strati"},
+  {"file": "15-due-famiglie-di-processori.md", "titolo": "Due famiglie di processori", "obiettivo": "Confrontare x86 e ARM sullo stesso calcolo.", "simbolo": "register"},
+  {"file": "16-un-messaggio-in-rete.md", "titolo": "Un messaggio in rete", "obiettivo": "Seguire un testo da un calcolatore all’altro, diviso in pacchetti.", "simbolo": "dispositivo"}
 ]

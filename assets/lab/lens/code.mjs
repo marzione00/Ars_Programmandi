@@ -65,7 +65,7 @@ const RULES={
     [/^block$/,'Apre un blocco: un salto può uscirne.'],[/^loop$/,'Apre un ciclo: un salto può tornare qui.'],[/^end_/,'Chiude il blocco.'],[/^if$/,'Esegue il blocco se il valore in cima non è zero.'],[/^else$/,'L’altra strada.'],
     [/^br_if$/,'Salta fuori dal blocco, o torna all’inizio del ciclo, se il valore in cima non è zero.'],[/^br_table$/,'Salta al caso che corrisponde al valore.'],[/^br$/,'Salta all’inizio del ciclo o fuori dal blocco.'],
     [/^(?:return_)?call$/,'Chiama la funzione: gli argomenti lasciano la pila e il risultato prende il loro posto.'],[/^(?:return_)?call_indirect$/,'Chiama la funzione il cui indirizzo è in cima alla pila.'],[/^return$/,'Termina la funzione.'],
-    [/^drop$/,'Butta il valore in cima: nessuno lo usa.'],[/^select$/,'Sceglie uno fra due valori secondo la condizione.'],[/^memory\.(?:copy|fill)$/,'Copia o riempie un tratto di memoria.'],[/^memory\./,'Riguarda la memoria del programma.'],
+    [/^drop$/,'Butta il valore in cima: nessuno lo usa.'],[/^(?:[if]\d\d\.)?select$/,'Sceglie uno fra due valori secondo la condizione, senza saltare.'],[/^nop$/,'Non fa nulla.'],[/^memory\.(?:copy|fill)$/,'Copia o riempie un tratto di memoria.'],[/^memory\./,'Riguarda la memoria del programma.'],
     [/^(?:try|catch|throw|rethrow|delegate)/,'Serve alle eccezioni: se qualcosa le lancia, il controllo passa da qui.'],[/^unreachable$/,'Un punto a cui il programma non può arrivare.'],
   ],
   r:[
@@ -96,7 +96,7 @@ export const MACHINES={
   java:{title:'Bytecode della macchina virtuale Java',text:'javac traduce il programma in queste istruzioni, uguali su ogni computer. La macchina virtuale le esegue e, quando un tratto si ripete spesso, le trasforma in istruzioni del processore.'},
   cpp:{title:'Istruzioni WebAssembly',text:'Il compilatore ha trasformato la riga in queste istruzioni, che il browser traduce per il processore. Su un computer la stessa riga diventerebbe istruzioni x86-64 o ARM, con le stesse letture, gli stessi calcoli e le stesse scritture.'},
   r:{title:'Bytecode di R',text:'R traduce in queste istruzioni i cicli e le funzioni usate più di una volta; un’istruzione isolata la esegue seguendo direttamente la sua struttura, con gli stessi passaggi.'},
-  assembly:{title:'Codice macchina',text:'Questi sono i byte che stanno nella RAM e che la CPU riceve durante Fetch. Decode li divide nei campi e riconosce operazione e operandi.'},
+  processore:{title:'Codice macchina',text:'Questi sono i byte che stanno nella RAM e che la CPU riceve durante Fetch. Decode li divide nei campi e riconosce operazione e operandi.'},
 };
 
 // The instructions of a statement among those of the program, in their order, with the block they belong to.
@@ -112,13 +112,4 @@ export function linesOf(code,{path,line,column,endLine,endColumn,kind},simple){
   if(kind==='FunctionDef'||kind==='ClassDef')return out.slice(0,1);
   // What a function of C++ does before its first statement: its frame, and the arguments put in it.
   return kind==='FunctionDecl'?out.slice(0,1).map(({title,rows})=>({title,rows:rows.filter(([,from,name])=>!from&&/^(?:local|global|i32|i64|f32|f64)\./.test(name))})).filter(({rows})=>rows.length):out;
-}
-
-// ---- The bytes of an instruction of the processor
-const FIELDS={prefisso:'Cambia il modo di leggere i byte che seguono: per esempio operandi a 16 bit o ripetizione.',rex:'REX: indica operandi a 64 bit e i registri da r8 a r15.',opcode:'Il codice dell’operazione.',modrm:'ModR/M: quali registri usare, o come formare l’indirizzo.',sib:'SIB: registro di base, indice e scala dell’indirizzo.',spostamento:'La distanza da sommare all’indirizzo, a cominciare dal byte meno significativo.',immediato:'Il numero scritto nell’istruzione, a cominciare dal byte meno significativo.'};
-export const FIELD_NAMES={prefisso:'prefisso',rex:'REX',opcode:'codice operativo',modrm:'ModR/M',sib:'SIB',spostamento:'spostamento',immediato:'immediato'};
-// bytes: those of the field, whose number is said when it is short enough to be read.
-export function fieldText(name,i,bytes=[]){
-  const value=BigInt.asIntN(bytes.length*8,bytes.reduceRight((sum,byte)=>sum<<8n|BigInt(byte),0n)),said=['spostamento','immediato'].includes(name)&&bytes.length<8?` Vale ${value.toString().replace('-','−')}${value>=4096n?`, cioè 0x${value.toString(16)}`:''}.`:'';
-  return (name==='spostamento'&&(i.family==='j'||['jmp','call','loop','jrcxz'].includes(i.name))&&i.ops[0]?.kind==='imm'?'Quanti byte aggiungere a rip per arrivare alla destinazione, contati dall’istruzione che segue.':FIELDS[name])+said;
 }

@@ -119,6 +119,34 @@ rbx = 678
 
 L1 è divisa in due parti, una per i dati e una per le istruzioni, così il processore può leggere entrambe nello stesso momento. Anche il programma, infatti, sta in memoria: la prima istruzione arriva dalla RAM, le seguenti si trovano nello stesso blocco. A ogni giro del ciclo le istruzioni sono già in L1.
 :::
+:::arm
+```esempio vista=cache
+.data
+misure: .quad 215, 239, 224
+
+.text
+.global _start
+
+_start:
+    ldr x1, =misure
+    mov x19, #0                 // totale
+    mov x2, #3                  // quante ne restano
+giro:
+    ldr x3, [x1], #8
+    add x19, x19, x3
+    subs x2, x2, #1
+    b.ne giro
+
+    mov x0, #0
+    mov x8, #93
+    svc #0
+```
+```registri
+x19 = 678
+```
+
+L1 è divisa in due parti, una per i dati e una per le istruzioni, così il processore può leggere entrambe nello stesso momento. Anche il programma, infatti, sta in memoria: la prima istruzione arriva dalla RAM, le seguenti si trovano nello stesso blocco. Con istruzioni di 4 byte ogni blocco di 64 ne contiene sedici.
+:::
 
 ## Quando lo spazio finisce
 
@@ -208,6 +236,45 @@ rbx = 0
 ```
 
 Ogni blocco di 64 byte contiene otto valori consecutivi: su otto letture della tabella una arriva dalla RAM e sette si trovano in L1. Scambiando `rsi` e `rdi` nelle due righe che calcolano l’indirizzo, `mov rax, rsi` e `add rax, rdi`, la tabella viene percorsa per colonne. Ogni accesso cade a 256 byte dal precedente, L1 non basta più e i dati vanno cercati in L2. Le operazioni restano uguali e il tempo aumenta.
+:::
+:::arm
+## Righe e colonne
+
+Il programma somma una tabella di 32 righe e 32 colonne percorrendola per righe.
+
+```esempio vista=cache
+.bss
+tabella: .zero 32 * 32 * 8
+
+.text
+.global _start
+
+_start:
+    ldr x9, =tabella
+    mov x19, #0                 // somma
+    mov x1, #0                  // primo indice
+prima:
+    mov x2, #0                  // secondo indice
+seconda:
+    add x3, x2, x1, lsl #5      // primo indice per 32, più il secondo
+    ldr x4, [x9, x3, lsl #3]
+    add x19, x19, x4
+    add x2, x2, #1
+    cmp x2, #32
+    b.lt seconda
+    add x1, x1, #1
+    cmp x1, #32
+    b.lt prima
+
+    mov x0, #0
+    mov x8, #93
+    svc #0
+```
+```registri
+x19 = 0
+```
+
+Ogni blocco di 64 byte contiene otto valori consecutivi: su otto letture della tabella una arriva dalla RAM e sette si trovano in L1. Scambiando `x1` e `x2` nella riga che calcola la posizione, `add x3, x1, x2, lsl #5`, la tabella viene percorsa per colonne. Ogni accesso cade a 256 byte dal precedente, L1 non basta più e i dati vanno cercati in L2. Le operazioni restano uguali e il tempo aumenta.
 :::
 :::r
 Una matrice di R è conservata per colonne: percorrerla per colonne costa meno che per righe, perché gli elementi vicini nella colonna sono vicini anche in memoria.

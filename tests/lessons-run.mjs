@@ -1,7 +1,8 @@
 // Runs in the page of a language, with its engine and its policy: every example must give the output
 // written in the lesson, every solution must pass and every wrong answer must be refused.
 import {loadLanguage} from '../assets/lab/languages/index.mjs';
-import {examples,readLesson} from '../assets/lab/lesson.mjs';
+import {examples,readCollection,readLesson} from '../assets/lab/lesson.mjs';
+import {known} from '../assets/lab/lens/code.mjs';
 import {evaluate,sameOutput} from '../assets/lab/checks.mjs';
 import {execute} from '../assets/lab/session.mjs';
 import {encode} from '../assets/lab/project.mjs';
@@ -11,17 +12,20 @@ import {VOICES} from '../assets/lab/trace/voice.mjs';
 import {Board} from '../assets/lab/trace/board.mjs';
 import {PROGRAMS} from './execution-programs.mjs';
 import {Lens} from '../assets/lab/lens/lens.mjs';
-import {assemble} from '../assets/lab/x86/assembler.mjs';
-import {Machine} from '../assets/lab/x86/machine.mjs';
-import {story} from '../assets/lab/x86/story.mjs';
 
-// The lessons of a language, those on how a computer works included.
+// The lessons of a language, those common to all of them included, and then its collection of examples: a theme
+// has the shape of a lesson without exercises.
 const R={id:'r',name:'R',file:'script.R',extensions:['R']};
 async function lessonsOf(language,only=''){
   const get=async path=>{const answer=await fetch('assets/lab/lessons/'+path);if(!answer.ok)throw Error(path+' non raggiungibile');return answer.text();},out=[];
-  for(const folder of [...(language.id==='r'?[]:[language.id]),'calcolatore'])for(const {file,titolo} of JSON.parse(await get(folder+'/indice.json'))){
+  for(const folder of [...(language.id==='r'?[]:[language.id]),'calcolatore','sicurezza'])for(const {file,titolo} of JSON.parse(await get(folder+'/indice.json'))){
     const name=(folder===language.id?'':folder+'/')+file;if(!name.includes(only))continue;
     out.push({name,titolo,lesson:readLesson(await get(folder+'/'+file),language,name.replace('/','-').slice(0,-3))});
+  }
+  for(const {file,titolo} of JSON.parse(await get(`../examples/${language.id}/indice.json`))){
+    const name='esempi/'+file;if(!name.includes(only))continue;
+    const {items,...theme}=readCollection(await get(`../examples/${language.id}/${file}`),language,file.slice(0,-3));
+    out.push({name,titolo,collection:true,lesson:{...theme,items,exercises:[]}});
   }
   return out;
 }
@@ -47,15 +51,17 @@ async function look(lens,steps){
 const STATUS={error:'errore',limit:'limite',oltre:'pronto',input:'ingresso'};
 const some=(all,most=24)=>all.filter((_,k)=>all.length<=most||k%Math.ceil(all.length/most)===0||k===all.length-1);
 
+const examplesOf=lesson=>lesson.items??examples(lesson);
+
 export async function verify(id,only=''){
-  const language=await loadLanguage(id),engine=language.engine(),problems=[],count={lessons:0,examples:0,exercises:0,wrong:0};
+  const language=await loadLanguage(id),engine=language.engine(),problems=[],count={lessons:0,themes:0,examples:0,exercises:0,wrong:0};
   await engine.start({progress(){}});
   const run=request=>execute(engine,request);
-  for(const {name:file,titolo,lesson} of await lessonsOf(language,only)){
-    count.lessons++;
+  for(const {name:file,titolo,lesson,collection} of await lessonsOf(language,only)){
+    count[collection?'themes':'lessons']++;
     if(titolo!==lesson.title)problems.push(`${file}: il titolo dell’indice è «${titolo}», quello della lezione «${lesson.title}».`);
-    for(const [i,example] of examples(lesson).entries()){
-      const name=`${file}, esempio ${i+1}`,fails=example.attributes.errore;
+    for(const [i,example] of examplesOf(lesson).entries()){
+      const name=`${file}, esempio ${i+1}${example.id?' '+example.id:''}`,fails=example.attributes.errore;
       if(example.output===null&&!example.registers&&!fails){problems.push(name+': manca l’uscita.');continue;}
       const files=[[language.file,encode(example.code)],...Object.entries(example.files).map(([path,text])=>[path,encode(text)])];
       const result=await run({files,entry:language.file,input:example.input,closed:true});
@@ -89,13 +95,13 @@ export async function follow(id,only=''){
   const language=await loadLanguage(id),engine=language.engine(),problems=[],count={programs:0,steps:0,longest:0},programs=[];
   await engine.start({progress(){}});
   const input='3\n4\n5\n6\n7\n';
-  for(const {name:file,lesson} of await lessonsOf(language)){
-    examples(lesson).forEach((example,i)=>programs.push({name:`${file}, esempio ${i+1}`,...example}));
+  for(const {name:file,lesson,collection} of await lessonsOf(language)){
+    examplesOf(lesson).forEach((example,i)=>programs.push({...example,name:`${file}, esempio ${i+1}`,collection}));
     for(const {id:name,solution,files} of lesson.exercises)programs.push({name:`${file}, ${name}`,code:solution,files,input});
   }
   programs.push(...PROGRAMS[id]);
   const boards=drawings();
-  for(const {name,code,files={},input=''} of programs){
+  for(const {name,code,files={},input='',collection} of programs){
     if(!name.includes(only))continue;
     const request={files:[[language.file,encode(code)],...Object.entries(files).map(([path,text])=>[path,encode(text)])],entry:language.file,input,closed:true},began=performance.now();
     const collect=async type=>{let text='';const result=await engine[type](request,{output:(stream,part)=>{text+=part;}});return {...result,text};};
@@ -107,8 +113,10 @@ export async function follow(id,only=''){
     count.steps+=recording.steps.length;count.longest=Math.max(count.longest,Math.round(performance.now()-began));
     try{
       draw(recording,tale,boards);
-      const lens=new Lens({language:id,translate:async()=>(await engine.translate(request)).code,lesson(){}});
-      await look(lens,some(Array.from({length:recording.steps.length+1},(_,k)=>recording.first+k)).map(n=>({recording,n,scenes:tale.scenes(n),tale,status:n<recording.last?'pronto':STATUS[traced.status]??'finito',exit:traced.exit??0})));
+      const {code:listing}=await engine.translate(request),strange=[...new Set((listing??[]).flatMap(([,,rows])=>rows.map(([,,name])=>name)))].filter(name=>!known(id,name));
+      if(strange.length)wrong('istruzioni senza spiegazione: '+strange.join(', '));
+      const lens=new Lens({language:id,translate:async()=>listing,lesson(){}});
+      await look(lens,some(Array.from({length:recording.steps.length+1},(_,k)=>recording.first+k),collection?6:24).map(n=>({recording,n,scenes:tale.scenes(n),tale,status:n<recording.last?'pronto':STATUS[traced.status]??'finito',exit:traced.exit??0})));
     }catch(error){wrong(String(error.stack??error).slice(0,500));}
   }
   engine.stop();
@@ -129,22 +137,22 @@ function draw(recording,tale,boards,strange=/undefined|NaN|\[object/){
     }
   }
 }
-// The programs of the simulator of the processor: at each instruction the views have something to say. An
+// The programs of the simulators of a processor: at each instruction the views have something to say. An
 // example that shows a mistake may not become a program at all.
-export async function followProcessor(only=''){
-  const language=await loadLanguage('assembly'),problems=[],count={programs:0,steps:0,longest:0},programs=[];
-  for(const {name:file,lesson} of await lessonsOf(language)){
-    examples(lesson).forEach((example,i)=>programs.push({name:`${file}, esempio ${i+1}`,...example}));
+export async function followProcessor(id,only=''){
+  const language=await loadLanguage(id),{processor}=language,problems=[],count={programs:0,steps:0,longest:0},programs=[];
+  for(const {name:file,lesson,collection} of await lessonsOf(language)){
+    examplesOf(lesson).forEach((example,i)=>programs.push({...example,name:`${file}, esempio ${i+1}`,collection}));
     for(const {id:name,solution} of lesson.exercises)programs.push({name:`${file}, ${name}`,code:solution});
   }
-  for(const {name,code,input='',attributes} of programs){
+  for(const {name,code,input='',attributes,collection} of programs){
     if(!name.includes(only))continue;
-    const program=assemble(code);if(program.errors.length){if(!attributes?.errore)problems.push(`${name}: ${program.errors[0].message}`);continue;}
-    const began=performance.now(),machine=new Machine(program,{input:encode(input),inputClosed:true,output(){}}),lens=new Lens({language:'assembly',lesson(){}});count.programs++;
+    const program=processor.assemble(code);if(program.errors.length){if(!attributes?.errore)problems.push(`${name}: ${program.errors[0].message}`);continue;}
+    const began=performance.now(),machine=new processor.Machine(program,{input:encode(input),inputClosed:true,output(){}}),lens=new Lens({language:id,processor,lesson(){}}),near=collection?14:60;count.programs++;
     try{
       for(let k=0;k<4000&&['pronto'].includes(machine.status);k++){
         machine.step(true);count.steps++;
-        if(k<60||k%97===0||machine.status!=='pronto')await look(lens,[{machine,scenes:story(machine,language.describe)}]);
+        if(k<near||k%97===0||machine.status!=='pronto')await look(lens,[{machine,scenes:processor.story(machine,language.describe)}]);
       }
     }catch(error){problems.push(`${name}: ${String(error.stack??error).slice(0,500)}`);}
     count.longest=Math.max(count.longest,Math.round(performance.now()-began));
@@ -157,23 +165,26 @@ export async function followScripts(only=''){
   const [{WebR,ChannelType},{recorder,translator,scriptCode},{ScriptRecording},{EXAMPLES,BASE,rQuote}]=await Promise.all([import('../vendor/webr/webr.mjs'),import('../assets/lab/trace/replay.mjs'),import('../assets/lab/trace/r.mjs'),import('../assets/core.mjs')]);
   const r=new WebR({baseUrl:BASE,channelType:ChannelType.PostMessage}),problems=[],count={programs:0,steps:0,longest:0},boards=drawings();
   await r.init();await r.evalRVoid(await recorder());await r.evalRVoid(await translator());
-  const taught=(await lessonsOf(R)).flatMap(({name:file,lesson})=>examples(lesson).map(({code,output,attributes},i)=>({name:`${file}, esempio ${i+1}`,code,output,fails:attributes.errore})));
+  const taught=(await lessonsOf(R)).flatMap(({name:file,lesson})=>examplesOf(lesson).map(({code,output,attributes,files},i)=>({name:`${file}, esempio ${i+1}`,code,output,files,fails:attributes.errore})));
   const programs=[...taught,...PROGRAMS.r,...Object.entries(EXAMPLES).filter(([,code])=>!/install\.packages|read\.csv/.test(code)).map(([name,code])=>({name,code}))];
   const said=async output=>{const lines=[];for(const {type,data} of output)lines.push(type+': '+(typeof data==='string'?data:(await(await data.get('message')).toJs()).values.join('')));return lines.join('\n');};
+  // The place of an environment in memory and a time that was measured change at every run.
+  const same=text=>text.replace(/<environment: 0x[0-9a-f]+>/g,'<environment>').replace(/Named num [\d.e-]+(?=\s+- attr\(\*, "names"\)= chr "elapsed")/g,'Named num');
   const left=`base::local({paste(c(vapply(ls(globalenv()),function(n){v<-get(n,globalenv());paste(n,if(is.function(v))paste(deparse(v),collapse=' ') else paste(utils::capture.output(utils::str(v)),collapse=' '))},''),paste(utils::head(get0('.Random.seed',globalenv()),5),collapse=' ')),collapse='\n')})`;
-  for(const {name,code,output,fails} of programs){
+  for(const {name,code,output,fails,files={}} of programs){
     if(!name.includes(only))continue;
+    for(const [path,text] of Object.entries(files))await r.FS.writeFile('/home/web_user/'+path,encode(text));
     const runs=[],wrong=message=>problems.push(`${name}: ${message}`);count.programs++;let data,longest=0;
     for(const followed of [false,true]){
       await r.evalRVoid('rm(list=ls(globalenv(),all.names=TRUE),envir=globalenv());set.seed(1);options(warn=0,digits=7)');
       const shelter=await new r.Shelter(),began=performance.now(),capture=await shelter.captureR(followed?'base::getOption("lab.passi")$esegui(code)':code,{...(followed?{env:{code}}:{}),withAutoprint:true,throwJsException:false});
-      longest=performance.now()-began;runs.push([await said(capture.output),await r.evalRString(left),capture.images.length+' grafici']);
+      longest=performance.now()-began;runs.push([await said(capture.output),same(await r.evalRString(left)),capture.images.length+' grafici']);
       if(followed)data=JSON.parse(await r.evalRString('base::getOption("lab.passi")$dati()'));
       await shelter.purge();
     }
     count.longest=Math.max(count.longest,Math.round(longest));
     runs[0].forEach((text,i)=>{if(text!==runs[1][i])wrong(`${['console','variabili','grafici'][i]}\n--- esecuzione\n${text.slice(-600)}\n--- passo passo\n${runs[1][i].slice(-600)}`);});
-    if(fails?!runs[0][0].includes(fails):output!==undefined&&!sameOutput(output,runs[0][0].replace(/^stdout: /gm,'')))wrong(`l’uscita non è quella della lezione\n${runs[0][0]}`);
+    if(fails?!runs[0][0].includes(fails):output!==undefined&&!sameOutput(output??'',runs[0][0].replace(/^stdout: /gm,'')))wrong(`l’uscita non è quella della lezione\n${runs[0][0]}`);
     if(data.fault)wrong('registrazione: '+data.fault);
     if(!data.events.length){wrong('non viene seguito');continue;}
     const recording=new ScriptRecording(data,code);count.steps+=recording.last;

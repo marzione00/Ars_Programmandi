@@ -7,7 +7,8 @@ import {crc32,makeZip} from '../assets/zip.mjs';
 import {readArchive} from '../assets/lab/archive.mjs';
 import {Project,decode,encode,unitFiles,unitOf} from '../assets/lab/project.mjs';
 import {bare,highlight} from '../assets/lab/highlight.mjs';
-import {attributes,examples,readLesson} from '../assets/lab/lesson.mjs';
+import {attributes,examples,readLesson,readCollection} from '../assets/lab/lesson.mjs';
+import {indexOf,written} from '../tools/example_index.mjs';
 import {evaluate,firstDifference,sameOutput} from '../assets/lab/checks.mjs';
 import {execute} from '../assets/lab/session.mjs';
 import {explanation} from '../assets/lab/output.mjs';
@@ -84,6 +85,26 @@ test('every lesson can be read and agrees with its index',async()=>{
   assert.throws(()=>readLesson('---\ntitolo: X\n---\n```esempo\n1\n```\n',{id:'python'},'x'),/Blocco sconosciuto/);
   assert.throws(()=>readLesson('---\ntitolo: X\n---\n```esempio\n1\n',{id:'python'},'x'),/non chiuso/);
   assert.deepEqual(attributes('ingresso="a \\"b\\"\\n" codice=3 avviso'),{ingresso:'a "b"\n',codice:'3',avviso:true});
+});
+
+test('every collection of examples can be read, agrees with its index and has something to show',async()=>{
+  const symbols=new Set([...read('assets/symbols.svg').matchAll(/<symbol id="([\w-]+)"/g)].map(match=>match[1])),folders=readdirSync(new URL('../assets/lab/examples/',import.meta.url));
+  assert.deepEqual(folders.sort(),['arm','assembly','cpp','java','python','r']);
+  for(const id of folders){
+    const language=id==='r'?{id}:await loadLanguage(id),index=indexOf(id),titles=[];
+    assert.equal(read(`assets/lab/examples/${id}/indice.json`),written(index),id+': node tools/example_index.mjs');
+    for(const {file,simbolo} of index){
+      assert.ok(symbols.has(simbolo),file+': '+simbolo);
+      for(const item of readCollection(read(`assets/lab/examples/${id}/${file}`),language,file.slice(0,-3)).items){
+        titles.push(item.title);assert.ok(item.text.length>20&&item.text.length<420,`${id} ${file} ${item.id}: ${item.text.length}`);
+        assert.ok(item.output||item.registers||item.attributes.errore||/\b(?:plot|hist|boxplot|barplot|curve|pairs|image)\(/.test(item.code),`${id} ${file} ${item.id}: manca l’uscita`);
+        assert.ok(item.code.split('\n').every(line=>line.length<=170),`${id} ${file} ${item.id}: riga troppo lunga`);
+      }
+    }
+    assert.ok(titles.length>=60,id);
+  }
+  assert.throws(()=>readCollection('---\ntitolo: X\n---\n## Senza nome\nfrase\n\n```esempio\n1\n```\n',{id:'python'},'x'),/nome proprio/);
+  assert.throws(()=>readCollection('---\ntitolo: X\n---\n## Due {#due}\nfrase\n\n```esempio\n1\n```\n```esempio\n2\n```\n',{id:'python'},'x'),/un solo programma/);
 });
 
 test('a check compares outputs without fussing over spaces at the end',async()=>{

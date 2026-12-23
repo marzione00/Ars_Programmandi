@@ -18,11 +18,11 @@ export function opened(language,source,text=''){
     return type?[{name:later,file:quoted(path),writing:stream(type[1],path)}]:[];
   }
   if(language==='java'){
-    const [,name,made]=/(\w+)\s*=\s*((?:new\s+\w*(?:Scanner|Reader|Writer|Stream)|Files\s*\.\s*newBuffered(?:Reader|Writer))\s*\([\s\S]*)/.exec(source)??[];if(!name||/System\s*\.\s*in\b/.test(made))return [];
+    const [,name,made]=/\b(\w+)\s*=\s*((?:new\s+\w*(?:Scanner|Reader|Writer|Stream)|Files\s*\.\s*newBuffered(?:Reader|Writer))\s*\([\s\S]*)/.exec(source)??[];if(!name||/System\s*\.\s*in\b/.test(made))return [];
     const variable=/\(\s*(\w+)\s*[,)]/.exec(made)?.[1],known=JAVA_FILE.test(made)||variable&&new RegExp(`\\b(?:File|Path)\\s+${variable}\\b`).test(text);
     return known?[{name,file:/"([^"]*)"/.exec(made)?.[1]??'',writing:/Writer|OutputStream/.test(made)&&(/,\s*true\s*\)|\bAPPEND\b/.test(made)?'a':true),direct:/^new\s+FileOutputStream/.test(made),kept:!/\btry\s*\(/.test(source)}]:[];
   }
-  const [,name,file,mode]=/([\w.]+)\s*(?:<-|=)\s*(?:gz)?file\s*\(\s*["']([^"']*)["']\s*(?:,\s*(?:open\s*=\s*)?["']([^"']*)["'])?/.exec(source)??[];
+  const [,name,file,mode]=/(?<![\w.])([\w.]+)\s*(?:<-|=)\s*(?:gz)?file\s*\(\s*["']([^"']*)["']\s*(?:,\s*(?:open\s*=\s*)?["']([^"']*)["'])?/.exec(source)??[];
   return name&&file!=='stdin'?[{name,file,writing:writes(mode??''),kept:true,closed:!mode}]:[];
 }
 

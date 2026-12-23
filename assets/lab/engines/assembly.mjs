@@ -1,14 +1,14 @@
 // Assembly: the simulator runs in the page, in short turns, so that the program can be stopped, wait for
 // the keyboard and go forward or back one instruction at a time.
-import {assemble,DATA} from '../x86/assembler.mjs';
-import {Machine,Fault,STACK_TOP} from '../x86/machine.mjs';
-import {REGISTER_NAMES} from '../x86/isa.mjs';
+import {DATA} from '../asm/text.mjs';
+import {Fault,STACK_TOP} from '../asm/computer.mjs';
 
 const encoder=new TextEncoder(),TURN=12,LIMIT=1<<20;
 const pause=()=>new Promise(resolve=>{const channel=new MessageChannel();channel.port1.onmessage=()=>{channel.port1.close();resolve();};channel.port2.postMessage(0);});
 
 export class AssemblyEngine{
-  constructor(){this.version='x86-64, sintassi Intel';this.machine=null;this.breakpoints=new Set();this.reached=0;this.#reset();}
+  // processor: the one to simulate, see x86/processor.mjs.
+  constructor(processor){this.processor=processor;this.version=processor.title;this.machine=null;this.breakpoints=new Set();this.reached=0;this.#reset();}
   // Lines of the editor where the program must stop: on an empty line or a label, the next instruction counts.
   stops(){
     const lines=this.machine.program.instructions.map(item=>item.line);
@@ -23,7 +23,7 @@ export class AssemblyEngine{
   // Prepares the machine without executing anything. Returns the messages of the assembler, if any.
   load({files,entry,input='',closed=false,registers,call},handlers={}){
     this.#reset();this.#handlers=handlers;this.machine=null;this.reached=0;
-    const source=new TextDecoder().decode(files.find(([path])=>path===entry)?.[1]??new Uint8Array(0)),program=assemble(source);
+    const source=new TextDecoder().decode(files.find(([path])=>path===entry)?.[1]??new Uint8Array(0)),{assemble,Machine}=this.processor,program=assemble(source);
     if(program.errors.length)return {status:'compile',problems:program.errors,messages:program.errors.map(({line,message})=>`${entry}:${line}: ${message}`).join('\n')};
     try{this.machine=new Machine(program,{input:encoder.encode(input),inputClosed:closed,registers,call,output:(fd,bytes)=>this.#print(fd,bytes)});}
     catch(error){if(error instanceof Fault)return {status:'compile',problems:[{line:0,message:error.message}],messages:error.message};throw error;}
@@ -82,9 +82,9 @@ export class AssemblyEngine{
       status:STATUS[state],exit:machine.exitCode??(state==='errore'?139:0),steps:machine.steps,notices:machine.notices,
       error:state==='errore'?machine.fault.message:state==='limite'?'Il programma ha scritto più di un milione di caratteri ed è stato fermato.':'',
       line:state==='errore'?machine.fault.line:machine.instruction?.line??0,
-      registers:Object.fromEntries(REGISTER_NAMES.map((name,i)=>[name,machine.regs[i]])),
+      registers:Object.fromEntries(this.processor.names.map((name,i)=>[name,machine.regs[i]])),
       read:(label,length)=>{const at=machine.program.symbols.get(label);return at===undefined?null:machine.data.slice(Number(at-DATA),Number(at-DATA)+length);},
-      stackBalanced:machine.regs[4]===STACK_TOP-64n,changed:[],removed:[],
+      stackBalanced:machine.regs[this.processor.sp]===STACK_TOP-64n,changed:[],removed:[],
     };
   }
 }
