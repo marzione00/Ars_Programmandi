@@ -22,9 +22,9 @@
   <script src="../assets/home/old-addresses.js" integrity="sha384-o//d5OyuMh7T3g0Tv3BOsaoh1txhrdIij9/IYW8pCEoOrHa+Jm2z0GHOugmtM3Ge"></script>
   <link rel="stylesheet" href="../assets/common/fonts.css" integrity="sha384-lpte+PTY+Nt5Yv5vy5i+mTWIO5snPvXskX5ytbNUFxwbEVGTUvB8DbX6SncJs/L4">
   <link rel="stylesheet" href="../assets/common/theme.css" integrity="sha384-IZ6UV4jRZUouxwKRScg1/h2+VhIpufLID9JF2Xk2pz9vJ0HTvoQSJNCf+hfCG4Z9">
-  <link rel="stylesheet" href="../assets/home/home.css" integrity="sha384-J++WkX3AQKRODYH12GOePNUZFfuqGuU2wfHuT9pnxOkSgurGW4jwZPs1DGgROjf8">
+  <link rel="stylesheet" href="../assets/home/home.css" integrity="sha384-ZBhaNjkOXm75ArK8r6HmKRaHIp5g65ly5TwkvgkNAZ2yrtPAyFCJrO6Kyas6XESi">
   <link rel="stylesheet" href="../assets/common/signature.css" integrity="sha384-58cqGNh5vp6Mb3pt4SvyGl8G+VqOOTfzYmuoDshEXxMIwqeoSX5ecefE9nbwb9yv">
-  <script type="module" src="../assets/home/home.mjs" integrity="sha384-A2UTxayhaLF0If3IWccCnRwJdysQad81NlXyao2Oe/C/a0cGW0krtB2Qd4yMgM9k"></script>
+  <script type="module" src="../assets/home/home.mjs" integrity="sha384-0lv/bUIx+dT/v/IJ45nlv/4rHEjlYoZGvAE5KKvspdmrInowJvFG4b0uGdn2RlDN"></script>
   <script defer src="../assets/common/background.js" integrity="sha384-YEVK07FdQy8a8OkAC71h/kg/9y6eYHF8tVk9WNVcYRRIMUS1/GEGelc4VYeTd+c1"></script>
 </head>
 <body>
@@ -150,22 +150,49 @@ sdiv x0, x1, x4          // the quotient is in x0</code></pre>
     <section class="machine-path" aria-labelledby="calcolatore">
       <span class="stand"><svg class="symbol" width="70" height="70" aria-hidden="true"><use href="../assets/images/symbols.svg#lente"/></svg></span>
       <div>
-        <h2 id="calcolatore">How a computer works</h2>
+        <h2 id="calcolatore"><a href="lab.html?language=python&amp;section=calcolatore">How a computer works</a></h2>
         <p>Twenty-one lessons shared by the six laboratories, with examples in the language you choose. From logic gates to the ALU and the cycle of the processor; from numbers in bits to virtual memory and the cache; from source to executable; then the operating system, processes, the start of the machine and the network. Finally the inside of the computer: motherboard, RAM, disk, screen, power and heat.</p>
+        <p class="open-in" id="calcolatore-in">Open in the laboratory of</p>
+        <ul class="open-in" aria-labelledby="calcolatore calcolatore-in">
+          <li><a href="lab.html?language=r&amp;section=calcolatore">R</a></li>
+          <li><a href="lab.html?language=python&amp;section=calcolatore" class="usual">Python</a></li>
+          <li><a href="lab.html?language=cpp&amp;section=calcolatore">C++</a></li>
+          <li><a href="lab.html?language=java&amp;section=calcolatore">Java</a></li>
+          <li><a href="lab.html?language=assembly&amp;section=calcolatore">x86 assembly</a></li>
+          <li><a href="lab.html?language=arm&amp;section=calcolatore">ARM assembly</a></li>
+        </ul>
       </div>
     </section>
     <section class="machine-path" aria-labelledby="sicurezza">
       <span class="stand"><svg class="symbol" width="70" height="70" aria-hidden="true"><use href="../assets/images/symbols.svg#gate"/></svg></span>
       <div>
-        <h2 id="sicurezza">Writing secure code</h2>
+        <h2 id="sicurezza"><a href="lab.html?language=python&amp;section=sicurezza">Writing secure code</a></h2>
         <p>Eight lessons on the mistakes that open a program to an attacker, and on how to correct them: unchecked data, writes beyond an array, numbers that overflow, injections, passwords, random numbers and encryption, race conditions, error messages.</p>
+        <p class="open-in" id="sicurezza-in">Open in the laboratory of</p>
+        <ul class="open-in" aria-labelledby="sicurezza sicurezza-in">
+          <li><a href="lab.html?language=r&amp;section=sicurezza">R</a></li>
+          <li><a href="lab.html?language=python&amp;section=sicurezza" class="usual">Python</a></li>
+          <li><a href="lab.html?language=cpp&amp;section=sicurezza">C++</a></li>
+          <li><a href="lab.html?language=java&amp;section=sicurezza">Java</a></li>
+          <li><a href="lab.html?language=assembly&amp;section=sicurezza">x86 assembly</a></li>
+          <li><a href="lab.html?language=arm&amp;section=sicurezza">ARM assembly</a></li>
+        </ul>
       </div>
     </section>
     <section class="machine-path" aria-labelledby="esempi">
       <span class="stand"><svg class="symbol" width="70" height="70" aria-hidden="true"><use href="../assets/images/symbols.svg#file"/></svg></span>
       <div>
-        <h2 id="esempi">Collection of examples</h2>
+        <h2 id="esempi"><a href="lab.html?language=python&amp;section=esempi">Collection of examples</a></h2>
         <p>653 programs divided by theme: 163 in Python, 141 in R, 107 in C++, 98 in Java, 72 in x86 assembly and 72 in ARM assembly. Each one says at the beginning what it does and explains every line; the longer ones go from the problem to the result. You can search them by word and open them in the editor.</p>
+        <p class="open-in" id="esempi-in">Open in the laboratory of</p>
+        <ul class="open-in" aria-labelledby="esempi esempi-in">
+          <li><a href="lab.html?language=r&amp;section=esempi">R</a></li>
+          <li><a href="lab.html?language=python&amp;section=esempi" class="usual">Python</a></li>
+          <li><a href="lab.html?language=cpp&amp;section=esempi">C++</a></li>
+          <li><a href="lab.html?language=java&amp;section=esempi">Java</a></li>
+          <li><a href="lab.html?language=assembly&amp;section=esempi">x86 assembly</a></li>
+          <li><a href="lab.html?language=arm&amp;section=esempi">ARM assembly</a></li>
+        </ul>
       </div>
     </section>
     <p class="note">Your work stays in this browser, separate for each language.</p>

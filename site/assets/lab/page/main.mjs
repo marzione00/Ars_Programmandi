@@ -20,7 +20,7 @@ import {
 } from './exercises.mjs';
 import { changed, connect as connectFiles, openFile, showActive } from './files.mjs';
 import { beside, renderGuide } from './guide.mjs';
-import { area, connect as connectLayout, controls } from './layout.mjs';
+import { area, connect as connectLayout, controls, show } from './layout.mjs';
 import { OutputView } from './output.mjs';
 import { connect as connectRun, forgetRun, run, stop } from './run.mjs';
 import { connect as connectSaving } from './saving.mjs';
@@ -110,12 +110,18 @@ async function openPanels() {
   await lab.study.index();
 }
 
-/** The lesson of the address, as in the bench of R, or the one of the exercise in the editor. */
-async function openLesson() {
+/**
+ * The place that the address asks for: a lesson, as in the bench of R, or a section, as in the entry page, which is one
+ * of the common paths or the examples. Without it, the lesson of the exercise in the editor.
+ */
+async function openPlace() {
+  const section = asked.get('section') ?? asked.get('sezione');
   const wanted = /^(?:calcolatore\/|sicurezza\/)?[\w-]+\.md$/.exec(
     asked.get('lesson') ?? asked.get('lezione') ?? '',
   )?.[0];
   if (wanted) await lab.study.open(wanted, false);
+  else if (section === 'esempi') show('tab-examples');
+  else if (section && lab.study.reach(section, false)) return;
   else if (await recognise(lab.project.active))
     await lab.study.open(exerciseOf(lab.project.active).lesson.id + '.md', false);
 }
@@ -136,7 +142,7 @@ async function start() {
   createParts();
   await openProject();
   await openPanels();
-  await openLesson();
+  await openPlace();
   if (!$('status').dataset.error || $('status').dataset.error === 'false')
     say(it`Pronto. Il motore di ${language.name} si carica alla prima esecuzione (${info.size}).`);
   offline({ keep: true }).catch(() => {});

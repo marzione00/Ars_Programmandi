@@ -1,6 +1,6 @@
 {
   "name": "ars-programmandi",
-  "version": "5.0.0",
+  "version": "5.0.1",
   "private": true,
   "description": "Laboratori per imparare a programmare nel browser. Il sito non dipende da questi pacchetti: servono soltanto a chi modifica il codice.",
   "type": "module",

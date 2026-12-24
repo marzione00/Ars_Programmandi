@@ -22,9 +22,9 @@
   <script src="assets/home/old-addresses.js" integrity="sha384-o//d5OyuMh7T3g0Tv3BOsaoh1txhrdIij9/IYW8pCEoOrHa+Jm2z0GHOugmtM3Ge"></script>
   <link rel="stylesheet" href="assets/common/fonts.css" integrity="sha384-lpte+PTY+Nt5Yv5vy5i+mTWIO5snPvXskX5ytbNUFxwbEVGTUvB8DbX6SncJs/L4">
   <link rel="stylesheet" href="assets/common/theme.css" integrity="sha384-IZ6UV4jRZUouxwKRScg1/h2+VhIpufLID9JF2Xk2pz9vJ0HTvoQSJNCf+hfCG4Z9">
-  <link rel="stylesheet" href="assets/home/home.css" integrity="sha384-J++WkX3AQKRODYH12GOePNUZFfuqGuU2wfHuT9pnxOkSgurGW4jwZPs1DGgROjf8">
+  <link rel="stylesheet" href="assets/home/home.css" integrity="sha384-ZBhaNjkOXm75ArK8r6HmKRaHIp5g65ly5TwkvgkNAZ2yrtPAyFCJrO6Kyas6XESi">
   <link rel="stylesheet" href="assets/common/signature.css" integrity="sha384-58cqGNh5vp6Mb3pt4SvyGl8G+VqOOTfzYmuoDshEXxMIwqeoSX5ecefE9nbwb9yv">
-  <script type="module" src="assets/home/home.mjs" integrity="sha384-A2UTxayhaLF0If3IWccCnRwJdysQad81NlXyao2Oe/C/a0cGW0krtB2Qd4yMgM9k"></script>
+  <script type="module" src="assets/home/home.mjs" integrity="sha384-0lv/bUIx+dT/v/IJ45nlv/4rHEjlYoZGvAE5KKvspdmrInowJvFG4b0uGdn2RlDN"></script>
   <script defer src="assets/common/background.js" integrity="sha384-YEVK07FdQy8a8OkAC71h/kg/9y6eYHF8tVk9WNVcYRRIMUS1/GEGelc4VYeTd+c1"></script>
 </head>
 <body>
@@ -151,22 +151,49 @@ sdiv x0, x1, x4          // il quoziente è in x0</code></pre>
     <section class="machine-path" aria-labelledby="calcolatore">
       <span class="stand"><svg class="symbol" width="70" height="70" aria-hidden="true"><use href="assets/images/symbols.svg#lente"/></svg></span>
       <div>
-        <h2 id="calcolatore">Come funziona un calcolatore</h2>
+        <h2 id="calcolatore"><a href="lab.html?linguaggio=python&amp;sezione=calcolatore">Come funziona un calcolatore</a></h2>
         <p>Ventuno lezioni comuni ai sei laboratori, con esempi nel linguaggio scelto. Dalle porte logiche alla ALU e al ciclo del processore; dai numeri in bit alla memoria virtuale e alla cache; dal sorgente all’eseguibile; poi il sistema operativo, i processi, l’avvio della macchina e la rete. Infine l’interno del calcolatore: scheda madre, RAM, disco, schermo, corrente e calore.</p>
+        <p class="open-in" id="calcolatore-in">Apri nel laboratorio di</p>
+        <ul class="open-in" aria-labelledby="calcolatore calcolatore-in">
+          <li><a href="lab.html?linguaggio=r&amp;sezione=calcolatore">R</a></li>
+          <li><a href="lab.html?linguaggio=python&amp;sezione=calcolatore" class="usual">Python</a></li>
+          <li><a href="lab.html?linguaggio=cpp&amp;sezione=calcolatore">C++</a></li>
+          <li><a href="lab.html?linguaggio=java&amp;sezione=calcolatore">Java</a></li>
+          <li><a href="lab.html?linguaggio=assembly&amp;sezione=calcolatore">Assembly x86</a></li>
+          <li><a href="lab.html?linguaggio=arm&amp;sezione=calcolatore">Assembly ARM</a></li>
+        </ul>
       </div>
     </section>
     <section class="machine-path" aria-labelledby="sicurezza">
       <span class="stand"><svg class="symbol" width="70" height="70" aria-hidden="true"><use href="assets/images/symbols.svg#gate"/></svg></span>
       <div>
-        <h2 id="sicurezza">Scrivere codice sicuro</h2>
+        <h2 id="sicurezza"><a href="lab.html?linguaggio=python&amp;sezione=sicurezza">Scrivere codice sicuro</a></h2>
         <p>Otto lezioni sugli errori che aprono un programma a chi lo attacca, e su come si correggono: dati non controllati, scritture oltre un array, numeri che traboccano, iniezioni, password, numeri casuali e cifratura, corse critiche, messaggi di errore.</p>
+        <p class="open-in" id="sicurezza-in">Apri nel laboratorio di</p>
+        <ul class="open-in" aria-labelledby="sicurezza sicurezza-in">
+          <li><a href="lab.html?linguaggio=r&amp;sezione=sicurezza">R</a></li>
+          <li><a href="lab.html?linguaggio=python&amp;sezione=sicurezza" class="usual">Python</a></li>
+          <li><a href="lab.html?linguaggio=cpp&amp;sezione=sicurezza">C++</a></li>
+          <li><a href="lab.html?linguaggio=java&amp;sezione=sicurezza">Java</a></li>
+          <li><a href="lab.html?linguaggio=assembly&amp;sezione=sicurezza">Assembly x86</a></li>
+          <li><a href="lab.html?linguaggio=arm&amp;sezione=sicurezza">Assembly ARM</a></li>
+        </ul>
       </div>
     </section>
     <section class="machine-path" aria-labelledby="esempi">
       <span class="stand"><svg class="symbol" width="70" height="70" aria-hidden="true"><use href="assets/images/symbols.svg#file"/></svg></span>
       <div>
-        <h2 id="esempi">Raccolta di esempi</h2>
+        <h2 id="esempi"><a href="lab.html?linguaggio=python&amp;sezione=esempi">Raccolta di esempi</a></h2>
         <p>653 programmi divisi per tema: 163 in Python, 141 in R, 107 in C++, 98 in Java, 72 in assembly x86 e 72 in assembly ARM. Ciascuno dice all’inizio che cosa fa e spiega ogni riga; i più lunghi vanno dal problema al risultato. Si cercano con una parola e si aprono nell’editor.</p>
+        <p class="open-in" id="esempi-in">Apri nel laboratorio di</p>
+        <ul class="open-in" aria-labelledby="esempi esempi-in">
+          <li><a href="lab.html?linguaggio=r&amp;sezione=esempi">R</a></li>
+          <li><a href="lab.html?linguaggio=python&amp;sezione=esempi" class="usual">Python</a></li>
+          <li><a href="lab.html?linguaggio=cpp&amp;sezione=esempi">C++</a></li>
+          <li><a href="lab.html?linguaggio=java&amp;sezione=esempi">Java</a></li>
+          <li><a href="lab.html?linguaggio=assembly&amp;sezione=esempi">Assembly x86</a></li>
+          <li><a href="lab.html?linguaggio=arm&amp;sezione=esempi">Assembly ARM</a></li>
+        </ul>
       </div>
     </section>
     <p class="note">Il lavoro resta in questo browser, separato per ciascun linguaggio.</p>

@@ -108,6 +108,7 @@
   "Quale linguaggio vuoi usare?": "Which language do you want to use?",
   "Ogni laboratorio contiene un editor, lezioni, esercizi ed esempi, e mostra al rallentatore qualunque programma tu scriva: le variabili, le istruzioni, la memoria, il sistema operativo, la scheda madre. I programmi vengono eseguiti sul tuo dispositivo, senza account e senza installare nulla.": "Every laboratory contains an editor, lessons, exercises and examples, and shows any program you write in slow motion: the variables, the instructions, the memory, the operating system, the motherboard. The programs run on your own device, with no account and nothing to install.",
   "Riprendi": "Resume",
+  "Apri nel laboratorio di": "Open in the laboratory of",
   "Dati in tabelle, modelli e grafici con poche righe. I notebook R Markdown, i progetti e i pacchetti CRAN stanno nel <a class=\"aside\" href=\"r.html\">banco di analisi</a>.": "Data in tables, models and charts with a few lines. R Markdown notebooks, projects and CRAN packages are in the <a class=\"aside\" href=\"r.html\">analysis bench</a>.",
   "La media di tre misure in R": "The mean of three measurements in R",
   "Sintassi essenziale e console interattiva: adatto a chi comincia. Comprende NumPy.": "A minimal syntax and an interactive console: suitable for beginners. NumPy is included.",
