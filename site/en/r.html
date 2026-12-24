@@ -1,0 +1,616 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <!-- CSP protects the document. The R engine runs in a worker that does not inherit it: assets/common/r-worker.js confines it. Neither is a complete sandbox for R. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https://repo.r-wasm.org; worker-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'; require-trusted-types-for 'script'; trusted-types default">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0c0b09">
+  <meta name="description" content="An environment for scientific analysis in R: data, code, charts and reports directly in the browser.">
+  <meta name="referrer" content="no-referrer">
+  <meta name="author" content="Marzio De Corato">
+  <title>R analysis bench · Ars Programmandi</title>
+  <link rel="license" href="https://creativecommons.org/licenses/by-nc-sa/4.0/">
+  <link rel="alternate" hreflang="it" href="../r.html">
+  <link rel="alternate" hreflang="en" href="r.html">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="../assets/images/icon-192.png">
+  <link rel="icon" href="../assets/images/mark.svg" type="image/svg+xml">
+  <script src="../assets/common/recover.js" integrity="sha384-90cLBO5Tj8wQcLoyMe/FTRj74EO0AXYyim9LDDufaGjTvEiITRUFdRUgJJDH0tp4"></script>
+  <script src="../assets/common/guard.js" integrity="sha384-DzonU2Mbq/3J9Y0CgFtsMLfRfWAAhSba3mLS3/Gz+WvtJwCJ8hxmROj/eEvhTCLv"></script>
+  <link rel="stylesheet" href="../assets/common/fonts.css" integrity="sha384-lpte+PTY+Nt5Yv5vy5i+mTWIO5snPvXskX5ytbNUFxwbEVGTUvB8DbX6SncJs/L4">
+  <link rel="stylesheet" href="../assets/bench/bench.css" integrity="sha384-AlUpxvzohtLy+OSioy8DRq3ArePQCMogMKyj6ExeDwmu3yKTLjOVMIMnGSMIjnaP">
+  <link rel="stylesheet" href="../assets/lab/drawing/drawing.css" integrity="sha384-Sw8Fn7+J+s/5QEv2SeJt44zNpbPSdeA0AYy7A1AYBjHZ+59zz3x3ewikfLjf00j9">
+  <link rel="stylesheet" href="../assets/bench/panels.css" integrity="sha384-y26uRi77IP39q0TiWouleBRyajadQhagpy4i50jewARFy4Ne9ulO6FUstbeZOSWP">
+  <link rel="stylesheet" href="../assets/common/signature.css" integrity="sha384-58cqGNh5vp6Mb3pt4SvyGl8G+VqOOTfzYmuoDshEXxMIwqeoSX5ecefE9nbwb9yv">
+  <script type="module" src="../assets/bench/main.mjs" integrity="sha384-JN7AMpdWb4jJzUgPK7by4i6Eu3za27IaS8TsMmZgJcI/SZSI5k1eST8u24ga5xPQ"></script>
+</head>
+<body>
+  <a class="skip" href="#editor">Skip to the editor</a>
+  <header class="site-header">
+    <a class="brand" href="./">
+      <img src="../assets/images/mark.svg" width="32" height="32" alt="">
+      <span>Ars <strong>Programmandi</strong></span>
+    </a>
+    <nav class="languages" aria-label="Laboratories">
+      <a href="lab.html?language=r">R</a>
+      <a href="lab.html?language=python">Python</a>
+      <a href="lab.html?language=cpp">C++</a>
+      <a href="lab.html?language=java">Java</a>
+      <a href="lab.html?language=assembly">x86 assembly</a>
+      <a href="lab.html?language=arm">ARM assembly</a>
+    </nav>
+    <nav aria-label="On this page">
+      <a href="r.html" aria-current="page">R analysis bench</a>
+      <a href="#guida">Guide</a>
+      <a href="credits.html">License and credits</a>
+      <a class="tongue" id="tongue" href="../r.html" hreflang="it" lang="it" title="Italiano">IT</a>
+    </nav>
+  </header>
+  <main id="workbench" class="wrap">
+    <section class="intro">
+      <p class="eyebrow">ANALYSIS BENCH</p>
+      <h1>Data analysis in R</h1>
+      <p>Import the data, develop the analyses and prepare charts and reports. R works on your device, with no account.</p>
+      <p>To learn the language, with lessons, exercises and commented examples, there is the <a href="lab.html?language=r">laboratory of R</a>.</p>
+      <div class="meta"><span>R / WebAssembly</span><span>INDEPENDENT SESSION</span><span>NO COMPUTE SERVER</span></div>
+    </section>
+    <section class="r-terminal" aria-label="R terminal">
+      <header class="r-terminal-head">
+        <span class="r-terminal-mark" aria-hidden="true">R</span>
+        <div>
+          <h2>R terminal</h2>
+          <p>version 5.0.0</p>
+        </div>
+        <div class="engine" id="engine">WAITING</div>
+      </header>
+      <div class="r-terminal-tools" aria-label="Main commands">
+        <button id="work-mode" aria-pressed="false">Work mode</button>
+        <button id="run-all" class="primary" data-ready>▶ Run all</button>
+        <button id="run-selection" data-ready>▶ Selection / statement</button>
+        <button id="run-slow" data-ready>Slow motion</button>
+        <button id="open-notebook-file" data-file>Open .Rmd</button>
+        <button id="import-files" data-file>Load data</button>
+        <button id="command-open">Commands · Ctrl/⌘ K</button>
+        <details class="tool-menu">
+          <summary>Script and project</summary>
+          <div class="inline-tools">
+            <button id="new-script">New .R</button>
+            <button id="open-script">Open .R</button>
+            <button id="save-script">Download .R</button>
+            <button id="export-project" data-ready>Export with R objects</button>
+            <button id="open-project" data-file>Open project ZIP</button>
+            <button id="reset" class="danger">Reset session</button>
+            <button id="purge-data" class="danger" disabled>Delete local data</button>
+          </div>
+        </details>
+      </div>
+      <p id="origin-warning" class="security-warning" hidden></p>
+      <p id="watchdog" class="security-warning" role="alert" hidden></p>
+      <p id="save-elsewhere" class="security-warning" role="alert" hidden>The laboratory is also open in another tab, which is saving the work. Changes made here are not saved. <button id="save-here">Save from this tab</button></p>
+      <p class="r-terminal-state" id="status" role="status" aria-live="polite">Loading the laboratory…</p>
+      <div id="download-tray" class="download-tray" hidden><span>File ready: <strong id="download-name"></strong></span><a id="download-link" download>Download again ↓</a><button id="dismiss-download" type="button">Close</button></div>
+      <div class="project-strip">
+        <label>Project <select id="project-select" aria-label="Active project"></select></label>
+        <details class="tool-menu">
+          <summary>Manage project</summary>
+          <div class="inline-tools">
+            <button id="project-new" data-file>New project</button>
+            <button id="project-rename" data-file>Rename</button>
+            <button id="project-duplicate" data-file>Duplicate</button>
+            <button id="project-delete" data-file>Delete project</button>
+            <button id="project-backup" data-file>Backup ZIP</button>
+            <button id="storage-check">Local space</button>
+          </div>
+        </details>
+        <span id="project-note" role="status">Local projects · R objects are not carried over when you switch</span>
+      </div>
+      <details class="preferences">
+        <summary>Preferences and session</summary>
+        <div id="security-strip" class="security-strip">
+          <span>LOCAL R SESSION</span>
+          <label><input id="session-only" type="checkbox" disabled> Do not save new changes</label>
+          <a href="#sicurezza">Security and privacy</a>
+        </div>
+        <div class="preferences-grid">
+          <label>
+            Interface
+            <select id="layout-mode">
+              <option value="auto">Automatic</option>
+              <option value="desktop">Desktop</option>
+              <option value="tablet">Tablet / touch</option>
+            </select>
+          </label>
+          <label>
+            Profile
+            <select id="performance-profile">
+              <option value="lite">Lite</option>
+              <option value="standard">Standard</option>
+              <option value="advanced">Advanced</option>
+            </select>
+          </label>
+          <label>
+            Editor
+            <select id="editor-font">
+              <option>14</option>
+              <option selected>16</option>
+              <option>18</option>
+              <option>20</option>
+              <option>22</option>
+            </select>
+            px
+          </label>
+          <label>
+            Panel layout
+            <select id="panel-width">
+              <option value="balanced">Balanced</option>
+              <option value="editor">More room for the editor</option>
+              <option value="results">More room for the results</option>
+            </select>
+          </label>
+          <button id="focus-editor" aria-pressed="false">Editor only</button>
+          <button id="focus-results" aria-pressed="false">Results only</button>
+          <button id="fullscreen">Full screen</button>
+          <button id="install-app" hidden>Install application</button>
+        </div>
+        <p id="pwa-note" class="small-note">On iPad: Safari → Share → Add to Home Screen. Offline: interface and local files; R and the packages depend on which resources are available.</p>
+      </details>
+      <div class="quick-nav" aria-label="Navigation and quick commands">
+        <button id="quick-editor">Editor</button>
+        <button id="quick-results">Results</button>
+        <button id="quick-run" class="primary" data-ready>▶ Run</button>
+        <button id="quick-line" data-ready>▶ Statement</button>
+        <button id="quick-slow" data-ready>Slow motion</button>
+        <button id="quick-files">Files</button>
+        <button id="quick-notebook" aria-controls="panel-notebook">Notebook</button>
+        <button id="quick-open-rmd" data-file>Open .Rmd</button>
+      </div>
+      <div class="workbench-grid">
+        <aside class="explorer-panel" aria-label="Explore project">
+          <div class="panel-head">
+            <h3>00 / Explorer</h3>
+          </div>
+          <p id="explorer-project" class="explorer-name">Initial project</p>
+          <div id="explorer-files" class="explorer-files"></div>
+          <button id="explorer-import" data-file>↑ Load files</button><button id="explorer-open-files">Manage files</button><button id="explorer-notebook">Notebook</button><button id="explorer-packages">Packages</button><button id="explorer-teaching">Exercises</button>
+        </aside>
+        <section class="source-panel" aria-labelledby="source-title">
+          <div class="panel-head">
+            <h3 id="source-title">01 / R editor</h3>
+            <div class="source-actions">
+              <button id="tab-new">+ Script</button>
+              <button id="notebook-width" hidden>Widen</button>
+              <button id="notebook-close" hidden>Close tab</button>
+            </div>
+            <label class="filename-label"><span class="sr-only">Script name</span><input id="script-name" value="analisi.R" maxlength="512" aria-label="Name of the script"></label>
+          </div>
+          <div class="script-tabs" id="document-tabs" role="group" aria-label="Project documents">
+            <div id="notebook-tabs" role="group" aria-label="Notebook"></div>
+            <div id="script-tabs" role="group" aria-label="Open scripts"></div>
+          </div>
+          <div id="script-view">
+            <div class="editor-tools">
+              <button id="tab-close">Close tab</button>
+              <button id="find-toggle" aria-expanded="false">Find / replace</button>
+              <button id="complete-code">Complete</button>
+              <button id="search-scripts">Search the scripts</button>
+              <button id="go-line">Go to line</button>
+              <button id="checkpoint">Checkpoint</button>
+              <button id="syntax-check" data-ready>Check syntax</button>
+              <button id="editor-help">Function help</button>
+            </div>
+            <div id="find-panel" class="inline-tools" hidden><input id="find-text" placeholder="Search" maxlength="200" aria-label="Find text"><input id="replace-text" placeholder="Replace with" maxlength="200" aria-label="Replace with"><button id="find-next">Next</button><button id="replace-all">Replace all</button></div>
+            <div id="completion-list" class="completion-list" hidden></div>
+            <p id="syntax-message" class="small-note" role="status" hidden></p>
+            <div class="editor-shell">
+              <pre class="line-numbers" id="line-numbers" aria-hidden="true">01</pre>
+              <div class="editor-stack">
+                <div id="step-line" class="step-line" aria-hidden="true" hidden></div>
+                <pre id="highlight" aria-hidden="true"></pre><textarea id="editor" maxlength="200000" aria-label="R code" aria-describedby="editor-keys" spellcheck="false" autocapitalize="off" autocorrect="off" autocomplete="off" wrap="off"></textarea>
+              </div>
+            </div>
+            <div class="symbol-bar" id="symbols" aria-label="R symbols for touch keyboards"></div>
+            <div class="editor-foot">
+              <span id="cursor">Line 1, column 1</span>
+              <span id="editor-keys">Esc then Tab: leave · Ctrl/⌘+Enter: statement</span>
+              <span id="autosave">Local saving</span>
+            </div>
+          </div>
+          <section id="panel-notebook" aria-label="Notebook" hidden>
+            <div class="notebook-bar">
+              <label id="rmd-choice" hidden><span class="sr-only">Document</span><select id="rmd-files" data-file aria-label="Project notebook"></select></label>
+              <button id="open-rmd" title="Open an R Markdown or Quarto file" data-file>Open .Rmd</button>
+              <input id="rmd-picker" type="file" accept=".rmd,.Rmd,.RMD,.qmd,.Qmd" multiple hidden>
+              <button id="notebook-csv" data-file>Load CSV</button>
+              <input id="csv-picker" type="file" accept=".csv,text/csv" multiple hidden>
+              <button id="notebook-folder" data-file>Load folder</button>
+              <button id="notebook-start" hidden>Start R</button>
+              <button id="run-notebook" class="primary" data-ready>▶ Run all</button>
+            </div>
+            <div id="notebook-intro">
+              <h2>Open a notebook</h2>
+              <p>Drop an <code>.Rmd</code> or <code>.qmd</code> file here. To add one or more data files choose <strong>Load CSV</strong>. With <strong>Load folder</strong> you can open the lesson and its data together.</p>
+              <p>You can read the text before starting R. To get the results use <strong>Run</strong> beside the block of code or <strong>Run all</strong>.</p>
+            </div>
+            <div class="notebook-actions">
+              <button id="notebook-edit" aria-pressed="false">Edit text</button>
+              <button id="save-rmd" data-file>Save in the project</button>
+              <button id="download-rmd">Download .Rmd</button>
+              <button id="notebook-html">HTML ↓</button>
+              <button id="print-notebook">Print / PDF</button>
+              <button id="notebook-more" aria-expanded="false" aria-controls="extra-tools">Other commands</button>
+            </div>
+            <div id="extra-tools" class="notebook-actions">
+              <button id="add-yaml-cell" data-notebook-edit>+ YAML</button>
+              <button id="add-text-cell">+ Text</button>
+              <button id="add-r-cell">+ R</button>
+              <button id="save-notebook" data-file>Save JSON copy</button>
+              <button id="notebook-r">Download .R</button>
+            </div>
+            <p id="notebook-doc" class="sr-only"></p>
+            <p id="notebook-progress" role="status" hidden></p>
+            <div id="notebook-data" hidden><span id="notebook-missing"></span><button id="notebook-use-csv" data-file hidden>Use a CSV already loaded</button><button id="notebook-load-data" data-file>Load folder</button></div>
+            <div id="notebook-page">
+              <h2 id="rmd-title" tabindex="-1" hidden></h2>
+              <div id="notebook-cells"></div>
+            </div>
+          </section>
+        </section>
+        <div id="workspace-divider" class="workspace-divider" role="separator" tabindex="0" aria-label="Editor width" aria-orientation="vertical" aria-valuemin="30" aria-valuemax="70" aria-valuenow="57"></div>
+        <section class="inspection-panel" aria-label="Results and resources">
+          <div class="tabs-row">
+            <div class="tabs" role="tablist" aria-label="R tools" id="tabs">
+              <button role="tab" id="tab-console" aria-controls="panel-console" aria-selected="true">Console</button>
+              <button role="tab" id="tab-plots" aria-controls="panel-plots" aria-selected="false">Charts</button>
+              <button role="tab" id="tab-trace" aria-controls="panel-trace" aria-selected="false">Step by step</button>
+              <button role="tab" id="tab-env" aria-controls="panel-env" aria-selected="false">Environment</button>
+              <button role="tab" id="tab-files" aria-controls="panel-files" aria-selected="false">Files</button>
+              <button role="tab" id="tab-packages" aria-controls="panel-packages" aria-selected="false">Packages</button>
+              <button role="tab" id="tab-teaching" aria-controls="panel-teaching" aria-selected="false">Exercises</button>
+              <button role="tab" id="tab-repro" aria-controls="panel-repro" aria-selected="false">Reproducibility</button>
+              <button role="tab" id="tab-help" aria-controls="panel-help" aria-selected="false">Help</button>
+            </div>
+            <button type="button" id="tab-notebook" aria-controls="panel-notebook">Notebook</button>
+          </div>
+          <section id="panel-console" class="tab-panel" role="tabpanel" aria-labelledby="tab-console">
+            <div class="panel-head">
+              <h3>02 / Standard output</h3>
+              <button id="clear-console">Clear</button>
+            </div>
+            <div class="console-output" id="console-output" role="log" aria-live="polite" aria-label="R output"></div>
+            <form id="console-form" class="console-form">
+              <label for="console-input" class="prompt">&gt;</label>
+              <textarea rows="2" maxlength="200000" id="console-input" placeholder="Type an R command…" aria-label="R command" spellcheck="false" autocapitalize="off" autocorrect="off"></textarea>
+              <button type="submit" data-ready>Send</button>
+            </form>
+            <p class="small-note">Enter: run · Shift+Enter: new line · ↑/↓: history</p>
+          </section>
+          <section id="panel-plots" class="tab-panel" role="tabpanel" aria-labelledby="tab-plots" hidden>
+            <div class="panel-head">
+              <h3>03 / Charts</h3>
+              <button id="clear-plots">Clear</button>
+            </div>
+            <div class="plot-tools">
+              <button id="prev-plot" aria-label="Previous chart">←</button>
+              <span id="plot-count">0 / 0</span>
+              <button id="next-plot" aria-label="Next chart">→</button>
+              <button id="save-plot">PNG ↓</button>
+              <button id="expand-plot">Enlarge</button>
+              <button id="plot-to-file" data-file>PNG to files</button>
+            </div>
+            <div id="plot-container" class="plot-container">
+              <p class="empty">No chart. Try <code>hist(rnorm(100))</code>.</p>
+            </div>
+          </section>
+          <section id="panel-trace" class="tab-panel" role="tabpanel" aria-labelledby="tab-trace" hidden>
+            <div class="panel-head">
+              <h3>Step-by-step run</h3>
+            </div>
+            <div class="inline-tools trace-tools" role="group" aria-label="Slow motion commands">
+              <button id="trace-play" class="primary">▶ Play</button>
+              <button id="trace-step">Step</button>
+              <button id="trace-back">Back</button>
+              <button id="trace-first">Start</button>
+              <button id="trace-last">End</button>
+            </div>
+            <div id="trace-view" class="trace-view">
+              <p>Press <strong>Slow motion</strong> to watch the script while it runs.</p>
+            </div>
+          </section>
+          <section id="panel-env" class="tab-panel" role="tabpanel" aria-labelledby="tab-env" hidden>
+            <div class="panel-head">
+              <h3>04 / Objects in memory</h3>
+              <button id="refresh-env" data-ready>Refresh</button>
+            </div>
+            <div id="env-list" class="resource-list">
+              <p class="empty">Start R to see the objects.</p>
+            </div>
+            <div id="data-viewer" hidden>
+              <div class="panel-head">
+                <h3 id="viewer-title">Preview</h3>
+                <button id="close-viewer">Close</button>
+              </div>
+              <div class="inline-tools">
+                <input id="viewer-filter" placeholder="Search the whole object" aria-label="Data filter" maxlength="200">
+                <button id="viewer-apply" data-ready>Apply filter</button>
+                <button id="viewer-csv">CSV of the page</button>
+                <button id="viewer-export" data-ready>Full filtered CSV</button>
+                <button id="viewer-stats" data-ready>Full statistics</button>
+              </div>
+              <div class="inline-tools">
+                <button id="viewer-prev" data-ready>Previous page</button>
+                <button id="viewer-next" data-ready>Next page</button>
+                <button id="viewer-columns-prev" data-ready>Previous columns</button>
+                <button id="viewer-columns-next" data-ready>Next columns</button>
+              </div>
+              <p id="viewer-info" class="small-note"></p>
+              <div id="viewer-content" class="table-scroll"></div>
+            </div>
+          </section>
+          <section id="panel-files" class="tab-panel" role="tabpanel" aria-labelledby="tab-files" hidden>
+            <div class="panel-head">
+              <h3>05 / Project files</h3>
+              <button id="refresh-files" data-file>Refresh</button>
+            </div>
+            <div class="file-drop" id="file-drop">
+              <span class="file-drop-mark" aria-hidden="true">↑</span>
+              <div>
+                <strong>Load files from the device</strong>
+                <p>CSV, Excel, RDS, TXT, images, R scripts and other formats.</p>
+                <span>Select several files or drop them here · 32 MiB per file · 96 MiB in total</span>
+              </div>
+              <button id="import-files-2" class="primary" data-file>Choose files</button>
+              <button id="import-folder" data-file>Load folder</button>
+            </div>
+            <p class="small-note">R folder: <code>/lab-r</code>. Example: <code>measures &lt;- read.csv("sample.csv")</code>. The site does not send the data to GitHub by itself. R code contacts only this site and the package repository; for any other site the laboratory asks for confirmation. The previews of text files do not run their content.</p>
+            <div class="inline-tools">
+              <button id="save-to-project" data-file>Save script to files</button>
+              <button id="download-files" data-file>↓ Download all files ZIP</button>
+            </div>
+            <details>
+              <summary>Guided CSV / TXT import</summary>
+              <label>Files <select id="import-source"></select></label>
+              <div class="preferences-grid">
+                <label>
+                  Separator
+                  <select id="import-sep">
+                    <option value=",">Comma</option>
+                    <option value=";">Semicolon</option>
+                    <option value="tab">Tab</option>
+                    <option value=" ">Space</option>
+                  </select>
+                </label>
+                <label>
+                  Decimal mark
+                  <select id="import-dec">
+                    <option>.</option>
+                    <option>,</option>
+                  </select>
+                </label>
+                <label>
+                  Encoding
+                  <select id="import-encoding">
+                    <option>UTF-8</option>
+                    <option>latin1</option>
+                    <option value="">R default</option>
+                  </select>
+                </label>
+                <label>NA <input id="import-na" value="NA" maxlength="100"></label>
+                <label><input id="import-header" type="checkbox" checked> Header</label>
+              </div>
+              <div class="inline-tools">
+                <button id="import-detect" data-file>Detect separator</button>
+                <button id="import-wizard" data-ready>Import data</button>
+                <button id="import-code">Insert code</button>
+              </div>
+            </details>
+            <div class="inline-tools">
+              <label>File filter <input id="file-filter" placeholder="Name or folder"></label>
+              <button id="move-file" data-file>Rename / move file</button>
+            </div>
+            <p id="file-summary" class="file-summary" role="status">No files</p>
+            <div id="file-list" class="resource-list"></div>
+            <section id="file-preview" hidden>
+              <div class="panel-head">
+                <h3 id="file-preview-title">Preview</h3>
+                <button id="close-file-preview">Close</button>
+              </div>
+              <div id="file-preview-body" class="file-preview-body"></div>
+            </section>
+          </section>
+          <section id="panel-packages" class="tab-panel" role="tabpanel" aria-labelledby="tab-packages" hidden>
+            <div class="panel-head">
+              <h3>06 / R packages</h3>
+              <button id="refresh-packages" data-ready>Refresh</button>
+            </div>
+            <form id="package-form" class="stack">
+              <label for="package-name">Name of the package (or several names separated by commas)</label>
+              <div class="inline-tools">
+                <input id="package-name" maxlength="5100" placeholder="ggplot2, dplyr, readxl" required autocomplete="off" autocapitalize="off">
+                <button type="submit" class="primary" data-ready>Install</button>
+              </div>
+            </form>
+            <p class="small-note">Only packages compiled for WebAssembly. The binaries and their dependencies must be available for the running version of R. Alternatively: <code>install.packages("ggplot2")</code>. Packages are executable code: use only known packages and trusted sources. They can be downloaded again after the reset.</p>
+            <div class="inline-tools">
+              <a href="https://repo.r-wasm.org/" target="_blank" rel="noopener">WebR repository ↗</a>
+              <button id="reinstall-packages" data-ready>Restore project packages</button>
+            </div>
+            <div class="package-catalog">
+              <h3>WebAssembly / CRAN catalog</h3>
+              <div class="inline-tools">
+                <button id="catalog-refresh" data-ready>Load compatible catalog</button>
+                <select id="package-profile" aria-label="Subject profile">
+                  <option>Statistics</option>
+                  <option>DataScience</option>
+                  <option>Geostatistics</option>
+                  <option>MachineLearning</option>
+                  <option>Spatial</option>
+                </select>
+                <button id="install-profile" data-ready>Install profile</button>
+              </div>
+              <p id="catalog-status" class="small-note">Catalog not queried: compatibility to be checked.</p>
+              <div class="inline-tools">
+                <input id="catalog-query" placeholder="Package name" aria-label="Search the catalog" maxlength="100">
+                <select id="catalog-filter" aria-label="Package status">
+                  <option value="all">All</option>
+                  <option value="available">Available</option>
+                  <option value="installed">Installed</option>
+                  <option value="updates">Different versions</option>
+                </select>
+              </div>
+              <div id="catalog-list" class="resource-list"></div>
+              <div class="inline-tools">
+                <button id="catalog-prev">←</button>
+                <span id="catalog-page">0 / 0</span>
+                <button id="catalog-next">→</button>
+              </div>
+              <div class="inline-tools">
+                <button id="dependencies-export" data-ready>Dependencies JSON ↓</button>
+                <button id="dependencies-import" data-ready>Restore from JSON</button>
+              </div>
+              <details>
+                <summary>Package cache (experimental, opt-in)</summary>
+                <p class="small-note">Available only on a dedicated origin and with saving turned on. Packages are code: restore only your own trusted cache. The cache is not a lockfile and the browser can delete it.</p>
+                <div class="inline-tools">
+                  <button id="library-cache-open" data-ready>Enable / restore cache</button>
+                  <button id="library-cache-save" data-ready>Save cache</button>
+                  <button id="library-cache-clear" data-file>Delete cache</button>
+                </div>
+                <p id="library-cache-status" class="small-note">Off. Future installations from the Package Manager can be kept once it is enabled.</p>
+              </details>
+              <input id="dependencies-picker" type="file" accept=".json,application/json" hidden>
+            </div>
+            <label for="package-filter">Filter the installed ones</label><input id="package-filter" maxlength="100" placeholder="Search by name" autocomplete="off">
+            <div id="package-list" class="resource-list"></div>
+          </section>
+          <section id="panel-teaching" class="tab-panel" role="tabpanel" aria-labelledby="tab-teaching" hidden>
+            <div class="panel-head">
+              <h3>09 / Exercises</h3>
+            </div>
+            <p class="small-note">Demonstration exercises with local self-checks (no grades). No code runs by itself when an exercise is opened.</p>
+            <label for="exercise-select">Activity</label>
+            <select id="exercise-select">
+              <option value="descriptive">Descriptive statistics</option>
+              <option value="regression">Linear regression</option>
+              <option value="custom">Exercise by the teacher</option>
+            </select>
+            <textarea id="exercise-text" rows="5" maxlength="12000" aria-label="Text of the exercise"></textarea><label>Initial script <textarea id="exercise-code" rows="6" maxlength="50000" spellcheck="false"></textarea></label><label>R test (logical expression) <textarea id="exercise-test" rows="4" maxlength="10000" spellcheck="false"></textarea></label>
+            <div class="inline-tools">
+              <button id="exercise-start">Open script</button>
+              <button id="exercise-check" data-ready>Check</button>
+              <button id="exercise-export">Export exercise JSON</button>
+              <button id="exercise-import">Open exercise JSON</button>
+              <button id="exercise-submit" data-file>Submission ZIP</button>
+            </div>
+            <input id="exercise-picker" type="file" accept=".json,application/json" hidden>
+            <p id="exercise-result" role="status"></p>
+          </section>
+          <section id="panel-repro" class="tab-panel" role="tabpanel" aria-labelledby="tab-repro" hidden>
+            <div class="panel-head">
+              <h3>10 / Reproducibility</h3>
+            </div>
+            <p class="small-note">Versions, sessionInfo(), SHA-256 hashes of the files and scripts. It does not guarantee that the same binaries will be available in the future.</p>
+            <div class="inline-tools">
+              <button id="repro-build" data-file>Generate manifest</button>
+              <button id="repro-save" data-file>Save in the project</button>
+              <button id="repro-download">JSON ↓</button>
+              <button id="history-list">Script history</button>
+            </div>
+            <pre id="repro-output" class="help-output"></pre>
+            <div id="checkpoints" class="resource-list"></div>
+          </section>
+          <section id="panel-help" class="tab-panel" role="tabpanel" aria-labelledby="tab-help" hidden>
+            <div class="panel-head">
+              <h3>07 / R documentation</h3>
+            </div>
+            <form id="help-form" class="stack">
+              <label for="help-topic">Function or topic</label>
+              <div class="inline-tools">
+                <input id="help-topic" maxlength="200" placeholder="lm, read.csv, hist" required autocomplete="off">
+                <button type="submit" data-ready>Search</button>
+              </div>
+            </form>
+            <pre id="help-output" class="help-output">Search the local documentation of a function or read the guide below.</pre><a href="https://cran.r-project.org/manuals.html" target="_blank" rel="noopener">Official R manuals ↗</a>
+          </section>
+        </section>
+      </div>
+      <footer class="terminal-footer">
+        <span id="version">R / engine loading</span>
+        <span>LOCAL COMPUTATION · FILES ON THE DEVICE</span>
+        <button id="retry" hidden>Retry start</button>
+      </footer>
+    </section>
+    <section id="guida" class="guide">
+      <p class="eyebrow">PROTOCOL / SELF-GUIDED USE</p>
+      <h2>Guide to the laboratory</h2>
+      <div class="guide-grid">
+        <article>
+          <h3>01 / Writing and running</h3>
+          <p>Edit the code in the editor. Run everything or a selection. The console keeps the objects during the session. With a physical keyboard use Ctrl/⌘+Enter to run the selection or the whole statement: the cursor moves to the next one. Tab and Shift+Tab move the selected lines; Esc and then Tab leaves the editor.</p>
+        </article>
+        <article>
+          <h3>Seeing the script at work</h3>
+          <p><strong>Slow motion</strong> runs the script, or the selected part, and then tells it one instruction at a time in the Step by step tab. The bench shows the operations on whole vectors, element by element: the recycling of the shorter vector, the filters, the summaries. Below there are the environment with the names, the vectors, lists and tables the names are bound to, and the functions in progress. Step, Back and the time bar lead to any step without running anything again.</p>
+          <p>A strip shows the interpreter that takes the lines one at a time. Six levels go down from the script to the machine: <strong>Program</strong>, <strong>Processor</strong>, <strong>Memory</strong>, <strong>System</strong>, <strong>Devices</strong> and <strong>Computer</strong>, with the motherboard, the times and the start-up. A small green square marks the levels where the step makes something happen. The lessons, the exercises and the collection of commented examples are in the <a href="lab.html?language=r">laboratory of R</a>.</p>
+        </article>
+        <article>
+          <h3>02 / Data and packages</h3>
+          <p>Load one or more files from the tablet, even if R does not start, and read them with the appropriate R functions. Install compatible packages from Packages or with <code>install.packages()</code>. For Excel try <code>readxl</code>.</p>
+        </article>
+        <article>
+          <h3>03 / Keeping your work</h3>
+          <p>The active script and the imported files are kept in the browser when possible. From the Files tab you can download single files, including those produced by R, or all the files in a ZIP. Export the project ZIP to save scripts, files, R objects and the list of packages. What the browser keeps can be deleted.</p>
+        </article>
+        <article>
+          <h3>04 / Limits and privacy</h3>
+          <p>The data are not uploaded to GitHub by this site. The code you run can send data only to the sites you authorize: read the request before you confirm. Use only trusted code and data that are not sensitive. On tablets the resources are limited; the reset stops the session by reloading the page and loses the objects that have not been exported. Interactive requests of R such as <code>readline()</code> are not supported.</p>
+        </article>
+      </div>
+      <article>
+        <h3>Notebook R Markdown</h3>
+        <p>Open a document with <strong>Open .Rmd</strong> or select it in Explorer. If the lesson uses external data choose <strong>Load folder</strong> and select the folder of the lesson. The R chunks use the folder of the document for relative paths. The files you have loaded stay available in the <strong>Document</strong> menu. Start R to compute the results. Save the edited document before you move to the next one.</p>
+      </article>
+      <article id="sicurezza" class="security-guide">
+        <h3>05 / Security and privacy</h3>
+        <p>Do not run unknown scripts or packages. Do not use sensitive data. No R program starts by itself from an imported file. RData files require a further confirmation: restoring objects can have effects during deserialization or later use. The previews of HTML and SVG are plain text; binary files are downloaded as attachments. After 60 seconds of work the laboratory shows a warning: you can restore the session by reloading the page.</p>
+        <p>The mode without saving suspends new writes and leaves in place the data already kept. Before you leave a shared device download what you want to keep, then choose “Delete local data”. Close the other tabs of the laboratory. Downloads are not deleted. This is not an inviolable sandbox for arbitrary code.</p>
+        <p><a href="https://github.com/marzione00/Ars_Programmandi/blob/main/docs/privacy.md">Technical privacy notice</a> · <a href="https://github.com/marzione00/Ars_Programmandi/blob/main/.github/SECURITY.md">Reporting a vulnerability</a></p>
+      </article>
+      <details>
+        <summary>Ready-to-use examples</summary>
+        <div id="examples" class="inline-tools"></div>
+        <p class="small-note">Choose an example to replace the content of the editor. The code does not start by itself.</p>
+      </details>
+    </section>
+  </main>
+  <footer class="signature">
+    <div>
+      <p><strong>Marzio De Corato</strong> · License <a rel="license" href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.en">CC BY-NC-SA 4.0</a></p>
+      <nav aria-label="About the site">
+        <a href="credits.html">License and credits</a>
+        <a href="https://github.com/marzione00/Ars_Programmandi/blob/main/docs/privacy.md">Data and privacy</a>
+        <a href="https://github.com/marzione00/Ars_Programmandi/blob/main/.github/SECURITY.md">Security</a>
+        <a href="https://docs.r-wasm.org/webr/v0.6.0/">webR documentation</a>
+      </nav>
+    </div>
+  </footer>
+  <dialog id="command-dialog" aria-labelledby="command-title">
+    <div class="panel-head">
+      <h2 id="command-title">Commands</h2>
+      <button id="command-close">Close</button>
+    </div>
+    <input id="command-query" aria-label="Search for a command or for text in the scripts" placeholder="Search for a command…" maxlength="200">
+    <div id="command-results" class="resource-list"></div>
+  </dialog>
+  <dialog id="plot-dialog" aria-labelledby="plot-dialog-title">
+    <div class="panel-head">
+      <h2 id="plot-dialog-title">Chart</h2>
+      <button id="plot-dialog-close">Close</button>
+    </div>
+    <div id="plot-large"></div>
+    <p id="plot-size" class="small-note"></p>
+  </dialog>
+  <input id="folder-picker" type="file" webkitdirectory multiple hidden><input id="script-picker" type="file" accept=".r,.R,.Rmd,.qmd,text/plain" hidden><input id="file-picker" type="file" multiple hidden><input id="project-picker" type="file" accept=".zip,application/zip" hidden>
+<noscript>To run R in the browser you need to enable JavaScript.</noscript>
+</body>
+</html>

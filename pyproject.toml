@@ -1,0 +1,23 @@
+# Regole di stile per il codice Python: ruff format e ruff check
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+extend-exclude = ["site/vendor", "tests/fixtures", "*.md"]
+
+[tool.ruff.format]
+quote-style = "single"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "C4"]
+ignore = [
+  "E501", # la lunghezza delle righe la decide il formattatore
+  "E731", # una lambda con un nome è comoda nelle prove
+  "B023", # le funzioni create in un ciclo vengono usate prima del giro seguente
+  "B905", # zip fra elenchi della stessa lunghezza
+  "SIM105", # try e pass, più chiaro di una libreria in più nei registratori
+  "UP031", # il segno % serve nei testi che contengono graffe
+]
+
+[tool.ruff.lint.per-file-ignores]
+# Eseguiti nello spazio dei nomi preparato da lab.py
+"site/assets/lab/engines/python/*.py" = ["F821"]

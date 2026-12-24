@@ -23,12 +23,16 @@ extern "C" __attribute__((weak)) std::clock_t clock() {
   std::timespec now;
   clock_gettime(CLOCK_MONOTONIC, &now);
   static const std::timespec first = now;
-  return static_cast<std::clock_t>((now.tv_sec - first.tv_sec) * CLOCKS_PER_SEC + (now.tv_nsec - first.tv_nsec) / (1000000000 / CLOCKS_PER_SEC));
+  return static_cast<std::clock_t>((now.tv_sec - first.tv_sec) * CLOCKS_PER_SEC +
+                                   (now.tv_nsec - first.tv_nsec) / (1000000000 / CLOCKS_PER_SEC));
 }
 extern "C" __attribute__((weak)) int system(const char* command) {
   std::cout.flush();
   std::fflush(stdout);
-  if (command) std::fprintf(stderr, "system(\"%s\") non è disponibile nel laboratorio: il comando non è stato eseguito.\n", command);
+  if (command)
+    std::fprintf(stderr,
+                 "system(\"%s\") non è disponibile nel laboratorio: il comando non è stato eseguito.\n",
+                 command);
   return -1;
 }
 
@@ -67,17 +71,40 @@ extern "C" int __wrap___main_void() {
 #include <set>
 
 namespace {
-struct Location { const char* file; std::uint32_t line, column; };
-struct Type { std::uint16_t kind, info; char name[1]; };
-struct Overflow { Location at; const Type* type; };
-struct Mismatch { Location at; const Type* type; unsigned char align, kind; };
-struct Bounds { Location at; const Type* array; const Type* index; };
-struct Shift { Location at; const Type* left; const Type* right; };
+struct Location {
+  const char* file;
+  std::uint32_t line, column;
+};
+struct Type {
+  std::uint16_t kind, info;
+  char name[1];
+};
+struct Overflow {
+  Location at;
+  const Type* type;
+};
+struct Mismatch {
+  Location at;
+  const Type* type;
+  unsigned char align, kind;
+};
+struct Bounds {
+  Location at;
+  const Type* array;
+  const Type* index;
+};
+struct Shift {
+  Location at;
+  const Type* left;
+  const Type* right;
+};
 
 long long value(const Type* type, std::uintptr_t raw) {
   const int bits = 1 << (type->info >> 1);
   const bool negative = type->info & 1;
-  if (bits <= 32) return negative ? static_cast<std::int32_t>(static_cast<std::uint32_t>(raw) << (32 - bits)) >> (32 - bits) : static_cast<long long>(raw);
+  if (bits <= 32)
+    return negative ? static_cast<std::int32_t>(static_cast<std::uint32_t>(raw) << (32 - bits)) >> (32 - bits)
+                    : static_cast<long long>(raw);
   return *reinterpret_cast<const long long*>(raw);
 }
 void heading(const Location& at) {
@@ -97,34 +124,58 @@ bool first(const Location& at) {
 void overflow(const Overflow* data, std::uintptr_t left, const char* sign, std::uintptr_t right) {
   if (!first(data->at)) return;
   heading(data->at);
-  std::fprintf(stderr, "signed integer overflow: %lld %s %lld cannot be represented in type %s\n", value(data->type, left), sign, value(data->type, right), data->type->name);
+  std::fprintf(stderr, "signed integer overflow: %lld %s %lld cannot be represented in type %s\n",
+               value(data->type, left), sign, value(data->type, right), data->type->name);
 }
 }  // namespace
 
 extern "C" {
-void __ubsan_handle_add_overflow(Overflow* data, std::uintptr_t a, std::uintptr_t b) { overflow(data, a, "+", b); }
-void __ubsan_handle_sub_overflow(Overflow* data, std::uintptr_t a, std::uintptr_t b) { overflow(data, a, "-", b); }
-void __ubsan_handle_mul_overflow(Overflow* data, std::uintptr_t a, std::uintptr_t b) { overflow(data, a, "*", b); }
+void __ubsan_handle_add_overflow(Overflow* data, std::uintptr_t a, std::uintptr_t b) {
+  overflow(data, a, "+", b);
+}
+void __ubsan_handle_sub_overflow(Overflow* data, std::uintptr_t a, std::uintptr_t b) {
+  overflow(data, a, "-", b);
+}
+void __ubsan_handle_mul_overflow(Overflow* data, std::uintptr_t a, std::uintptr_t b) {
+  overflow(data, a, "*", b);
+}
 void __ubsan_handle_negate_overflow(Overflow* data, std::uintptr_t a) {
   if (!first(data->at)) return;
   heading(data->at);
-  std::fprintf(stderr, "negation of %lld cannot be represented in type %s\n", value(data->type, a), data->type->name);
+  std::fprintf(stderr, "negation of %lld cannot be represented in type %s\n", value(data->type, a),
+               data->type->name);
 }
 void __ubsan_handle_divrem_overflow(Overflow* data, std::uintptr_t a, std::uintptr_t b) {
   heading(data->at);
-  if (value(data->type, b) == 0) std::fprintf(stderr, "division by zero");
-  else std::fprintf(stderr, "division of %lld by -1 cannot be represented in type %s", value(data->type, a), data->type->name);
+  if (value(data->type, b) == 0)
+    std::fprintf(stderr, "division by zero");
+  else
+    std::fprintf(stderr, "division of %lld by -1 cannot be represented in type %s", value(data->type, a),
+                 data->type->name);
   stop();
 }
 void __ubsan_handle_shift_out_of_bounds(Shift* data, std::uintptr_t, std::uintptr_t b) {
   if (!first(data->at)) return;
   heading(data->at);
-  std::fprintf(stderr, "shift exponent %lld is not valid for type %s\n", value(data->right, b), data->left->name);
+  std::fprintf(stderr, "shift exponent %lld is not valid for type %s\n", value(data->right, b),
+               data->left->name);
 }
 void __ubsan_handle_type_mismatch_v1(Mismatch* data, std::uintptr_t pointer) {
-  static const char* const uses[] = {"load of", "store to", "reference binding to", "member access within", "member call on", "constructor call on", "downcast of", "downcast of", "upcast of", "cast to virtual base of", "_Nonnull binding to", "dynamic operation on"};
+  static const char* const uses[] = {"load of",
+                                     "store to",
+                                     "reference binding to",
+                                     "member access within",
+                                     "member call on",
+                                     "constructor call on",
+                                     "downcast of",
+                                     "downcast of",
+                                     "upcast of",
+                                     "cast to virtual base of",
+                                     "_Nonnull binding to",
+                                     "dynamic operation on"};
   heading(data->at);
-  std::fprintf(stderr, "%s null pointer of type %s", data->kind < 12 ? uses[data->kind] : "use of", data->type->name);
+  std::fprintf(stderr, "%s null pointer of type %s", data->kind < 12 ? uses[data->kind] : "use of",
+               data->type->name);
   (void)pointer;
   stop();
 }

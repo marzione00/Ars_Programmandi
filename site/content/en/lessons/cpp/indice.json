@@ -1,0 +1,11 @@
+[
+  {"file":"01-struttura.md","titolo":"Structure of a program","obiettivo":"Compiling, running and writing on the screen.","simbolo":"terminale"},
+  {"file":"02-tipi-e-ingresso.md","titolo":"Types and input","obiettivo":"Declaring variables, reading values and choosing the right type.","simbolo":"register"},
+  {"file":"03-decisioni.md","titolo":"Making decisions","obiettivo":"Choosing among several cases with if, else and switch.","simbolo":"gate"},
+  {"file":"04-cicli.md","titolo":"Repeating","obiettivo":"Using for and while, accumulating a result.","simbolo":"clock"},
+  {"file":"05-vettori-e-stringhe.md","titolo":"Vectors and strings","obiettivo":"Gathering values in a vector and processing texts.","simbolo":"coda"},
+  {"file":"06-funzioni.md","titolo":"Functions and references","obiettivo":"Dividing a program and passing data by value or by reference.","simbolo":"operation"},
+  {"file":"07-puntatori.md","titolo":"Pointers and memory","obiettivo":"Working with addresses and managing dynamic memory.","simbolo":"puntatore"},
+  {"file":"08-classi.md","titolo":"Structures and classes","obiettivo":"Gathering data and operations in a new type.","simbolo":"strati"},
+  {"file":"09-libreria-standard.md","titolo":"Standard library","obiettivo":"Sorting, searching and counting with algorithms and containers.","simbolo":"storage"}
+]

@@ -1,0 +1,11 @@
+[
+  {"file":"01-primi-passi.md","titolo":"First steps","obiettivo":"Printing texts and results, reading an error message.","simbolo":"terminale"},
+  {"file":"02-variabili.md","titolo":"Variables and values","obiettivo":"Keeping data, reading them from the keyboard and converting them.","simbolo":"register"},
+  {"file":"03-decisioni.md","titolo":"Making decisions","obiettivo":"Choosing among several cases with if, elif and else.","simbolo":"gate"},
+  {"file":"04-cicli.md","titolo":"Repeating","obiettivo":"Using for and while, accumulating a result.","simbolo":"clock"},
+  {"file":"05-liste.md","titolo":"Lists","obiettivo":"Gathering many values and processing them in sequence.","simbolo":"coda"},
+  {"file":"06-funzioni.md","titolo":"Functions","obiettivo":"Giving a name to a calculation and using it again.","simbolo":"operation"},
+  {"file":"07-testi-e-dizionari.md","titolo":"Texts and dictionaries","obiettivo":"Splitting a text and associating values with keys.","simbolo":"char"},
+  {"file":"08-file-ed-errori.md","titolo":"Files and errors","obiettivo":"Reading a data file and handling values that are not valid.","simbolo":"file"},
+  {"file":"09-numpy.md","titolo":"Computing with NumPy","obiettivo":"Processing vectors and numeric tables without writing loops.","simbolo":"tabella"}
+]

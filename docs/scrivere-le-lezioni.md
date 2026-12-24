@@ -2,6 +2,12 @@
 
 Ogni lezione è un file Markdown nella cartella del linguaggio. Per aggiungerne una basta creare il file, inserirlo in `indice.json` e controllarlo con `python3 tools/check.py --browser`: la verifica esegue ogni esempio, confronta l’uscita con quella scritta nel testo, prova la soluzione di ogni esercizio e controlla che le risposte sbagliate vengano respinte.
 
+## In due lingue
+
+Ogni lezione e ogni raccolta di esempi ha una copia in inglese con lo stesso nome di file, in `site/content/en/lessons/` e `site/content/en/examples/`. Le due copie hanno gli stessi blocchi nello stesso ordine; i nomi dei blocchi e degli attributi restano in italiano. Nella copia inglese si traducono testo, commenti, nomi del programma, stringhe e uscita. I nomi degli esercizi, come `{#fattoriale}`, non cambiano: il laboratorio li usa per ricordare le risposte già date.
+
+`tests/unit/i18n.test.mjs` confronta la struttura delle due copie e cerca testo italiano rimasto in quella inglese; la verifica nel browser esegue i programmi di entrambe.
+
 ## Intestazione
 
 ```
@@ -57,7 +63,7 @@ Un esercizio comincia con `## Esercizio: Titolo {#nome}`. Il nome contiene lette
 | `regola vieta="\bsum\("` | respinge il programma se il codice contiene l’espressione; il contenuto è il messaggio |
 | `regola richiede="\bwhile\b"` | respinge il programma se l’espressione manca |
 
-Nella verifica `@PROGRAMMA@` indica il file dello studente e `@MODULO@` il suo nome senza estensione. In C++ il file dello studente è già incluso e la sua `main` riceve un altro nome, quindi il blocco contiene soltanto gli `#include` che gli servono e una nuova `main`. In Java il blocco contiene la classe pubblica `Verifica`.
+Nella verifica `@PROGRAMMA@` indica il file dello studente e `@MODULO@` il suo nome senza estensione. In C++ il file dello studente è già incluso e la sua `main` riceve un altro nome, quindi il blocco contiene soltanto gli `#include` che gli servono e una nuova `main`. In Java il blocco contiene la classe pubblica `Verifica`, che nella copia inglese si chiama `Check`.
 
 Nell’assembly una prova può chiamare una funzione e controllare i registri: `prova chiama=quadrato rdi=5 atteso-rax=25` per x86, `prova chiama=quadrato x0=5 atteso-x0=25` per ARM.
 
@@ -65,7 +71,7 @@ Le lezioni di «Codice sicuro» mostrano l’errore, il suo effetto nel laborato
 
 # Aggiungere esempi
 
-Le raccolte stanno in `site/assets/lab/examples/`, una cartella per linguaggio e un file per tema, con la stessa intestazione delle lezioni. Il disegno accanto al tema è la voce `simbolo` di `indice.json`. Ogni esempio ha un titolo con un nome, una frase, il programma e ciò che produce:
+Le raccolte stanno in `site/content/it/examples/`, una cartella per linguaggio e un file per tema, con la stessa intestazione delle lezioni. Il disegno accanto al tema è la voce `simbolo` di `indice.json`. Ogni esempio ha un titolo con un nome, una frase, il programma e ciò che produce:
 
 ````
 ## Somma dei primi cento numeri {#somma-cento}
@@ -80,6 +86,6 @@ print(sum(range(1, 101)))
 ```
 ````
 
-Ogni programma comincia con un commento che dice che cosa fa, seguito da una riga vuota; poi ogni istruzione ha sopra di sé un commento che la spiega a chi non conosce il linguaggio. Restano senza commento le righe che chiudono soltanto un blocco e quelle che proseguono l’istruzione precedente. `tests/notes.test.mjs` lo controlla, anche in tutte le lezioni. Nella pagina i commenti diventano testo accanto al codice; nell’editor si adattano alla larghezza dello schermo.
+Ogni programma comincia con un commento che dice che cosa fa, seguito da una riga vuota; poi ogni istruzione ha sopra di sé un commento che la spiega a chi non conosce il linguaggio. Restano senza commento le righe che chiudono soltanto un blocco e quelle che proseguono l’istruzione precedente. `tests/unit/notes.test.mjs` lo controlla, anche in tutte le lezioni. Nella pagina i commenti diventano testo accanto al codice; nell’editor si adattano alla larghezza dello schermo.
 
 Valgono gli stessi blocchi delle lezioni (`ingresso`, `registri`, `file nome=…`, `esempio errore="…"`). Dopo ogni modifica `node tools/example_index.mjs` riscrive gli indici usati dalla ricerca e conserva i disegni scelti; il controllo automatico esegue ogni esempio e ne confronta l’uscita.

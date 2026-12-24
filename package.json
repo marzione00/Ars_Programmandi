@@ -1,0 +1,26 @@
+{
+  "name": "ars-programmandi",
+  "version": "5.0.0",
+  "private": true,
+  "description": "Laboratori per imparare a programmare nel browser. Il sito non dipende da questi pacchetti: servono soltanto a chi modifica il codice.",
+  "type": "module",
+  "license": "CC-BY-NC-SA-4.0",
+  "engines": {
+    "node": ">=22.22.2"
+  },
+  "scripts": {
+    "test": "python3 tools/check.py",
+    "check": "python3 tools/check.py --style",
+    "format": "eslint --fix . && prettier --write . && ruff check --fix . && ruff format .",
+    "refresh": "node tools/translations.mjs && node tools/example_index.mjs && node tools/english_pages.mjs && python3 tools/verify_release.py --refresh"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "acorn": "8.19.2",
+    "acorn-walk": "8.3.5",
+    "eslint": "10.17.0",
+    "globals": "17.15.1",
+    "jsdom": "31.3.0",
+    "prettier": "3.10.3"
+  }
+}

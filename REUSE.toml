@@ -8,7 +8,7 @@ SPDX-FileCopyrightText = "2026 Marzio De Corato"
 SPDX-License-Identifier = "CC-BY-NC-SA-4.0"
 
 [[annotations]]
-path = ["site/assets/symbols.svg", "site/assets/background.js"]
+path = ["site/assets/images/symbols.svg", "site/assets/common/background.js"]
 SPDX-FileCopyrightText = "2026 Marzio De Corato e Danilo Bruschi (SistemiLab)"
 SPDX-License-Identifier = "CC-BY-NC-SA-4.0"
 
@@ -68,6 +68,6 @@ SPDX-FileCopyrightText = "2018 Marijn Haverbeke e altri"
 SPDX-License-Identifier = "MIT"
 
 [[annotations]]
-path = "site/assets/lab/engines/java-runtime.mjs"
+path = "site/assets/lab/engines/java/runtime.mjs"
 SPDX-FileCopyrightText = ["2026 Marzio De Corato", "Alexey Andreev (TeaVM)"]
 SPDX-License-Identifier = "CC-BY-NC-SA-4.0 AND Apache-2.0"

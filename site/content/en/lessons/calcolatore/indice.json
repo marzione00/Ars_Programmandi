@@ -1,0 +1,23 @@
+[
+  {"file":"01-macchina.md","titolo":"The parts and the cycle","obiettivo":"Recognizing the parts of a computer and the steps with which it executes an instruction.","simbolo":"cpu"},
+  {"file":"02-dal-testo-all-esecuzione.md","titolo":"From text to execution","obiettivo":"Following a line of a program down to the instructions that the machine executes.","simbolo":"strati"},
+  {"file":"03-numeri-e-testi.md","titolo":"Numbers and texts in bits","obiettivo":"Reading how integers, numbers with decimals and characters are kept in memory.","simbolo":"bit"},
+  {"file":"04-memoria.md","titolo":"The memory of a program","obiettivo":"Distinguishing stack and heap, copying and sharing a value.","simbolo":"memory"},
+  {"file":"05-livelli-della-memoria.md","titolo":"The levels of memory","obiettivo":"Understanding why two identical accesses to memory can take very different times.","simbolo":"pila"},
+  {"file":"06-sistema-operativo.md","titolo":"The operating system","obiettivo":"Following a request down to the kernel and distinguishing the two kinds of exceptions.","simbolo":"terminale"},
+  {"file":"07-costo.md","titolo":"The cost of a program","obiettivo":"Counting the operations and recognizing the lines that weigh the most.","simbolo":"clock"},
+  {"file":"08-porte-logiche.md","titolo":"From logic gates to the ALU","obiettivo":"Building an addition with elementary circuits and understanding what the clock marks.","simbolo":"gate"},
+  {"file":"09-molte-istruzioni-insieme.md","titolo":"Many instructions together","obiettivo":"Understanding how a processor overlaps instructions and why a wrong jump costs.","simbolo":"clock"},
+  {"file":"10-processi-e-memoria-virtuale.md","titolo":"Processes and virtual memory","obiettivo":"Translating a virtual address and understanding what separates one program from another.","simbolo":"storage"},
+  {"file":"11-piu-lavori-insieme.md","titolo":"Several jobs together","obiettivo":"Following two activities on the same data and recognizing a race condition.","simbolo":"dispositivo"},
+  {"file":"12-dischi-e-file.md","titolo":"Disks and file systems","obiettivo":"Following a file from its name to the blocks of the disk.","simbolo":"inode"},
+  {"file":"13-dall-accensione-al-programma.md","titolo":"From power-on to the program","obiettivo":"Following the startup of a computer and the way devices ask for attention.","simbolo":"flag"},
+  {"file":"14-dal-sorgente-all-eseguibile.md","titolo":"From source to executable","obiettivo":"Going through the phases of a compiler by building a tiny one.","simbolo":"strati"},
+  {"file":"15-due-famiglie-di-processori.md","titolo":"Two families of processors","obiettivo":"Comparing x86 and ARM on the same calculation.","simbolo":"register"},
+  {"file":"16-un-messaggio-in-rete.md","titolo":"A message on the network","obiettivo":"Following a text from one computer to another, divided into packets.","simbolo":"dispositivo"},
+  {"file":"17-la-scheda-madre.md","titolo":"The motherboard and its roads","obiettivo":"Recognizing the components of a computer and the lines that connect them.","simbolo":"scheda"},
+  {"file":"18-dentro-la-ram.md","titolo":"Inside RAM","obiettivo":"Following an address down to the bank, the row and the column.","simbolo":"ram"},
+  {"file":"19-dentro-un-disco.md","titolo":"Inside a disk","obiettivo":"Understanding how a disk keeps data and why it never writes twice in the same place.","simbolo":"disco"},
+  {"file":"20-dai-numeri-ai-punti.md","titolo":"From numbers to the points on the screen","obiettivo":"Following a character down to the bright points that draw it.","simbolo":"punti"},
+  {"file":"21-corrente-e-calore.md","titolo":"Power and heat","obiettivo":"Understanding what the consumption of a processor depends on and why speed has a limit.","simbolo":"corrente"}
+]

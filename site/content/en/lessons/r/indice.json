@@ -1,0 +1,12 @@
+[
+  {"file":"01-primi-passi.md","titolo":"First steps","obiettivo":"Computing, writing results and reading an error message.","simbolo":"terminale"},
+  {"file":"02-nomi-e-valori.md","titolo":"Names and values","obiettivo":"Keeping a value under a name, recognizing its type, reading it from the keyboard.","simbolo":"register"},
+  {"file":"03-vettori.md","titolo":"Vectors","obiettivo":"Gathering several values, computing on all of them together, choosing those that are needed.","simbolo":"coda"},
+  {"file":"04-decisioni.md","titolo":"Making decisions","obiettivo":"Choosing among several cases with if, else and ifelse.","simbolo":"gate"},
+  {"file":"05-cicli.md","titolo":"Repeating","obiettivo":"Using for and while, and recognizing when a loop is not needed.","simbolo":"clock"},
+  {"file":"06-funzioni.md","titolo":"Functions","obiettivo":"Giving a name to a calculation and using it again, on its own or on many data.","simbolo":"operation"},
+  {"file":"07-tabelle.md","titolo":"Tables","obiettivo":"Building a data frame, choosing its rows and columns, adding a computed column.","simbolo":"tabella"},
+  {"file":"08-testi-e-liste.md","titolo":"Texts, lists and categories","obiettivo":"Splitting and counting words, gathering data of different types, giving an order to categories.","simbolo":"char"},
+  {"file":"09-file-e-dati-mancanti.md","titolo":"Files and missing data","obiettivo":"Reading a table from a file, checking it, deciding what to do with the values that are missing.","simbolo":"file"},
+  {"file":"10-grafici-e-modelli.md","titolo":"Plots and models","obiettivo":"Drawing the data before computing, finding a line and reading its numbers.","simbolo":"lente"}
+]

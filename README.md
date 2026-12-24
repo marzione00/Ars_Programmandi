@@ -1,8 +1,10 @@
-# Ars Programmandi 4.4.0
+# Ars Programmandi 5.0.0
 
-**Sito: <https://marzione00.github.io/Ars_Programmandi/>**
+**Sito: <https://marzione00.github.io/Ars_Programmandi/>** · **In English: <https://marzione00.github.io/Ars_Programmandi/en/>**
 
-Laboratorio per imparare a programmare e per lavorare direttamente nel browser, su computer, tablet e telefono, in **R, Python, C++, Java, assembly x86 e assembly ARM**. La pagina iniziale chiede quale linguaggio usare. I programmi vengono eseguiti sul dispositivo: non servono account, installazioni o server di calcolo.
+Laboratorio per imparare a programmare e per lavorare direttamente nel browser, su computer, tablet e telefono, in **R, Python, C++, Java, assembly x86 e assembly ARM**. La pagina iniziale chiede quale linguaggio usare. I programmi vengono eseguiti sul dispositivo: non servono account, installazioni o server di calcolo. Il sito è in italiano e in inglese: pagine, lezioni, programmi e commenti.
+
+*Ars Programmandi is a laboratory for learning to program in the browser, in R, Python, C++, Java, x86 assembly and ARM assembly. The whole site is available in Italian and in English: pages, lessons, programs and comments. The documents of the project are in Italian.*
 
 | Linguaggio | Pagina | Motore | Primo avvio |
 |---|---|---|---|
@@ -29,7 +31,7 @@ Che cosa contiene ogni laboratorio, comando per comando, è in [Che cosa fanno i
 | [`tests/`](tests) | prove automatiche |
 | [`tools/`](tools) | comandi per controllare, aggiornare e ricostruire |
 
-[Struttura del codice](docs/struttura.md) · [Pubblicazione e controlli](docs/pubblicazione.md) · [Scrivere le lezioni](docs/scrivere-le-lezioni.md) · [Cronologia](docs/cronologia.md) · [Collaudo](docs/collaudo/rapporto.md)
+[Struttura del codice](docs/struttura.md) · [Guida allo sviluppo](docs/sviluppo.md) · [Pubblicazione e controlli](docs/pubblicazione.md) · [Scrivere le lezioni](docs/scrivere-le-lezioni.md) · [Cronologia](docs/cronologia.md) · [Collaudo](docs/collaudo/rapporto.md)
 
 Per provarlo sul proprio computer:
 

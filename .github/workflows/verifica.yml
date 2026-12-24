@@ -1,4 +1,5 @@
-# Test Node e integrità dei file. Non esegue codice R e non pubblica nulla.
+# Forma del codice, prove unitarie e integrità dei file. Non avvia i motori e non pubblica nulla: le prove nel browser si
+# eseguono prima di proporre una versione, come spiega docs/sviluppo.md.
 name: Verifica
 on:
   pull_request:
@@ -17,5 +18,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Test Node e integrità dei file
-        run: python3 tools/check.py
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - name: Strumenti di sviluppo
+        run: |
+          npm ci --ignore-scripts
+          pipx install ruff==0.16.9
+      - name: Forma del codice, prove unitarie, integrità dei file
+        run: python3 tools/check.py --style

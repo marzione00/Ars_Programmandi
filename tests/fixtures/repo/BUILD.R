@@ -1,4 +1,4 @@
-# Source of the test repository read by tests/security_runtime.py: a package of plain R code,
+# Source of the test repository read by tests/browser/bench_attacks.py: a package of plain R code,
 # installed without a shell, and its index, laid out like the webR binary repository.
 #
 # To rebuild it (for instance after an update of the bundled R), paste this script into the console

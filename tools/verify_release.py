@@ -1,92 +1,120 @@
 #!/usr/bin/env python3
-"""Verify files against a trusted SHA256SUMS; --refresh after reviewed changes.
+"""Checks the published files against their fingerprints; --refresh writes them again after a reviewed change.
+
+Three things carry a fingerprint, and all of them must agree with the files in site/:
+- site/SHA256SUMS, every published file;
+- the integrity attributes of the local scripts and style sheets of each page;
+- the table at the end of site/sw.js, for the files that the service worker keeps.
+
 This is not a signature and does not authenticate remote dependencies.
 """
+
+import argparse
+import base64
+import hashlib
+import re
+import sys
 from pathlib import Path
-import argparse, base64, hashlib, re, sys
-# Only what is published: site/ is the whole site.
-ROOT = Path(__file__).resolve().parents[1] / 'site'
-MANIFEST = ROOT / 'SHA256SUMS'
 
-def sha(path): return hashlib.sha256(path.read_bytes()).hexdigest()
-def included():
-    return sorted(p for p in ROOT.rglob('*') if p.is_file() and p != MANIFEST and not any(part in ('.git','__pycache__','.pytest_cache') for part in p.relative_to(ROOT).parts) and p.suffix != '.pyc')
-
-def sri(path): return 'sha384-'+base64.b64encode(hashlib.sha384(path.read_bytes()).digest()).decode('ascii')
-# Local scripts and style sheets of each page. Modules imported by others are covered by SHA256SUMS only.
-PAGES = {
-    'index.html': ('assets/guard.js', 'assets/recover.js', 'assets/theme.js', 'assets/entry.js', 'assets/background.js', 'assets/fonts.css', 'assets/theme.css', 'assets/entry.css', 'assets/signature.css', 'assets/entry.mjs'),
-    'crediti.html': ('assets/guard.js', 'assets/recover.js', 'assets/theme.js', 'assets/background.js', 'assets/fonts.css', 'assets/theme.css', 'assets/entry.css', 'assets/signature.css'),
-    'r.html': ('assets/guard.js', 'assets/recover.js', 'assets/fonts.css', 'assets/workbench.css', 'assets/lab/trace.css', 'assets/workspace.css', 'assets/signature.css', 'assets/app.mjs'),
-    'lab.html': ('assets/guard.js', 'assets/recover.js', 'assets/theme.js', 'assets/fonts.css', 'assets/theme.css', 'assets/lab/lab.css', 'assets/lab/study.css', 'assets/lab/trace.css', 'assets/signature.css', 'assets/lab/app.mjs'),
-}
+SITE = Path(__file__).resolve().parents[1] / 'site'
+MANIFEST = SITE / 'SHA256SUMS'
+WORKER = SITE / 'sw.js'
+# aggiorna.html must open with any release of its script: it is the page that brings the new one.
+PAGES = [
+    page for page in sorted([*SITE.glob('*.html'), *SITE.glob('en/*.html')]) if page.name != 'aggiorna.html'
+]
+RESOURCE = re.compile(r'<(?:script\b[^>]*?\bsrc|link rel="stylesheet" href)="([^"]+)"[^>]*>')
+TABLE = re.compile(r'const SUMS = \{.*?\};', re.S)
 
 
-def update_sri():
-    for page, sources in PAGES.items():
-        p = ROOT / page
-        h = p.read_text(encoding='utf-8')
-        for src in sources:
-            tag, attr = ('link', 'href') if src.endswith('.css') else ('script', 'src')
-
-            def replace(m):
-                return re.sub(r'\s+integrity="[^"]*"', '', m.group(0))[:-1] + ' integrity="' + sri(ROOT / src) + '">'
-
-            h, n = re.subn(rf'<{tag}\b[^>]*\b{attr}="{re.escape(src)}"[^>]*>', replace, h)
-            assert n == 1, (page, src)
-        p.write_text(h, encoding='utf-8')
+def path_of(file):
+    return file.relative_to(SITE).as_posix()
 
 
-# The files that the service worker keeps carry their hash inside sw.js: other pages of the same origin can
-# write in the caches of the browser, and a copy that has been changed must not be served.
-def kept():
-    worker = (ROOT / 'sw.js').read_text(encoding='utf-8')
-    shell = re.search(r'const paths = \[(.*?)\];', worker, re.S).group(1)
-    names = {name for name in re.findall(r"'([^']+)'", shell) if name != './'}
-    names |= {p.relative_to(ROOT).as_posix() for p in included() if re.match(r'(?:lab\.html$|assets/lab/|vendor/(?:clang|java|pyodide)/)', p.relative_to(ROOT).as_posix()) and p.suffix != '.md' or p.match('assets/lab/lessons/**/*.md') or p.match('assets/lab/examples/**/*.md')}
-    return {name: base64.b64encode(hashlib.sha256((ROOT / name).read_bytes()).digest()).decode('ascii') for name in sorted(names)}
+def published():
+    """Every file of the site, but for the manifest itself."""
+    skipped = {'.git', '__pycache__', '.pytest_cache'}
+    return sorted(
+        file
+        for file in SITE.rglob('*')
+        if file.is_file() and file != MANIFEST and not skipped & set(file.relative_to(SITE).parts)
+    )
 
 
-def sums_text():
-    return 'const sums = {\n' + ''.join(f"  '{name}': '{value}',\n" for name, value in kept().items()) + '};'
+def digest(file, name='sha256'):
+    return hashlib.new(name, file.read_bytes())
 
 
-SUMS = re.compile(r'const sums = \{\n.*?\};', re.S)
+def in_base64(value):
+    return base64.b64encode(value.digest()).decode('ascii')
+
+
+# ---- Pages
+def with_integrity(page):
+    """The text of a page, each local script and style sheet with the fingerprint of its file."""
+
+    def mark(found):
+        tag = re.sub(r'\s+integrity="[^"]*"', '', found[0])
+        return f'{tag[:-1]} integrity="sha384-{in_base64(digest(page.parent / found[1], "sha384"))}">'
+
+    return RESOURCE.sub(mark, page.read_text(encoding='utf-8'))
+
+
+# ---- Service worker
+def rule(name, worker):
+    """A regular expression of sw.js: which files are kept is said there, and only there."""
+    return re.compile(re.search(rf'^const {name} =\s*/(.+)/;$', worker, re.M)[1].replace(r'\/', '/'))
+
+
+def with_sums(worker):
+    """The text of sw.js with the table of the files that it keeps."""
+    rules = [rule('SHELL', worker), rule('LABORATORY', worker)]
+    kept = [file for file in published() if any(item.search(path_of(file)) for item in rules)]
+    rows = ''.join(f"  '{path_of(file)}': '{in_base64(digest(file))}',\n" for file in kept)
+    assert len(TABLE.findall(worker)) == 1
+    return TABLE.sub(lambda _: 'const SUMS = {\n' + rows + '};', worker)
+
+
+# ---- Manifest
+def manifest():
+    return ''.join(f'{digest(file).hexdigest()}  {path_of(file)}\n' for file in published())
+
+
+def refresh():
+    # In this order: the worker contains the pages, the manifest contains everything.
+    for page in PAGES:
+        page.write_text(with_integrity(page), encoding='utf-8')
+    WORKER.write_text(with_sums(WORKER.read_text(encoding='utf-8')), encoding='utf-8')
+    MANIFEST.write_text(manifest(), encoding='utf-8')
+
+
+def problems():
+    for page in PAGES:
+        if with_integrity(page) != page.read_text(encoding='utf-8'):
+            yield f'SRI non coerente: {path_of(page)}'
+    worker = WORKER.read_text(encoding='utf-8')
+    if with_sums(worker) != worker:
+        yield 'Impronte di sw.js non aggiornate'
+    written = MANIFEST.read_text(encoding='utf-8')
+    if not re.fullmatch(r'(?:[a-f0-9]{64}  .+\n)+', written):
+        yield 'Manifesto non valido'
+    for line in sorted(set(written.splitlines()) ^ set(manifest().splitlines()), key=lambda row: row[66:]):
+        yield f'DIFFERENZA: {line[66:]}'
 
 
 def main():
-    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--refresh',action='store_true');args=parser.parse_args()
-    if args.refresh:
-        update_sri()
-        worker = ROOT / 'sw.js'
-        text = worker.read_text(encoding='utf-8')
-        assert len(SUMS.findall(text)) == 1
-        worker.write_text(SUMS.sub(lambda _: sums_text(), text), encoding='utf-8')
-        MANIFEST.write_text(''.join(f'{sha(p)}  {p.relative_to(ROOT).as_posix()}\n' for p in included()),encoding='utf-8')
-    expected={}
-    for line in MANIFEST.read_text(encoding='utf-8').splitlines():
-        m=re.fullmatch(r'([a-f0-9]{64})  (.+)',line)
-        if not m or m[2] in expected: raise SystemExit('Manifesto non valido')
-        expected[m[2]]=m[1]
-    actual={p.relative_to(ROOT).as_posix():sha(p) for p in included()}
-    if actual!=expected:
-        for k in sorted(actual.keys()|expected.keys()):
-            if actual.get(k)!=expected.get(k): print('DIFFERENZA:',k,file=sys.stderr)
+    parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
+    parser.add_argument('--refresh', action='store_true', help='riscrive le impronte')
+    if parser.parse_args().refresh:
+        refresh()
+    found = list(problems())
+    if found:
+        print('\n'.join(dict.fromkeys(found)), file=sys.stderr)
         return 1
-    if sums_text() not in (ROOT / 'sw.js').read_text(encoding='utf-8'):
-        print('Impronte di sw.js non aggiornate', file=sys.stderr)
-        return 1
-    for page, sources in PAGES.items():
-        html = (ROOT / page).read_text(encoding='utf-8')
-        for src in sources:
-            if f'integrity="{sri(ROOT / src)}"' not in html:
-                print('SRI non coerente:', page, src, file=sys.stderr)
-                return 1
-        # Every local script and style sheet of the page must be in the list above.
-        found = set(re.findall(r'<script\b[^>]*\bsrc="([^"]+)"', html)) | set(re.findall(r'<link rel="stylesheet" href="([^"]+)"', html))
-        if found != set(sources):
-            print('Risorse non controllate:', page, sorted(found ^ set(sources)), file=sys.stderr)
-            return 1
-    print(f'PASS: SHA-256 di {len(actual)} file e SRI di {sum(map(len, PAGES.values()))} risorse locali coerenti')
+    resources = sum(len(RESOURCE.findall(page.read_text(encoding='utf-8'))) for page in PAGES)
+    print(f'PASS: SHA-256 di {len(published())} file e SRI di {resources} risorse locali coerenti')
     return 0
-if __name__=='__main__': sys.exit(main())
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())
