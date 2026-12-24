@@ -2,6 +2,10 @@
 
 I percorsi citati in ogni voce sono quelli di allora: fino alla 4.3.0 `assets/` e `vendor/` stavano nella cartella principale, dalla 5.0.0 le cartelle di `site/assets/` hanno la forma descritta in [Struttura del progetto](struttura.md). Il collaudo di ogni versione è in [collaudo/storico](collaudo/storico).
 
+## 5.0.1
+
+I tre riquadri sotto i linguaggi, nella pagina iniziale, si aprono: «Come funziona un calcolatore», «Scrivere codice sicuro» e «Raccolta di esempi» avevano l’aspetto degli altri ma erano soltanto testo. Il riquadro porta alle lezioni o agli esempi nel linguaggio usato l’ultima volta, Python alla prima visita; sotto il testo si può scegliere uno dei sei. L’indirizzo di un laboratorio accetta per questo `sezione=calcolatore`, `sicurezza` o `esempi` (`section=` nelle pagine inglesi).
+
 ## 5.0.0
 
 Il sito è in due lingue. Pagine, comandi, spiegazioni, messaggi, racconto delle esecuzioni, lezioni, esempi, commenti e uscite dei programmi esistono in italiano e in inglese; `IT` ed `EN` in alto portano alla stessa pagina nell’altra lingua. Le pagine inglesi stanno in `site/en/` e vengono ricavate da quelle italiane con `tools/english_pages.mjs`. `site/assets/common/i18n.mjs` sceglie i testi del codice, `site/assets/common/texts-en.mjs` contiene le traduzioni. Il lavoro salvato è comune alle due lingue. `tests/unit/i18n.test.mjs` controlla che non manchi nessuna traduzione e che le due versioni di ogni lezione abbiano la stessa struttura; le prove nel browser eseguono anche i programmi in inglese.

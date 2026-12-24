@@ -17,6 +17,13 @@ if (language) {
   link.href = language.href;
   link.textContent = it`Riprendi con ` + language.name;
   document.getElementById('again').hidden = false;
+  // The common lessons and the examples open in the same language, which is marked among the six.
+  for (const section of document.querySelectorAll('.machine-path')) {
+    const usual = section.querySelector(`li a[href^="${language.href}&"]`);
+    section.querySelector('.usual').classList.remove('usual');
+    usual.classList.add('usual');
+    section.querySelector('h2 a').href = usual.href;
+  }
 }
 // Who reads other languages finds the way to the English pages.
 const english = document.getElementById('english');

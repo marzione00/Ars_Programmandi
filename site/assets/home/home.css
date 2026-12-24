@@ -125,7 +125,9 @@
   border: 1px solid var(--line-2);
 }
 .choices li:hover,
-.choices li:focus-within {
+.choices li:focus-within,
+.machine-path:hover,
+.machine-path:focus-within {
   border-color: var(--gold);
   box-shadow: 0 0 22px var(--glow);
   background:
@@ -140,20 +142,24 @@
   font-size: 1.6rem;
   margin-top: 2px;
 }
-.choices h2 a {
+.choices h2 a,
+.machine-path h2 a {
   color: var(--bright);
   text-decoration: none;
 }
-/* The whole row opens the language, the program included. */
-.choices h2 a::after {
+/* The whole row opens the language, the program included; the same holds for the common lessons and the examples. */
+.choices h2 a::after,
+.machine-path h2 a::after {
   content: '';
   position: absolute;
   inset: 0;
 }
-.choices h2 a:focus-visible {
+.choices h2 a:focus-visible,
+.machine-path h2 a:focus-visible {
   outline: none;
 }
-.choices li:has(a:focus-visible) {
+.choices li:has(a:focus-visible),
+.machine-path:has(h2 a:focus-visible) {
   outline: 2px solid var(--gold-2);
   outline-offset: 3px;
 }
@@ -176,6 +182,7 @@
   border: 1px solid var(--line);
 }
 .machine-path {
+  position: relative;
   display: grid;
   grid-template-columns: 96px minmax(0, 1fr);
   gap: 8px 26px;
@@ -197,6 +204,37 @@
   margin-top: 4px;
   max-width: 84ch;
   color: var(--soft);
+}
+/* The six languages, over the link of the whole row. The marked one is that of the row. */
+.machine-path p.open-in {
+  margin-top: 12px;
+  font-size: 0.92rem;
+  color: var(--muted);
+}
+.machine-path ul.open-in {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: fit-content;
+  margin-top: 6px;
+  padding: 0;
+  list-style: none;
+}
+.open-in a {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--line-2);
+  background: var(--deep);
+  color: var(--ink);
+  text-decoration: none;
+}
+.open-in a:hover,
+.open-in a.usual {
+  border-color: var(--gold);
+  color: var(--gold);
 }
 .note {
   max-width: 80ch;

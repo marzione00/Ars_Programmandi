@@ -119,6 +119,7 @@ export function translate(html, page, words, missing = new Set()) {
     .replace(/\b(href|src)="(assets\/[^"]*)"/g, '$1="../$2"')
     .replaceAll('href="crediti.html"', 'href="credits.html"')
     .replaceAll('lab.html?linguaggio=', 'lab.html?language=')
+    .replaceAll('&amp;sezione=', '&amp;section=')
     .replaceAll('/deed.it"', '/deed.en"')
     .replace(
       /<a\b[^>]*\bid="tongue"[^>]*>[^<]*<\/a>/,

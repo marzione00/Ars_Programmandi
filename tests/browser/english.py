@@ -74,6 +74,9 @@ def entry(lab):
     page.goto(lab.url + 'en/')
     assert [link.inner_text() for link in page.locator('#scelta h2 a').all()] == [*NAMES.values()]
     lab.english('entry')
+    page.locator('.machine-path').first.click(position={'x': 30, 'y': 30})
+    expect(page).to_have_url(re.compile(r'/en/lab\.html\?language=\w+&section=calcolatore$'))
+    expect(page.locator('#panel-path h3:text-is("How a computer works")')).to_be_in_viewport()
     page.goto(lab.url + 'en/credits.html')
     lab.english('credits')
     # The other language has the same page, the same laboratory and the same lesson.

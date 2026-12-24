@@ -85,14 +85,8 @@ export class Study {
       list(common[k], folder + '/'),
     ]);
     const jump = (k, name = COMMON[k].title + ' ↓') =>
-      button(
-        name,
-        () => {
-          titles[k].scrollIntoView({ block: 'start' });
-          titles[k].focus({ preventScroll: true });
-        },
-        { class: 'quiet to-second' },
-      );
+      button(name, () => this.reach(COMMON[k].folder), { class: 'quiet to-second' });
+    this.titles = new Map(COMMON.map(({ folder }, k) => [folder, titles[k]]));
     this.host.replaceChildren(
       el('p', { class: 'eyebrow' }, it`Percorso di studio`),
       ...(own
@@ -109,6 +103,13 @@ export class Study {
         : [el('div', { class: 'jumps' }, ...COMMON.slice(1).map((_, k) => jump(k + 1)))]),
       ...paths,
     );
+  }
+  // Brings one of the common paths into sight in the list of the lessons; false if it is not there.
+  reach(folder, focus = true) {
+    const title = this.titles?.get(folder);
+    title?.scrollIntoView({ block: 'start' });
+    if (focus) title?.focus({ preventScroll: true });
+    return Boolean(title);
   }
   card({ file, titolo, obiettivo, simbolo }, number, folder) {
     const id = file.replace(/\.md$/, '');

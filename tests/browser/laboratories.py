@@ -23,6 +23,12 @@ NAMES = {
     'assembly': 'Assembly x86',
     'arm': 'Assembly ARM',
 }
+# The boxes under the languages in the entry page: a language to open them with, and what they bring into sight.
+SECTIONS = {
+    'calcolatore': ('arm', '#panel-path h3:text-is("Come funziona un calcolatore")'),
+    'sicurezza': ('cpp', '#panel-path h3:text-is("Scrivere codice sicuro")'),
+    'esempi': ('python', '#example-search'),
+}
 ENDED = re.compile(r'^(?:Programma terminato|Programma fermato|Il programma (?:si è interrotto|non è stato))')
 ANSWER = {
     'r': 'cat(6 * 7, "\\n")\n',
@@ -141,6 +147,20 @@ def entry(lab):
     expect(page).to_have_title(re.compile('^Java'))
     page.goto(lab.url)
     expect(page.locator('#again')).to_have_text('Riprendi con Java')
+    # The common lessons and the examples open from their boxes, in the last language or in the one that is chosen.
+    last = 'java'
+    for section, (chosen, place) in SECTIONS.items():
+        box = page.locator('.machine-path').filter(has=page.locator('#' + section))
+        for language in (last, chosen):
+            page.goto(lab.url)
+            expect(box.locator('.usual')).to_have_text(NAMES[last])
+            if language == chosen:
+                box.get_by_role('link', name=NAMES[chosen], exact=True).click()
+            else:
+                box.click(position={'x': 30, 'y': 30})
+            expect(page).to_have_url(f'{lab.url}lab.html?linguaggio={language}&sezione={section}')
+            expect(page.locator(place)).to_be_in_viewport()
+        last = chosen
     # Addresses of the R workbench published before the choice of the language existed.
     for old, new in (('#guida', 'r.html#guida'), ('?notebook=1&v=2.3.2', 'r.html?notebook=1&v=2.3.2')):
         page.goto('about:blank')
@@ -154,7 +174,9 @@ def entry(lab):
     assert page.locator('html').get_attribute('data-theme') == 'chiaro'
     page.locator('#theme').click()
     assert page.locator('html').get_attribute('data-theme') is None
-    report('entry page: six languages, the last one remembered, old addresses and theme kept')
+    report(
+        'entry page: six languages, the last one remembered, common lessons and examples, old addresses and theme kept'
+    )
 
 
 def basics(lab, language):
