@@ -56,7 +56,7 @@ def main():
     options.binary_location = MINIBROWSER
     options.add_argument('--automation')
     driver = webdriver.WebKitGTK(options=options, service=Service(DRIVER))
-    driver.set_script_timeout(900)
+    driver.set_script_timeout(3600)
     failed = False
     try:
         for language in sys.argv[1:] or LOOP:

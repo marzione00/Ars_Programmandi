@@ -152,7 +152,7 @@ class Expect:
 
 
 def main():
-    spec = importlib.util.spec_from_file_location('security_runtime', HERE / 'security_runtime.py')
+    spec = importlib.util.spec_from_file_location('bench_attacks', HERE / 'bench_attacks.py')
     suite = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(suite)
     suite.expect = Expect
@@ -178,7 +178,7 @@ def main():
         state = {'errors': [], 'dialogs': [], 'accept': False, 'unlisted': []}
         page = Page(driver, state)
         try:
-            driver.get(app)
+            driver.get(app + 'r.html')
             page.ready()
             engine = driver.execute_script('return navigator.userAgent')
             getattr(suite, name)(page, state, app, foreign)
