@@ -17,7 +17,7 @@ from urllib.parse import urlsplit
 
 from playwright.sync_api import expect, sync_playwright
 
-from served import SITE, Served
+from served import ROOT, SITE, Served
 
 
 class Handler(Served):
@@ -89,7 +89,7 @@ def main():
         expect(status).to_contain_text('Sessione R pronta', timeout=120000)
         expect(page.locator('#version')).to_contain_text('R version 4.6.0')
         print('PASS Avvio e nuovo tentativo dopo errore temporaneo del modulo locale', flush=True)
-        page.locator('#editor').fill((root / 'tests' / 'smoke.R').read_text(encoding='utf-8'))
+        page.locator('#editor').fill((ROOT / 'tests' / 'smoke.R').read_text(encoding='utf-8'))
         page.locator('#run-all').click()
         expect(page.locator('#console-output .log-stdout').filter(has_text='PASS — R base, lm, CSV, RDS')).to_have_count(1, timeout=60000)
         expect(page.locator('#run-all')).to_be_enabled(timeout=30000)

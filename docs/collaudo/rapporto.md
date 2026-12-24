@@ -13,7 +13,14 @@ Il progetto passa dalla repository `R_Lab` a `Ars_Programmandi` e prende una str
 
 ## Verifiche automatiche
 
-@ESITI@
+| Verifica | Esito e perimetro |
+|---|---|
+| JavaScript | 281 test Node superati. I nuovi controllano che ogni collegamento fra i documenti porti a un file esistente, che la cartella principale contenga soltanto ciò che le spetta e che si pubblichi soltanto `site/`. |
+| Lezioni ed esempi | `tests/lessons.py`: 1.104 programmi eseguiti nei sei linguaggi, ciascuno con l’uscita scritta nella pagina; 102 soluzioni accettate e 239 risposte respinte. |
+| Confronto con l’esecuzione ordinaria | `tests/execution.py`: Python 306 programmi e 32.454 passaggi; C++ 236 e 27.089; Java 229 e 23.252; R 318 e 11.534; banco di analisi 299 e 11.412; assembly x86 157 e 23.245; assembly ARM 158 e 20.586. Stesso esito con e senza osservazione. |
+| Chromium, motori reali | Le quindici suite di `python3 tools/check.py --browser` superate su una copia pulita, servita come la serve GitHub Pages. `tests/runtime.test.py` cercava un file di prova nella vecchia posizione: corretto e ripetuto. |
+| Lavori già salvati | `tests/upgrade.py`: progetti e bozze lasciati dalle versioni 2.1.0, 2.3.0, 2.3.1 e 3.2.0 si ritrovano. |
+| Integrità | SHA-256 di tutti i file pubblicati e SRI delle risorse locali verificati. I file di `site/vendor/` sono quelli della 4.3.0. |
 
 ## Limiti noti e punti non verificati
 
