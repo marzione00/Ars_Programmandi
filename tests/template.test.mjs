@@ -8,7 +8,7 @@ import {createHash} from 'node:crypto';
 test('theme, typefaces, symbols and icons remain unchanged',()=>{
   const baseline=JSON.parse(readFileSync(new URL('./template-baseline.json',import.meta.url),'utf8'));
   for(const [name,expected] of Object.entries(baseline.sha256)) {
-    const data=readFileSync(new URL('../'+name,import.meta.url));
+    const data=readFileSync(new URL('../site/'+name,import.meta.url));
     assert.equal(createHash('sha256').update(data).digest('hex'),expected,name);
   }
 });

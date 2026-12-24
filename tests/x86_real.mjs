@@ -7,8 +7,8 @@ import {mkdtempSync,rmSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {assemble} from '../assets/lab/x86/assembler.mjs';
-import {Machine} from '../assets/lab/x86/machine.mjs';
+import {assemble} from '../site/assets/lab/x86/assembler.mjs';
+import {Machine} from '../site/assets/lab/x86/machine.mjs';
 
 export const REGISTERS=['rax','rbx','rcx','rdx','rsi','rdi','r8','r9','r10','r11','r12','r13'];
 const FLAGS=['c','z','s','o','p'],HEAD=256,RECORD=128;

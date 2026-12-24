@@ -7,7 +7,7 @@ instance on Debian or Ubuntu:
     WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 xvfb-run -a python3 tests/security_webkit.py
 
 (the variable is needed only where WebKit cannot start its own sandbox, as in a container run by root).
-MINIBROWSER and WEBKIT_DRIVER select the executables. LAB_R_ROOT can point to an extracted ZIP.
+MINIBROWSER and WEBKIT_DRIVER select the executables. ARS_ROOT can point to an extracted ZIP.
 Scenario names can follow on the command line.
 
 The scenarios are written for Playwright. This file gives them the few calls they use (locator,
@@ -30,8 +30,9 @@ from selenium.webdriver.common.keys import Keys
 from selenium.webdriver.webkitgtk.options import Options
 from selenium.webdriver.webkitgtk.service import Service
 
+from served import SITE
+
 HERE = Path(__file__).resolve().parent
-ROOT = Path(os.environ.get('LAB_R_ROOT', HERE.parent)).resolve()
 MINIBROWSER = os.environ.get('MINIBROWSER', '/usr/lib/x86_64-linux-gnu/webkit2gtk-4.1/MiniBrowser')
 DRIVER = os.environ.get('WEBKIT_DRIVER', '/usr/bin/WebKitWebDriver')
 
@@ -143,7 +144,7 @@ def main():
     suite = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(suite)
     suite.expect = Expect
-    servers = [http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(suite.Quiet, directory=str(ROOT))),
+    servers = [http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(suite.Quiet, directory=str(SITE))),
                http.server.ThreadingHTTPServer(('127.0.0.1', 0), suite.Foreign)]
     for server in servers:
         threading.Thread(target=server.serve_forever, daemon=True).start()

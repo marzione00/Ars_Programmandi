@@ -1,9 +1,9 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {cleanIde,cleanArchive,IDE_FILE,switchNotebook} from '../assets/advanced.mjs';
-import {cellsFromRmd,rmdFromCells} from '../assets/rmd.mjs';
-import {boundedText,checkProject,MANIFEST} from '../assets/security.mjs';
-import {makeZip,readZip} from '../assets/zip.mjs';
+import {cleanIde,cleanArchive,IDE_FILE,switchNotebook} from '../site/assets/advanced.mjs';
+import {cellsFromRmd,rmdFromCells} from '../site/assets/rmd.mjs';
+import {boundedText,checkProject,MANIFEST} from '../site/assets/security.mjs';
+import {makeZip,readZip} from '../site/assets/zip.mjs';
 
 const bytes=s=>new TextEncoder().encode(s);
 const image='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0v8AAAAASUVORK5CYII=';

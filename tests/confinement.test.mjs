@@ -4,12 +4,12 @@ import {readFileSync,readdirSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
 import {createHash} from 'node:crypto';
 import vm from 'node:vm';
-import {siteOrigin} from '../assets/workspace.mjs';
+import {siteOrigin} from '../site/assets/workspace.mjs';
 
 // assets/r-worker.js runs here inside a bare context that imitates a worker: the checks cover the
 // decisions of the confinement, not the browser. tests/security_runtime.py repeats the attacks in
 // Chromium with the real engine.
-const read=path=>readFileSync(new URL(path,import.meta.url),'utf8');
+const read=path=>readFileSync(new URL(path.replace('../','../site/'),import.meta.url),'utf8');
 const source=read('../assets/r-worker.js');
 const list=name=>{
   const a=source.indexOf(`const ${name} = new Set([`),b=source.indexOf('\n  ]);',a);
@@ -24,7 +24,7 @@ const readForm=(url,headers=[])=>HEAD+url+READ_MID+headers.map(quote).join(',')+
 const saveForm=(url,path,headers=[])=>HEAD+url+SAVE_MID+headers.map(quote).join(',')+SAVE_DEST+path+SAVE_TAIL;
 
 class RError extends Error {}
-function engine(page='https://lab.example/R_Lab/') {
+function engine(page='https://lab.example/Ars_Programmandi/') {
   const calls={fetch:[],open:[],scripts:[],databases:[],downloads:[],warnings:[],listeners:[],reports:[],records:[]};
   const context=vm.createContext({URL,DOMException,console:{warn:(...a)=>calls.warnings.push(a.join(' '))}});
   const run=code=>vm.runInContext(code,context);
@@ -78,7 +78,7 @@ const plain=value=>JSON.parse(JSON.stringify(value));
 
 test('the confinement loads only the bundled webR worker, after its own setup',()=>{
   const {calls}=engine();
-  assert.deepEqual(calls.scripts,['https://lab.example/R_Lab/vendor/webr/webr-worker.js']);
+  assert.deepEqual(calls.scripts,['https://lab.example/Ars_Programmandi/vendor/webr/webr-worker.js']);
   assert.equal(source.match(/^importScripts\(/gm).length,1);
   assert.ok(source.trimEnd().endsWith("importScripts(new URL('../vendor/webr/webr-worker.js', self.location.href).href);"));
 });
@@ -157,7 +157,7 @@ test('the gate cannot be replaced or bypassed through function constructors and 
 
 test('downloads run only as the two webR forms, towards permitted sites',()=>{
   const lab=engine(),{self,calls,message}=lab;
-  for(const url of ['https://lab.example/R_Lab/dati.csv','dati.csv','/altro/dati.csv','https://repo.r-wasm.org/bin/emscripten/contrib/4.6/PACKAGES.rds','HTTPS://REPO.R-WASM.ORG/x']) {
+  for(const url of ['https://lab.example/Ars_Programmandi/dati.csv','dati.csv','/altro/dati.csv','https://repo.r-wasm.org/bin/emscripten/contrib/4.6/PACKAGES.rds','HTTPS://REPO.R-WASM.ORG/x']) {
     assert.equal(self.eval(readForm(url)),null);
     assert.equal(self.eval(saveForm(url,'/tmp/Rtmp/file con spazi.rds',['X-Uno: valore uno','Accept: text/plain'])),404);
   }
@@ -165,7 +165,7 @@ test('downloads run only as the two webR forms, towards permitted sites',()=>{
   assert.deepEqual(plain(calls.downloads.at(-1)),['HTTPS://REPO.R-WASM.ORG/x',['X-Uno: valore uno','Accept: text/plain']]);
   // A refusal is the answer of a failed request, never an R error: the C code of webR goes on to
   // release what it allocated.
-  const foreign=['https://evil.example/x','https://lab.example.evil.example/x','https://lab.example@evil.example/x','//evil.example/x','https://repo.r-wasm.org.evil.example/x','https://repo.r-wasm.org:444/x','http://repo.r-wasm.org/x','http://lab.example/R_Lab/x'];
+  const foreign=['https://evil.example/x','https://lab.example.evil.example/x','https://lab.example@evil.example/x','//evil.example/x','https://repo.r-wasm.org.evil.example/x','https://repo.r-wasm.org:444/x','http://repo.r-wasm.org/x','http://lab.example/Ars_Programmandi/x'];
   for(const url of foreign){refusedRead(lab,readForm(url));assert.equal(self.eval(saveForm(url,'x.rds')),403);}
   for(const url of ['ftp://lab.example/x','file:///etc/passwd','javascript:self.pwned=1','blob:https://lab.example/1','data:text/plain,x','ws://lab.example/x','https://'])refusedRead(lab,readForm(url));
   assert.equal(calls.downloads.length,10);
@@ -223,7 +223,7 @@ test('text spliced into a download cannot leave its template literal',t=>{
     const path=code.includes(SAVE_DEST)?code.slice(code.indexOf(SAVE_DEST)+SAVE_DEST.length,code.length-SAVE_TAIL.length):'';
     assert.ok(inert(url)&&headers.every(inert)&&inert(path),code);
     assert.ok(code===readForm(url,headers)||code===saveForm(url,path,headers),code);
-    assert.ok(['https://lab.example','https://repo.r-wasm.org'].includes(new URL(url,'https://lab.example/R_Lab/assets/r-worker.js').origin),url);
+    assert.ok(['https://lab.example','https://repo.r-wasm.org'].includes(new URL(url,'https://lab.example/Ars_Programmandi/assets/r-worker.js').origin),url);
   }
   t.diagnostic(`4000 mutazioni: ${ran} eseguite come forma valida, ${refused} rifiutate`);
   assert.ok(ran>150&&refused>3000,`${ran} eseguite, ${refused} rifiutate`);
@@ -235,25 +235,25 @@ test('fetch, XMLHttpRequest and importScripts follow the same list of sites',asy
   assert.equal(await self.fetch('dati.csv'),'sent');
   assert.equal(await self.fetch(new self.Request('https://repo.r-wasm.org/x')),'sent');
   assert.equal(await self.fetch('blob:https://lab.example/1'),'sent');
-  assert.deepEqual(calls.fetch,['https://lab.example/R_Lab/assets/dati.csv','https://repo.r-wasm.org/x','blob:https://lab.example/1']);
+  assert.deepEqual(calls.fetch,['https://lab.example/Ars_Programmandi/assets/dati.csv','https://repo.r-wasm.org/x','blob:https://lab.example/1']);
   for(const input of ['https://evil.example/x',new self.Request('https://evil.example/x'),new URL('https://evil.example/x'),'ftp://lab.example/x','javascript:1'])
     await assert.rejects(self.fetch(input),error=>error.name==='TypeError'&&/non è autorizzato|non può contattare/.test(error.message));
   assert.equal(calls.fetch.length,3);
   const request=new self.XMLHttpRequest();
   request.open('GET','../vendor/webr/R.wasm');request.open('GET','https://repo.r-wasm.org/x',false);
-  assert.deepEqual(calls.open,['https://lab.example/R_Lab/vendor/webr/R.wasm','https://repo.r-wasm.org/x']);
+  assert.deepEqual(calls.open,['https://lab.example/Ars_Programmandi/vendor/webr/R.wasm','https://repo.r-wasm.org/x']);
   // The address is read once: an object cannot answer the check and the request differently.
   let turn=0;const shifting={toString:()=>turn++?'https://evil.example/x':'https://lab.example/x'};
   request.open('GET',shifting);assert.equal(calls.open.at(-1),'https://lab.example/x');
   for(const url of ['https://evil.example/x','//evil.example/x','https://lab.example:8443/x','file:///x'])
     assert.throws(()=>request.open('GET',url),error=>error.name==='NetworkError'&&/^Ars Programmandi: /.test(error.message));
   assert.equal(calls.open.length,3);
-  self.importScripts('https://lab.example/R_Lab/vendor/webr/R.js');
-  assert.equal(calls.scripts.at(-1),'https://lab.example/R_Lab/vendor/webr/R.js');
+  self.importScripts('https://lab.example/Ars_Programmandi/vendor/webr/R.js');
+  assert.equal(calls.scripts.at(-1),'https://lab.example/Ars_Programmandi/vendor/webr/R.js');
   message({type:'lab-r-network',origin:'https://dati.example'});
-  for(const url of ['https://lab.example/R_Lab/assets/app.mjs','https://lab.example/Altro_Sito/vendor/webr/R.js','https://lab.example/R_Lab/vendor/webr/../../x.js','https://repo.r-wasm.org/x.js','https://dati.example/x.js','blob:https://lab.example/1','data:text/javascript,1','https://evil.example/R_Lab/vendor/webr/R.js'])
+  for(const url of ['https://lab.example/Ars_Programmandi/assets/app.mjs','https://lab.example/Altro_Sito/vendor/webr/R.js','https://lab.example/Ars_Programmandi/vendor/webr/../../x.js','https://repo.r-wasm.org/x.js','https://dati.example/x.js','blob:https://lab.example/1','data:text/javascript,1','https://evil.example/Ars_Programmandi/vendor/webr/R.js'])
     assert.throws(()=>self.importScripts(url),/non può caricare questo script/);
-  assert.throws(()=>self.importScripts('https://lab.example/R_Lab/vendor/webr/R.js','https://evil.example/x.js'),/non può caricare/);
+  assert.throws(()=>self.importScripts('https://lab.example/Ars_Programmandi/vendor/webr/R.js','https://evil.example/x.js'),/non può caricare/);
   assert.equal(calls.scripts.length,2);
 });
 
@@ -304,17 +304,17 @@ test('the page starts the engine only through the confinement and asks about ref
   assert.ok(a>0&&b>a);
   const created=[],posted=[],logs=[],answers=[];
   class Worker{constructor(url,options){created.push([String(url),options]);this.listeners=[];}postMessage(data){posted.push(data);}addEventListener(type,listener){this.listeners.push([type,listener]);}}
-  const context=vm.createContext({Worker,URL,DOMException,String,BASE:'https://lab.example/R_Lab/vendor/webr/',MODULE:'https://lab.example/R_Lab/assets/app.mjs',siteOrigin,
+  const context=vm.createContext({Worker,URL,DOMException,String,BASE:'https://lab.example/Ars_Programmandi/vendor/webr/',MODULE:'https://lab.example/Ars_Programmandi/assets/app.mjs',siteOrigin,
     location:{protocol:'https:'},purging:false,log:text=>logs.push(text),confirm:text=>{answers.push(text);return answers.length>1;}});
   vm.runInContext('globalThis.globalThis=globalThis;'+app.slice(a,b).replaceAll('import.meta.url','MODULE')+';globalThis.offerSites=offerSites;',context);
   const Locked=context.Worker;
   assert.notEqual(Locked,Worker);
-  for(const url of ['https://evil.example/w.js','blob:https://lab.example/1','data:text/javascript,1','https://lab.example/R_Lab/assets/r-worker.js','https://lab.example/R_Lab/vendor/webr/webr-worker.js?x','https://lab.example/R_Lab/vendor/webr/R.js'])
+  for(const url of ['https://evil.example/w.js','blob:https://lab.example/1','data:text/javascript,1','https://lab.example/Ars_Programmandi/assets/r-worker.js','https://lab.example/Ars_Programmandi/vendor/webr/webr-worker.js?x','https://lab.example/Ars_Programmandi/vendor/webr/R.js'])
     assert.throws(()=>new Locked(url),error=>error.name==='SecurityError',url);
   assert.equal(created.length,0);
-  const worker=new Locked('https://lab.example/R_Lab/vendor/webr/webr-worker.js',{name:'webR'});
+  const worker=new Locked('https://lab.example/Ars_Programmandi/vendor/webr/webr-worker.js',{name:'webR'});
   assert.ok(worker instanceof Worker);
-  assert.deepEqual(created,[['https://lab.example/R_Lab/assets/r-worker.js',{name:'webR'}]]);
+  assert.deepEqual(created,[['https://lab.example/Ars_Programmandi/assets/r-worker.js',{name:'webR'}]]);
   // The engine reports through messages that webR never sees; anything else passes untouched.
   const deliver=(target,data)=>{let stopped=false;for(const [type,listener] of target.listeners)if(type==='message')listener({data,stopImmediatePropagation(){stopped=true;}});return stopped;};
   const refused=site=>assert.equal(deliver(worker,{type:'lab-r-refused',site}),true);
@@ -343,7 +343,7 @@ test('the page starts the engine only through the confinement and asks about ref
   for(let i=0;i<50;i++)refused(`https://sito${i}.example`);
   context.offerSites();
   assert.equal(answers.length,6);assert.equal(posted.length,5);logs.length=0;
-  const again=new Locked('https://lab.example/R_Lab/vendor/webr/webr-worker.js');   // a restarted engine forgets refusals
+  const again=new Locked('https://lab.example/Ars_Programmandi/vendor/webr/webr-worker.js');   // a restarted engine forgets refusals
   assert.equal(deliver(again,{type:'lab-r-refused',site:'https://dati.example'}),true);
   context.offerSites();
   assert.equal(answers.length,7);
@@ -381,7 +381,7 @@ test('default sites, document policy and offline shell agree with the confinemen
 test('the allow-list is exactly the JavaScript text carried by the pinned engine',()=>{
   // Every WebAssembly module of the bundle: the engine, its two numerical libraries and the
   // libraries packed in the file-system images. Their integrity is pinned by SHA256SUMS.
-  const root=new URL('../vendor/webr/',import.meta.url),modules=[];
+  const root=new URL('../site/vendor/webr/',import.meta.url),modules=[];
   for(const name of ['R.wasm','libRblas.so','libRlapack.so'])modules.push([name,readFileSync(new URL(name,root))]);
   for(const name of readdirSync(root,{recursive:true})){
     if(!name.endsWith('.js.metadata'))continue;

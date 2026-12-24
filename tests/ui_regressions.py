@@ -1,7 +1,7 @@
 """Production UI regressions in Chromium with the bundled webR engine.
 
 Run from a checkout with Python Playwright, Chromium and pdftotext installed.
-CHROMIUM selects the browser executable. LAB_R_ROOT can point to an extracted ZIP.
+CHROMIUM selects the browser executable. ARS_ROOT can point to an extracted ZIP.
 """
 import functools
 import http.server
@@ -12,8 +12,10 @@ import threading
 
 from playwright.sync_api import expect, sync_playwright
 
+from served import SITE, Served
 
-class QuietServer(http.server.SimpleHTTPRequestHandler):
+
+class QuietServer(Served):
     def log_message(self, *args):
         pass
 
@@ -104,7 +106,7 @@ def check(page):
 
 
 if __name__ == '__main__':
-    root = Path(os.environ.get('LAB_R_ROOT', Path(__file__).resolve().parents[1]))
+    root = SITE
     server = http.server.ThreadingHTTPServer(
         ('127.0.0.1', 0), functools.partial(QuietServer, directory=str(root)))
     threading.Thread(target=server.serve_forever, daemon=True).start()

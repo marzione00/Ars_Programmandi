@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {indentLines,statementExpression,parseStatement,inputCalls,closeBrace} from '../assets/editing.mjs';
+import {indentLines,statementExpression,parseStatement,inputCalls,closeBrace} from '../site/assets/editing.mjs';
 
 const apply=(value,start,end,outdent)=>{const c=indentLines(value,start,end,outdent);return c&&value.slice(0,c.from)+c.text+value.slice(c.to);};
 test('indentation moves every line touched by the selection and leaves empty lines empty',()=>{

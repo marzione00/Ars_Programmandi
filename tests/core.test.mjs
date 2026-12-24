@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {rQuote,validPath,safeFilename,scriptName,packageNames,selectedCode,tokenize} from '../assets/core.mjs';
-import {makeZip,readZip,crc32} from '../assets/zip.mjs';
+import {rQuote,validPath,safeFilename,scriptName,packageNames,selectedCode,tokenize} from '../site/assets/core.mjs';
+import {makeZip,readZip,crc32} from '../site/assets/zip.mjs';
 const enc=new TextEncoder(),dec=new TextDecoder();
 test('quote R: control and direction characters are written as escapes',()=>assert.equal(rQuote('a\x01b\u202ec\u2066'), '"a\\u0001b\\u202ec\\u2066"'));
 test('quote R: quotes, slash, newlines',()=>assert.equal(rQuote('a"\\b\n'), '"a\\"\\\\b\\n"'));

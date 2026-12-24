@@ -1,13 +1,13 @@
 // The pages that the site publishes: the same author and licence everywhere, the same strict policy, and no
-// other document. A page without the policy would run its scripts next to the projects saved in the browser.
+// other document. Everything outside site/ stays in the repository. A page without the policy would run its scripts next to the projects saved in the browser.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync,readdirSync,existsSync} from 'node:fs';
+import {readdirSync,existsSync} from 'node:fs';
+import {ROOT,SITE,read} from './files.mjs';
 
-const ROOT=new URL('../',import.meta.url),read=name=>readFileSync(new URL(name,ROOT),'utf8');
 const PAGES=['aggiorna.html','crediti.html','index.html','lab.html','r.html'],VERSION=/'(\d+\.\d+\.\d+)'/.exec(read('sw.js'))[1];
-const files=(folder='')=>readdirSync(new URL(folder||'.',ROOT),{withFileTypes:true}).flatMap(item=>item.name==='.git'||item.name==='__pycache__'?[]:item.isDirectory()?files(folder+item.name+'/'):[folder+item.name]);
-const all=files();
+const files=(root,folder='')=>readdirSync(new URL(folder||'.',root),{withFileTypes:true}).flatMap(item=>item.name==='.git'||item.name==='__pycache__'?[]:item.isDirectory()?files(root,folder+item.name+'/'):[folder+item.name]);
+const all=files(SITE),project=files(ROOT);
 const policy=html=>Object.fromEntries(/<meta http-equiv="Content-Security-Policy" content="([^"]+)">/.exec(html)[1].split(';').map(part=>part.trim().split(/\s+/)).map(([name,...values])=>[name,values]));
 
 test('nessun documento oltre alle cinque pagine del laboratorio',()=>{
@@ -32,7 +32,7 @@ test('ogni pagina ha la politica più stretta che le basta',()=>{
 });
 test('nessun dato riservato e nessun indirizzo inatteso nel codice',()=>{
   const secret=/gh[pousr]_[A-Za-z0-9]{30,}|github_pat_\w{30,}|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY|xox[baprs]-[\w-]{10,}|AIza[\w-]{35}|sk-[A-Za-z0-9]{32,}/;
-  for(const name of all.filter(name=>!name.startsWith('vendor/')&&/\.(?:mjs|js|py|R|json|md|html|css|yml|toml|cff|webmanifest|txt)$/.test(name)))assert.doesNotMatch(read(name),secret,name);
+  for(const name of project.filter(name=>!name.startsWith('site/vendor/')&&/\.(?:mjs|js|py|R|json|md|html|css|yml|toml|cff|webmanifest|txt)$/.test(name)))assert.doesNotMatch(read(name),secret,name);
   const known=/^https?:\/\/(?:www\.w3\.org|creativecommons\.org|marzione00\.github\.io|github\.com|cdn\.jsdelivr\.net\/pyodide|repo\.r-wasm\.org|docs\.r-wasm\.org|cran\.r-project\.org|esempio\.|unapproved\.invalid|laboratorio\.invalid|[\w.]*example\.|local|127\.|www\.npmjs\.com|pypi\.org|github\.io)/;
   for(const name of all.filter(name=>/^assets\/.*\.m?js$/.test(name)))for(const [address] of read(name).matchAll(/https?:\/\/[\w.-]+[^\s'"`)]*/g))assert.match(address,known,name);
 });
@@ -43,10 +43,10 @@ test('autore e licenza sono gli stessi in ogni pagina e in ogni documento',()=>{
     assert.match(html,/<meta name="author" content="Marzio De Corato">/,page);assert.match(html,/<link rel="license" href="https:\/\/creativecommons\.org\/licenses\/by-nc-sa\/4\.0\/">/,page);
   }
   assert.match(read('LICENSE'),/^Attribution-NonCommercial-ShareAlike 4\.0 International/);
-  for(const name of ['LICENSE.md','README.md','crediti.html'])assert.match(read(name),/CC BY-NC-SA 4\.0/,name);
+  for(const name of ['docs/licenza.md','README.md','crediti.html'])assert.match(read(name),/CC BY-NC-SA 4\.0/,name);
   const citation=read('CITATION.cff');assert.match(citation,/license: CC-BY-NC-SA-4\.0/);assert.match(citation,new RegExp('version: '+VERSION.replaceAll('.','\\.')));assert.match(read('README.md'),new RegExp('^# Ars Programmandi '+VERSION.replaceAll('.','\\.')));
   const reuse=read('REUSE.toml');for(const id of new Set([...reuse.matchAll(/SPDX-License-Identifier = "([^"]+)"/g)].flatMap(([,text])=>text.split(/ (?:AND|OR|WITH) /))))assert.ok(existsSync(new URL('LICENSES/'+id+'.txt',ROOT)),id);
-  for(const [,,path] of [...read('crediti.html').matchAll(/href="https:\/\/github\.com\/marzione00\/R_Lab\/(blob|tree)\/main\/([^"#]+)"/g)])assert.ok(existsSync(new URL(path,ROOT)),path);
+  for(const [,,path] of [...read('crediti.html').matchAll(/href="https:\/\/github\.com\/marzione00\/Ars_Programmandi\/(blob|tree)\/main\/([^"#]+)"/g)])assert.ok(existsSync(new URL(path,ROOT)),path);
 });
 // The numbers on the first page and in the README are those of the contents.
 test('le quantità dichiarate sono quelle dei contenuti',()=>{
@@ -56,4 +56,11 @@ test('le quantità dichiarate sono quelle dei contenuti',()=>{
   assert.ok(home.includes(`<p>${words[count('assets/lab/lessons/sicurezza').length]} lezioni sugli errori`));
   assert.ok(home.includes(`<p>${total} programmi divisi per tema`)&&read('README.md').includes(`${total} programmi`));
   for(const [id,name] of [['python','Python'],['r','R'],['cpp','C++'],['java','Java'],['assembly','assembly x86'],['arm','assembly ARM']])assert.ok(home.includes(`${programs[id]} in ${name}`),name);
+});
+// What the project says about itself: links between the documents lead somewhere, and the site is only site/.
+test('ogni collegamento fra i documenti porta a un file che esiste',()=>{
+  for(const name of project.filter(name=>/^(?:README\.md|\.github\/|docs\/(?!collaudo\/storico\/)).*(?:\.md)?$/.test(name)&&name.endsWith('.md')))
+    for(const [,address] of read(name).replace(/```[\s\S]*?```/g,'').matchAll(/\]\((?![a-z]+:|#)([^)#]+)/g))assert.ok(existsSync(new URL(address,new URL(name,ROOT))),name+': '+address);
+  const publish=read('.github/workflows/pubblica.yml');assert.match(publish,/path: site\n/);
+  assert.deepEqual(readdirSync(ROOT).filter(name=>!['.git','.pytest_cache','node_modules','.claude'].includes(name)).sort(),['.github','.gitignore','CITATION.cff','LICENSE','LICENSES','README.md','REUSE.toml','docs','site','tests','tools']);
 });

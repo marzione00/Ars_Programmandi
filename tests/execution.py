@@ -14,7 +14,8 @@ from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
 
-ROOT = Path(os.environ.get('LAB_R_ROOT', Path(__file__).resolve().parents[1])).resolve()
+from served import ROOT, SITE
+
 common = runpy.run_path(str(ROOT / 'tests/navigation.py'))
 Student, serve, report = (common[name] for name in ('Student', 'serve', 'report'))
 # A scene lasts as long as its sentence takes to be read.
@@ -814,7 +815,7 @@ VISITS = {'python': python, 'cpp': cpp, 'java': java, 'r': r, 'banco': bench, 'a
 
 
 def main():
-    with serve(ROOT) as (url, pin), sync_playwright() as playwright:
+    with serve(SITE) as (url, pin), sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path=os.environ.get('CHROMIUM') or shutil.which('chromium'),
                                              args=['--disable-dev-shm-usage', '--ignore-certificate-errors-spki-list=' + pin])
         for choice in sys.argv[1:] or VISITS:

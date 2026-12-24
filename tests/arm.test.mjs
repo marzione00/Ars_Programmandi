@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {assemble} from '../assets/lab/arm/assembler.mjs';
-import {Machine} from '../assets/lab/arm/machine.mjs';
-import {AssemblyEngine} from '../assets/lab/engines/assembly.mjs';
-import processor from '../assets/lab/arm/processor.mjs';
-import {INSTRUCTIONS,instruction,REGISTER_NAMES} from '../assets/lab/arm/isa.mjs';
-import {layout} from '../assets/lab/arm/layout.mjs';
-import {MachineCalls} from '../assets/lab/lens/calls.mjs';
+import {assemble} from '../site/assets/lab/arm/assembler.mjs';
+import {Machine} from '../site/assets/lab/arm/machine.mjs';
+import {AssemblyEngine} from '../site/assets/lab/engines/assembly.mjs';
+import processor from '../site/assets/lab/arm/processor.mjs';
+import {INSTRUCTIONS,instruction,REGISTER_NAMES} from '../site/assets/lab/arm/isa.mjs';
+import {layout} from '../site/assets/lab/arm/layout.mjs';
+import {MachineCalls} from '../site/assets/lab/lens/calls.mjs';
 import {instructions,outcome} from './arm_real.mjs';
 
 const encode=text=>new TextEncoder().encode(text),describe=name=>instruction(name)?.text??'';

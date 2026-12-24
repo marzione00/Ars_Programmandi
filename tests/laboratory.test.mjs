@@ -3,19 +3,19 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,readdirSync} from 'node:fs';
 import {deflateRawSync} from 'node:zlib';
-import {crc32,makeZip} from '../assets/zip.mjs';
-import {readArchive} from '../assets/lab/archive.mjs';
-import {Project,decode,encode,unitFiles,unitOf} from '../assets/lab/project.mjs';
-import {bare,highlight} from '../assets/lab/highlight.mjs';
-import {attributes,examples,readLesson,readCollection} from '../assets/lab/lesson.mjs';
+import {crc32,makeZip} from '../site/assets/zip.mjs';
+import {readArchive} from '../site/assets/lab/archive.mjs';
+import {Project,decode,encode,unitFiles,unitOf} from '../site/assets/lab/project.mjs';
+import {bare,highlight} from '../site/assets/lab/highlight.mjs';
+import {attributes,examples,readLesson,readCollection} from '../site/assets/lab/lesson.mjs';
 import {indexOf,written} from '../tools/example_index.mjs';
-import {evaluate,firstDifference,sameOutput} from '../assets/lab/checks.mjs';
-import {execute} from '../assets/lab/session.mjs';
-import {explanation} from '../assets/lab/output.mjs';
-import {Wasi} from '../assets/lab/engines/wasi.mjs';
-import {LANGUAGES,languageOf,loadLanguage} from '../assets/lab/languages/index.mjs';
+import {evaluate,firstDifference,sameOutput} from '../site/assets/lab/checks.mjs';
+import {execute} from '../site/assets/lab/session.mjs';
+import {explanation} from '../site/assets/lab/output.mjs';
+import {Wasi} from '../site/assets/lab/engines/wasi.mjs';
+import {LANGUAGES,languageOf,loadLanguage} from '../site/assets/lab/languages/index.mjs';
 
-const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
+import {place,read} from './files.mjs';
 const OTHERS=LANGUAGES.filter(({id})=>id!=='r').map(({id})=>id);
 
 test('a project keeps its tree valid and its lessons apart',()=>{
@@ -73,7 +73,7 @@ test('every lesson can be read and agrees with its index',async()=>{
   const symbols=new Set([...read('assets/symbols.svg').matchAll(/<symbol id="([\w-]+)"/g)].map(match=>match[1]));
   for(const id of OTHERS){
     const language=await loadLanguage(id),folder=`assets/lab/lessons/${id}/`,index=JSON.parse(read(folder+'indice.json'));
-    assert.deepEqual(readdirSync(new URL('../'+folder,import.meta.url)).filter(name=>name.endsWith('.md')).sort(),index.map(({file})=>file),id);
+    assert.deepEqual(readdirSync(place(folder)).filter(name=>name.endsWith('.md')).sort(),index.map(({file})=>file),id);
     for(const {file,titolo,obiettivo,simbolo} of index){
       const lesson=readLesson(read(folder+file),language,file.slice(0,-3));
       assert.equal(lesson.title,titolo);assert.ok(symbols.has(simbolo),file+': '+simbolo);
@@ -88,7 +88,7 @@ test('every lesson can be read and agrees with its index',async()=>{
 });
 
 test('every collection of examples can be read, agrees with its index and has something to show',async()=>{
-  const symbols=new Set([...read('assets/symbols.svg').matchAll(/<symbol id="([\w-]+)"/g)].map(match=>match[1])),folders=readdirSync(new URL('../assets/lab/examples/',import.meta.url));
+  const symbols=new Set([...read('assets/symbols.svg').matchAll(/<symbol id="([\w-]+)"/g)].map(match=>match[1])),folders=readdirSync(new URL('../site/assets/lab/examples/',import.meta.url));
   assert.deepEqual(folders.sort(),['arm','assembly','cpp','java','python','r']);
   for(const id of folders){
     const language=id==='r'?{id}:await loadLanguage(id),index=indexOf(id),titles=[];
@@ -156,7 +156,7 @@ test('the pages of the laboratories keep a strict policy and no executable text'
   assert.equal(lab['default-src'],"'none'");assert.equal(lab['script-src'],"'self' 'wasm-unsafe-eval'");assert.equal(lab['style-src'],"'self'");
   assert.equal(lab['connect-src'],"'self' https://cdn.jsdelivr.net/pyodide/v314.0.8/full/");assert.equal(lab['worker-src'],"'self' blob:");
   assert.equal(entry['script-src'],"'self'");assert.equal(entry['connect-src'],"'self'");
-  const own=readdirSync(new URL('../assets/lab/',import.meta.url),{recursive:true}).filter(name=>name.endsWith('.mjs')).map(name=>'assets/lab/'+name).concat('assets/entry.mjs','assets/entry.js','assets/theme.js','assets/background.js');
+  const own=readdirSync(new URL('../site/assets/lab/',import.meta.url),{recursive:true}).filter(name=>name.endsWith('.mjs')).map(name=>'assets/lab/'+name).concat('assets/entry.mjs','assets/entry.js','assets/theme.js','assets/background.js');
   for(const path of own)assert.doesNotMatch(read(path).replace(/^\s*\/\/.*$/gm,''),/\b(?:innerHTML|outerHTML|insertAdjacentHTML|createContextualFragment|srcdoc)\b|document\.write|(?<![:.\w'"`])eval\s*\(|new\s+Function\b|javascript:/,path);
   for(const path of ['index.html','lab.html','crediti.html'])assert.doesNotMatch(read(path),/\son\w+=|<script(?![^>]*\bsrc=)|\sstyle=/,path);
 });
@@ -164,7 +164,7 @@ test('the pages of the laboratories keep a strict policy and no executable text'
 test('the shell of the service worker lists files that exist, with every module it imports',()=>{
   const listed=[.../const paths = \[([\s\S]*?)\];/.exec(read('sw.js'))[1].matchAll(/'([^']+)'/g)].map(match=>match[1]).filter(path=>path!=='./');
   for(const path of listed){
-    assert.doesNotThrow(()=>readFileSync(new URL('../'+path,import.meta.url)),path);
+    assert.doesNotThrow(()=>readFileSync(place(path)),path);
     if(path.endsWith('.mjs'))for(const [,name] of read(path).matchAll(/^import .*?from '(\.[^']+)'/gm)){const target=new URL(name,new URL(path,'file:///')).pathname.slice(1);assert.ok(listed.includes(target),path+' → '+target);}
   }
 });
@@ -176,7 +176,7 @@ test('the project has one name, one author and one licence',()=>{
   for(const path of ['index.html','r.html','lab.html','crediti.html'])assert.ok(read(path).includes('<link rel="license" href="https://creativecommons.org/licenses/by-nc-sa/4.0/">'),path);
   for(const path of ['index.html','r.html'])assert.ok(read(path).includes('href="crediti.html"'),path);
   assert.match(read('LICENSE'),/^Attribution-NonCommercial-ShareAlike 4\.0 International\n/);
-  for(const path of ['LICENSE.md','README.md','NOTICE.md','crediti.html'])assert.match(read(path),/CC BY-NC-SA 4\.0/,path);
+  for(const path of ['docs/licenza.md','README.md','docs/componenti-di-terzi.md','crediti.html'])assert.match(read(path),/CC BY-NC-SA 4\.0/,path);
   // The messages for the reader carry the new name; the formats of the files already saved keep theirs.
   for(const path of ['assets/app.mjs','assets/r-worker.js','assets/zip.mjs','assets/advanced.mjs'])assert.doesNotMatch(read(path),/Lab_R[:. ]|GeoStat Lab/,path);
   assert.match(read('assets/security.mjs'),/m\.format!=='Lab_R'/);

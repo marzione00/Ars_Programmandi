@@ -1,18 +1,18 @@
 #!/usr/bin/env node
-// Rebuilds vendor/clang from public sources:
+// Rebuilds site/vendor/clang from public sources:
 //   node tools/cpp/build.mjs <package of @yowasp/clang> <LLVM sources> <work folder>
 // The LLVM sources are the folders libcxx, libcxxabi, libunwind and libc of github.com/YoWASP/llvm-project
-// at the commit named in vendor/clang/README.md. @yowasp/clang ships the C++ library without exceptions;
+// at the commit named in site/vendor/clang/README.md. @yowasp/clang ships the C++ library without exceptions;
 // here the same compiler builds it again with them. Nothing else of the package is changed.
 import {readFileSync,readdirSync,statSync,writeFileSync,mkdirSync,existsSync,copyFileSync} from 'node:fs';
 import {join,dirname} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {gzipSync} from 'node:zlib';
-import {FLAGS} from '../../assets/lab/engines/cpp-flags.mjs';
+import {FLAGS} from '../../site/assets/lab/engines/cpp-flags.mjs';
 
 const [pack,llvm,work]=process.argv.slice(2);
 if(!work)throw Error('Uso: node tools/cpp/build.mjs <pacchetto @yowasp/clang> <sorgenti LLVM> <cartella di lavoro>');
-const here=dirname(fileURLToPath(import.meta.url)),out=join(here,'../../vendor/clang');
+const here=dirname(fileURLToPath(import.meta.url)),out=join(here,'../../site/vendor/clang');
 const {runClang,runLLVM}=await import(pathToFileURL(join(pack,'gen/bundle.js')).href);
 const quiet={fetchProgress:()=>{}};
 const read=dir=>Object.fromEntries(readdirSync(dir).map(name=>{const path=join(dir,name);return [name,statSync(path).isDirectory()?read(path):readFileSync(path)];}));

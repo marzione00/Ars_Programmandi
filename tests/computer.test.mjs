@@ -3,13 +3,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 globalThis.matchMedia??=()=>({matches:false});
-import {journey,called,TIMES} from '../assets/lab/computer/journey.mjs';
-import {FIELDS,locate,physical,Rows} from '../assets/lab/computer/dram.mjs';
-import {real,human,scale,uses} from '../assets/lab/computer/times.mjs';
-import {dots} from '../assets/lab/computer/font.mjs';
-import {boot} from '../assets/lab/computer/boot.mjs';
-import {usage} from '../assets/lab/computer/insides.mjs';
-import {Hierarchy} from '../assets/lab/lens/levels.mjs';
+import {journey,called,TIMES} from '../site/assets/lab/computer/journey.mjs';
+import {FIELDS,locate,physical,Rows} from '../site/assets/lab/computer/dram.mjs';
+import {real,human,scale,uses} from '../site/assets/lab/computer/times.mjs';
+import {dots} from '../site/assets/lab/computer/font.mjs';
+import {boot} from '../site/assets/lab/computer/boot.mjs';
+import {usage} from '../site/assets/lab/computer/insides.mjs';
+import {Hierarchy} from '../site/assets/lab/lens/levels.mjs';
 
 const memory=new Hierarchy(),access=item=>({...item,...memory.access(item)});
 const call=(name,device,more={})=>({type:'chiamata',name,device,...more});
@@ -63,7 +63,7 @@ test('Every leg, on both computers, uses parts and ways that are drawn',async()=
   // The scenery needs a document; here it is enough that it remembers its nodes.
   class Node{constructor(){this.children=[];this.dataset={};this.classList={add(){},remove(){},toggle(){}};}setAttribute(){}append(...all){this.children.push(...all);}replaceChildren(...all){this.children=all;}}
   globalThis.document??={createElementNS:()=>new Node(),createElement:()=>new Node()};
-  const [{tower},{single}]=await Promise.all([import('../assets/lab/computer/tower.mjs'),import('../assets/lab/computer/single.mjs')]);
+  const [{tower},{single}]=await Promise.all([import('../site/assets/lab/computer/tower.mjs'),import('../site/assets/lab/computer/single.mjs')]);
   const wide=new Hierarchy(),at=item=>({...item,...wide.access(item)}),far=at({what:'a',address:64n,size:8}),events=[call('write','schermo',{text:'x'}),call('read','tastiera',{typed:'x'}),call('read','file'),call('write','file'),call('openat','file'),call('openat','file',{refused:true}),call('close','file',{writing:true}),call('execve','processi'),call('exit_group','processi'),call('clock_nanosleep','processi'),call('tgkill','processi'),call('getpid','processi'),call('mmap','memoria'),{type:'eccezione',vector:'#PF'}];
   for(const [small,scene] of [[false,tower()],[true,single()]]){
     const legs=[...events.flatMap(event=>journey({events:[event],small})),...journey({accesses:[far],small}),...[1,2].flatMap(level=>journey({accesses:[{...far,level,blocks:[{...far.blocks[0],level}]}],small})),...journey({small}),...['python','r','java','cpp','processore'].flatMap(id=>boot(small,id))];

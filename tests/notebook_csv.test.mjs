@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {csvReferences} from '../assets/notebook-csv.mjs';
-import {cellsFromRmd} from '../assets/rmd.mjs';
+import {csvReferences} from '../site/assets/notebook-csv.mjs';
+import {cellsFromRmd} from '../site/assets/rmd.mjs';
 
 const r = source => ({type:'r',source});
 const refs = (...code) => csvReferences(code.map(r));

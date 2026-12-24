@@ -1,4 +1,4 @@
-"""Smoke and lifecycle tests for the shipped app over loopback HTTPS under /Lab_R/.
+"""Smoke and lifecycle tests for the shipped app over loopback HTTPS under /Ars_Programmandi/.
 Requires Python Playwright, Chromium, and OpenSSL. No external packages are downloaded.
 """
 import base64
@@ -17,8 +17,10 @@ from urllib.parse import urlsplit
 
 from playwright.sync_api import expect, sync_playwright
 
+from served import SITE, Served
 
-class Handler(SimpleHTTPRequestHandler):
+
+class Handler(Served):
     reject_runtime = False
 
     def log_message(self, *_):
@@ -30,7 +32,7 @@ class Handler(SimpleHTTPRequestHandler):
         super().end_headers()
 
     def translate_path(self, path):
-        return super().translate_path(path.removeprefix('/Lab_R'))
+        return super().translate_path(path.removeprefix('/Ars_Programmandi'))
 
     def do_GET(self):
         if self.reject_runtime and urlsplit(self.path).path.endswith('/vendor/webr/webr.mjs'):
@@ -59,14 +61,14 @@ def serve(root):
             thread = threading.Thread(target=server.serve_forever, daemon=True)
             thread.start()
             try:
-                yield f'https://127.0.0.1:{server.server_port}/Lab_R/', pin
+                yield f'https://127.0.0.1:{server.server_port}/Ars_Programmandi/', pin
             finally:
                 server.shutdown()
                 thread.join()
 
 
 def main():
-    root = Path(os.environ.get('LAB_R_ROOT', Path(__file__).resolve().parents[1]))
+    root = SITE
     with serve(root) as (url, pin), sync_playwright() as playwright:
         executable = os.environ.get('CHROMIUM') or shutil.which('chromium') or playwright.chromium.executable_path
         browser = playwright.chromium.launch(executable_path=executable, args=[
@@ -118,8 +120,8 @@ def main():
           const cache = await caches.open(names.find(k => k.startsWith('lab-r-shell-')));
           return (await cache.keys()).map(r => new URL(r.url).pathname);
         }""")
-        assert '/Lab_R/index.html' in urls and '/Lab_R/r.html' in urls and '/Lab_R/assets/app.mjs' in urls
-        assert all(path.startswith('/Lab_R/') and '/vendor/' not in path for path in urls)
+        assert '/Ars_Programmandi/index.html' in urls and '/Ars_Programmandi/r.html' in urls and '/Ars_Programmandi/assets/app.mjs' in urls
+        assert all(path.startswith('/Ars_Programmandi/') and '/vendor/' not in path for path in urls)
         context.set_offline(True)
         page.reload(wait_until='domcontentloaded')
         expect(status).to_contain_text('Motore R non disponibile', timeout=20000)

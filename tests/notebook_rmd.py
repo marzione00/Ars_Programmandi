@@ -1,7 +1,7 @@
 """R Markdown / Quarto notebook in Chromium with the bundled webR engine (real R, no network needed).
 
 Run from a checkout with Python Playwright and Chromium installed.
-CHROMIUM selects the browser executable. LAB_R_ROOT can point to an extracted ZIP.
+CHROMIUM selects the browser executable. ARS_ROOT can point to an extracted ZIP.
 """
 import functools
 import hashlib
@@ -12,13 +12,14 @@ import threading
 
 from playwright.sync_api import expect, sync_playwright
 
-ROOT = Path(os.environ.get('LAB_R_ROOT', Path(__file__).resolve().parents[1])).resolve()
+from served import ROOT, SITE, Served
+
 FIXTURE = (ROOT / 'tests/fixtures/notebook-base.Rmd').read_bytes()
 QUARTO = (ROOT / 'tests/fixtures/quarto-opzioni.qmd').read_bytes()
 EDGE = (ROOT / 'tests/fixtures/casi-limite.Rmd').read_bytes()
 
 
-class Quiet(http.server.SimpleHTTPRequestHandler):
+class Quiet(Served):
     def log_message(self, *args):
         pass
 
@@ -308,7 +309,7 @@ def csv_notebook(page, errors, dialogs):
 
 
 def main():
-    handler = functools.partial(Quiet, directory=str(ROOT))
+    handler = functools.partial(Quiet, directory=str(SITE))
     server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     url = 'http://127.0.0.1:%d/' % server.server_address[1]

@@ -1,6 +1,6 @@
 """The entry page and the laboratories of R, Python, C++, Java and assembly (x86 and ARM), in Chromium with the real engines.
 
-The pages are served over HTTPS under /Lab_R/, as on GitHub Pages, so that the service worker is active.
+The pages are served over HTTPS under /Ars_Programmandi/, as on GitHub Pages, so that the service worker is active.
 The lessons have their own suite, tests/lessons.py.
 """
 import io
@@ -13,7 +13,8 @@ from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
 
-ROOT = Path(os.environ.get('LAB_R_ROOT', Path(__file__).resolve().parents[1])).resolve()
+from served import ROOT, SITE
+
 serve = runpy.run_path(str(ROOT / 'tests/runtime.test.py'))['serve']
 NAMES = {'r': 'R', 'python': 'Python', 'cpp': 'C++', 'java': 'Java', 'assembly': 'Assembly x86', 'arm': 'Assembly ARM'}
 ENDED = re.compile(r'^(?:Programma terminato|Programma fermato|Il programma (?:si è interrotto|non è stato))')
@@ -485,7 +486,7 @@ def offline(context, url):
 
 
 def main():
-    with serve(ROOT) as (url, pin), sync_playwright() as playwright:
+    with serve(SITE) as (url, pin), sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path=os.environ.get('CHROMIUM') or shutil.which('chromium'),
                                              args=['--disable-dev-shm-usage', '--ignore-certificate-errors-spki-list=' + pin])
         context = browser.new_context(viewport={'width': 1366, 'height': 820}, accept_downloads=True)

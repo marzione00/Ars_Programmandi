@@ -18,7 +18,8 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
-ROOT = Path(os.environ.get('LAB_R_ROOT', Path(__file__).resolve().parents[1])).resolve()
+from served import ROOT, SITE
+
 serve = runpy.run_path(str(ROOT / 'tests/runtime.test.py'))['serve']
 KINDS = ['A', 'B', 'C']  # C extends B
 FRAME = '''public class Main {
@@ -139,7 +140,7 @@ def main():
     parser.add_argument('--attese', action='store_true')
     args = parser.parse_args()
     wrong = runs = 0
-    with tempfile.TemporaryDirectory() as temp, serve(ROOT) as (url, pin), sync_playwright() as playwright:
+    with tempfile.TemporaryDirectory() as temp, serve(SITE) as (url, pin), sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path=os.environ.get('CHROMIUM') or shutil.which('chromium'),
                                              args=['--disable-dev-shm-usage', '--ignore-certificate-errors-spki-list=' + pin])
         page = browser.new_page()

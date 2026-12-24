@@ -2,7 +2,7 @@
 
 A second local server plays the foreign site: every request that reaches it is recorded, so the checks
 do not rely on error messages alone. Run from a checkout with Python Playwright and Chromium installed.
-CHROMIUM selects the browser executable. LAB_R_ROOT can point to an extracted ZIP.
+CHROMIUM selects the browser executable. ARS_ROOT can point to an extracted ZIP.
 """
 import functools
 import gzip
@@ -18,7 +18,8 @@ import time
 
 from playwright.sync_api import expect, sync_playwright
 
-ROOT = Path(os.environ.get('LAB_R_ROOT', Path(__file__).resolve().parents[1])).resolve()
+from served import ROOT, SITE, Served
+
 FIXTURE = ROOT / 'tests/fixtures/repo'
 SEEN = []
 CAUGHT = 'error=function(e) conditionMessage(e), warning=function(w) conditionMessage(w)'
@@ -68,7 +69,7 @@ def library(text):
 def listed():
     """The texts that libraries of packages may carry, from assets/r-worker.js, as the libraries hold them:
     without the function the engine wraps around each one."""
-    source = (ROOT / 'assets/r-worker.js').read_text(encoding='utf-8')
+    source = (SITE / 'assets/r-worker.js').read_text(encoding='utf-8')
     block = source[source.index('const LIBRARIES = new Set(['):]
     texts = [json.loads(line.strip().rstrip(',')) for line in block[:block.index(']);')].splitlines() if line.strip().startswith('"')]
     return [re.fullmatch(r'\((?:\$\d+(?:,\$\d+)*)?\) => \{ (.*) \};', text, re.S).group(1) for text in texts]
@@ -81,7 +82,7 @@ IMAGE_FILES = {f'/{IMAGES}/{file.relative_to(FIXTURE).as_posix()}': image(file.r
                for file in FIXTURE.rglob('*') if file.is_file() and file.suffix != '.R'}
 
 
-class Quiet(http.server.SimpleHTTPRequestHandler):
+class Quiet(Served):
     """The laboratory, with the repository of images beside its files."""
 
     def log_message(self, *args):
@@ -380,7 +381,7 @@ def engine_interface(page, state, app, foreign):
 
 
 def main():
-    servers = [http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=str(ROOT))),
+    servers = [http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=str(SITE))),
                http.server.ThreadingHTTPServer(('127.0.0.1', 0), Foreign)]
     for server in servers:
         threading.Thread(target=server.serve_forever, daemon=True).start()

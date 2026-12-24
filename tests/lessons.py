@@ -13,17 +13,18 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
-ROOT = Path(os.environ.get('LAB_R_ROOT', Path(__file__).resolve().parents[1])).resolve()
+from served import SITE, Served
+
 LANGUAGES = ('r', 'python', 'cpp', 'java', 'assembly', 'arm')
 
 
-class Quiet(http.server.SimpleHTTPRequestHandler):
+class Quiet(Served):
     def log_message(self, *_):
         pass
 
 
 def main():
-    server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), partial(Quiet, directory=str(ROOT)))
+    server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), partial(Quiet, directory=str(SITE)))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     failed = False
     with sync_playwright() as playwright:

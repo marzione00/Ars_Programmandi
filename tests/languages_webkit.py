@@ -22,7 +22,8 @@ from selenium.webdriver.common.keys import Keys
 from selenium.webdriver.webkitgtk.options import Options
 from selenium.webdriver.webkitgtk.service import Service
 
-ROOT = Path(os.environ.get('LAB_R_ROOT', Path(__file__).resolve().parents[1])).resolve()
+from served import SITE, Served
+
 MINIBROWSER = os.environ.get('MINIBROWSER', '/usr/lib/x86_64-linux-gnu/webkit2gtk-4.1/MiniBrowser')
 DRIVER = os.environ.get('WEBKIT_DRIVER', '/usr/bin/WebKitWebDriver')
 LOOP = {
@@ -34,7 +35,7 @@ LOOP = {
 }
 
 
-class Quiet(http.server.SimpleHTTPRequestHandler):
+class Quiet(Served):
     def log_message(self, *_):
         pass
 
@@ -50,7 +51,7 @@ def until(condition, what, seconds=120):
 
 
 def main():
-    server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), partial(Quiet, directory=str(ROOT)))
+    server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), partial(Quiet, directory=str(SITE)))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     options = Options()
     options.binary_location = MINIBROWSER

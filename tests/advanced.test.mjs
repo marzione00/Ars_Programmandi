@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {webcrypto} from 'node:crypto';
-import {cleanIde,cleanArchive,cleanRegistry,validTitle,catalogRows,csvExport,importExpression,notebookHTML,markdownMarkup,mathMarkup,hashBytes,cleanVersions,PROFILES} from '../assets/advanced.mjs';
+import {cleanIde,cleanArchive,cleanRegistry,validTitle,catalogRows,csvExport,importExpression,notebookHTML,markdownMarkup,mathMarkup,hashBytes,cleanVersions,PROFILES} from '../site/assets/advanced.mjs';
 const bytes=s=>new TextEncoder().encode(s);
 test('multi-script draft validation and state isolation',()=>{const x={title:'Geologia',tabs:[{name:'a.R',code:'x <- 1'},{name:'b.R',code:'x <- 2'}],cells:[{type:'r',source:'1+1',output:'[1] 2'}]};const y=cleanIde(x);y.tabs[0].code='0';y.cells[0].source='3';assert.equal(x.tabs[0].code,'x <- 1');assert.equal(x.cells[0].source,'1+1');});
 test('duplicate and excessive script tabs rejected',()=>{assert.throws(()=>cleanIde({tabs:[{name:'a.R',code:''},{name:'A.r',code:''}]}));assert.throws(()=>cleanIde({tabs:Array.from({length:25},(_,i)=>({name:`${i}.R`,code:''}))}));});

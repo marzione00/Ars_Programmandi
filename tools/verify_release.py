@@ -4,7 +4,8 @@ This is not a signature and does not authenticate remote dependencies.
 """
 from pathlib import Path
 import argparse, base64, hashlib, re, sys
-ROOT = Path(__file__).resolve().parents[1]
+# Only what is published: site/ is the whole site.
+ROOT = Path(__file__).resolve().parents[1] / 'site'
 MANIFEST = ROOT / 'SHA256SUMS'
 
 def sha(path): return hashlib.sha256(path.read_bytes()).hexdigest()

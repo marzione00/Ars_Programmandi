@@ -1,9 +1,9 @@
 // Random instructions of AArch64 in every form that the assembler accepts, each executed once by the
 // simulator from a state that depends only on its number: `node tests/arm_real.mjs SEED HOW_MANY` writes them,
 // one per line, for tests/arm_real.py, which compares them with a reference assembler and emulator.
-import {assemble} from '../assets/lab/arm/assembler.mjs';
-import {Machine} from '../assets/lab/arm/machine.mjs';
-import {STACK_TOP} from '../assets/lab/asm/computer.mjs';
+import {assemble} from '../site/assets/lab/arm/assembler.mjs';
+import {Machine} from '../site/assets/lab/arm/machine.mjs';
+import {STACK_TOP} from '../site/assets/lab/asm/computer.mjs';
 
 const CONDITIONS=['eq','ne','cs','cc','mi','pl','vs','vc','hi','ls','ge','lt','gt','le'];
 export function* instructions(seed,many){

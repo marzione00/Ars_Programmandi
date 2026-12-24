@@ -2,22 +2,22 @@
 // contains, a reader answers or refuses, in a short time and without touching the objects of the language.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {highlight,bare,GRAMMARS} from '../assets/lab/highlight.mjs';
-import {readArchive} from '../assets/lab/archive.mjs';
-import {readZip,makeZip} from '../assets/zip.mjs';
-import {readLesson,forLanguage,readCollection} from '../assets/lab/lesson.mjs';
-import {parseRmd,cellsFromRmd,rmdFromCells,yamlTitle} from '../assets/rmd.mjs';
-import {markdownMarkup} from '../assets/advanced.mjs';
-import {assemble} from '../assets/lab/x86/assembler.mjs';
-import {assemble as assembleArm} from '../assets/lab/arm/assembler.mjs';
-import {Project,unitOf} from '../assets/lab/project.mjs';
-import {explanation} from '../assets/lab/output.mjs';
-import {opened} from '../assets/lab/lens/files.mjs';
-import python from '../assets/lab/languages/python.mjs';
-import cpp from '../assets/lab/languages/cpp.mjs';
-import java from '../assets/lab/languages/java.mjs';
-import assembly from '../assets/lab/languages/assembly.mjs';
-import arm from '../assets/lab/languages/arm.mjs';
+import {highlight,bare,GRAMMARS} from '../site/assets/lab/highlight.mjs';
+import {readArchive} from '../site/assets/lab/archive.mjs';
+import {readZip,makeZip} from '../site/assets/zip.mjs';
+import {readLesson,forLanguage,readCollection} from '../site/assets/lab/lesson.mjs';
+import {parseRmd,cellsFromRmd,rmdFromCells,yamlTitle} from '../site/assets/rmd.mjs';
+import {markdownMarkup} from '../site/assets/advanced.mjs';
+import {assemble} from '../site/assets/lab/x86/assembler.mjs';
+import {assemble as assembleArm} from '../site/assets/lab/arm/assembler.mjs';
+import {Project,unitOf} from '../site/assets/lab/project.mjs';
+import {explanation} from '../site/assets/lab/output.mjs';
+import {opened} from '../site/assets/lab/lens/files.mjs';
+import python from '../site/assets/lab/languages/python.mjs';
+import cpp from '../site/assets/lab/languages/cpp.mjs';
+import java from '../site/assets/lab/languages/java.mjs';
+import assembly from '../site/assets/lab/languages/assembly.mjs';
+import arm from '../site/assets/lab/languages/arm.mjs';
 
 // The same sequence at every run: a failure can be repeated.
 let seed=20261223;

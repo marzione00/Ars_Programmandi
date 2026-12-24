@@ -2,9 +2,9 @@
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {Recorder,Recording} from '../assets/lab/trace/recording.mjs';
-import {Tale} from '../assets/lab/trace/tale.mjs';
-import {VOICES} from '../assets/lab/trace/voice.mjs';
+import {Recorder,Recording} from '../site/assets/lab/trace/recording.mjs';
+import {Tale} from '../site/assets/lab/trace/tale.mjs';
+import {VOICES} from '../site/assets/lab/trace/voice.mjs';
 
 const SOURCE='x = 1\nx = x + 1\nv = [x]\nw = v\nw.append(5)\nprint(v)\n',encode=text=>new TextEncoder().encode(text);
 // What the engine of Python records for that program, written by hand.
@@ -78,8 +78,8 @@ test('breakpoints stop on the next line with a statement, and a long program is 
 });
 
 // C++: what observe.h writes, by hand, for int x, a pointer to it, a vector and a block of the heap.
-import {State,typeName} from '../assets/lab/engines/cpp-state.mjs';
-import {Steps} from '../assets/lab/engines/steps.mjs';
+import {State,typeName} from '../site/assets/lab/engines/cpp-state.mjs';
+import {Steps} from '../site/assets/lab/engines/steps.mjs';
 const STATEMENTS=[['main.cpp',2,0,2,5,'Decl',[['x'],'x']],['main.cpp',3,0,3,5,'Assign',[['x'],null]]],reader=()=>new State({statements:STATEMENTS,writes:[['x'],['x']],enums:{Colore:{0:'ROSSO'}}});
 const raw=(names,heap=[])=>({calls:[[1,'main()',0,names]],depth:1,globals:[],heap});
 
@@ -109,7 +109,7 @@ test('the recording of a compiled program starts and stops where it is asked to'
   const report=all.report({nodes:[],changes:[]});assert.equal(report.frames.length+report.objects.length,0);assert.equal(report.steps.length,29);
 });
 
-import {ScriptRecording} from '../assets/lab/trace/r.mjs';
+import {ScriptRecording} from '../site/assets/lab/trace/r.mjs';
 // tests/fixtures/script-r.json was recorded by assets/lab/engines/observe.R in the engine of the laboratory.
 const script=()=>JSON.parse(readFileSync(new URL('./fixtures/script-r.json',import.meta.url),'utf8')),told=(recording,n)=>recording.tale().scenes(n);
 
@@ -145,10 +145,10 @@ test('data that is not a recording gives an empty one',()=>{
   }
 });
 
-import {instrument,Watcher as JavaWatcher,unfollowable} from '../assets/lab/engines/java-trace.mjs';
-import {gently,halfway} from '../assets/lab/engines/gently.mjs';
-import {namesInBytes} from '../assets/lab/engines/java-runtime.mjs';
-import {plainTypes} from '../assets/lab/engines/java-tree.mjs';
+import {instrument,Watcher as JavaWatcher,unfollowable} from '../site/assets/lab/engines/java-trace.mjs';
+import {gently,halfway} from '../site/assets/lab/engines/gently.mjs';
+import {namesInBytes} from '../site/assets/lab/engines/java-runtime.mjs';
+import {plainTypes} from '../site/assets/lab/engines/java-tree.mjs';
 const JAVA=`class Punto { int x; static int quanti = 0; Punto(int x) { this.x = x; quanti++; } int doppio() { return x * 2; } }
 public class Main {
   public static void main(String[] args) {
@@ -253,7 +253,7 @@ test('the names of a Java program with accented letters are counted in bytes',()
   assert.ok(WebAssembly.validate(made));
 });
 test('le classi aggiunte a Java si reggono da sole',async()=>{
-  const [{SUPPORT_FILES,ON_REQUEST},{MORE},{libraryFor,borrowed,THREADS}]=await Promise.all(['java-support','java-classfile','java-library'].map(name=>import(`../assets/lab/engines/${name}.mjs`)));
+  const [{SUPPORT_FILES,ON_REQUEST},{MORE},{libraryFor,borrowed,THREADS}]=await Promise.all(['java-support','java-classfile','java-library'].map(name=>import(`../site/assets/lab/engines/${name}.mjs`)));
   // A class compiled only with some programs names none that could be missing.
   const always=new Set(Object.keys(SUPPORT_FILES).map(path=>path.replace('.java','')));
   for(const [path,[,text]] of Object.entries(ON_REQUEST))for(const name of text.match(/\bLab[A-Z]\w*/g)??[])assert.ok(always.has(name)||path===name+'.java'||new RegExp(`class ${name}\\b`).test(text),`${path} usa ${name}`);

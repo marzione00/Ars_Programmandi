@@ -1,5 +1,5 @@
 /* Colours, type and controls of the entry page and of the laboratories. The look follows SistemiLab, the
-   site of the course on computer architecture (see NOTICE.md): warm black, amber, cyan for what is right,
+   site of the course on computer architecture (see docs/componenti-di-terzi.md): warm black, amber, cyan for what is right,
    cut corners. The light theme keeps shapes and hues with a paper background. */
 :root {
   color-scheme: dark;

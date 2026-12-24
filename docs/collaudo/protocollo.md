@@ -4,7 +4,7 @@ La verifica automatica comprende test JavaScript, prove Chromium con simulazione
 
 ## Deployment e sicurezza
 
-- Caricare i contenuti ZIP, `.nojekyll` compreso; verificare HTTPS, console browser senza violazioni inattese della CSP, SRI e MIME dei moduli; verificare URL e scope di `sw.js`. Testare prima senza service worker e poi dopo attivazione; una nuova release deve aggiornare il nome cache e non miscelare risorse.
+- Caricare i contenuti ZIP, `.nojekyll` compreso; verificare HTTPS, console browser senza violazioni inattese della CSP, SRI e MIME dei moduli; verificare URL e scope di `site/sw.js`. Testare prima senza service worker e poi dopo attivazione; una nuova release deve aggiornare il nome cache e non miscelare risorse.
 - Attivare protezioni account/repo documentate. Su percorso GitHub condiviso verificare avviso/avvio manuale; su hostname dedicato verificare separazione da Lab_Geo. Nessuna credenziale nelle risorse, nessuna scrittura GitHub dalle pagine degli studenti, nessuna Action attivata da R.
 - Verificare che CSP blocchi script inline/handler/richieste non consentite nel documento e che non blocchi WebR valido. Non equiparare CSP a isolamento dei worker. Verificare cancellazione dati e chiusura schede, anche con cache libreria; se la cancellazione fallisce, usare impostazioni del browser.
 
@@ -72,20 +72,20 @@ Per ripetere le regressioni R con le espressioni generate dal workbench, aprire 
 
 Da eseguire sul sito pubblicato, con gli strumenti di sviluppo aperti sulla scheda Rete, in Chrome, Safari e Firefox e su iPad e Android.
 
-1. Avvio: R deve partire e disegnare `hist(rnorm(100))`. Un errore «Ars Programmandi: il motore R non può eseguire JavaScript» all’avvio indica un frammento del motore assente dall’elenco di `assets/r-worker.js`: annotare il testo riportato nella console del worker.
-2. Pacchetti: installare `ggplot2`, `readxl`, `dplyr`, `knitr`, `sf`, `gstat`, `terra` e `plotly` dal Package Manager e caricarli con `library()`; con `sf` trasformare un punto (`st_transform(st_sfc(st_point(c(9.19, 45.46)), crs = 4326), 32632)`), con `gstat` stimare un variogramma. Se un pacchetto non si carica con il messaggio «Ars Programmandi: il motore R non può caricare questa libreria: contiene JavaScript che il laboratorio non ha verificato», annotare pacchetto, versione e testo riportato nella console del worker e seguire `docs/SECURITY_CONFIGURATION.md`, «Librerie dei pacchetti». Sulla 2.1.0 pubblicata sono stati provati `ggplot2`, `dplyr`, `readxl`, `knitr`, `sf`, `gstat`, `terra` e `randomForest`; per la 2.3.0 la prova con il repository reale resta da fare dopo la pubblicazione.
+1. Avvio: R deve partire e disegnare `hist(rnorm(100))`. Un errore «Ars Programmandi: il motore R non può eseguire JavaScript» all’avvio indica un frammento del motore assente dall’elenco di `site/assets/r-worker.js`: annotare il testo riportato nella console del worker.
+2. Pacchetti: installare `ggplot2`, `readxl`, `dplyr`, `knitr`, `sf`, `gstat`, `terra` e `plotly` dal Package Manager e caricarli con `library()`; con `sf` trasformare un punto (`st_transform(st_sfc(st_point(c(9.19, 45.46)), crs = 4326), 32632)`), con `gstat` stimare un variogramma. Se un pacchetto non si carica con il messaggio «Ars Programmandi: il motore R non può caricare questa libreria: contiene JavaScript che il laboratorio non ha verificato», annotare pacchetto, versione e testo riportato nella console del worker e seguire `docs/sicurezza/configurazione.md`, «Librerie dei pacchetti». Sulla 2.1.0 pubblicata sono stati provati `ggplot2`, `dplyr`, `readxl`, `knitr`, `sf`, `gstat`, `terra` e `randomForest`; per la 2.3.0 la prova con il repository reale resta da fare dopo la pubblicazione.
 3. Sito esterno: `dati <- read.csv("https://raw.githubusercontent.com/mwaskom/seaborn-data/master/iris.csv")`. R deve segnalare che la connessione non si apre e deve comparire la richiesta con il nome del sito. Rifiutare: nella scheda Rete non deve partire alcuna richiesta verso quel sito e il comando ripetuto non deve riproporre la domanda. Riavviare R, ripetere e accettare: dopo «Esegui di nuovo il codice» i dati devono arrivare. Dopo un nuovo riavvio il sito deve tornare non autorizzato.
 4. JavaScript: `webr::eval_js("1 + 1")` deve restituire l’errore R del laboratorio e la sessione deve restare utilizzabile.
 5. Persistenza: `webr::mount("/x", type = "IDBFS")` e `webr::syncfs(FALSE)` devono restituire un errore R. In Applicazione → IndexedDB devono comparire soltanto il database dei progetti e, su origine dedicata con cache attiva, quello della cache dei pacchetti.
 6. Cache dei pacchetti (solo origine dedicata): abilitare, installare un pacchetto, «Salva cache», ricaricare, ripristinare. Il percorso passa dal confinamento e non è stato provato su HTTPS.
-7. Aggiornamento: con la versione precedente già visitata, il ricaricamento non basta. Finché una scheda del laboratorio resta aperta il browser continua a servire la versione precedente; chiudere tutte le schede e riaprire il sito. Deve comparire «2.3.0» nell’intestazione e il service worker deve servire `assets/r-worker.js` dalla nuova cache `2.3.0-confinamento`; a rete assente lo shell deve aprirsi. Provato in locale da 2.1.0 a 2.3.0: script, file del progetto e notebook salvati dalla 2.1.0 restano intatti. Ripetere aprendo il laboratorio da un collegamento con frammento o parametri, per esempio `…/R_Lab/#guida` o `…/R_Lab/?utm_source=prova`, con la 2.1.0 ancora installata: la pagina può ricaricarsi da sola una volta («Aggiornamento del laboratorio in corso…») e poi R deve partire.
+7. Aggiornamento: con la versione precedente già visitata, il ricaricamento non basta. Finché una scheda del laboratorio resta aperta il browser continua a servire la versione precedente; chiudere tutte le schede e riaprire il sito. Deve comparire «2.3.0» nell’intestazione e il service worker deve servire `site/assets/r-worker.js` dalla nuova cache `2.3.0-confinamento`; a rete assente lo shell deve aprirsi. Provato in locale da 2.1.0 a 2.3.0: script, file del progetto e notebook salvati dalla 2.1.0 restano intatti. Ripetere aprendo il laboratorio da un collegamento con frammento o parametri, per esempio `…/Ars_Programmandi/#guida` o `…/Ars_Programmandi/?utm_source=prova`, con la 2.1.0 ancora installata: la pagina può ricaricarsi da sola una volta («Aggiornamento del laboratorio in corso…») e poi R deve partire.
 8. Eseguire `python3 tools/check.py --browser` e registrare browser, sistema e risultati di tutte le suite. Dove possibile eseguire anche `tests/security_webkit.py`.
 
 ## Laboratori 3.0.0
 
 Su Chrome, Firefox e Safari per computer, su un iPhone, un iPad e un telefono Android reali:
 
-1. Aprire il sito: devono comparire i sei linguaggi. Aprirne uno, tornare all'inizio e verificare **Riprendi con**. Provare un vecchio collegamento, per esempio `…/R_Lab/#guida`.
+1. Aprire il sito: devono comparire i sei linguaggi. Aprirne uno, tornare all'inizio e verificare **Riprendi con**. Provare un vecchio collegamento, per esempio `…/Ars_Programmandi/#guida`.
 2. Per ciascun linguaggio aprire il primo esempio ed eseguirlo. Annotare i secondi del primo avvio su rete mobile e quelli del secondo.
 3. Eseguire il programma iniziale, che chiede il nome: la tastiera deve comparire e la risposta deve proseguire il programma.
 4. Risolvere un esercizio, prima con un errore e poi correttamente. Ricaricare la pagina: il codice deve essere ancora presente.
@@ -160,7 +160,7 @@ Su Chrome, Firefox e Safari per computer, su un iPhone, un iPad e un telefono An
 3. Aprire lo stesso esempio di «Due famiglie di processori» in **Assembly x86** e in **Assembly ARM** e confrontare registri e numero di istruzioni.
 4. In ogni laboratorio aprire **Esempi**, cercare una parola con e senza accento, aprire un risultato, eseguirlo e seguirlo al rallentatore. In R l'esempio si apre in uno script a parte.
 5. Nella scheda delle lezioni raggiungere «Come funziona un calcolatore» e «Codice sicuro» con i pulsanti in alto e aprire una lezione di ciascun percorso.
-6. Aprire `…/R_Lab/vendor/webr/index.html`: GitHub deve rispondere che la pagina non esiste.
+6. Aprire `…/Ars_Programmandi/vendor/webr/index.html`: GitHub deve rispondere che la pagina non esiste.
 7. Con la 3.8.1 già visitata aprire il sito aggiornato: programmi, progetti e tema devono essere ancora presenti.
 
 ## Programmi di chiunque 4.1.0

@@ -6,9 +6,9 @@ import {execFileSync} from 'node:child_process';
 import {mkdtempSync,rmSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {assemble} from '../assets/lab/x86/assembler.mjs';
-import {Machine} from '../assets/lab/x86/machine.mjs';
-import {vector,NAMES} from '../assets/lab/x86/vector.mjs';
+import {assemble} from '../site/assets/lab/x86/assembler.mjs';
+import {Machine} from '../site/assets/lab/x86/machine.mjs';
+import {vector,NAMES} from '../site/assets/lab/x86/vector.mjs';
 
 const RECORD=32;
 export function source(seed,cases){

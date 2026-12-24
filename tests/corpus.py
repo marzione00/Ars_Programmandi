@@ -18,7 +18,8 @@ from pathlib import Path
 
 from playwright.sync_api import Error, sync_playwright
 
-ROOT = Path(os.environ.get('LAB_R_ROOT', Path(__file__).resolve().parents[1])).resolve()
+from served import ROOT, SITE
+
 serve = runpy.run_path(str(ROOT / 'tests/runtime.test.py'))['serve']
 ENDINGS = {'python': ['.py'], 'cpp': ['.cpp', '.cc', '.cxx'], 'java': ['.java'], 'r': ['.r', '.R'], 'assembly': ['.asm', '.s', '.x86-64', '.x86'], 'arm': ['.s', '.aarch64']}
 
@@ -43,7 +44,7 @@ def main():
     part, parts = map(int, args.parte.split('/'))
     chosen = list(programs(args.cartella, args.linguaggio, args.elenco))[:args.quanti][part::parts]
     count, out = collections.Counter(), args.esiti.open('w') if args.esiti else None
-    with serve(ROOT) as (url, pin), sync_playwright() as playwright:
+    with serve(SITE) as (url, pin), sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path=os.environ.get('CHROMIUM') or shutil.which('chromium'),
                                              args=['--disable-dev-shm-usage', '--ignore-certificate-errors-spki-list=' + pin])
         page = None

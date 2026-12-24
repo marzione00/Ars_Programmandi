@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {markdownMarkup} from '../assets/advanced.mjs';
+import {markdownMarkup} from '../site/assets/advanced.mjs';
 
 // The preview copies only these elements into the page; anything else is dropped.
-const app = readFileSync(new URL('../assets/app.mjs', import.meta.url), 'utf8');
+const app = readFileSync(new URL('../site/assets/app.mjs', import.meta.url), 'utf8');
 const allowed = new Set(JSON.parse(/const tags=new Set\((\[[^\]]+\])\)/.exec(app)[1].replaceAll("'", '"')));
 
 // Strict check of the markup: balanced elements, known names, escaped text, no attributes

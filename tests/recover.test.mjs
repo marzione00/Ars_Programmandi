@@ -5,7 +5,7 @@ import vm from 'node:vm';
 
 // assets/recover.js in a bare context that imitates the page: the decisions, not the browser.
 // tests/https_origin.py checks the same behaviour in Chromium with a real service worker.
-const source = readFileSync(new URL('../assets/recover.js', import.meta.url), 'utf8');
+const source = readFileSync(new URL('../site/assets/recover.js', import.meta.url), 'utf8');
 class HTMLScriptElement { constructor(integrity) { this.integrity = integrity; } }
 class HTMLLinkElement { constructor(integrity) { this.integrity = integrity; } }
 class HTMLImageElement { constructor() { this.integrity = ''; } }
@@ -69,7 +69,7 @@ test('no loop: a second failure within a minute, or no session storage, only exp
 });
 
 test('the page loads the script first and the offline shell keeps it', () => {
-  const html = readFileSync(new URL('../r.html', import.meta.url), 'utf8'), sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  const html = readFileSync(new URL('../site/r.html', import.meta.url), 'utf8'), sw = readFileSync(new URL('../site/sw.js', import.meta.url), 'utf8');
   const head = html.slice(0, html.indexOf('</head>'));
   // Before the style sheets and the module: it must be listening when their integrity check fails.
   assert.match(/<(?:script|link rel="stylesheet")\b[^>]*>/.exec(head)[0], /^<script src="assets\/recover\.js"/);

@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync, readdirSync} from 'node:fs';
-import {parseRmd, chunkParts, chunkInfo, cellsFromRmd, rmdFromCells, chunkHead, headInner, cellHead, validHead, rmdName, defaultYaml, yamlTitle, RMD_EXT, MAX_RMD_CELL, MAX_RMD_CELLS} from '../assets/rmd.mjs';
-import {cleanIde} from '../assets/advanced.mjs';
+import {parseRmd, chunkParts, chunkInfo, cellsFromRmd, rmdFromCells, chunkHead, headInner, cellHead, validHead, rmdName, defaultYaml, yamlTitle, RMD_EXT, MAX_RMD_CELL, MAX_RMD_CELLS} from '../site/assets/rmd.mjs';
+import {cleanIde} from '../site/assets/advanced.mjs';
 
 const dir = new URL('./fixtures/', import.meta.url);
 const fixtures = readdirSync(dir).filter(name => RMD_EXT.test(name)).sort().map(name => [name, readFileSync(new URL(name, dir), 'utf8')]);

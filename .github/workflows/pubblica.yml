@@ -1,0 +1,41 @@
+# Pubblica la cartella site/ su GitHub Pages, dopo gli stessi controlli di verifica.yml.
+# Serve una volta sola: Settings → Pages → Source: GitHub Actions. Finché manca, la pubblicazione viene saltata.
+name: Pubblica
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pubblica
+  cancel-in-progress: false
+jobs:
+  controlla:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test Node e integrità dei file
+        run: python3 tools/check.py
+      - name: Prepara il sito
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: site
+  pubblica:
+    needs: controlla
+    if: github.event_name == 'workflow_dispatch' || github.event.repository.has_pages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.sito.outputs.page_url }}
+    steps:
+      - name: Pubblica il sito
+        id: sito
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

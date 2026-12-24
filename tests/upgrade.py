@@ -12,8 +12,9 @@ import tempfile
 
 from playwright.sync_api import expect, sync_playwright
 
+from served import ROOT, SITE
 
-ROOT = Path(__file__).resolve().parents[1]
+
 RUNTIME = runpy.run_path(str(ROOT / 'tests/runtime.test.py'))
 LEGACY_WORKER = """
 const root = self.registration.scope;
@@ -31,15 +32,15 @@ self.addEventListener('fetch', event => {
 
 def deploy(folder):
     for path in ('index.html', 'crediti.html', 'r.html', 'manifest.webmanifest', 'aggiorna.html', 'sw.js'):
-        shutil.copyfile(ROOT / path, folder / path)
-    shutil.copytree(ROOT / 'assets', folder / 'assets', dirs_exist_ok=True)
+        shutil.copyfile(SITE / path, folder / path)
+    shutil.copytree(SITE / 'assets', folder / 'assets', dirs_exist_ok=True)
 
 
 def check(playwright, folder, version):
     (folder / 'index.html').write_text('<p id="previous">Editor</p>')
     (folder / 'sw.js').write_text(LEGACY_WORKER.replace('VERSION', version))
     (folder / 'assets').mkdir()
-    shutil.copyfile(ROOT / 'assets/storage.mjs', folder / 'assets/storage.mjs')
+    shutil.copyfile(SITE / 'assets/storage.mjs', folder / 'assets/storage.mjs')
     with RUNTIME['serve'](folder) as (url, pin):
         browser = playwright.chromium.launch(
             executable_path=os.environ.get('CHROMIUM') or shutil.which('chromium'),
@@ -71,7 +72,7 @@ def check(playwright, folder, version):
         deploy(folder)
         current = context.new_page()
         current.goto(url + 'aggiorna.html', wait_until='commit')
-        current.wait_for_url(url + 'r.html?notebook=1&v=4.3.0', timeout=25000)
+        current.wait_for_url(url + 'r.html?notebook=1&v=4.4.0', timeout=25000)
         expect(current.locator('#open-rmd')).to_be_visible()
         expect(current.locator('#open-rmd')).to_be_enabled()
         expect(current.locator('#notebook-csv')).to_be_visible()

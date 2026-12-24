@@ -65,7 +65,7 @@ Le lezioni di «Codice sicuro» mostrano l’errore, il suo effetto nel laborato
 
 # Aggiungere esempi
 
-Le raccolte stanno in `assets/lab/examples/`, una cartella per linguaggio e un file per tema, con la stessa intestazione delle lezioni. Il disegno accanto al tema è la voce `simbolo` di `indice.json`. Ogni esempio ha un titolo con un nome, una frase, il programma e ciò che produce:
+Le raccolte stanno in `site/assets/lab/examples/`, una cartella per linguaggio e un file per tema, con la stessa intestazione delle lezioni. Il disegno accanto al tema è la voce `simbolo` di `indice.json`. Ogni esempio ha un titolo con un nome, una frase, il programma e ciò che produce:
 
 ````
 ## Somma dei primi cento numeri {#somma-cento}

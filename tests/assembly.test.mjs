@@ -3,10 +3,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,readdirSync} from 'node:fs';
-import x86 from '../assets/lab/x86/processor.mjs';
-import arm from '../assets/lab/arm/processor.mjs';
-import {AssemblyEngine} from '../assets/lab/engines/assembly.mjs';
-import {format,scan} from '../assets/lab/asm/library.mjs';
+import x86 from '../site/assets/lab/x86/processor.mjs';
+import arm from '../site/assets/lab/arm/processor.mjs';
+import {AssemblyEngine} from '../site/assets/lab/engines/assembly.mjs';
+import {format,scan} from '../site/assets/lab/asm/library.mjs';
 import {source,simulate} from './x86_points.mjs';
 
 const encode=text=>new TextEncoder().encode(text),decode=bytes=>new TextDecoder().decode(bytes),fixture=name=>readFileSync(new URL('./fixtures/'+name,import.meta.url),'utf8');

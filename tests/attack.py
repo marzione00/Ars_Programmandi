@@ -12,7 +12,8 @@ from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
 
-ROOT = Path(os.environ.get('LAB_R_ROOT', Path(__file__).resolve().parents[1])).resolve()
+from served import ROOT, SITE
+
 shared = runpy.run_path(str(ROOT / 'tests/languages.py'))
 serve, Lab, report = shared['serve'], shared['Lab'], shared['report']
 MARK = 'window.__preso'
@@ -199,7 +200,7 @@ def frame(context, url):
 
 
 def main():
-    with serve(ROOT) as (url, pin), sync_playwright() as playwright:
+    with serve(SITE) as (url, pin), sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path=os.environ.get('CHROMIUM') or shutil.which('chromium'),
                                              args=['--disable-dev-shm-usage', '--ignore-certificate-errors-spki-list=' + pin])
         chosen = os.environ.get('ATTACK', '').split(',') if os.environ.get('ATTACK') else None

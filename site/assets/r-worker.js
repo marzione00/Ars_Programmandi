@@ -103,7 +103,7 @@
   // Text carried by libraries of packages of the webR repository, read in full and found harmless:
   // none of it reaches the network, the storage of the browser or code built from text. A library
   // with any other text does not load; the refused text goes to the console of the engine, where it
-  // can be read before it is added here (docs/SECURITY_CONFIGURATION.md). Packages that exist to run
+  // can be read before it is added here (docs/sicurezza/configurazione.md). Packages that exist to run
   // JavaScript, such as V8, stay out by design.
   const LIBRARIES = new Set([
     // s2 1.1.7, needed by sf, gstat, stars, spdep and tmap: a question about the build.

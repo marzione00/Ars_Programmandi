@@ -8,7 +8,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parents[1]
-TARGET = ROOT / 'vendor' / 'webr'
+TARGET = ROOT / 'site' / 'vendor' / 'webr'
 MANIFEST = 'VERIFIED_SHA256SUMS'
 # The distribution also contains webR's own console: a page without the policy of the laboratory, which runs
 # the code carried by a link in the origin of the site. It must never be published.

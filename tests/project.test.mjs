@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {scriptName} from '../assets/core.mjs';
-import {availableArchiveName,cleanIde,draftArchive,IDE_FILE} from '../assets/advanced.mjs';
-import {checkProject,checkedState,MANIFEST} from '../assets/security.mjs';
-import {readZip,makeZip} from '../assets/zip.mjs';
+import {scriptName} from '../site/assets/core.mjs';
+import {availableArchiveName,cleanIde,draftArchive,IDE_FILE} from '../site/assets/advanced.mjs';
+import {checkProject,checkedState,MANIFEST} from '../site/assets/security.mjs';
+import {readZip,makeZip} from '../site/assets/zip.mjs';
 const bytes=text=>new TextEncoder().encode(text);
 
 test('draft export leaves files untouched on success and cancellation',()=>{

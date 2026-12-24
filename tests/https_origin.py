@@ -7,7 +7,7 @@ shell for links with a fragment or a query, and a copy of the shell that does no
 left by an earlier release) is replaced instead of stopping the laboratory.
 
 Run from a checkout with Python Playwright, Chromium and OpenSSL installed. CHROMIUM selects the
-browser executable. LAB_R_ROOT can point to an extracted ZIP.
+browser executable. ARS_ROOT can point to an extracted ZIP.
 """
 import base64
 import hashlib
@@ -22,11 +22,12 @@ from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
 
-ROOT = Path(os.environ.get('LAB_R_ROOT', Path(__file__).resolve().parents[1])).resolve()
+from served import SITE, Served
+
 SEEN = []
 
 
-class Quiet(SimpleHTTPRequestHandler):
+class Quiet(Served):
     def log_message(self, *_):
         pass
 
@@ -64,7 +65,7 @@ def main():
         pin = base64.b64encode(hashlib.sha256(der).digest()).decode()
         servers = []
         # The laboratory and a foreign site over HTTPS (same throw-away certificate), one over plain HTTP.
-        for handler, secure in [(partial(Quiet, directory=str(ROOT)), True), (Foreign, True), (Foreign, False)]:
+        for handler, secure in [(partial(Quiet, directory=str(SITE)), True), (Foreign, True), (Foreign, False)]:
             server = ThreadingHTTPServer(('127.0.0.1', 0), handler)
             if secure:
                 tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
@@ -202,7 +203,7 @@ def main():
             assert page.evaluate("sessionStorage.getItem('lab-r-recovery')") is None
             assert page.locator('#editor').input_value() == 'dato_conservato <- 1'
             page.evaluate('navigator.serviceWorker.ready')
-            served = (ROOT / 'assets/app.mjs').read_text(encoding='utf-8')
+            served = (SITE / 'assets/app.mjs').read_text(encoding='utf-8')
             cached = page.evaluate("caches.match(new URL('assets/app.mjs', location.href).href).then(r => r.text())")
             assert cached == served, cached[:80]
             assert not state['errors'], state['errors']

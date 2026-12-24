@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {completionContext,completionExpression,completionText,searchScripts,dataPageExpression,parseDataPage,dataExportExpression,cleanImages,MAX_NOTEBOOK_IMAGES} from '../assets/workspace.mjs';
-import {cleanIde,notebookHTML} from '../assets/advanced.mjs';
+import {completionContext,completionExpression,completionText,searchScripts,dataPageExpression,parseDataPage,dataExportExpression,cleanImages,MAX_NOTEBOOK_IMAGES} from '../site/assets/workspace.mjs';
+import {cleanIde,notebookHTML} from '../site/assets/advanced.mjs';
 
 const png='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0v8AAAAASUVORK5CYII=';
 test('completion resolves columns, namespace exports and simple function arguments',()=>{

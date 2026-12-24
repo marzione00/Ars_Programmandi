@@ -2,11 +2,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {explained,everyNote,fit,noteAt,rows} from '../assets/lab/notes.mjs';
-import {highlight} from '../assets/lab/highlight.mjs';
-import {forLanguage} from '../assets/lab/lesson.mjs';
+import {explained,everyNote,fit,noteAt,rows} from '../site/assets/lab/notes.mjs';
+import {highlight} from '../site/assets/lab/highlight.mjs';
+import {forLanguage} from '../site/assets/lab/lesson.mjs';
 
-const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
+import {read} from './files.mjs';
 const LANGUAGES={r:'r',python:'python',cpp:'cpp',java:'java',assembly:'assembly',arm:'arm'};
 const PROGRAM='# Somma due numeri.\n# Poi la scrive.\n\n# Il primo.\na <- 1\nb <- 2  # il secondo\n# Li somma\n# e scrive.\na + b\n';
 

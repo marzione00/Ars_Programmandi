@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {assemble} from '../assets/lab/x86/assembler.mjs';
-import {Machine} from '../assets/lab/x86/machine.mjs';
-import {AssemblyEngine} from '../assets/lab/engines/assembly.mjs';
-import processor from '../assets/lab/x86/processor.mjs';
-import {instruction,REGISTER_NAMES} from '../assets/lab/x86/isa.mjs';
-import {story} from '../assets/lab/x86/story.mjs';
+import {assemble} from '../site/assets/lab/x86/assembler.mjs';
+import {Machine} from '../site/assets/lab/x86/machine.mjs';
+import {AssemblyEngine} from '../site/assets/lab/engines/assembly.mjs';
+import processor from '../site/assets/lab/x86/processor.mjs';
+import {instruction,REGISTER_NAMES} from '../site/assets/lab/x86/isa.mjs';
+import {story} from '../site/assets/lab/x86/story.mjs';
 import {differences} from './x86_real.mjs';
 
 const encode=text=>new TextEncoder().encode(text);

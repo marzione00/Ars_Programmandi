@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
-import {tokenize} from '../assets/core.mjs';
+import {tokenize} from '../site/assets/core.mjs';
 
 test('tokenizer distinguishes complete identifiers, keywords, function calls and strings',()=>{
   const code='if (TRUE) print ("x")\nifelse <- 1\nNA_real_\nplain.name\n';
@@ -25,7 +25,7 @@ test('tokenizer preserves unfinished quoted strings and comments for keyboard pa
 });
 
 test('maximum-length identifiers and keyboard prefixes finish within a bounded subprocess',()=>{
-  const moduleURL=new URL('../assets/core.mjs',import.meta.url).href;
+  const moduleURL=new URL('../site/assets/core.mjs',import.meta.url).href;
   // A subprocess timeout can stop a synchronous regex; node:test timeout alone cannot.
   execFileSync(process.execPath,['--input-type=module','-e',`
     import assert from 'node:assert/strict';

@@ -11,10 +11,11 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
-ROOT = Path(__file__).resolve().parents[1]
+from served import SITE, Served
 
 
-class QuietServer(http.server.SimpleHTTPRequestHandler):
+
+class QuietServer(Served):
     def log_message(self, *args):
         pass
 
@@ -54,7 +55,7 @@ def open_zip(page, data):
 
 
 def test_restore():
-    serve = functools.partial(QuietServer, directory=ROOT)
+    serve = functools.partial(QuietServer, directory=str(SITE))
     with http.server.ThreadingHTTPServer(('127.0.0.1', 0), serve) as server:
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:

@@ -10,7 +10,8 @@ from pathlib import Path
 
 from playwright.sync_api import expect
 
-ROOT = Path(os.environ.get('LAB_R_ROOT', Path(__file__).resolve().parents[1])).resolve()
+from served import ROOT
+
 common = runpy.run_path(str(ROOT / 'tests/work_kept.py'))
 Page, laboratory, report = (common[name] for name in ('Page', 'laboratory', 'report'))
 

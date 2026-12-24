@@ -4,7 +4,7 @@ Each check reproduces a way in which 2.3.2 lost work or left the user without an
 check runs on an address like that of GitHub Pages, where R starts only on request.
 
 Run from a checkout with Python Playwright, Chromium and OpenSSL installed. CHROMIUM selects the
-browser executable. LAB_R_ROOT can point to an extracted ZIP.
+browser executable. ARS_ROOT can point to an extracted ZIP.
 """
 import base64
 import hashlib
@@ -20,18 +20,19 @@ from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
 
-ROOT = Path(os.environ.get('LAB_R_ROOT', Path(__file__).resolve().parents[1])).resolve()
+from served import SITE, Served
+
 PAGES = 'prova.github.io'
 
 
-class Site(http.server.SimpleHTTPRequestHandler):
-    """The laboratory at / and, as on GitHub Pages, at /R_Lab/."""
+class Site(Served):
+    """The laboratory at / and, as on GitHub Pages, at /Ars_Programmandi/."""
 
     def log_message(self, *_):
         pass
 
     def translate_path(self, path):
-        return super().translate_path(path.removeprefix('/R_Lab'))
+        return super().translate_path(path.removeprefix('/Ars_Programmandi'))
 
 
 def report(text):
@@ -273,7 +274,7 @@ def laboratory():
         pub = subprocess.check_output(['openssl', 'x509', '-in', str(cert), '-noout', '-pubkey'])
         der = subprocess.check_output(['openssl', 'pkey', '-pubin', '-outform', 'der'], input=pub)
         pin = base64.b64encode(hashlib.sha256(der).digest()).decode()
-        servers = [http.server.ThreadingHTTPServer(('127.0.0.1', 0), partial(Site, directory=str(ROOT))) for _ in range(2)]
+        servers = [http.server.ThreadingHTTPServer(('127.0.0.1', 0), partial(Site, directory=str(SITE))) for _ in range(2)]
         tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         tls.load_cert_chain(cert, key)
         servers[1].socket = tls.wrap_socket(servers[1].socket, server_side=True)
@@ -283,7 +284,7 @@ def laboratory():
             browser = p.chromium.launch(executable_path=os.environ.get('CHROMIUM', '/usr/bin/chromium'), args=[
                 '--disable-dev-shm-usage', '--no-proxy-server', '--ignore-certificate-errors-spki-list=' + pin,
                 f'--host-resolver-rules=MAP {PAGES}:443 127.0.0.1:{servers[1].server_port}'])
-            yield browser, f'http://127.0.0.1:{servers[0].server_port}/', f'https://{PAGES}/R_Lab/'
+            yield browser, f'http://127.0.0.1:{servers[0].server_port}/', f'https://{PAGES}/Ars_Programmandi/'
             browser.close()
         for server in servers:
             server.shutdown()

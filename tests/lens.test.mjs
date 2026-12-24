@@ -3,15 +3,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {represent,meaning} from '../assets/lab/lens/bits.mjs';
-import {Hierarchy,LEVELS} from '../assets/lab/lens/levels.mjs';
-import {ProgramCalls,MachineCalls,HOSTS} from '../assets/lab/lens/calls.mjs';
-import processor from '../assets/lab/x86/processor.mjs';
-import {Recording} from '../assets/lab/trace/recording.mjs';
-import {assemble} from '../assets/lab/x86/assembler.mjs';
-import {Machine} from '../assets/lab/x86/machine.mjs';
-import {forLanguage} from '../assets/lab/lesson.mjs';
-import {naming} from '../assets/lab/engines/java-names.mjs';
+import {represent,meaning} from '../site/assets/lab/lens/bits.mjs';
+import {Hierarchy,LEVELS} from '../site/assets/lab/lens/levels.mjs';
+import {ProgramCalls,MachineCalls,HOSTS} from '../site/assets/lab/lens/calls.mjs';
+import processor from '../site/assets/lab/x86/processor.mjs';
+import {Recording} from '../site/assets/lab/trace/recording.mjs';
+import {assemble} from '../site/assets/lab/x86/assembler.mjs';
+import {Machine} from '../site/assets/lab/x86/machine.mjs';
+import {forLanguage} from '../site/assets/lab/lesson.mjs';
+import {naming} from '../site/assets/lab/engines/java-names.mjs';
 
 test('I bit di un valore sono quelli che la macchina conserva',()=>{
   const bits=(item,language='java')=>{const {bits,size}=represent(item,language);return bits.toString(16).padStart(size/4,'0');};
@@ -96,7 +96,7 @@ test('Le parti di una lezione seguono il linguaggio',()=>{
   assert.equal(forLanguage(source,'python').replace(/\n+/g,' ').trim(),'uno due quattro');assert.equal(forLanguage(source,'cpp').replace(/\n+/g,' ').trim(),'uno tre quattro');
 });
 test('Ogni lezione comune ha una versione per ciascun linguaggio, con i suoi esempi',()=>{
-  for(const path of ['calcolatore','sicurezza']){const folder=new URL(`../assets/lab/lessons/${path}/`,import.meta.url);
+  for(const path of ['calcolatore','sicurezza']){const folder=new URL(`../site/assets/lab/lessons/${path}/`,import.meta.url);
   for(const {file} of JSON.parse(readFileSync(new URL('indice.json',folder),'utf8')))for(const id of ['python','cpp','java','r','assembly','arm']){const text=forLanguage(readFileSync(new URL(file,folder),'utf8'),id);assert.ok(!/^:::/m.test(text),file+' '+id);assert.ok(/^```esempio/m.test(text),file+' '+id+': nessun esempio');}
   }
 });

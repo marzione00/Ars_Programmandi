@@ -2,9 +2,9 @@
 // The index holds what the list and the search show; the programs are read when a theme is opened. The symbol
 // of a theme is chosen in the index itself, and stays.
 import {existsSync,readFileSync,readdirSync,writeFileSync} from 'node:fs';
-import {readCollection} from '../assets/lab/lesson.mjs';
+import {readCollection} from '../site/assets/lab/lesson.mjs';
 
-const root=new URL('../assets/lab/examples/',import.meta.url);
+const root=new URL('../site/assets/lab/examples/',import.meta.url);
 export function indexOf(id){
   const folder=new URL(id+'/',root),path=new URL('indice.json',folder),old=existsSync(path)?JSON.parse(readFileSync(path,'utf8')):[];
   return readdirSync(folder).filter(name=>name.endsWith('.md')).sort().map(file=>{

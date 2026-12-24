@@ -1,7 +1,7 @@
 // Cache the fixed shell and the laboratories already used. The engine of R, packages and user files have their own lifecycles.
 const scope = self.registration.scope;
 const prefix = 'lab-r-shell-' + new URL(scope).pathname + ':';
-const cacheName = prefix + '4.3.0';
+const cacheName = prefix + '4.4.0';
 // Keep aggiorna.html and its script outside the shell, including for future updates.
 const paths = [
   './', 'index.html', 'crediti.html', 'assets/entry.js', 'assets/entry.mjs', 'assets/entry.css', 'assets/signature.css', 'assets/theme.js', 'assets/theme.css', 'assets/background.js', 'assets/symbols.svg', 'assets/fonts.css',
@@ -211,7 +211,7 @@ const sums = {
   'assets/lab/lens/system.mjs': '3ENfZBcibFBZBmdQYVGo0Y1JvAGjKMpqXIdamn87DX8=',
   'assets/lab/lens/why.mjs': 'mt4WH5bqcT2SQe37Kp4RTqOHY8wM48Pr4qGCJDXshjw=',
   'assets/lab/lens/work.mjs': 'NXfZAQE/FD4Ylsu6Cgw5U6/TQUi4PglbuziSRbdOf1o=',
-  'assets/lab/lesson.mjs': '6tt41vos9Iw1CMwKyAG5E8Qw3XLU3FIVQCedzN6+D+U=',
+  'assets/lab/lesson.mjs': '7qQemQ25HjyB65gsZV+ArjGa6HGBuE+zqH/Zl+Sr6KE=',
   'assets/lab/lessons/arm/01-registri.md': 'T58tuKfugvTvnKUQQbVp2qrpwnPmCAyyjcLVDrgI2OQ=',
   'assets/lab/lessons/arm/02-memoria.md': 's/0hq/3YuvvZhfm2B0UPwAHD4z7K1HLSvKJnBqHt8lc=',
   'assets/lab/lessons/arm/03-aritmetica.md': 'gUs+ES1goBDBMb+ek2zRb/m6zuzgiyNawP6/IxQwmgQ=',
@@ -330,24 +330,24 @@ const sums = {
   'assets/lab/x86/vector.mjs': 'YO8UsH9suyzngGlmjWqDsuhNKL2qCDlgK51p39EtAf8=',
   'assets/mark.svg': 'pjfA+kAgEhPXnGqXGc4VrWJcBdXrT3WBRwO+zV00MAg=',
   'assets/notebook-csv.mjs': 'qTaua+C4I7mFynOC35vpi1X0DcSsg9XDtgfK2Er+vYc=',
-  'assets/r-worker.js': '45TOsCu2H+y2GlS0Mj2VY0FowXVcdxR30w8whgpqx+s=',
+  'assets/r-worker.js': 'ZnzDkVRPMYTjwQGwnVbXC+ssTyLQoFokcQBLHkeFSEw=',
   'assets/recover.js': 's3uoFqtBLe7s5SQy/tErQETs3Y1XUa50MdvucaJpVgY=',
   'assets/rmd.mjs': '3onwXBBXz8SI3C++rJjBkBaSjHuq+bsseAYRi7HC0XY=',
   'assets/security.mjs': 'hDwOvxHDyyv2VD4mtqfWCxIekOPZNk8mTC2SNd1qVL0=',
   'assets/signature.css': 'oaZiuV4ErKn35mePEtuQmq7jDPyVGmllMVW+cIaZo7M=',
   'assets/storage.mjs': 'dbovmqHpB3bbozgXxRIe5c64iGGNFsFitYnemgJ9gCc=',
   'assets/symbols.svg': '0VuRHBmFFfteSnjLqMNukJzDuUgWEjrkMGDmya9l6pY=',
-  'assets/theme.css': '2FaXGPxtVyLTPqM/4HJd7nV66Ul91bIZpHntayIC6uU=',
+  'assets/theme.css': 'XAaK46W41ZKpwf6yk5g26OKBLZgyX09Ap9eMMQjbDyc=',
   'assets/theme.js': 'AlUjxr46zYcLyjoOYy9ssHQoNswhPvcWZWP/2m4i8kY=',
-  'assets/workbench.css': 'SrF+RFXTEdppkLU0eq/YdHPHJghpOWnGutuyVsi6rRc=',
+  'assets/workbench.css': 'sI/1TfxIix6i5AtVWwChBnFp4MX58eS6NnzGNLVEw5o=',
   'assets/workspace.css': 'HUPKNeCyEpOLKgo0/+ElrZ5HpdgAjyUn4dOnXZw5PJk=',
   'assets/workspace.mjs': '2uyfGaxOxFqKiRzW0ZhnDx3sLAuLPwVaDCvyAgforNo=',
   'assets/zip.mjs': '3u4HqcRVk5g7gqJuqec9LlNfaTGfsBbY5Omv9KSwAKM=',
-  'crediti.html': 'PBEvGsMAFQD+sUw7K7LJttF4k2J2gt/yEeV5ygZUfwY=',
-  'index.html': 'IopqPBEhxM+JAYk2jpALqKKW3zGCQChWY8tcLx/6sMw=',
-  'lab.html': 'wgjdQYt6aWew3BPwL1qn8t3H/WMaRhc286CBkMKch8I=',
+  'crediti.html': 'yEyUoQr+VplVGf4pqkUHQUfw3GYUEzQ8pl8ZsNa4nnM=',
+  'index.html': '8DSKJClcrbheGdT4uUQzh307c8uvl8TSKmF6tKuxyVY=',
+  'lab.html': 'jAxbuNnFPkGE+yU6V7kabr3fqvqF3RjZvAxsmEsPtnU=',
   'manifest.webmanifest': 'XSXJ+yC8a36+y4MCYOAjErdvVY0PgfU+0miAymno1v8=',
-  'r.html': 'xmix0J+PzI+5auGy8O46RcublIUnaFCbZIU2OmmggSE=',
+  'r.html': '34brWujnXF2nfeZE1SSB7BiMheMUcCWiTw62/18r9BM=',
   'vendor/clang/bundle.js': 'Lp+m7QkHRs/W/H/Dh2ORDr0BTl1OleBPSYMIEUizoos=',
   'vendor/clang/lab-runtime.o.gz': 'SQHpo5jJp6ZBKNnpQ1CKAeEOsI9qea0QNk0KANiOQA0=',
   'vendor/clang/lab.h': '2B1X/GnUkWx/nluKMP+648nMgmTzG73XbGMtMxTauPk=',
@@ -452,7 +452,7 @@ self.addEventListener('message', event => {
 });
 
 // The address in the shell: without the fragment and, for the page itself, without the query. A link
-// such as R_Lab/#guida or R_Lab/?utm_source=... opens the same shell as R_Lab/, online and offline,
+// such as Ars_Programmandi/#guida or Ars_Programmandi/?utm_source=... opens the same shell as Ars_Programmandi/, online and offline,
 // so the page and its scripts always come from the same release.
 function shellAddress(request) {
   const address = new URL(request.url);

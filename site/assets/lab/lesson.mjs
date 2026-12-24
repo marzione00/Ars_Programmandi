@@ -1,5 +1,5 @@
 // Lessons are Markdown files, so that a teacher can change or add them without touching the code. The
-// format is described in assets/lab/lessons/LEGGIMI.md; this module turns a file into data.
+// format is described in docs/scrivere-le-lezioni.md; this module turns a file into data.
 const LABELS=new Set(['esempio','uscita','ingresso','inizio','soluzione','sbagliata','prova','verifica','suggerimento','regola','file','registri']);
 const FENCE=/^(`{3,})\s*([^\s`]*)[ \t]*(.*)$/;
 
