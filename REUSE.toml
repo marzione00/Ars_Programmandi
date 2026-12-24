@@ -1,0 +1,73 @@
+# Licenza e titolare di ogni file, nel formato della specifica REUSE (https://reuse.software).
+# Verifica: reuse lint. I testi completi sono in LICENSES/, le spiegazioni in docs/licenza.md e docs/componenti-di-terzi.md.
+version = 1
+
+[[annotations]]
+path = "**"
+SPDX-FileCopyrightText = "2026 Marzio De Corato"
+SPDX-License-Identifier = "CC-BY-NC-SA-4.0"
+
+[[annotations]]
+path = ["site/assets/symbols.svg", "site/assets/background.js"]
+SPDX-FileCopyrightText = "2026 Marzio De Corato e Danilo Bruschi (SistemiLab)"
+SPDX-License-Identifier = "CC-BY-NC-SA-4.0"
+
+[[annotations]]
+path = ["site/assets/fonts/chakra-petch-*", "site/assets/fonts/LICENZA-Chakra-Petch.txt"]
+SPDX-FileCopyrightText = "2018 The Chakra Petch Project Authors"
+SPDX-License-Identifier = "OFL-1.1"
+
+[[annotations]]
+path = ["site/assets/fonts/ibm-plex-*", "site/assets/fonts/LICENZA-IBM-Plex-*.txt"]
+SPDX-FileCopyrightText = "2017, 2019 IBM Corp."
+SPDX-License-Identifier = "OFL-1.1"
+
+[[annotations]]
+path = ["site/vendor/webr/**", "site/vendor/notices/webR-LICENSE.txt", "site/vendor/notices/R-*.txt"]
+SPDX-FileCopyrightText = ["2023 webR authors", "The R Core Team e gli autori elencati in vendor/notices/R-COPYRIGHTS.txt"]
+SPDX-License-Identifier = "GPL-3.0-only"
+
+[[annotations]]
+path = ["site/vendor/pyodide/pyodide*", "site/vendor/notices/Pyodide-LICENSE.txt"]
+SPDX-FileCopyrightText = "Pyodide contributors e Mozilla"
+SPDX-License-Identifier = "MPL-2.0"
+
+[[annotations]]
+path = ["site/vendor/pyodide/python_stdlib.zip", "site/vendor/notices/CPython-LICENSE.txt"]
+SPDX-FileCopyrightText = "Python Software Foundation"
+SPDX-License-Identifier = "PSF-2.0"
+
+[[annotations]]
+path = "site/vendor/pyodide/numpy-*.whl"
+SPDX-FileCopyrightText = "NumPy Developers"
+SPDX-License-Identifier = "BSD-3-Clause"
+
+[[annotations]]
+path = ["site/vendor/clang/llvm*", "site/vendor/clang/libc++*", "site/vendor/notices/LLVM-LICENSE.txt"]
+SPDX-FileCopyrightText = "LLVM Project contributors"
+SPDX-License-Identifier = "Apache-2.0 WITH LLVM-exception"
+
+[[annotations]]
+path = ["site/vendor/clang/bundle.js", "site/vendor/notices/YoWASP-clang-LICENSE.txt"]
+SPDX-FileCopyrightText = "YoWASP contributors"
+SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = "site/vendor/notices/wasi-libc-LICENSE.txt"
+SPDX-FileCopyrightText = "wasi-libc e musl contributors"
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = ["site/vendor/java/compiler.wasm*", "site/vendor/java/*.bin", "site/vendor/java/THIRD-PARTY-NOTICES.md"]
+SPDX-FileCopyrightText = ["Oracle and/or its affiliates (OpenJDK)", "Alexey Andreev (TeaVM)"]
+SPDX-License-Identifier = "GPL-2.0-only WITH Classpath-exception-2.0 AND Apache-2.0"
+
+[[annotations]]
+path = "site/vendor/java/lezer-java.mjs"
+SPDX-FileCopyrightText = "2018 Marijn Haverbeke e altri"
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = "site/assets/lab/engines/java-runtime.mjs"
+SPDX-FileCopyrightText = ["2026 Marzio De Corato", "Alexey Andreev (TeaVM)"]
+SPDX-License-Identifier = "CC-BY-NC-SA-4.0 AND Apache-2.0"
