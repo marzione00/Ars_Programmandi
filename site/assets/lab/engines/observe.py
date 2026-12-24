@@ -5,6 +5,7 @@ statement announces itself and every expression hands over its value: the positi
 source, so that errors and tracebacks do not change. Nothing here calls the methods of the objects of the
 user, which could have effects of their own.
 """
+
 import collections
 import enum
 import json
@@ -21,7 +22,19 @@ FRAMES = 6
 VALUES = 60
 SEND = opcode.opmap['SEND']
 
-SPOKEN = (ast.Name, ast.Attribute, ast.Subscript, ast.BinOp, ast.UnaryOp, ast.BoolOp, ast.Compare, ast.Call, ast.IfExp, ast.JoinedStr, ast.NamedExpr)
+SPOKEN = (
+    ast.Name,
+    ast.Attribute,
+    ast.Subscript,
+    ast.BinOp,
+    ast.UnaryOp,
+    ast.BoolOp,
+    ast.Compare,
+    ast.Call,
+    ast.IfExp,
+    ast.JoinedStr,
+    ast.NamedExpr,
+)
 WHOLE = (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp, ast.Lambda)
 FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
 
@@ -47,7 +60,12 @@ class Instrument(ast.NodeTransformer):
         return len(row[:offset].decode(errors='replace'))
 
     def place(self, node):
-        return node.lineno, self.column(node.lineno, node.col_offset), node.end_lineno, self.column(node.end_lineno, node.end_col_offset)
+        return (
+            node.lineno,
+            self.column(node.lineno, node.col_offset),
+            node.end_lineno,
+            self.column(node.end_lineno, node.end_col_offset),
+        )
 
     def add(self, node, kind, detail=None, until=None):
         line, column, end, last = self.place(node)
@@ -129,16 +147,33 @@ class Instrument(ast.NodeTransformer):
         for name in names:
             value = getattr(node, name)
             if value is not None:
-                setattr(node, name, self.visit(value) if isinstance(value, ast.AST) else [self.visit(item) for item in value])
+                setattr(
+                    node,
+                    name,
+                    self.visit(value) if isinstance(value, ast.AST) else [self.visit(item) for item in value],
+                )
 
     def one(self, node):
         kind = type(node).__name__
-        if isinstance(node, (ast.Global, ast.Nonlocal)) or isinstance(node, ast.ImportFrom) and node.module == '__future__':
+        if (
+            isinstance(node, (ast.Global, ast.Nonlocal))
+            or isinstance(node, ast.ImportFrom)
+            and node.module == '__future__'
+        ):
             return [node]
         if isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant):
             return [node]
-        blocks = [name for name in ('body', 'orelse', 'finalbody', 'handlers', 'cases') if getattr(node, name, None)]
-        header = max(node.lineno, min(getattr(getattr(node, name)[0], 'lineno', node.lineno + 1) for name in blocks) - 1) if blocks else None
+        blocks = [
+            name for name in ('body', 'orelse', 'finalbody', 'handlers', 'cases') if getattr(node, name, None)
+        ]
+        header = (
+            max(
+                node.lineno,
+                min(getattr(getattr(node, name)[0], 'lineno', node.lineno + 1) for name in blocks) - 1,
+            )
+            if blocks
+            else None
+        )
         outer, self.statement = self.statement, len(self.observer.statements)
         self.numbers = {}
         number = self.add(node, kind, None, header)
@@ -173,7 +208,12 @@ class Instrument(ast.NodeTransformer):
                 case.body = self.body(case.body)
         elif isinstance(node, (ast.Try, ast.TryStar)):
             for handler in node.handlers:
-                caught = self.add(handler, 'Except', [[handler.name] if handler.name else [], None], max(handler.lineno, handler.body[0].lineno - 1))
+                caught = self.add(
+                    handler,
+                    'Except',
+                    [[handler.name] if handler.name else [], None],
+                    max(handler.lineno, handler.body[0].lineno - 1),
+                )
                 handler.body = [self.announce(caught, handler), *self.body(handler.body)]
             self.blocks(node)
             self.statement = outer
@@ -181,17 +221,36 @@ class Instrument(ast.NodeTransformer):
         elif isinstance(node, (ast.With, ast.AsyncWith)):
             for item in node.items:
                 item.context_expr = self.visit(item.context_expr)
-            self.finish(number, [name for item in node.items if item.optional_vars for name in self.targets(item.optional_vars)])
+            self.finish(
+                number,
+                [
+                    name
+                    for item in node.items
+                    if item.optional_vars
+                    for name in self.targets(item.optional_vars)
+                ],
+            )
             node.body = self.body(node.body)
         elif isinstance(node, (ast.Import, ast.ImportFrom)):
-            self.finish(number, [], ', '.join(item.name for item in node.names) if isinstance(node, ast.Import) else node.module or '.')
+            self.finish(
+                number,
+                [],
+                ', '.join(item.name for item in node.names)
+                if isinstance(node, ast.Import)
+                else node.module or '.',
+            )
         else:
-            targets = getattr(node, 'targets', None) or [target for target in [getattr(node, 'target', None)] if target is not None]
+            targets = getattr(node, 'targets', None) or [
+                target for target in [getattr(node, 'target', None)] if target is not None
+            ]
             operation = type(node.op).__name__ if isinstance(node, ast.AugAssign) else None
             changed = [place for target in targets for place in self.places(target)]
             node = self.generic_visit(node)
             self.finish(number, [name for target in targets for name in self.targets(target)], operation)
-            self.observer.changes[number] = [(self.number_of(base), key if isinstance(key, str) else self.key(key)) for base, key in changed]
+            self.observer.changes[number] = [
+                (self.number_of(base), key if isinstance(key, str) else self.key(key))
+                for base, key in changed
+            ]
         self.statement = outer
         return [self.announce(number, node), node]
 
@@ -204,7 +263,9 @@ class Instrument(ast.NodeTransformer):
         for item in node.body:
             if isinstance(item, FUNCTIONS):
                 first = min([item.lineno, *(part.lineno for part in item.decorator_list)])
-                self.observer.functions[self.path, first, item.name] = self.add(item, 'FunctionDef', [[item.name], None], max(item.lineno, item.body[0].lineno - 1))
+                self.observer.functions[self.path, first, item.name] = self.add(
+                    item, 'FunctionDef', [[item.name], None], max(item.lineno, item.body[0].lineno - 1)
+                )
                 item.body = self.body(item.body)
             elif isinstance(item, ast.ClassDef):
                 self.methods(item)
@@ -215,12 +276,20 @@ class Instrument(ast.NodeTransformer):
 
     @staticmethod
     def targets(node):
-        return [item.id for item in ast.walk(node) if isinstance(item, ast.Name) and not isinstance(item.ctx, ast.Load)]
+        return [
+            item.id
+            for item in ast.walk(node)
+            if isinstance(item, ast.Name) and not isinstance(item.ctx, ast.Load)
+        ]
 
     @staticmethod
     def places(node):
         """Elements and attributes that receive a value: the object, and which part of it."""
-        return [(item.value, item.attr if isinstance(item, ast.Attribute) else item.slice) for item in ast.walk(node) if isinstance(item, (ast.Attribute, ast.Subscript)) and not isinstance(item.ctx, ast.Load)]
+        return [
+            (item.value, item.attr if isinstance(item, ast.Attribute) else item.slice)
+            for item in ast.walk(node)
+            if isinstance(item, (ast.Attribute, ast.Subscript)) and not isinstance(item.ctx, ast.Load)
+        ]
 
 
 def is_a(value, *kinds):
@@ -244,7 +313,7 @@ def short(value, room=40, depth=0):
         if int.bit_length(value) > 400:
             return f'intero di {int(int.bit_length(value) * 0.30103) + 1} cifre circa'
         text = int.__repr__(value)
-        return text if len(text) <= room else text[:room - 1] + '…'
+        return text if len(text) <= room else text[: room - 1] + '…'
     if is_a(value, float):
         return float.__repr__(value)
     if is_a(value, complex):
@@ -301,7 +370,7 @@ def short(value, room=40, depth=0):
 
 
 def cut_text(text, room):
-    return text if len(text) <= room else text[:room - 1] + '…'
+    return text if len(text) <= room else text[: room - 1] + '…'
 
 
 def failure(error):
@@ -314,11 +383,23 @@ def failure(error):
         return f'{name}: {short(values[0], 80)}'
     if is_a(error, OSError) and len(values) > 1:
         return f'{name}: {values[1]}'
-    return f'{name}: ' + ', '.join(str.__str__(item)[:160] if is_a(item, str) else short(item, 80) for item in values[:3])
+    return f'{name}: ' + ', '.join(
+        str.__str__(item)[:160] if is_a(item, str) else short(item, 80) for item in values[:3]
+    )
 
 
 # Objects of the library whose text is made without the help of the program.
-SAFE = {('datetime', 'date'), ('datetime', 'datetime'), ('datetime', 'timedelta'), ('datetime', 'time'), ('decimal', 'Decimal'), ('fractions', 'Fraction'), ('pathlib', 'PosixPath'), ('builtins', 'range'), ('builtins', 'slice')}
+SAFE = {
+    ('datetime', 'date'),
+    ('datetime', 'datetime'),
+    ('datetime', 'timedelta'),
+    ('datetime', 'time'),
+    ('decimal', 'Decimal'),
+    ('fractions', 'Fraction'),
+    ('pathlib', 'PosixPath'),
+    ('builtins', 'range'),
+    ('builtins', 'slice'),
+}
 
 
 def sequence(value):
@@ -330,7 +411,12 @@ def sequence(value):
     for base in (set, frozenset):
         if is_a(value, base):
             size = base.__len__(value)
-            return '{' if size else 'set(', '}' if size else ')', [item for item, _ in zip(base.__iter__(value), range(ITEMS))], size
+            return (
+                '{' if size else 'set(',
+                '}' if size else ')',
+                [item for item, _ in zip(base.__iter__(value), range(ITEMS))],
+                size,
+            )
     numpy = sys.modules.get('numpy')
     if numpy is not None and type(value) is numpy.ndarray:
         rows = value[:ITEMS].tolist() if value.ndim else [value.item()]
@@ -356,7 +442,11 @@ def attributes(value):
     for base in reversed(about(kind, '__mro__')):
         slots = about(base, '__dict__').get('__slots__', ())
         for name in (slots,) if isinstance(slots, str) else tuple(slots):
-            hidden = f'_{about(base, "__name__").lstrip("_")}{name}' if name.startswith('__') and not name.endswith('__') else name
+            hidden = (
+                f'_{about(base, "__name__").lstrip("_")}{name}'
+                if name.startswith('__') and not name.endswith('__')
+                else name
+            )
             if name not in ('__dict__', '__weakref__'):
                 try:
                     found[name] = object.__getattribute__(value, hidden)
@@ -371,7 +461,14 @@ def attributes(value):
     return found
 
 
-TITLES = ((list, 'lista'), (tuple, 'tupla'), (collections.deque, 'coda'), (set, 'insieme'), (frozenset, 'insieme'), (dict, 'dizionario'))
+TITLES = (
+    (list, 'lista'),
+    (tuple, 'tupla'),
+    (collections.deque, 'coda'),
+    (set, 'insieme'),
+    (frozenset, 'insieme'),
+    (dict, 'dizionario'),
+)
 
 
 class Observer:
@@ -404,7 +501,9 @@ class Observer:
         tree.body = Instrument(self, name, text).body(tree.body)
         # A breakpoint on an empty line or on a comment counts for the next statement.
         rows = sorted(line for file, line, *_ in self.statements if file == name)
-        self.stops |= {(name, next((row for row in rows if row >= line), 0)) for file, line in self.stops if file == name}
+        self.stops |= {
+            (name, next((row for row in rows if row >= line), 0)) for file, line in self.stops if file == name
+        }
         return again(tree, path, 'exec', dont_inherit=True)
 
     def load(self, loader, name):
@@ -415,13 +514,32 @@ class Observer:
 
     def __enter__(self):
         from importlib.machinery import SourceFileLoader
+
         monitoring, events = sys.monitoring, sys.monitoring.events
-        self.loader, SourceFileLoader.get_code = SourceFileLoader.get_code, lambda loader, name: self.load(loader, name)
+        self.loader, SourceFileLoader.get_code = (
+            SourceFileLoader.get_code,
+            lambda loader, name: self.load(loader, name),
+        )
         builtins.__lab_s__, builtins.__lab_v__, builtins.__lab_f__ = self.begins, self.value, self.loop
         monitoring.use_tool_id(self.TOOL, 'osservatore')
-        for event, action in ((events.PY_START, self.enters), (events.PY_RESUME, self.enters), (events.PY_RETURN, self.returns), (events.PY_YIELD, self.yields), (events.PY_UNWIND, self.leaves), (events.RAISE, self.raises)):
+        for event, action in (
+            (events.PY_START, self.enters),
+            (events.PY_RESUME, self.enters),
+            (events.PY_RETURN, self.returns),
+            (events.PY_YIELD, self.yields),
+            (events.PY_UNWIND, self.leaves),
+            (events.RAISE, self.raises),
+        ):
             monitoring.register_callback(self.TOOL, event, action)
-        monitoring.set_events(self.TOOL, events.PY_START | events.PY_RESUME | events.PY_RETURN | events.PY_YIELD | events.PY_UNWIND | events.RAISE)
+        monitoring.set_events(
+            self.TOOL,
+            events.PY_START
+            | events.PY_RESUME
+            | events.PY_RETURN
+            | events.PY_YIELD
+            | events.PY_UNWIND
+            | events.RAISE,
+        )
         self.setter = SourceFileLoader
         return self
 
@@ -431,7 +549,11 @@ class Observer:
         sys.monitoring.free_tool_id(self.TOOL)
         self.setter.get_code = self.loader
         # The functions of the program can still be called, from the console or by the panel of the variables.
-        builtins.__lab_s__, builtins.__lab_v__, builtins.__lab_f__ = (lambda number: None), (lambda number, value: value), (lambda number, items: items)
+        builtins.__lab_s__, builtins.__lab_v__, builtins.__lab_f__ = (
+            (lambda number: None),
+            (lambda number, value: value),
+            (lambda number, items: items),
+        )
 
     # What the program announces
     def begins(self, number):
@@ -494,7 +616,12 @@ class Observer:
 
     def raises(self, code, offset, error):
         step = self.step if self.recording and not self.busy else None
-        if step is None or code.co_filename not in self.names or is_a(error, NeedInput) or step['event'] == 'esce':
+        if (
+            step is None
+            or code.co_filename not in self.names
+            or is_a(error, NeedInput)
+            or step['event'] == 'esce'
+        ):
             return
         if is_a(error, StopIteration) and not step.get('loop', (0, '', 0, True))[3]:
             return  # the end of a for, which is not an error
@@ -504,13 +631,16 @@ class Observer:
 
     def near(self, frame):
         """The function or the file of the program that contains the call."""
-        while frame is not None and not (frame.f_code.co_filename in self.names and (frame.f_code.co_name == '<module>' or self.user(frame.f_code) is not None)):
+        while frame is not None and not (
+            frame.f_code.co_filename in self.names
+            and (frame.f_code.co_name == '<module>' or self.user(frame.f_code) is not None)
+        ):
             frame = frame.f_back
         return frame
 
     @staticmethod
     def title(code):
-        names = code.co_varnames[:code.co_argcount + code.co_kwonlyargcount]
+        names = code.co_varnames[: code.co_argcount + code.co_kwonlyargcount]
         return code.co_qualname.rpartition('<locals>.')[2] + '(' + ', '.join(names) + ')'
 
     # Steps
@@ -537,7 +667,11 @@ class Observer:
         elif self.step is not None:
             self.steps.append({**self.step, **state})
             self.step = None
-            if len(self.steps) >= self.limit or not len(self.steps) % 64 and time.perf_counter() - self.started > SECONDS:
+            if (
+                len(self.steps) >= self.limit
+                or not len(self.steps) % 64
+                and time.perf_counter() - self.started > SECONDS
+            ):
                 self.over = 'oltre'
 
     def finish(self):
@@ -596,17 +730,32 @@ class Observer:
             if not is_a(label, str) or label.startswith(('__', '.')) or is_a(value, types.ModuleType):
                 continue
             defined = is_a(value, type, types.FunctionType, types.BuiltinFunctionType)
-            if module and defined and (about(value, '__module__') if is_a(value, type) else value.__module__) != name:
+            if (
+                module
+                and defined
+                and (about(value, '__module__') if is_a(value, type) else value.__module__) != name
+            ):
                 continue  # what comes from a library is not a variable of the program
             (functions if defined else rows).append((label, *self.describe(value)))
         rows += functions
-        title = self.title(code) if not module else 'programma' if name == '__main__' else self.names[code.co_filename]
+        title = (
+            self.title(code)
+            if not module
+            else 'programma'
+            if name == '__main__'
+            else self.names[code.co_filename]
+        )
         return title, 'file' if module else 'funzione', tuple(rows[:NAMES]), max(0, len(rows) - NAMES)
 
     # Values
     def describe(self, value):
         """The text of a value and the number of its object, 0 when the value stays inside its box."""
-        if is_a(value, *INSIDE) or sequence(value) is None and mapping(value) is None and attributes(value) is None:
+        if (
+            is_a(value, *INSIDE)
+            or sequence(value) is None
+            and mapping(value) is None
+            and attributes(value) is None
+        ):
             return short(value), 0
         return short(value), self.reference(value)
 
@@ -632,33 +781,78 @@ class Observer:
         if parts is not None:
             _, _, items, size = parts
             if name == 'ndarray':
-                return 'sequenza', 'array ' + ' × '.join(map(str, value.shape)), size, tuple((str(i), short(item), 0) for i, item in enumerate(items))
+                return (
+                    'sequenza',
+                    'array ' + ' × '.join(map(str, value.shape)),
+                    size,
+                    tuple((str(i), short(item), 0) for i, item in enumerate(items)),
+                )
             fields = getattr(type(value), '_fields', None) if is_a(value, tuple) else None
             unordered = is_a(value, set, frozenset)
-            rows = tuple((str(fields[i]) if fields else '' if unordered else str(i), *self.describe(item)) for i, item in enumerate(items))
+            rows = tuple(
+                (str(fields[i]) if fields else '' if unordered else str(i), *self.describe(item))
+                for i, item in enumerate(items)
+            )
             return 'campi' if fields else 'insieme' if unordered else 'sequenza', title, size, rows
         if pairs is not None:
-            return 'chiavi', title, dict.__len__(value), tuple((short(key, 24), *self.describe(item)) for key, item in pairs.items())
+            return (
+                'chiavi',
+                title,
+                dict.__len__(value),
+                tuple((short(key, 24), *self.describe(item)) for key, item in pairs.items()),
+            )
         inside = attributes(value)
-        return 'campi', name, len(inside), tuple((key, *self.describe(item)) for key, item in list(inside.items())[:ITEMS])
+        return (
+            'campi',
+            name,
+            len(inside),
+            tuple((key, *self.describe(item)) for key, item in list(inside.items())[:ITEMS]),
+        )
 
     def report(self):
         """Everything the page needs, as text."""
-        return json.dumps({
-            'statements': [[*item, self.changes.get(i, [])] for i, item in enumerate(self.statements)], 'nodes': self.nodes,
-            'frames': list(self.frame_table), 'objects': list(self.object_table), 'first': self.first,
-            'before': self.before, 'steps': self.steps, 'pending': self.at,
-        }, separators=(',', ':'))
+        return json.dumps(
+            {
+                'statements': [[*item, self.changes.get(i, [])] for i, item in enumerate(self.statements)],
+                'nodes': self.nodes,
+                'frames': list(self.frame_table),
+                'objects': list(self.object_table),
+                'first': self.first,
+                'before': self.before,
+                'steps': self.steps,
+                'pending': self.at,
+            },
+            separators=(',', ':'),
+        )
 
 
-INSIDE = int, float, complex, str, bytes, types.NoneType, type, types.FunctionType, types.MethodType, BaseException, enum.Enum, range
+INSIDE = (
+    int,
+    float,
+    complex,
+    str,
+    bytes,
+    types.NoneType,
+    type,
+    types.FunctionType,
+    types.MethodType,
+    BaseException,
+    enum.Enum,
+    range,
+)
 
 
 class Loop:
     """The sequence of a for: every element that is asked for is a step of its own."""
 
     def __init__(self, observer, number, items):
-        self.observer, self.number, self.items, self.round, self.step = observer, number, iter(items), 0, observer.count
+        self.observer, self.number, self.items, self.round, self.step = (
+            observer,
+            number,
+            iter(items),
+            0,
+            observer.count,
+        )
 
     def __iter__(self):
         return self

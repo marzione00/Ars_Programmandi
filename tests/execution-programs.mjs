@@ -1,8 +1,10 @@
 // Programs that put the recorder to the test: errors, recursion, generators, classes that change the usual
 // meaning of an operation, modules, input. Each one must behave as in an ordinary run.
-export const PROGRAMS={
-  python:[
-    {name:"file aperti in piu modi",code:`from pathlib import Path
+export const PROGRAMS = {
+  python: [
+    {
+      name: 'file aperti in piu modi',
+      code: `from pathlib import Path
 
 def scrivi(nome, righe):
     with open(nome, "w") as f:
@@ -28,8 +30,11 @@ try:
         print(f.read())
 except FileNotFoundError:
     print("manca")
-`},
-    {name:"err div",code:`def f(a, b):
+`,
+    },
+    {
+      name: 'err div',
+      code: `def f(a, b):
     return a / b
 
 def g(x):
@@ -42,43 +47,76 @@ try:
 except ZeroDivisionError as e:
     print("preso", e)
 g(1 + 2)
-`},
-    {name:"err syntax",code:`x = (1
-`},
-    {name:"err codegen",code:`def f():
+`,
+    },
+    {
+      name: 'err syntax',
+      code: `x = (1
+`,
+    },
+    {
+      name: 'err codegen',
+      code: `def f():
     x = 1
     nonlocal y
-`},
-    {name:"return fuori",code:`x = 1
+`,
+    },
+    {
+      name: 'return fuori',
+      code: `x = 1
 return x
-`},
-    {name:"caret",code:`voti = [1, 2]
+`,
+    },
+    {
+      name: 'caret',
+      code: `voti = [1, 2]
 n = 3
 x = voti[0] + voti[n] * 2
-`},
-    {name:"caret2",code:`a = {"x": {"y": None}}
+`,
+    },
+    {
+      name: 'caret2',
+      code: `a = {"x": {"y": None}}
 print(a["x"]["y"]["z"])
-`},
-    {name:"caret3",code:`for x in 5:
+`,
+    },
+    {
+      name: 'caret3',
+      code: `for x in 5:
     pass
-`},
-    {name:"caret4",code:`x = int("a" + "b") + 1
-`},
-    {name:"caret5",code:`class A:
+`,
+    },
+    {
+      name: 'caret4',
+      code: `x = int("a" + "b") + 1
+`,
+    },
+    {
+      name: 'caret5',
+      code: `class A:
     def m(self):
         return self.n.z
 A().m()
-`},
-    {name:"caret6",code:`while x > 3:
+`,
+    },
+    {
+      name: 'caret6',
+      code: `while x > 3:
     pass
-`},
-    {name:"ricorsione2",code:`def fatt(n):
+`,
+    },
+    {
+      name: 'ricorsione2',
+      code: `def fatt(n):
     if n <= 1:
         return 1
     return n * fatt(n - 1)
 print(fatt(5), fatt(50))
-`},
-    {name:"gen",code:`def conta(n):
+`,
+    },
+    {
+      name: 'gen',
+      code: `def conta(n):
     i = 0
     while i < n:
         yield i
@@ -92,8 +130,11 @@ try:
 except StopIteration:
     print("fine")
 print(list(conta(4)), sum(x*x for x in conta(4)))
-`},
-    {name:"classi",code:`from dataclasses import dataclass, field
+`,
+    },
+    {
+      name: 'classi',
+      code: `from dataclasses import dataclass, field
 from enum import Enum
 class Colore(Enum):
     ROSSO = 1
@@ -117,8 +158,11 @@ q = Q(5)
 p.v.append(q)
 q.v.append(p)
 print(p, q)
-`},
-    {name:"repr effetti",code:`class C:
+`,
+    },
+    {
+      name: 'repr effetti',
+      code: `class C:
     n = 0
     def __repr__(self):
         C.n += 1
@@ -137,8 +181,11 @@ c = C()
 d = [c, C()]
 print(c == 3, C.n)
 print(d)
-`},
-    {name:"sottoclassi",code:`class L(list):
+`,
+    },
+    {
+      name: 'sottoclassi',
+      code: `class L(list):
     def __iter__(self):
         print("iter")
         return super().__iter__()
@@ -158,8 +205,11 @@ d = D()
 d["a"] += 1
 i = I(4)
 print(i + 1, d, x)
-`},
-    {name:"match",code:`def tipo(x):
+`,
+    },
+    {
+      name: 'match',
+      code: `def tipo(x):
     match x:
         case [a, b]:
             return a + b
@@ -168,8 +218,11 @@ print(i + 1, d, x)
         case _:
             return None
 print(tipo([1, 2]), tipo({"k": 5}), tipo(3))
-`},
-    {name:"elif",code:`for x in range(4):
+`,
+    },
+    {
+      name: 'elif',
+      code: `for x in range(4):
     if x == 0:
         print("zero")
     elif x == 1:
@@ -185,27 +238,42 @@ while n < 2:
     n += 1
 else:
     print("fine")
-`},
-    {name:"stesso rigo",code:`x = 1; y = 2; print(x, y)
+`,
+    },
+    {
+      name: 'stesso rigo',
+      code: `x = 1; y = 2; print(x, y)
 if x: y = 3; x = 4
 print(x, y)
-`},
-    {name:"docstring",code:`"""Modulo."""
+`,
+    },
+    {
+      name: 'docstring',
+      code: `"""Modulo."""
 from __future__ import annotations
 def f():
     """Aiuto."""
     return 1
 print(__doc__, f.__doc__, f())
-`},
-    {name:"lambda",code:`v = sorted([("b", 2), ("a", 3)], key=lambda t: t[1])
+`,
+    },
+    {
+      name: 'lambda',
+      code: `v = sorted([("b", 2), ("a", 3)], key=lambda t: t[1])
 f = lambda x: x + 1
 print(v, f(2), list(map(f, [1, 2])))
-`},
-    {name:"walrus",code:`v = [1, 5, 8]
+`,
+    },
+    {
+      name: 'walrus',
+      code: `v = [1, 5, 8]
 if (n := len(v)) > 2 and (m := max(v)) > 5:
     print(n, m, [y := x for x in v], y)
-`},
-    {name:"with",code:`class A:
+`,
+    },
+    {
+      name: 'with',
+      code: `class A:
     def __enter__(self):
         print("entra")
         return 7
@@ -219,8 +287,11 @@ print("dopo")
 with open("f.txt", "w") as f:
     f.write("ciao\\n")
 print(open("f.txt").read())
-`},
-    {name:"finally",code:`def f():
+`,
+    },
+    {
+      name: 'finally',
+      code: `def f():
     try:
         raise ValueError("a")
     except ValueError as e:
@@ -233,26 +304,41 @@ try:
 except KeyError as k:
     print(k, k.__cause__)
 f()
-`},
-    {name:"moduli",code:`import geo
+`,
+    },
+    {
+      name: 'moduli',
+      code: `import geo
 from geo import area
 print(area(2, 3), geo.PI)
 geo.rotto(0)
-`,files:{"geo.py":`PI = 3
+`,
+      files: {
+        'geo.py': `PI = 3
 def area(a, b):
     r = a * b
     return r
 def rotto(x):
     return 1 / x
-`}},
-    {name:"exit",code:`import sys
+`,
+      },
+    },
+    {
+      name: 'exit',
+      code: `import sys
 print("a")
 sys.exit(3)
-`},
-    {name:"exit2",code:`import sys
+`,
+    },
+    {
+      name: 'exit2',
+      code: `import sys
 sys.exit("male")
-`},
-    {name:"sys",code:`import sys, inspect, traceback
+`,
+    },
+    {
+      name: 'sys',
+      code: `import sys, inspect, traceback
 def f():
     return sys._getframe().f_code.co_name, sys._getframe(1).f_lineno
 print(f())
@@ -262,8 +348,11 @@ print(sorted(k for k in locals() if not k.startswith("__")))
 print(eval("x + 1"))
 exec("y = x * 2")
 print(y, dir())
-`},
-    {name:"closure",code:`def fuori():
+`,
+    },
+    {
+      name: 'closure',
+      code: `def fuori():
     n = 0
     def dentro():
         nonlocal n
@@ -272,8 +361,11 @@ print(y, dir())
     return dentro
 c = fuori()
 c(); print(c())
-`},
-    {name:"decor",code:`import functools
+`,
+    },
+    {
+      name: 'decor',
+      code: `import functools
 def d(f):
     @functools.wraps(f)
     def g(*a, **k):
@@ -288,11 +380,17 @@ print(somma(1), somma(1, b=5))
 def fib(n):
     return n if n < 2 else fib(n-1) + fib(n-2)
 print(fib(30))
-`},
-    {name:"accenti",code:`perché = "è già così"
+`,
+    },
+    {
+      name: 'accenti',
+      code: `perché = "è già così"
 lunghézza = len(perché); print(perché + "!", lunghézza + "x")
-`},
-    {name:"del",code:`v = [1, 2, 3]
+`,
+    },
+    {
+      name: 'del',
+      code: `v = [1, 2, 3]
 del v[0]
 d = {"a": 1}
 del d["a"]
@@ -300,8 +398,11 @@ x = 1
 del x
 print(v, d)
 print(x)
-`},
-    {name:"unpack",code:`a, *b = [1, 2, 3]
+`,
+    },
+    {
+      name: 'unpack',
+      code: `a, *b = [1, 2, 3]
 (c, d), e = (1, 2), 3
 x = y = []
 v = [0] * 3
@@ -310,8 +411,11 @@ v[-1] = 4
 m = [[0] * 2 for _ in range(2)]
 m[1][0] = 5
 print(a, b, c, d, e, x is y, v, m)
-`},
-    {name:"async",code:`import asyncio
+`,
+    },
+    {
+      name: 'async',
+      code: `import asyncio
 async def f(x):
     await asyncio.sleep(0)
     return x + 1
@@ -329,19 +433,28 @@ try:
 except StopIteration:
     pass
 c.close()
-`},
-    {name:"ciclo lungo",code:`t = 0
+`,
+    },
+    {
+      name: 'ciclo lungo',
+      code: `t = 0
 for i in range(3000):
     t += i
 print(t)
-`},
-    {name:"infinito stampa",code:`n = 0
+`,
+    },
+    {
+      name: 'infinito stampa',
+      code: `n = 0
 while n < 5000:
     n += 1
     if n % 500 == 0:
         print(n)
-`},
-    {name:"namedtuple",code:`from collections import namedtuple, Counter, defaultdict, deque, OrderedDict
+`,
+    },
+    {
+      name: 'namedtuple',
+      code: `from collections import namedtuple, Counter, defaultdict, deque, OrderedDict
 P = namedtuple("P", "x y")
 p = P(1, y=2)
 c = Counter("abca")
@@ -354,31 +467,48 @@ from fractions import Fraction
 from decimal import Decimal
 from datetime import date
 print(Fraction(1, 3) + 1, Decimal("0.1") * 3, date(2026, 12, 22))
-`},
-    {name:"ingresso",code:`n = int(input("n? "))
+`,
+    },
+    {
+      name: 'ingresso',
+      code: `n = int(input("n? "))
 t = 0
 while n:
     t += n
     n = int(input("n? "))
 print(t)
-`,input:"3\n4\n0\n"},
-    {name:"ingresso rotto",code:`n = int(input("n? "))
+`,
+      input: '3\n4\n0\n',
+    },
+    {
+      name: 'ingresso rotto',
+      code: `n = int(input("n? "))
 print(n)
 m = input()
-`,input:"x\n"},
-    {name:"grande",code:`x = 2 ** 5000
+`,
+      input: 'x\n',
+    },
+    {
+      name: 'grande',
+      code: `x = 2 ** 5000
 y = "a" * 1000
 z = list(range(1000))
 print(len(y), len(z), x % 7)
-`},
-    {name:"alias",code:`a = [1]
+`,
+    },
+    {
+      name: 'alias',
+      code: `a = [1]
 a.append(a)
 print(a)
 d = {}
 d["io"] = d
 print(d)
-`},
-    {name:"metaclasse",code:`class M(type):
+`,
+    },
+    {
+      name: 'metaclasse',
+      code: `class M(type):
     def __call__(cls, *a):
         print("call")
         return super().__call__(*a)
@@ -400,8 +530,11 @@ class B:
 b = B()
 c = b
 print("ok")
-`},
-    {name:"eccezione utente",code:`class Vuota(Exception):
+`,
+    },
+    {
+      name: 'eccezione utente',
+      code: `class Vuota(Exception):
     def __init__(self, dove):
         super().__init__(f"pila vuota in {dove}")
         self.dove = dove
@@ -421,20 +554,29 @@ try:
 except Vuota as e:
     print(e, e.dove)
 assert p.v, "vuota"
-`},
-    {name:"fstring",code:`x = 3.14159
+`,
+    },
+    {
+      name: 'fstring',
+      code: `x = 3.14159
 n = "Ada"
 print(f"{n!r:>8} {x:.2f} {x=} {n + "!"}")
 print(f"{'a' if x > 3 else 'b'}")
-`},
-    {name:"numpy",code:`import numpy as np
+`,
+    },
+    {
+      name: 'numpy',
+      code: `import numpy as np
 a = np.arange(6).reshape(2, 3)
 b = a * 2
 b[0, 1] = 7
 m = b.mean(axis=0)
 print(a, b, m, a[1].sum())
-`},
-    {name:"oggetti che non rispondono",code:`class A:
+`,
+    },
+    {
+      name: 'oggetti che non rispondono',
+      code: `class A:
     def __repr__(self): raise ValueError("no")
 class B:
     def __len__(self): raise ValueError("no")
@@ -459,12 +601,19 @@ l=[a,b,c,d,e,f,g,h]
 s={1:a,(1,2):b}
 l.append(l);s["s"]=s
 print(len(l))
-`,expected:`9
-`},
-    {name:"avvisi",code:`x=1000
+`,
+      expected: `9
+`,
+    },
+    {
+      name: 'avvisi',
+      code: `x=1000
 print("\\W", x is 1000)
-`},
-    {name:"tipi della libreria",code:`import enum,dataclasses,collections,datetime,decimal,fractions,array,io,re,types,typing,functools,itertools,weakref,uuid,random,string,math
+`,
+    },
+    {
+      name: 'tipi della libreria',
+      code: `import enum,dataclasses,collections,datetime,decimal,fractions,array,io,re,types,typing,functools,itertools,weakref,uuid,random,string,math
 class Colore(enum.Enum): ROSSO=1; BLU="b"
 class Fl(enum.Flag): A=1; B=2
 @dataclasses.dataclass
@@ -485,8 +634,11 @@ def gen():
     yield from range(2)
 k=gen();next(k);k.send(5);list(k)
 print(c.most_common(1),dt+td,de*2,fr+1,co*co,big%97,[*r[:3]],m.group(),sorted(fs))
-`},
-    {name:"costruzioni",code:`import contextlib,asyncio,sys
+`,
+    },
+    {
+      name: 'costruzioni',
+      code: `import contextlib,asyncio,sys
 @contextlib.contextmanager
 def ctx(n):
     print("dentro",n)
@@ -566,8 +718,11 @@ def ff():
     global_+=1
 ff();print(global_)
 print("a" "b", 1 if 0 else 2, not 1, 3<4<5, 7//-2, 7%-2, 2**-1, 1_000, 0x1f, "\\N{BULLET}")
-`},
-    {name:"coroutine",code:`import asyncio,time
+`,
+    },
+    {
+      name: 'coroutine',
+      code: `import asyncio,time
 async def passo(n,t):
     print("comincia",n)
     await asyncio.sleep(t)
@@ -593,17 +748,23 @@ async def main():
 asyncio.run(main())
 loop=asyncio.new_event_loop();print(loop.run_until_complete(passo(7,0)));loop.close()
 grande=list(range(10**6));d={i:i for i in range(1000)};r=range(10**12);r2=range(10,0,-3)
-`},
-    {name:"lettere accentate",code:`class Città:
+`,
+    },
+    {
+      name: 'lettere accentate',
+      code: `class Città:
     def __init__(sé, età): sé.età = età
     def più(sé): return sé.età + 1
 perché = Città(3); quantità = [1, 2]
 for però in quantità: perché.età += però
 print(perché.più(), {"è": "😀"}, f"{perché.età=}")
-`},
+`,
+    },
   ],
-  cpp:[
-    {name:"file aperti in piu modi",code:`#include <fstream>
+  cpp: [
+    {
+      name: 'file aperti in piu modi',
+      code: `#include <fstream>
 #include <iostream>
 #include <string>
 
@@ -630,8 +791,11 @@ int main() {
     }
     return 0;
 }
-`},
-    {name:"copie",code:`#include <iostream>
+`,
+    },
+    {
+      name: 'copie',
+      code: `#include <iostream>
 #include <string>
 #include <vector>
 struct A { int x; A(int v):x(v){std::cout<<"c"<<x<<" ";} A(const A& o):x(o.x){std::cout<<"copia"<<x<<" ";} A(A&& o):x(o.x){o.x=-1;std::cout<<"sposta"<<x<<" ";} ~A(){std::cout<<"d"<<x<<" ";} };
@@ -639,8 +803,11 @@ A crea(int n){ A a(n); return a; }
 A crea2(int n){ return A(n); }
 A scegli(bool b){ A p(1), q(2); if (b) return p; return q; }
 int main(){ A a = crea(5); A b = crea2(6); A c = scegli(true); std::vector<A> v; v.push_back(a); v.push_back(crea(9)); A d = std::move(b); std::cout << d.x << "\\n"; }
-`},
-    {name:"template",code:`#include <iostream>
+`,
+    },
+    {
+      name: 'template',
+      code: `#include <iostream>
 #include <string>
 #include <vector>
 template <class T> T massimo(T a, T b) { if (a > b) return a; return b; }
@@ -652,8 +819,11 @@ int main() {
     while (!p.vuota()) std::cout << p.togli() << " ";
     std::cout << conta(1, 2, 3) << "\\n";
 }
-`},
-    {name:"lista",code:`#include <iostream>
+`,
+    },
+    {
+      name: 'lista',
+      code: `#include <iostream>
 #include <string>
 #include <vector>
 struct Nodo { int valore; Nodo* prossimo; };
@@ -664,8 +834,11 @@ int main() {
     while (testa) { Nodo* via = testa; testa = testa->prossimo; delete via; }
     std::cout << "\\n";
 }
-`},
-    {name:"puntatori",code:`#include <iostream>
+`,
+    },
+    {
+      name: 'puntatori',
+      code: `#include <iostream>
 #include <string>
 #include <vector>
 void scambia(int* a, int* b) { int t = *a; *a = *b; *b = t; }
@@ -683,8 +856,11 @@ int main() {
     int (*f)(int) = [](int z) { return z + 1; };
     std::cout << f(2) << "\\n";
 }
-`},
-    {name:"polimorfismo",code:`#include <iostream>
+`,
+    },
+    {
+      name: 'polimorfismo',
+      code: `#include <iostream>
 #include <string>
 #include <vector>
 #include <memory>
@@ -699,8 +875,11 @@ int main() {
     Forma* g = new Quadrato(1); std::cout << g->area() + t << "\\n"; delete g;
     std::shared_ptr<int> a = std::make_shared<int>(4), b = a; *b += 1; std::cout << *a << a.use_count() << "\\n";
 }
-`},
-    {name:"contenitori",code:`#include <iostream>
+`,
+    },
+    {
+      name: 'contenitori',
+      code: `#include <iostream>
 #include <string>
 #include <vector>
 #include <map>
@@ -725,8 +904,11 @@ int main() {
     for (const auto& [chiave, valore] : m) std::cout << chiave << valore << " ";
     std::cout << s.size() << p.top() << q.front() << pq.top() << l.back() << d[0] << a[2] << vb[1] << *o << std::get<1>(t) << std::get<1>(w) << b << x << y << k << "\\n";
 }
-`},
-    {name:"flusso",code:`#include <iostream>
+`,
+    },
+    {
+      name: 'flusso',
+      code: `#include <iostream>
 #include <string>
 #include <vector>
 int f(int n) { switch (n) { case 1: return 10; case 2: { int z = 5; return z; } case 3: case 4: n++; break; default: n = 0; } return n; }
@@ -742,8 +924,11 @@ fine:
     std::cout << f(1) << f(2) << f(9) << (n > 2 ? "si" : "no") << (n, 4) << "\\n";
     return 3;
 }
-`},
-    {name:"errore ubsan",code:`#include <iostream>
+`,
+    },
+    {
+      name: 'errore ubsan',
+      code: `#include <iostream>
 #include <string>
 #include <vector>
 int main() {
@@ -752,22 +937,37 @@ int main() {
     std::cout << "prima\\n";
     std::cout << v[i] << "\\n";
 }
-`},
-    {name:"errore zero",code:`#include <iostream>
+`,
+    },
+    {
+      name: 'errore zero',
+      code: `#include <iostream>
 int dividi(int a, int b) { return a / b; }
 int main() { int z = 0; std::cout << dividi(4, 2) << std::endl;   int k = 1 + dividi(1, z); }
-`},
-    {name:"traboccamento",code:`#include <iostream>
+`,
+    },
+    {
+      name: 'traboccamento',
+      code: `#include <iostream>
 int main() { int x = 2147483647; x = x + 1; std::cout << x << "\\n"; }
-`},
-    {name:"nullo",code:`struct P { int x; };
+`,
+    },
+    {
+      name: 'nullo',
+      code: `struct P { int x; };
 int main() { P* p = nullptr; int y = 2; return p->x + y; }
-`},
-    {name:"assert",code:`#include <cassert>
+`,
+    },
+    {
+      name: 'assert',
+      code: `#include <cassert>
 #include <iostream>
 int main() { int x = 3; assert(x > 2 && "ok"); std::cout << "a\\n"; assert(x == 4); }
-`},
-    {name:"eccezioni",code:`#include <iostream>
+`,
+    },
+    {
+      name: 'eccezioni',
+      code: `#include <iostream>
 #include <string>
 #include <vector>
 #include <stdexcept>
@@ -779,17 +979,26 @@ int main() {
     std::vector<int> v{1}; try { v.at(5) = 1; } catch (std::exception& e) { std::cout << "fuori\\n"; } catch (...) { }
     f(7);
 }
-`},
-    {name:"ricorsione",code:`#include <iostream>
+`,
+    },
+    {
+      name: 'ricorsione',
+      code: `#include <iostream>
 long long fatt(int n) { if (n <= 1) return 1; return n * fatt(n - 1); }
 int fib(int n) { return n < 2 ? n : fib(n - 1) + fib(n - 2); }
 void hanoi(int n, char a, char b, char c) { if (!n) return; hanoi(n - 1, a, c, b); std::cout << a << c << " "; hanoi(n - 1, b, a, c); }
 int main() { std::cout << fatt(10) << " " << fib(7) << "\\n"; hanoi(3, 'A', 'B', 'C'); }
-`},
-    {name:"infinita",code:`int f(int n) { return f(n + 1) + 1; }
+`,
+    },
+    {
+      name: 'infinita',
+      code: `int f(int n) { return f(n + 1) + 1; }
 int main() { return f(0); }
-`},
-    {name:"oggetti globali",code:`#include <iostream>
+`,
+    },
+    {
+      name: 'oggetti globali',
+      code: `#include <iostream>
 #include <vector>
 struct Punto { int x; Punto(int x): x(x) { } ~Punto() { std::cout << "via " << x << "\\n"; } };
 Punto origine(1);
@@ -800,10 +1009,14 @@ int main() {
   y = raddoppia(y);
   std::cout << y << "\\n";
 }
-`,expected:`18
+`,
+      expected: `18
 via 1
-`},
-    {name:"intestazioni di altri sistemi",code:`#include <iostream>
+`,
+    },
+    {
+      name: 'intestazioni di altri sistemi',
+      code: `#include <iostream>
 #ifdef _WIN32
 #include <windows.h>
 #else
@@ -820,9 +1033,13 @@ int main() {
 #endif
   std::cout << n << "\\n";
 }
-`,expected:`1
-`},
-    {name:"intestazione di GCC",code:`#include <bits/stdc++.h>
+`,
+      expected: `1
+`,
+    },
+    {
+      name: 'intestazione di GCC',
+      code: `#include <bits/stdc++.h>
 using namespace std;
 int main() {
   vector<int> v{3, 1, 2};
@@ -831,9 +1048,13 @@ int main() {
   regex r("a+");
   cout << v[0] << " " << norm(z) << " " << regex_match("aaa", r) << endl;
 }
-`,expected:`1 5 1
-`},
-    {name:"nomi tolti dallo standard",code:`#include <algorithm>
+`,
+      expected: `1 5 1
+`,
+    },
+    {
+      name: 'nomi tolti dallo standard',
+      code: `#include <algorithm>
 #include <functional>
 #include <iostream>
 #include <memory>
@@ -847,9 +1068,13 @@ int main() {
   for (std::size_t i = 0; i < v.size(); i++) n += v[i];
   std::cout << n + *p + u << " " << std::count_if(v.begin(), v.end(), std::bind2nd(std::greater<int>(), 2)) << "\\n";
 }
-`,expected:`22 2
-`},
-    {name:"globali",code:`#include <iostream>
+`,
+      expected: `22 2
+`,
+    },
+    {
+      name: 'globali',
+      code: `#include <iostream>
 #include <string>
 #include <vector>
 int contatore = 0; const double PI = 3.14; std::vector<int> tutti; static int nascosto = 4;
@@ -857,14 +1082,20 @@ namespace geo { int zoom = 2; int doppio(int x) { return x * zoom; } struct P { 
 enum class Colore { ROSSO, VERDE = 5, BLU }; enum Giorno { LUN, MAR };
 int prossimo() { static int n = 10; n++; contatore++; return n; }
 int main() { prossimo(); prossimo(); geo::P p; Colore c = Colore::BLU; Giorno g = MAR; if (c == Colore::BLU && g != LUN) tutti.push_back(geo::doppio(contatore)); std::cout << prossimo() << tutti[0] << p.a << static_cast<int>(c) << g << nascosto << PI << "\\n"; }
-`},
-    {name:"operatori",code:`#include <iostream>
+`,
+    },
+    {
+      name: 'operatori',
+      code: `#include <iostream>
 #include <string>
 #include <vector>
 struct Vett { double x = 0, y = 0; Vett operator+(const Vett& o) const { return {x + o.x, y + o.y}; } Vett& operator+=(const Vett& o) { x += o.x; y += o.y; return *this; } double operator[](int i) const { return i ? y : x; } bool operator==(const Vett&) const = default; explicit operator bool() const { return x != 0; } friend std::ostream& operator<<(std::ostream& o, const Vett& v) { return o << "(" << v.x << ", " << v.y << ")"; } };
 int main() { Vett a{1, 2}, b{3, 4}; Vett c = a + b; c += a; if (c) std::cout << c << c[1] << (a == b) << "\\n"; auto s = std::string("a") + "b" + std::to_string(3); s[0] = 'z'; std::cout << s << s.size() << "\\n"; }
-`},
-    {name:"algoritmi",code:`#include <iostream>
+`,
+    },
+    {
+      name: 'algoritmi',
+      code: `#include <iostream>
 #include <string>
 #include <vector>
 #include <algorithm>
@@ -884,8 +1115,11 @@ int main() {
     auto conta = [c = 0]() mutable { return ++c; }; conta(); std::cout << conta() << "\\n";
     auto g = [](auto a, auto b) { return a + b; }; std::cout << g(1, 2.5) << "\\n";
 }
-`},
-    {name:"costanti",code:`#include <iostream>
+`,
+    },
+    {
+      name: 'costanti',
+      code: `#include <iostream>
 #include <string>
 #include <vector>
 #include <array>
@@ -893,55 +1127,84 @@ constexpr int quadrato(int x) { int r = x * x; return r; }
 consteval int tre() { return 3; }
 const int N = 4;
 int main() { int a[N] = {}; std::array<int, quadrato(2)> b{}; static_assert(quadrato(3) == 9); constexpr int k = quadrato(5); switch (k) { case quadrato(5): a[N - 1] = tre(); } char c{N}; int x{a[3]}; double d = x; long l = d; unsigned u = 5u - 2; float f = 1.5f; bool t = !x || u; std::cout << a[3] << b.size() << k << int(c) << d << l << u << f << t << (long)f << "\\n"; if constexpr (sizeof(int) == 4) std::cout << "4\\n"; else std::cout << "?"; }
-`},
-    {name:"campi",code:`#include <iostream>
+`,
+    },
+    {
+      name: 'campi',
+      code: `#include <iostream>
 #include <string>
 #include <vector>
 struct B { unsigned a : 3; unsigned b : 5; }; union U { int i; float f; }; struct Ext { struct In { int k; } in; int v[2]; std::string s; };
 class Conto { double saldo = 0; static int quanti; public: Conto() { quanti++; } void versa(double x) { saldo += x; } double leggi() const { return saldo; } static int n() { return quanti; } };
 int Conto::quanti = 0;
 int main() { B b{1, 2}; b.a = b.b + 1; U u; u.i = 3; Ext e{{1}, {2, 3}, "x"}; e.in.k++; e.v[1] = e.in.k; Conto c; c.versa(5); struct Loc { int z; } l{4}; l.z *= 2; std::cout << b.a << u.i << e.v[1] << e.s << c.leggi() << Conto::n() << l.z << "\\n"; }
-`},
-    {name:"ingresso",code:`#include <iostream>
+`,
+    },
+    {
+      name: 'ingresso',
+      code: `#include <iostream>
 #include <string>
 #include <vector>
 int main() { int n; std::string s; std::cout << "n? "; std::cin >> n; int t = 0, x; for (int i = 0; i < n && std::cin >> x; i++) t += x; std::cin.ignore(); std::getline(std::cin, s); std::cout << t << s << "\\n"; int y; if (std::cin >> y) std::cout << y; else std::cout << "fine\\n"; }
-`,input:"2\n3\n4\nciao a te\nx\n"},
-    {name:"uscita",code:`#include <cstdlib>
+`,
+      input: '2\n3\n4\nciao a te\nx\n',
+    },
+    {
+      name: 'uscita',
+      code: `#include <cstdlib>
 #include <iostream>
 void g() { std::cout << "a"; std::exit(4); }
 int main() { g(); }
-`},
-    {name:"piu file",code:`#include "geo.h"
+`,
+    },
+    {
+      name: 'piu file',
+      code: `#include "geo.h"
 #include <iostream>
 int main() { Punto p{1, 2}; std::cout << somma(p) << raddoppia(4) << "\\n"; }
-`,files:{"geo.h":`#pragma once
+`,
+      files: {
+        'geo.h': `#pragma once
 struct Punto { int x, y; int s() const { return x + y; } };
 int somma(const Punto& p);
 inline int raddoppia(int k) {
     return 2 * k;
 }
-`,"geo.cpp":`#include "geo.h"
+`,
+        'geo.cpp': `#include "geo.h"
 int somma(const Punto& p) {
     int t = p.s();
     return t + raddoppia(1);
 }
-`}},
-    {name:"accenti",code:`#include <iostream>
+`,
+      },
+    },
+    {
+      name: 'accenti',
+      code: `#include <iostream>
 #include <string>
 #include <vector>
 int main() { std::string città = "è già"; int perché = 3; std::cout << città << perché + 1 << "\\n"; /* ò */ int z = perché; z++; }
-`},
-    {name:"macro",code:`#include <cstdio>
+`,
+    },
+    {
+      name: 'macro',
+      code: `#include <cstdio>
 #define MAX(a, b) ((a) > (b) ? (a) : (b))
 #define STAMPA(x) printf("%d\\n", x)
 #define PER(i, n) for (int i = 0; i < n; i++)
 int main() { int a = 3, b = 4; int m = MAX(a, b); STAMPA(m); PER(k, 3) STAMPA(k); if (a) STAMPA(MAX(a, 9)); return 0; }
-`},
-    {name:"ciclo lungo",code:`#include <iostream>
+`,
+    },
+    {
+      name: 'ciclo lungo',
+      code: `#include <iostream>
 int main() { long t = 0; for (int i = 0; i < 100000; i++) { t += i; } std::cout << t << "\\n"; }
-`},
-    {name:"mossa",code:`#include <iostream>
+`,
+    },
+    {
+      name: 'mossa',
+      code: `#include <iostream>
 #include <string>
 #include <vector>
 #include <memory>
@@ -949,11 +1212,17 @@ struct R { std::unique_ptr<int> p = std::make_unique<int>(3); std::vector<std::v
 R fai() { R r; *r.p = 8; return r; }
 int prendi(std::unique_ptr<int> q) { return *q; }
 int main() { R a = fai(); auto q = std::move(a.p); std::cout << (a.p == nullptr) << *q << prendi(std::move(q)) << a.g[1][1] << "\\n"; auto s = std::make_unique<int[]>(3); s[0] = 4; std::cout << s[0] << "\\n"; }
-`},
-    {name:"liberata",code:`#include <iostream>
+`,
+    },
+    {
+      name: 'liberata',
+      code: `#include <iostream>
 int main() { int* p = new int(5); int* q = p; delete p; p = nullptr; std::cout << (q != nullptr) << "\\n"; int* perso = new int(1); perso = nullptr; return 0; }
-`},
-    {name:"ritorni",code:`#include <iostream>
+`,
+    },
+    {
+      name: 'ritorni',
+      code: `#include <iostream>
 #include <string>
 #include <vector>
 std::string saluta(std::string n) { std::string s = "ciao " + n; return s; }
@@ -963,8 +1232,11 @@ void niente(int) { return; }
 auto coppia() { return std::pair{1, 2.5}; }
 int& primo(std::vector<int>& v) { return v[0]; }
 int main() { auto v = pari(5); primo(v) = 9; niente(1); std::cout << saluta("Ada") << v.size() << v[0] << brevi() << coppia().second << "\\n"; }
-`},
-    {name:"tipi della libreria",code:`#include <bitset>
+`,
+    },
+    {
+      name: 'tipi della libreria',
+      code: `#include <bitset>
 #include <chrono>
 #include <complex>
 #include <expected>
@@ -1013,27 +1285,38 @@ int main(){
   int array[2][3]={{1,2,3},{4,5,6}};int (*riga)[3]=array;cout<<riga[1][2]<<endl;
   struct {int h;} anonimo{3};cout<<anonimo.h<<endl;
 }
-`},
-    {name:"nomi della libreria",code:`#include <iostream>
+`,
+    },
+    {
+      name: 'nomi della libreria',
+      code: `#include <iostream>
 #include <vector>
 using namespace std;
 int log2(int n){int k=0;while(n>1){n/=2;k++;}return k;}
 double round(double x,int d){return x+d;}
 struct gcd{int a,b;};
 int main(){vector<int> v{1,2,9};for(int x:v)cout<<log2(x)<<' ';gcd g{1,2};cout<<g.a<<round(2.0,1)<<endl;}
-`,expected:`0 1 3 13
-`},
-    {name:"lettere accentate",code:`#include <iostream>
+`,
+      expected: `0 1 3 13
+`,
+    },
+    {
+      name: 'lettere accentate',
+      code: `#include <iostream>
 #include <vector>
 #include <map>
 struct Città { int età = 3; std::string più() const { return "è"; } };
 int perché(int già) { return già + 1; }
 int main() { Città c; std::vector<int> quantità{1, 2}; std::map<std::string, int> m{{"è", 1}}; for (int però : quantità) c.età += però; auto λ = [&](int x) { return x + c.età; }; std::cout << perché(c.età) << c.più() << λ(1) << m["è"] << "\\n"; }
-`,expected:`7è71
-`},
+`,
+      expected: `7è71
+`,
+    },
   ],
-  java:[
-    {name:"file in un metodo",code:`import java.io.*;
+  java: [
+    {
+      name: 'file in un metodo',
+      code: `import java.io.*;
 import java.util.*;
 
 public class Main {
@@ -1078,8 +1361,11 @@ public class Main {
         System.out.println(preso(List.of("a", "b"), 1));
     }
 }
-`},
-    {name:"oggetti e metodi",code:`import java.util.*;
+`,
+    },
+    {
+      name: 'oggetti e metodi',
+      code: `import java.util.*;
 public class Main {
     static class Conto {
         private double saldo; private final String nome; static int quanti = 0;
@@ -1108,8 +1394,11 @@ public class Main {
         a.versa(1);
     }
 }
-`},
-    {name:"cicli strani",code:`public class Main {
+`,
+    },
+    {
+      name: 'cicli strani',
+      code: `public class Main {
     public static void main(String[] args) {
         esterno:
         for (int i = 0, j = 10; i < j; i++, j--) {
@@ -1138,8 +1427,11 @@ public class Main {
     }
     static int ch(int x) { return 'a' + x; }
 }
-`},
-    {name:"switch",code:`import java.util.*;
+`,
+    },
+    {
+      name: 'switch',
+      code: `import java.util.*;
 public class Main {
     enum Giorno { LUN, MAR, DOM; boolean festa() { return this == DOM; } }
     sealed interface Forma permits Cerchio, Quadrato {}
@@ -1165,8 +1457,11 @@ public class Main {
         new Quadrato(-1);
     }
 }
-`},
-    {name:"raccolte",code:`import java.util.*;
+`,
+    },
+    {
+      name: 'raccolte',
+      code: `import java.util.*;
 import java.util.function.*;
 import java.util.stream.*;
 public class Main {
@@ -1192,8 +1487,11 @@ public class Main {
         for (Integer x : l) l.add(x);
     }
 }
-`},
-    {name:"eccezioni",code:`import java.util.*;
+`,
+    },
+    {
+      name: 'eccezioni',
+      code: `import java.util.*;
 public class Main {
     static class Fondi extends Exception { final int manca; Fondi(int m) { super("mancano " + m); manca = m; } }
     static class Risorsa implements AutoCloseable { String n; Risorsa(String n) { this.n = n; System.out.println("apre " + n); } public void close() { System.out.println("chiude " + n); } }
@@ -1209,19 +1507,31 @@ public class Main {
         prova(9);
     }
 }
-`},
-    {name:"ricorsione",code:`public class Main {
+`,
+    },
+    {
+      name: 'ricorsione',
+      code: `public class Main {
     static long fatt(int n) { return n <= 1 ? 1 : n * fatt(n - 1); }
     static int fib(int n) { if (n < 2) return n; return fib(n - 1) + fib(n - 2); }
     static void hanoi(int n, char a, char b, char c) { if (n == 0) return; hanoi(n - 1, a, c, b); System.out.print(a + "" + c + " "); hanoi(n - 1, b, a, c); }
     public static void main(String[] args) { System.out.println(fatt(10) + " " + fib(6)); hanoi(3, 'A', 'B', 'C'); System.out.println(); System.out.println(fatt(300)); }
 }
-`},
-    {name:"ricorsione senza fine",code:`public class Main { static int giu(int n) { return giu(n + 1) + 1; } public static void main(String[] args) { System.out.println("via"); giu(0); } }
-`},
-    {name:"lungo",code:`public class Main { public static void main(String[] args) { long s = 0; for (int i = 0; i < 200000; i++) { s += i % 7; } System.out.println(s); } }
-`},
-    {name:"interfacce e anonime",code:`import java.util.*;
+`,
+    },
+    {
+      name: 'ricorsione senza fine',
+      code: `public class Main { static int giu(int n) { return giu(n + 1) + 1; } public static void main(String[] args) { System.out.println("via"); giu(0); } }
+`,
+    },
+    {
+      name: 'lungo',
+      code: `public class Main { public static void main(String[] args) { long s = 0; for (int i = 0; i < 200000; i++) { s += i % 7; } System.out.println(s); } }
+`,
+    },
+    {
+      name: 'interfacce e anonime',
+      code: `import java.util.*;
 public class Main {
     interface Saluto { String di(String n); default String forte(String n) { return di(n).toUpperCase(); } static Saluto base() { return n -> "ciao " + n; } }
     static abstract class Animale { String nome; Animale(String n) { nome = n; } abstract String verso(); public String toString() { return nome + " fa " + verso(); } }
@@ -1242,8 +1552,11 @@ public class Main {
         Comparator<String> c = Comparator.comparing(String::length); System.out.println(c.compare("a", "bb"));
     }
 }
-`},
-    {name:"tipi e stringhe",code:`public class Main {
+`,
+    },
+    {
+      name: 'tipi e stringhe',
+      code: `public class Main {
     static void f(int x) { System.out.print("int "); } static void f(long x) { System.out.print("long "); } static void f(double x) { System.out.print("double "); } static void f(Object x) { System.out.print("Object "); } static void f(char x) { System.out.print("char "); } static void f(Integer x) { System.out.print("Integer "); }
     static double media(int... v) { double s = 0; for (int x : v) s += x; return v.length == 0 ? 0 : s / v.length; }
     static Integer forse(boolean b) { return b ? null : 5; }
@@ -1264,8 +1577,11 @@ public class Main {
         System.err.println("avviso");
     }
 }
-`},
-    {name:"senza classe",code:`int doppio(int x) { return x * 2; }
+`,
+    },
+    {
+      name: 'senza classe',
+      code: `int doppio(int x) { return x * 2; }
 void main() {
     int a = doppio(4);
     System.out.println("a = " + a);
@@ -1273,13 +1589,23 @@ void main() {
     nomi.add("Ada");
     for (String n : nomi) System.out.println(n);
 }
-`},
-    {name:"uscita",code:`public class Main { public static void main(String[] args) { for (int i = 0; ; i++) { System.out.println(i); if (i == 3) System.exit(4); } } }
-`},
-    {name:"ingresso",code:`import java.util.Scanner;
+`,
+    },
+    {
+      name: 'uscita',
+      code: `public class Main { public static void main(String[] args) { for (int i = 0; ; i++) { System.out.println(i); if (i == 3) System.exit(4); } } }
+`,
+    },
+    {
+      name: 'ingresso',
+      code: `import java.util.Scanner;
 public class Main { public static void main(String[] args) { Scanner in = new Scanner(System.in); System.out.print("Quanti? "); int n = in.nextInt(), t = 0; for (int i = 0; i < n; i++) { System.out.print("v" + i + "? "); t += in.nextInt(); } System.out.println("totale " + t); String r = in.nextLine(); System.out.println("[" + r + "]" + in.hasNextLine()); } }
-`,input:"2\n10\n5\n6\n7\n"},
-    {name:"generici",code:`import java.util.*;
+`,
+      input: '2\n10\n5\n6\n7\n',
+    },
+    {
+      name: 'generici',
+      code: `import java.util.*;
 public class Main {
     static class Nodo<T> { T valore; Nodo<T> dopo; Nodo(T v, Nodo<T> d) { valore = v; dopo = d; } }
     static class Pila<T> implements Iterable<T> {
@@ -1297,27 +1623,51 @@ public class Main {
         p.togli(); p.togli(); p.togli();
     }
 }
-`},
-    {name:"array nullo",code:`public class Main { int[] dati; String nome; public static void main(String[] args) { Main m = new Main(); int[][] g = new int[2][]; g[0] = new int[]{1, 2}; System.out.println(g[0][1]); System.out.println(m.nome); int[] vuoto = null; try { System.out.println(vuoto.length); } catch (NullPointerException e) { System.out.println("null"); } System.out.println(m.dati[0]); } }
-`},
-    {name:"toString chiamati",code:`public class Main { static int c = 0; static class P { int x = ++c; public String toString() { c += 10; return "P" + x; } public boolean equals(Object o) { return o instanceof P p && p.x == x; } public int hashCode() { System.out.print("h"); return x; } } public static void main(String[] a) { P p = new P(), q = new P(); System.out.println(p + "" + q + p.equals(q)); var s = new java.util.HashSet<P>(); s.add(p); s.add(p); s.add(q); System.out.println(s.size() + " " + c); } }
-`},
-    {name:"errore di compilazione",code:`public class Main { public static void main(String[] args) { int x = "a"; } }
-`},
-    {name:"due file",code:`public class Main { public static void main(String[] args) { Punto p = new Punto(1, 2); p.sposta(3, 4); System.out.println(p.x + "," + p.y + " " + Punto.fatti); } }
-`,files:{"Punto.java":`public class Punto { int x, y; static int fatti; public Punto(int x, int y) { this.x = x; this.y = y; fatti++; } public void sposta(int dx, int dy) { x += dx; y += dy; } }
-`}},
-    {name:"caso",code:`import java.util.*;
+`,
+    },
+    {
+      name: 'array nullo',
+      code: `public class Main { int[] dati; String nome; public static void main(String[] args) { Main m = new Main(); int[][] g = new int[2][]; g[0] = new int[]{1, 2}; System.out.println(g[0][1]); System.out.println(m.nome); int[] vuoto = null; try { System.out.println(vuoto.length); } catch (NullPointerException e) { System.out.println("null"); } System.out.println(m.dati[0]); } }
+`,
+    },
+    {
+      name: 'toString chiamati',
+      code: `public class Main { static int c = 0; static class P { int x = ++c; public String toString() { c += 10; return "P" + x; } public boolean equals(Object o) { return o instanceof P p && p.x == x; } public int hashCode() { System.out.print("h"); return x; } } public static void main(String[] a) { P p = new P(), q = new P(); System.out.println(p + "" + q + p.equals(q)); var s = new java.util.HashSet<P>(); s.add(p); s.add(p); s.add(q); System.out.println(s.size() + " " + c); } }
+`,
+    },
+    {
+      name: 'errore di compilazione',
+      code: `public class Main { public static void main(String[] args) { int x = "a"; } }
+`,
+    },
+    {
+      name: 'due file',
+      code: `public class Main { public static void main(String[] args) { Punto p = new Punto(1, 2); p.sposta(3, 4); System.out.println(p.x + "," + p.y + " " + Punto.fatti); } }
+`,
+      files: {
+        'Punto.java': `public class Punto { int x, y; static int fatti; public Punto(int x, int y) { this.x = x; this.y = y; fatti++; } public void sposta(int dx, int dy) { x += dx; y += dy; } }
+`,
+      },
+    },
+    {
+      name: 'caso',
+      code: `import java.util.*;
 public class Main { public static void main(String[] a) { Random r = new Random(7); int s = 0; for (int i = 0; i < 5; i++) { int d = 1 + r.nextInt(6); s += d; } System.out.println(s); long t = System.currentTimeMillis(); System.out.println(t > 0); int m = (int) (Math.random() * 3); System.out.println(m < 3); } }
-`},
-    {name:"tris",code:`import java.util.*;
+`,
+    },
+    {
+      name: 'tris',
+      code: `import java.util.*;
 public class Main {
     static char[][] g = new char[3][3];
     static boolean vince(char c) { for (int i = 0; i < 3; i++) { if (g[i][0] == c && g[i][1] == c && g[i][2] == c) return true; if (g[0][i] == c && g[1][i] == c && g[2][i] == c) return true; } return g[0][0] == c && g[1][1] == c && g[2][2] == c || g[0][2] == c && g[1][1] == c && g[2][0] == c; }
     public static void main(String[] args) { for (char[] r : g) Arrays.fill(r, '.'); int[] m = {4, 0, 2, 6, 3, 5, 1, 7, 8}; char t = 'X'; for (int k : m) { g[k / 3][k % 3] = t; if (vince(t)) { System.out.println("vince " + t); break; } t = t == 'X' ? 'O' : 'X'; } for (char[] r : g) System.out.println(new String(r)); }
 }
-`},
-    {name:"eccezioni rilanciate",code:`public class Main {
+`,
+    },
+    {
+      name: 'eccezioni rilanciate',
+      code: `public class Main {
     static int a(String s) { try { try { return Integer.parseInt(s); } catch (IllegalArgumentException e) { System.out.println("dentro"); throw new RuntimeException("d", e); } } catch (RuntimeException e) { System.out.println("ok " + e.getMessage()); } return 0; }
     static int b(String s) { try { return Integer.parseInt(s); } catch (Throwable e) { System.out.println("dentro"); throw e; } finally { System.out.println("fin"); } }
     static String c(String s) { try { try { return "" + Integer.parseInt(s); } finally { System.out.println("f1"); } } catch (RuntimeException e) { return "r"; } finally { System.out.println("f2"); } }
@@ -1334,8 +1684,11 @@ class Altri {
     static void cinque() { try { try { throw new Exception("a"); } catch (Exception e) { System.out.println("c"); throw new IllegalStateException("b"); } } catch (NullPointerException e) { System.out.println("mai"); } }
     static void prove() { System.out.println(uno("4")); try { uno("x"); } catch (RuntimeException e) { System.out.println("fuori " + e.getMessage()); } System.out.println(due(" a ") + due(" ")); tre(); System.out.println(quattro(1)); try { cinque(); } catch (IllegalStateException e) { System.out.println("fuori " + e.getMessage()); } }
 }
-`},
-    {name:"eccezioni annidate",code:`public class Main {
+`,
+    },
+    {
+      name: 'eccezioni annidate',
+      code: `public class Main {
     static int k = 0;
     static void m() { k++; throw new IllegalStateException("m" + k); }
     static void p(String s) { System.out.print(s + " "); }
@@ -1348,14 +1701,18 @@ class Altri {
     static void prova(Runnable r) { try { r.run(); } catch (RuntimeException e) { p("fuori " + e.getMessage()); } System.out.println(); }
     public static void main(String[] args) { prova(Main::uno); prova(Main::due); prova(Main::tre); prova(Main::quattro); prova(Main::cinque); prova(Main::sei); }
 }
-`,expected:`c g fuori m2 
+`,
+      expected: `c g fuori m2 
 c g fuori m4 
 c d g fuori m7 
 c d g fuori m10 
 c g fuori m11 
 x112 g112 fuori m13 
-`},
-    {name:"thread",code:`import java.util.*;
+`,
+    },
+    {
+      name: 'thread',
+      code: `import java.util.*;
 class Conto { int saldo = 0; synchronized void versa(int n) { int prima = saldo; saldo = prima + n; } }
 class Main {
     static Conto conto = new Conto();
@@ -1380,12 +1737,16 @@ class Main {
         System.out.println("Saldo " + conto.saldo);
     }
 }
-`,expected:`lambda 3
+`,
+      expected: `lambda 3
 Thread-0 finito
 Thread-1 finito
 Saldo 50
-`},
-    {name:"gruppi di thread",code:`import java.util.*;
+`,
+    },
+    {
+      name: 'gruppi di thread',
+      code: `import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.locks.*;
@@ -1447,7 +1808,8 @@ public class Main {
     ExecutorService aperto = Executors.newSingleThreadExecutor(); aperto.submit(() -> System.out.println("chiuso")); aperto.close();
   }
 }
-`,expected:`totale 55
+`,
+      expected: `totale 55
 java.util.concurrent.ExecutionException: java.lang.IllegalStateException: no / java.lang.IllegalStateException: no
 saldo 30 main
 true
@@ -1469,8 +1831,11 @@ SHA-384 cb00753f45a35e8bb5a03d699ac65007272c32ab0eded1631a8b605a43ff5bed8086072b
 java.util.concurrent.ThreadPoolExecutor true
 svegliato
 chiuso
-`},
-    {name:"cause",code:`import java.util.concurrent.*;
+`,
+    },
+    {
+      name: 'cause',
+      code: `import java.util.concurrent.*;
 public class Main {
   static class Mia extends RuntimeException { Mia(Throwable c) { super(c); } }
   static class Altra extends Exception { Altra(String m, Throwable c) { super(m, c); } }
@@ -1485,15 +1850,19 @@ public class Main {
     System.out.println(new AssertionError(base) + " " + new AssertionError(5));
   }
 }
-`,expected:`java.lang.RuntimeException: java.io.IOException: disco
+`,
+      expected: `java.lang.RuntimeException: java.io.IOException: disco
 java.io.IOException: disco
 Main$Mia: java.io.IOException: disco
 null java.lang.Error: java.io.IOException: disco
 Main$Altra java.io.IOException: disco
 java.util.concurrent.ExecutionException: java.io.IOException: disco java.lang.IllegalStateException: java.io.IOException: disco java.io.UncheckedIOException: java.io.IOException: u
 java.lang.AssertionError: java.io.IOException: disco java.lang.AssertionError: 5
-`},
-    {name:"metodi aggiunti",code:`import java.math.*;
+`,
+    },
+    {
+      name: 'metodi aggiunti',
+      code: `import java.math.*;
 import java.util.*;
 import java.util.stream.*;
 public class Main {
@@ -1512,7 +1881,8 @@ public class Main {
     List<Integer> l = List.of(1, 2, 3); System.out.println(l.parallelStream().mapToInt(x -> x).sum() + " " + l.stream().parallel().count());
   }
 }
-`,expected:`5050 30 3.0
+`,
+      expected: `5050 30 3.0
 1.41421356237309504880168872421 4 0.20 31.623 10 1.2
 -1 -1 -1
 [P[n=a, e=1], P[n=b, e=2]]
@@ -1524,8 +1894,11 @@ Illegal leading minus sign on unsigned string -1.
 String value 18446744073709551616 exceeds range of unsigned long.
 virtuale
 6 3
-`},
-    {name:"deadlock",code:`public class Main {
+`,
+    },
+    {
+      name: 'deadlock',
+      code: `public class Main {
   static final Object a = new Object(), b = new Object();
   static void prendi(Object primo, Object secondo, String chi) {
     synchronized (primo) { System.out.println(chi + " ha il primo"); try { Thread.sleep(10); } catch (InterruptedException e) { } synchronized (secondo) { System.out.println(chi + " ha tutto"); } }
@@ -1536,11 +1909,15 @@ virtuale
     System.out.println("fine di main");
   }
 }
-`,expected:`fine di main
+`,
+      expected: `fine di main
 Ada ha il primo
 Bo ha il primo
-`},
-    {name:"thread di servizio",code:`public class Main {
+`,
+    },
+    {
+      name: 'thread di servizio',
+      code: `public class Main {
   public static void main(String[] args) throws Exception {
     Thread orologio = new Thread(() -> { while (true) { try { Thread.sleep(3); } catch (InterruptedException e) { return; } } });
     orologio.setDaemon(true); orologio.start();
@@ -1549,8 +1926,11 @@ Bo ha il primo
     throw new IllegalStateException(new java.io.IOException("x"));
   }
 }
-`},
-    {name:"oggetti della libreria",code:`import java.time.*;
+`,
+    },
+    {
+      name: 'oggetti della libreria',
+      code: `import java.time.*;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.*;
@@ -1578,9 +1958,13 @@ public class Main {
     System.out.println(P.n);
   }
 }
-`,expected:`2
-`},
-    {name:"timer",code:`import java.util.*;
+`,
+      expected: `2
+`,
+    },
+    {
+      name: 'timer',
+      code: `import java.util.*;
 public class Main {
   public static void main(String[] args) throws Exception {
     Timer t = new Timer();
@@ -1589,12 +1973,16 @@ public class Main {
     System.out.println("avviato");
   }
 }
-`,expected:`avviato
+`,
+      expected: `avviato
 tic 1
 tic 2
 tic 3
-`},
-    {name:"traccia dello stack",code:`import java.util.*;
+`,
+    },
+    {
+      name: 'traccia dello stack',
+      code: `import java.util.*;
 public class Main {
   static List<String> carica(String nome) {
     List<String> out = new ArrayList<>();
@@ -1619,7 +2007,8 @@ public class Main {
     conta(2);
   }
 }
-`,expected:`java.io.FileNotFoundException: File not found: manca.txt
+`,
+      expected: `java.io.FileNotFoundException: File not found: manca.txt
 	at java.io.FileInputStream.<init>(TFileInputStream.java:37)
 	at Main.carica(Main.java:5)
 	at Main.main(Main.java:22)
@@ -1636,8 +2025,11 @@ Exception in thread "main" java.lang.NumberFormatException: For input string: "x
 	at Main.conta(Main.java:16)
 	at Main.conta(Main.java:16)
 	at Main.main(Main.java:23)
-`},
-    {name:"cartelle e Scanner",code:`import module java.base;
+`,
+    },
+    {
+      name: 'cartelle e Scanner',
+      code: `import module java.base;
 
 public class Main {
   static int visti = 0;
@@ -1664,7 +2056,8 @@ public class Main {
     Function<Integer, Integer> doppio = x -> 2 * x; System.out.println(doppio.apply(4));
   }
 }
-`,expected:`3
+`,
+      expected: `3
 prova_lab
 prova_lab/a
 prova_lab/a/b
@@ -1679,8 +2072,11 @@ riga due false y=6 [tre]
 abc,\\s*
 7 falsetrue 8.5 falsetrue 99999999999999999999 false
 8
-`},
-    {name:"thread che aspettano",code:`import java.util.*;
+`,
+    },
+    {
+      name: 'thread che aspettano',
+      code: `import java.util.*;
 import java.util.concurrent.*;
 public class Produttore {
     static final Queue<Integer> coda = new LinkedList<>();
@@ -1698,8 +2094,11 @@ public class Produttore {
         System.out.println("main ha finito");
     }
 }
-`},
-    {name:"in un pacchetto",code:`package it.unimi.prova;
+`,
+    },
+    {
+      name: 'in un pacchetto',
+      code: `package it.unimi.prova;
 import java.util.*;
 class Uno { protected int[] dati = null; }
 public class Pacco extends Uno {
@@ -1716,8 +2115,11 @@ public class Pacco extends Uno {
         IO.println("io"); System.out.println(5 / 0);
     }
 }
-`},
-    {name:"costruzioni",code:`import java.util.*;
+`,
+    },
+    {
+      name: 'costruzioni',
+      code: `import java.util.*;
 class Main{
   static int n=0;static String next(){return n<4?"r"+n++:null;}
   static class Vuota{Vuota(){} void niente(){} int a=1;}
@@ -1744,18 +2146,28 @@ class Main{
   }
   static long big(int x){return x;}
 }
-`},
-    {name:"tutto su una riga",code:`class Main{static int k;Main(){}void n(){}
+`,
+    },
+    {
+      name: 'tutto su una riga',
+      code: `class Main{static int k;Main(){}void n(){}
 public static void main(String[] a){for(int n=0;n<2;n++)for(int j=0;j<2;j++){k+=n+j;try{new Main().n();}finally{k++;}}if(k>0)System.out.println(k);}}
-`,expected:`8
-`},
-    {name:"lettere accentate",code:`import java.util.*;
+`,
+      expected: `8
+`,
+    },
+    {
+      name: 'lettere accentate',
+      code: `import java.util.*;
 public class Accenti { static int k; static class Città { int età; Città(int età) { this.età = età; } int più() { return età + 1; } }
     enum Città2 { FORLÌ, CEFALÙ }
     public static void main(String[] args) { Città perché = new Città(3); List<Integer> quantità = new ArrayList<>(List.of(1, 2)); for (int però : quantità) perché.età += però; Map<String, Integer> m = new HashMap<>(); m.put("è", 1);
         System.out.println(perché.più() + " " + m + " 😀 " + Città2.FORLÌ); try { Object o = null; o.hashCode(); } catch (NullPointerException è) { System.out.println("vuoto"); } throw new IllegalStateException("già"); } }
-`},
-    {name:"metodi per nome e terminale",code:`import java.io.Console;
+`,
+    },
+    {
+      name: 'metodi per nome e terminale',
+      code: `import java.io.Console;
 import java.util.*;
 import java.util.function.*;
 import java.util.stream.*;
@@ -1775,17 +2187,23 @@ public class Varie {
         System.out.println(Stream.of("b", "a").map(String::toUpperCase).sorted(String::compareTo).toList());
     }
 }
-`},
+`,
+    },
   ],
-  r:[
-    {name:"riciclo",code:`x <- c(1, 2, 3, 4, 5, 6)
+  r: [
+    {
+      name: 'riciclo',
+      code: `x <- c(1, 2, 3, 4, 5, 6)
 x + 10
 x * c(1, 0)
 x + c(1, 2, 3, 4)
 altezza_cm <- c(170, 182, 165)
 round(altezza_cm / 100, 2)
-`},
-    {name:"filtri",code:`eta <- c(23, 35, 41, 19, 52)
+`,
+    },
+    {
+      name: 'filtri',
+      code: `eta <- c(23, 35, 41, 19, 52)
 eta[eta > 30]
 eta[-1]
 eta[c(1, 3)]
@@ -1793,39 +2211,54 @@ which(eta > 30)
 sum(eta > 30)
 mean(eta[eta > 30])
 eta[eta > 100]
-`},
-    {name:"nomi",code:`voti <- c(anna = 28, luca = 25, sara = 30)
+`,
+    },
+    {
+      name: 'nomi',
+      code: `voti <- c(anna = 28, luca = 25, sara = 30)
 voti["luca"]
 voti[["sara"]]
 names(voti)[2] <- "marco"
 voti
 sort(voti, decreasing = TRUE)
 voti[voti >= 28]
-`},
-    {name:"copia",code:`a <- c(1, 2, 3)
+`,
+    },
+    {
+      name: 'copia',
+      code: `a <- c(1, 2, 3)
 b <- a
 b[2] <- 99
 a
 b
 a[5] <- 7
 a
-`},
-    {name:"mancanti",code:`x <- c(4, NA, 6)
+`,
+    },
+    {
+      name: 'mancanti',
+      code: `x <- c(4, NA, 6)
 mean(x)
 mean(x, na.rm = TRUE)
 is.na(x)
 x[is.na(x)] <- 0
 x
-`},
-    {name:"logici",code:`p <- c(TRUE, FALSE, NA)
+`,
+    },
+    {
+      name: 'logici',
+      code: `p <- c(TRUE, FALSE, NA)
 p & TRUE
 p | FALSE
 !p
 any(p, na.rm = TRUE)
 xor(TRUE, FALSE)
 if (isTRUE(p[1]) && !p[2]) print("ok")
-`},
-    {name:"testi",code:`nome <- "Ars Programmandi"
+`,
+    },
+    {
+      name: 'testi',
+      code: `nome <- "Ars Programmandi"
 toupper(nome)
 nchar(nome)
 strsplit(nome, " ")[[1]]
@@ -1834,8 +2267,11 @@ paste0(c("a", "b"), collapse = "+")
 sprintf("%.2f euro", 3.14159)
 sub("Ars", "ARS", nome)
 rev(strsplit("ciao", "")[[1]])
-`},
-    {name:"funzioni",code:`area <- function(base, altezza = base) {
+`,
+    },
+    {
+      name: 'funzioni',
+      code: `area <- function(base, altezza = base) {
   base * altezza
 }
 area(3)
@@ -1847,8 +2283,11 @@ quadrati <- function(v) {
   risultato
 }
 quadrati(c(2, 4, 6))
-`},
-    {name:"fattoriale",code:`fattoriale <- function(n) {
+`,
+    },
+    {
+      name: 'fattoriale',
+      code: `fattoriale <- function(n) {
   if (n <= 1) {
     return(1)
   }
@@ -1856,12 +2295,18 @@ quadrati(c(2, 4, 6))
 }
 fattoriale(5)
 sapply(1:5, fattoriale)
-`},
-    {name:"fibonacci",code:`fib <- function(n) if (n < 2) n else fib(n - 1) + fib(n - 2)
+`,
+    },
+    {
+      name: 'fibonacci',
+      code: `fib <- function(n) if (n < 2) n else fib(n - 1) + fib(n - 2)
 for (k in 0:6) cat(fib(k), "")
 cat("\\n")
-`},
-    {name:"cicli",code:`totale <- 0
+`,
+    },
+    {
+      name: 'cicli',
+      code: `totale <- 0
 for (v in c(3, 5, 7)) {
   if (v == 5) next
   totale <- totale + v
@@ -1881,8 +2326,11 @@ repeat {
 passi
 for (nome in c("a", "b")) print(nome)
 for (e in list(1, "due", TRUE)) str(e)
-`},
-    {name:"liste",code:`studente <- list(nome = "Ada", voti = c(28, 30), corso = list(nome = "R", anno = 2026))
+`,
+    },
+    {
+      name: 'liste',
+      code: `studente <- list(nome = "Ada", voti = c(28, 30), corso = list(nome = "R", anno = 2026))
 studente$nome
 studente$voti[2]
 studente$corso$anno <- 2027
@@ -1892,8 +2340,11 @@ studente$matricola <- 7
 length(studente)
 str(studente)
 lapply(studente$voti, function(v) v + 1)
-`},
-    {name:"tabella",code:`esami <- data.frame(
+`,
+    },
+    {
+      name: 'tabella',
+      code: `esami <- data.frame(
   nome = c("Ada", "Ugo", "Lia", "Teo"),
   voto = c(28, 19, 30, 24),
   corso = c("R", "R", "C", "C")
@@ -1914,8 +2365,11 @@ subset(esami, corso == "R", select = c(nome, voto))
 esami <- rbind(esami, data.frame(nome = "Zoe", voto = 27, corso = "R", promosso = TRUE))
 summary(esami)
 table(esami$corso, esami$promosso)
-`},
-    {name:"matrici",code:`m <- matrix(1:6, nrow = 2, byrow = TRUE)
+`,
+    },
+    {
+      name: 'matrici',
+      code: `m <- matrix(1:6, nrow = 2, byrow = TRUE)
 m
 dim(m)
 t(m)
@@ -1926,31 +2380,43 @@ m[1, 2] <- 0L
 rowSums(m)
 apply(m, 2, max)
 solve(matrix(c(2, 0, 0, 4), 2))
-`},
-    {name:"fattori",code:`colore <- factor(c("rosso", "blu", "rosso", "verde"), levels = c("blu", "rosso", "verde"))
+`,
+    },
+    {
+      name: 'fattori',
+      code: `colore <- factor(c("rosso", "blu", "rosso", "verde"), levels = c("blu", "rosso", "verde"))
 levels(colore)
 table(colore)
 as.integer(colore)
 colore[2]
 droplevels(colore[colore != "verde"])
-`},
-    {name:"applicazioni",code:`sapply(list(1:3, 4:9), length)
+`,
+    },
+    {
+      name: 'applicazioni',
+      code: `sapply(list(1:3, 4:9), length)
 Map(function(a, b) a + b, 1:2, 3:4)
 Reduce(\`+\`, 1:4, accumulate = TRUE)
 Filter(function(z) z > 2, c(1, 3, 5))
 do.call(rbind, list(1:2, 3:4))
 vapply(c(a = 1, b = 2), function(z) z * 2, numeric(1))
 mapply(rep, 1:3, 3:1)
-`},
-    {name:"caso",code:`set.seed(42)
+`,
+    },
+    {
+      name: 'caso',
+      code: `set.seed(42)
 x <- rnorm(20, mean = 20, sd = 4)
 summary(x)
 sd(x)
 hist(x, main = "Distribuzione")
 abline(v = mean(x), lwd = 2)
 sample(1:6, 3)
-`},
-    {name:"modello",code:`modello <- lm(mpg ~ wt, data = mtcars)
+`,
+    },
+    {
+      name: 'modello',
+      code: `modello <- lm(mpg ~ wt, data = mtcars)
 modello
 coef(modello)
 summary(modello)
@@ -1958,24 +2424,33 @@ plot(mtcars$wt, mtcars$mpg, pch = 19)
 abline(modello)
 predict(modello, data.frame(wt = 3))
 anova(modello)
-`},
-    {name:"dati di esempio",code:`head(mtcars, 3)
+`,
+    },
+    {
+      name: 'dati di esempio',
+      code: `head(mtcars, 3)
 mean(mtcars$mpg[mtcars$cyl == 4])
 boxplot(mpg ~ cyl, data = mtcars)
 with(mtcars, tapply(mpg, cyl, median))
 cor(mtcars$mpg, mtcars$hp)
 colMeans(iris[, 1:4])
 barplot(table(iris$Species))
-`},
-    {name:"prove",code:`x <- c(5.1, 4.9, 6.2, 5.8, 5.5)
+`,
+    },
+    {
+      name: 'prove',
+      code: `x <- c(5.1, 4.9, 6.2, 5.8, 5.5)
 y <- c(6.1, 5.9, 7.2, 6.8, 6.4)
 t.test(x, y)
 p <- t.test(x, y)$p.value
 if (p < 0.05) "significativo" else "non significativo"
 quantile(x)
 var(x); median(x)
-`},
-    {name:"errori catturati",code:`dividi <- function(a, b) {
+`,
+    },
+    {
+      name: 'errori catturati',
+      code: `dividi <- function(a, b) {
   if (b == 0) stop("divisione per zero")
   a / b
 }
@@ -1988,49 +2463,74 @@ risultato <- tryCatch({
   dividi(4, 0)
 }, error = function(e) conditionMessage(e), finally = cat("fatto\\n"))
 risultato
-`},
-    {name:"avvisi",code:`as.numeric("tre")
+`,
+    },
+    {
+      name: 'avvisi',
+      code: `as.numeric("tre")
 x <- c(1, 2, 3) + c(1, 2)
 f <- function(v) { warning("attento: ", v); v * 2 }
 f(3)
 suppressWarnings(f(4))
 withCallingHandlers(f(5), warning = function(w) { cat("preso:", conditionMessage(w), "\\n"); invokeRestart("muffleWarning") })
-`},
-    {name:"un’altra cartella",code:`cat(file.exists(file.path(tempdir(), "nota.txt")), "\\n")
+`,
+    },
+    {
+      name: 'un’altra cartella',
+      code: `cat(file.exists(file.path(tempdir(), "nota.txt")), "\\n")
 setwd(tempdir())
 writeLines(c("uno", "due"), "nota.txt")
 dir.create("dentro")
 cat(basename(list.files(pattern = "txt$|^dentro$")), "\\n")
 rev(readLines("nota.txt"))
-`,expected:'FALSE \ndentro nota.txt \n[1] "due" "uno"\n'},
-    {name:"avvisi ed errori dentro le funzioni",code:`radice <- function(v) { if (v < 0) warning("valore negativo: ", v); sqrt(abs(v)) }
+`,
+      expected: 'FALSE \ndentro nota.txt \n[1] "due" "uno"\n',
+    },
+    {
+      name: 'avvisi ed errori dentro le funzioni',
+      code: `radice <- function(v) { if (v < 0) warning("valore negativo: ", v); sqrt(abs(v)) }
 radici <- function(v, giri = 2) { for (i in seq_len(giri)) v <- radice(v - 1); v }
 radici(3)
 radici(radice(-4))
 divide <- function(a, b) { if (b == 0) stop("divisione per zero"); a / b }
 divide(8, 2)
 divide(radice(9), 0)
-`},
-    {name:"messaggi",code:`message("inizio")
+`,
+    },
+    {
+      name: 'messaggi',
+      code: `message("inizio")
 print("a")
 message("fine")
-`},
-    {name:"errore",code:`x <- 1:3
+`,
+    },
+    {
+      name: 'errore',
+      code: `x <- 1:3
 x[[5]]
 print("mai")
-`},
-    {name:"errore in funzione",code:`esterna <- function(z) interna(z + 1)
+`,
+    },
+    {
+      name: 'errore in funzione',
+      code: `esterna <- function(z) interna(z + 1)
 interna <- function(w) {
   if (w > 2) stop("troppo grande: ", w)
   w
 }
 esterna(1)
 esterna(5)
-`},
-    {name:"oggetto assente",code:`a <- 1
+`,
+    },
+    {
+      name: 'oggetto assente',
+      code: `a <- 1
 b + 1
-`},
-    {name:"chiusure",code:`contatore <- function() {
+`,
+    },
+    {
+      name: 'chiusure',
+      code: `contatore <- function() {
   i <- 0
   function() {
     i <<- i + 1
@@ -2042,8 +2542,11 @@ conta()
 conta()
 altra <- contatore()
 altra()
-`},
-    {name:"classi S3",code:`print.punto <- function(x, ...) cat("<", x$x, ",", x$y, ">\\n")
+`,
+    },
+    {
+      name: 'classi S3',
+      code: `print.punto <- function(x, ...) cat("<", x$x, ",", x$y, ">\\n")
 nuovo <- function(x, y) structure(list(x = x, y = y), class = "punto")
 p <- nuovo(1, 2)
 p
@@ -2051,21 +2554,30 @@ toString(unclass(p))
 "+.punto" <- function(a, b) nuovo(a$x + b$x, a$y + b$y)
 p + nuovo(3, 4)
 summary(p)
-`},
-    {name:"classi S4",code:`setClass("Conto", representation(saldo = "numeric"))
+`,
+    },
+    {
+      name: 'classi S4',
+      code: `setClass("Conto", representation(saldo = "numeric"))
 setGeneric("versa", function(conto, quanto) standardGeneric("versa"))
 setMethod("versa", "Conto", function(conto, quanto) { conto@saldo <- conto@saldo + quanto; conto })
 conto <- new("Conto", saldo = 10)
 conto <- versa(conto, 5)
 conto@saldo
 conto
-`},
-    {name:"riferimenti",code:`Conto <- setRefClass("Conto", fields = list(saldo = "numeric"), methods = list(versa = function(q) { saldo <<- saldo + q; invisible(.self) }))
+`,
+    },
+    {
+      name: 'riferimenti',
+      code: `Conto <- setRefClass("Conto", fields = list(saldo = "numeric"), methods = list(versa = function(q) { saldo <<- saldo + q; invisible(.self) }))
 k <- Conto$new(saldo = 1)
 k$versa(4)
 k$saldo
-`},
-    {name:"argomenti",code:`f <- function(...) {
+`,
+    },
+    {
+      name: 'argomenti',
+      code: `f <- function(...) {
   altri <- list(...)
   length(altri) + ..1
 }
@@ -2081,8 +2593,11 @@ pigra <- function(a, b) { if (a) "non serve" else b }
 pigra(TRUE, stop("mai valutato"))
 chiama <- function(...) match.call()
 chiama(1, z = 2)
-`},
-    {name:"stampa parziale",code:`cat("uno ")
+`,
+    },
+    {
+      name: 'stampa parziale',
+      code: `cat("uno ")
 cat("due ")
 cat("tre")
 cat("\\n")
@@ -2092,16 +2607,22 @@ invisible(5)
 (invisible(6))
 x <- 5; x
 (y <- 7)
-`},
-    {name:"date",code:`g <- as.Date("2026-12-22")
+`,
+    },
+    {
+      name: 'date',
+      code: `g <- as.Date("2026-12-22")
 g + 10
 format(g, "%d/%m/%Y")
 seq(g, by = "month", length.out = 3)
 difftime(as.Date("2027-01-01"), g, units = "days")
 g2 <- c(g, g + 1)
 weekdays(g2) == weekdays(g)
-`},
-    {name:"insiemi",code:`union(1:3, 2:5)
+`,
+    },
+    {
+      name: 'insiemi',
+      code: `union(1:3, 2:5)
 3 %in% c(1, 3)
 unique(c(1, 1, 2))
 duplicated(c(1, 1, 2))
@@ -2112,18 +2633,27 @@ range(c(3, 1, 2))
 seq(0, 1, by = 0.25)
 seq_len(4)
 rep(c("a", "b"), times = 2, each = 2)
-`},
-    {name:"switch",code:`giorno <- "mar"
+`,
+    },
+    {
+      name: 'switch',
+      code: `giorno <- "mar"
 switch(giorno, lun = 1, mar = 2, 0)
 tipo <- function(x) switch(class(x)[1], numeric = "numero", character = "testo", "altro")
 tipo(3); tipo("a"); tipo(TRUE)
-`},
-    {name:"pipe",code:`c(1, 4, 9) |> sqrt() |> sum()
+`,
+    },
+    {
+      name: 'pipe',
+      code: `c(1, 4, 9) |> sqrt() |> sum()
 quadrato <- function(x) x^2
 4 |> quadrato()
 (\\(x) x + 1)(2)
-`},
-    {name:"assegnazioni diverse",code:`x = 5
+`,
+    },
+    {
+      name: 'assegnazioni diverse',
+      code: `x = 5
 10 -> y
 assign("z", 3)
 x + y + z
@@ -2131,15 +2661,21 @@ a <- b <- 2
 a; b
 rm(a)
 exists("a")
-`},
-    {name:"grande",code:`x <- seq(0, 1, length.out = 50000)
+`,
+    },
+    {
+      name: 'grande',
+      code: `x <- seq(0, 1, length.out = 50000)
 sum(x)
 y <- x * 2
 length(y[y > 1])
 m <- matrix(runif(10000), 100)
 dim(m %*% m)
-`},
-    {name:"ordinamento",code:`ordina <- function(v) {
+`,
+    },
+    {
+      name: 'ordinamento',
+      code: `ordina <- function(v) {
   n <- length(v)
   for (i in 1:(n - 1)) {
     for (j in 1:(n - i)) {
@@ -2151,8 +2687,11 @@ dim(m %*% m)
   v
 }
 ordina(c(5, 2, 8, 1))
-`},
-    {name:"ricerca",code:`cerca <- function(v, x) {
+`,
+    },
+    {
+      name: 'ricerca',
+      code: `cerca <- function(v, x) {
   a <- 1; b <- length(v)
   while (a <= b) {
     m <- (a + b) %/% 2
@@ -2163,72 +2702,108 @@ ordina(c(5, 2, 8, 1))
 }
 cerca(c(1, 3, 5, 7, 9), 7)
 cerca(c(1, 3, 5, 7, 9), 4)
-`},
-    {name:"unione",code:`a <- data.frame(id = 1:3, x = c(10, 20, 30))
+`,
+    },
+    {
+      name: 'unione',
+      code: `a <- data.frame(id = 1:3, x = c(10, 20, 30))
 b <- data.frame(id = c(1, 3), y = c("p", "q"))
 merge(a, b)
 cbind(a, z = 3:1)
 a[a$id %in% b$id, ]
 split(a, a$x > 15)
 apply(as.matrix(a), 1, sum)
-`},
-    {name:"file",code:`write.csv(data.frame(a = 1:2, b = c("x", "y")), "prova.csv", row.names = FALSE)
+`,
+    },
+    {
+      name: 'file',
+      code: `write.csv(data.frame(a = 1:2, b = c("x", "y")), "prova.csv", row.names = FALSE)
 d <- read.csv("prova.csv")
 d
 readLines("prova.csv")
 unlink("prova.csv")
-`},
-    {name:"sink",code:`sink("s.txt"); print(1:3); cat("dentro\\n"); sink()
+`,
+    },
+    {
+      name: 'sink',
+      code: `sink("s.txt"); print(1:3); cat("dentro\\n"); sink()
 readLines("s.txt")
 capture.output(print(5))
 unlink("s.txt")
-`},
-    {name:"opzioni",code:`op <- options(digits = 3); pi; options(op); pi
+`,
+    },
+    {
+      name: 'opzioni',
+      code: `op <- options(digits = 3); pi; options(op); pi
 Sys.getenv("NON_C_E")
 nchar(Sys.time() |> format()) > 5
-`},
-    {name:"accenti",code:`città <- c("Forlì", "Cefalù")
+`,
+    },
+    {
+      name: 'accenti',
+      code: `città <- c("Forlì", "Cefalù")
 città[1]
 nchar(città)
 print("€ 5 – perché")
-`},
-    {name:"ricorsione profonda",code:`giu <- function(n) if (n == 0) 0 else 1 + giu(n - 1)
+`,
+    },
+    {
+      name: 'ricorsione profonda',
+      code: `giu <- function(n) if (n == 0) 0 else 1 + giu(n - 1)
 giu(60)
-`},
-    {name:"on.exit",code:`f <- function() { on.exit(cat("ciao\\n")); cat("dentro\\n"); invisible(1) }
+`,
+    },
+    {
+      name: 'on.exit',
+      code: `f <- function() { on.exit(cat("ciao\\n")); cat("dentro\\n"); invisible(1) }
 f()
 Recall
-`},
-    {name:"parent",code:`f <- function() { x <- 2; g <- function() parent.frame(); identical(g(), environment()) }
+`,
+    },
+    {
+      name: 'parent',
+      code: `f <- function() { x <- 2; g <- function() parent.frame(); identical(g(), environment()) }
 f()
 f2 <- function() { y <- 1; sys.function() }
 class(f2())
 nargs2 <- function(a, b, c) nargs()
 nargs2(1, 2)
-`},
-    {name:"grafici insieme",code:`par(mfrow = c(1, 2))
+`,
+    },
+    {
+      name: 'grafici insieme',
+      code: `par(mfrow = c(1, 2))
 plot(1:10, (1:10)^2, type = "b")
 lines(1:10, 1:10, col = "red")
 legend("topleft", legend = "a")
 curve(sin, 0, pi)
 layout(1)
-`},
-    {name:"espressioni",code:`e <- quote(a + b)
+`,
+    },
+    {
+      name: 'espressioni',
+      code: `e <- quote(a + b)
 class(e)
 a <- 2; b <- 3
 eval(e)
 f <- y ~ x + z
 all.vars(f)
 body(function(x) x + 1)
-`},
-    {name:"commenti e righe vuote",code:`
+`,
+    },
+    {
+      name: 'commenti e righe vuote',
+      code: `
 # solo un commento
 
 x <- 1 # in coda
 
 x
-`},
-    {name:"blocchi",code:`{
+`,
+    },
+    {
+      name: 'blocchi',
+      code: `{
   a <- 1
   a + 1
 }
@@ -2240,8 +2815,11 @@ if (a > 0) {
 if (FALSE) 1
 f <- function() NULL
 f()
-`},
-    {name:"sostituzioni",code:`x <- 1:6
+`,
+    },
+    {
+      name: 'sostituzioni',
+      code: `x <- 1:6
 dim(x) <- c(2, 3)
 x
 dimnames(x) <- list(c("a", "b"), NULL)
@@ -2251,15 +2829,21 @@ attr(x, "nota") <- "ciao"
 attributes(x)$nota
 is.na(x) <- 2
 x
-`},
-    {name:"stringhe multiple",code:`testo <- "riga uno
+`,
+    },
+    {
+      name: 'stringhe multiple',
+      code: `testo <- "riga uno
 riga due"
 cat(testo, "\\n")
 sprintf("%s ha %d anni", c("Ada", "Ugo"), c(30L, 41L))
 formatC(3.14159, digits = 3, format = "f")
 format(1234567.891, big.mark = ".")
-`},
-    {name:"interi e tipi",code:`class(5L); class(5); class("a"); class(TRUE); class(NULL); class(sum)
+`,
+    },
+    {
+      name: 'interi e tipi',
+      code: `class(5L); class(5); class("a"); class(TRUE); class(NULL); class(sum)
 5L / 2L
 5L %/% 2L
 .1 + .2 == .3
@@ -2268,8 +2852,11 @@ as.integer("12") + 1L
 typeof(1:3 + 0.5)
 1 / 0; -1 / 0; 0 / 0
 sqrt(2)^2 == 2
-`},
-    {name:"primo script",code:`altezza <- c(1.62, 1.75, 1.80, 1.68)
+`,
+    },
+    {
+      name: 'primo script',
+      code: `altezza <- c(1.62, 1.75, 1.80, 1.68)
 peso <- c(55, 72, 80, 61)
 bmi <- peso / altezza^2
 bmi
@@ -2291,8 +2878,11 @@ d$eta <- d$eta + 1
 d
 log(-1)
 stop("basta")
-`},
-    {name:"molti passaggi",code:`v <- numeric(20)
+`,
+    },
+    {
+      name: 'molti passaggi',
+      code: `v <- numeric(20)
 s <- 0
 for (i in 1:300) {
   k <- i %% 20 + 1
@@ -2300,8 +2890,11 @@ for (i in 1:300) {
   s <- s + v[k]
 }
 s
-`},
-    {name:"istruzioni diverse",code:`fatt <- function(n) {
+`,
+    },
+    {
+      name: 'istruzioni diverse',
+      code: `fatt <- function(n) {
   if (n <= 1) return(1)
   n * fatt(n - 1)
 }
@@ -2343,8 +2936,11 @@ rm(s)
 NULL
 summary(lm(y ~ z, d))$r.squared
 rompi(8)
-`},
-    {name:"condizioni",code:`rompi <- function(q) stop("no: ", q)
+`,
+    },
+    {
+      name: 'condizioni',
+      code: `rompi <- function(q) stop("no: ", q)
 r <- tryCatch(rompi(7), error = function(e) print(e))
 tryCatch(stop("qui"), error = function(e) print(e))
 try(rompi(8), silent = FALSE)
@@ -2358,11 +2954,17 @@ tryCatch({ log("a") }, error = function(e) print(e))
 h <- function() { x <- 1; k <- function() x <<- x + 1; k(); x }
 h()
 rompi(9)
-`},
-    {name:"profondità",code:`giu <- function(n) if (n == 0) 0 else 1 + giu(n - 1)
+`,
+    },
+    {
+      name: 'profondità',
+      code: `giu <- function(n) if (n == 0) 0 else 1 + giu(n - 1)
 for (n in c(20, 30, 40, 50, 60, 80, 100, 130)) cat(n, tryCatch(giu(n), error = function(e) conditionMessage(e)), '\\n')
-`},
-    {name:"argomenti pigri",code:`g <- function(n) { cat("g", n, "\\n"); n * 10 }
+`,
+    },
+    {
+      name: 'argomenti pigri',
+      code: `g <- function(n) { cat("g", n, "\\n"); n * 10 }
 f <- function(n, x) if (n == 0) x else f(n - 1, g(n))
 f(3, g(9))
 due <- function(a, b) { print("prima"); a + b }
@@ -2384,8 +2986,11 @@ w <- c(1, 2)
 cambia <- function(v) { v[2] <- 0; w[1] <<- 7; v }
 cambia(w)
 w
-`},
-    {name:"testo delle funzioni",code:`f <- function(x)   x+1   # nota
+`,
+    },
+    {
+      name: 'testo delle funzioni',
+      code: `f <- function(x)   x+1   # nota
 f
 print(f)
 g <- function(a) { # apre
@@ -2393,8 +2998,11 @@ g <- function(a) { # apre
 g
 identical(attributes(f), attributes(g))
 is.null(attr(f, "srcref"))
-`},
-    {name:"tabelle e riciclo",code:`esami <- data.frame(
+`,
+    },
+    {
+      name: 'tabelle e riciclo',
+      code: `esami <- data.frame(
   nome = c("Ada", "Ugo", "Lia", "Teo"),
   voto = c(28, 19, 30, 24),
   corso = c("R", "R", "C", "C")
@@ -2410,31 +3018,46 @@ m <- matrix(1:12, 3)
 hist(x)
 abline(v = 12)
 head(mtcars)
-`},
-    {name:"ricorsione senza fine",code:`f <- function() f()
+`,
+    },
+    {
+      name: 'ricorsione senza fine',
+      code: `f <- function() f()
 f()
-`},
-    {name:"ricorsione presa",code:`f <- function(n) { x <- n + 1; f(x) }
+`,
+    },
+    {
+      name: 'ricorsione presa',
+      code: `f <- function(n) { x <- n + 1; f(x) }
 tryCatch(f(1), error = function(e) cat("preso:", conditionMessage(e), "\\n"))
 print("dopo")
-`},
-    {name:"ambienti",code:`e <- new.env()
+`,
+    },
+    {
+      name: 'ambienti',
+      code: `e <- new.env()
 e$x <- 5
 assign("y", 2, envir = e)
 sort(ls(e))
 get("x", envir = e) + e[["y"]]
 exists("z", envir = e)
 rm(e)
-`},
-    {name:"valori mancanti",code:`w <- lapply(strsplit(c("a b", "c"), " "), function(x) { length(x) <- 2; x })
+`,
+    },
+    {
+      name: 'valori mancanti',
+      code: `w <- lapply(strsplit(c("a b", "c"), " "), function(x) { length(x) <- 2; x })
 m <- matrix(unlist(w), 2, byrow = TRUE)
 f <- factor(c("a", NA, "b"))
 d <- data.frame(n = c(1, NA), t = c(NA, "x"))
 i <- c(NA_integer_, 1L); z <- c(NA, 1+2i); g <- as.Date(c("2024-01-01", NA))
 lungo <- strrep("abc", 5000); emo <- "\\u00e8 \\U1F600"
 print(d)
-`},
-    {name:"scritture dirette",code:`d <- data.frame(a = 1:2, b = c("x", "\\u00e8"))
+`,
+    },
+    {
+      name: 'scritture dirette',
+      code: `d <- data.frame(a = 1:2, b = c("x", "\\u00e8"))
 write.csv(d, row.names = FALSE)
 cat("prima\\n"); message("in mezzo"); cat("dopo\\n")
 write.table(d)
@@ -2443,20 +3066,29 @@ dump("d", "")
 writeLines(c("u", "v"))
 f <- function() { cat("dentro\\n"); warning("attento"); cat("ancora\\n") }
 f()
-`},
-    {name:"limite durante una stampa",code:`f <- function(n) { s <- 0; for (i in 1:n) s <- s + i; s }
+`,
+    },
+    {
+      name: 'limite durante una stampa',
+      code: `f <- function(n) { s <- 0; for (i in 1:n) s <- s + i; s }
 cat("totale", f(900), "\\n")
 cat("fine\\n")
-`},
-    {name:"promesse",code:`delayedAssign("pigro", { cat("calcolato\\n"); 5 })
+`,
+    },
+    {
+      name: 'promesse',
+      code: `delayedAssign("pigro", { cat("calcolato\\n"); 5 })
 x <- 1
 x <- x + pigro
 y <- list(1, "a", NULL)
 g <- function(a, b) { if (missing(b)) a else a + b }
 g(2)
 g(2, { cat("ora\\n"); 3 })
-`},
-    {name:"blocchi di codice",code:`rm(list = ls())
+`,
+    },
+    {
+      name: 'blocchi di codice',
+      code: `rm(list = ls())
 misura <- function(espr) { prima <- 1; r <- espr; cat('fatto', r, '\\n'); invisible(r) }
 x <- 5
 misura({ y <- x * 2; y + 1 })
@@ -2476,6 +3108,7 @@ w <- function(e) suppressWarnings({ e })
 w({ as.numeric('a') })
 local({ p <- 1; q <- function(u) { u * p }; q({ p + 1 }) })
 sapply(1:2, function(i) { i * 2 })
-`},
+`,
+    },
   ],
 };

@@ -6,15 +6,14 @@ Arguments choose the languages, for example: python3 tests/execution.py python
 A second word after a colon restricts the programs: python3 tests/execution.py python:gen
 With en/ the programs of the English pages are followed and every sentence must be in English: python3 tests/execution.py en/java
 """
+
 import os
 import re
 import runpy
 import shutil
 import sys
-from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
-
 from served import ROOT, SITE
 
 common = runpy.run_path(str(ROOT / 'tests/navigation.py'))
@@ -26,11 +25,16 @@ expect.set_options(timeout=20000)
 def follow(browser, url, language, only, tongue=''):
     page = browser.new_page()
     page.goto(url + tongue + ('r.html' if language == 'banco' else f'lab.html?linguaggio={language}'))
-    result = page.evaluate("async ([id, only]) => { const runs = await import(new URL((document.documentElement.lang === 'en' ? '../' : '') + 'tests/lessons-run.mjs', location.href).href); return id === 'banco' ? runs.followScripts(only) : ['assembly', 'arm'].includes(id) ? runs.followProcessor(id, only) : runs.follow(id, only); }", [language, only])
+    result = page.evaluate(
+        "async ([id, only]) => { const runs = await import(new URL((document.documentElement.lang === 'en' ? '../' : '') + 'tests/lessons-run.mjs', location.href).href); return id === 'banco' ? runs.followScripts(only) : ['assembly', 'arm'].includes(id) ? runs.followProcessor(id, only) : runs.follow(id, only); }",
+        [language, only],
+    )
     page.close()
     assert not result['problems'], '\n'.join(result['problems'])
     count = result['count']
-    report(f"{language}{' in inglese' if tongue else ''}: {count['programs']} programmi, {count['steps']} passaggi come in un’esecuzione ordinaria, con tutte le viste")
+    report(
+        f'{language}{" in inglese" if tongue else ""}: {count["programs"]} programmi, {count["steps"]} passaggi come in un’esecuzione ordinaria, con tutte le viste'
+    )
 
 
 class Follower(Student):
@@ -41,7 +45,9 @@ class Follower(Student):
         self.ui('.machine-bar select').select_option(name)
 
     def stop_at(self, text):
-        self.ui('#editor').evaluate('(e, text) => { e.focus(); const at = e.value.indexOf(text); e.setSelectionRange(at, at); }', text)
+        self.ui('#editor').evaluate(
+            '(e, text) => { e.focus(); const at = e.value.indexOf(text); e.setSelectionRange(at, at); }', text
+        )
         self.page.keyboard.press('F9')
 
     def phase(self, name):
@@ -55,10 +61,15 @@ class Follower(Student):
 
     def row(self, name):
         """The value of a name in the tables under the drawing."""
-        return self.page.locator('#inspector .data tr').filter(has=self.page.get_by_role('rowheader', name=name, exact=True)).locator('.value').first
+        return (
+            self.page.locator('#inspector .data tr')
+            .filter(has=self.page.get_by_role('rowheader', name=name, exact=True))
+            .locator('.value')
+            .first
+        )
 
 
-PYTHON = '''def media(v):
+PYTHON = """def media(v):
     s = 0
     for x in v:
         s = s + x
@@ -68,10 +79,17 @@ a = [7, 9]
 b = a
 b.append(8)
 print("media", media(a))
-'''
+"""
 
 
-LEVELS = [['Disegno', 'Perché', 'Lavoro'], ['Istruzioni', 'Bit', 'Nucleo'], ['Cache', 'RAM'], ['Sistema operativo'], ['Disco', 'Schermo', 'Tastiera'], ['Scheda madre', 'Corrente', 'Tempi', 'Accensione']]
+LEVELS = [
+    ['Disegno', 'Perché', 'Lavoro'],
+    ['Istruzioni', 'Bit', 'Nucleo'],
+    ['Cache', 'RAM'],
+    ['Sistema operativo'],
+    ['Disco', 'Schermo', 'Tastiera'],
+    ['Scheda madre', 'Corrente', 'Tempi', 'Accensione'],
+]
 
 
 def beside(page, name):
@@ -88,7 +106,7 @@ def road(page, text):
     expect(page.locator('.road-scene .machine-drawing')).to_contain_text(text, timeout=30000)
 
 
-LANGUAGE_ERROR = '''def media(v):
+LANGUAGE_ERROR = """def media(v):
     return sum(v) / len(v)
 
 print("inizio", end="")
@@ -98,7 +116,7 @@ try:
 except ZeroDivisionError:
     print("vuota")
 print(somma)
-'''
+"""
 
 
 def below_python(lab):
@@ -141,7 +159,7 @@ def below_python(lab):
 def python(browser, url):
     context = browser.new_context(viewport={'width': 1366, 'height': 768})
     lab = Follower(context, url).open('python')
-    ui, page = lab.ui, lab.page
+    ui = lab.ui
     lab.write(PYTHON)
     # Slow motion: phases with their colours, sentences with the values of this program.
     ui('#watch').click()
@@ -150,8 +168,24 @@ def python(browser, url):
     lab.words('Python registra la funzione media')
     lab.words('Nasce in memoria una lista con 2 elementi', timeout=30000)
     names = ui('.phases .phase').all_text_contents()
-    assert names == ['Legge, non usata', 'Valuta, non usata', 'Chiama, non usata', 'Crea', 'Assegna', 'Stampa, non usata'], names
-    assert len(set(ui('.phases .phase').evaluate_all("all => all.map(e => getComputedStyle(e).getPropertyValue('--phase'))"))) == 6
+    assert names == [
+        'Legge, non usata',
+        'Valuta, non usata',
+        'Chiama, non usata',
+        'Crea',
+        'Assegna',
+        'Stampa, non usata',
+    ], names
+    assert (
+        len(
+            set(
+                ui('.phases .phase').evaluate_all(
+                    "all => all.map(e => getComputedStyle(e).getPropertyValue('--phase'))"
+                )
+            )
+        )
+        == 6
+    )
     lab.words('b indica la lista: lo stesso oggetto di a', timeout=30000)
     ui('#watch').click()
     lab.says('In pausa alla riga 9')
@@ -185,7 +219,9 @@ def python(browser, url):
     expect(ui('#output')).to_contain_text('1.5')
 
     # Questions: the execution goes on from where it was, without repeating what is on the screen.
-    lab.write('n = int(input("Quanti? "))\nt = 0\nfor i in range(n):\n    t += int(input(f"Valore {i}: "))\nprint("totale", t)\n')
+    lab.write(
+        'n = int(input("Quanti? "))\nt = 0\nfor i in range(n):\n    t += int(input(f"Valore {i}: "))\nprint("totale", t)\n'
+    )
     ui('#step').click()
     lab.pace('rapida')
     ui('#watch').click()
@@ -226,7 +262,9 @@ def python(browser, url):
     assert 'di nuovo' in ui('#output').inner_text()
     below_python(lab)
     # An error: where it starts, how it goes through the calls, and its explanation as in an ordinary run.
-    lab.write('def f(x):\n    return 10 / x\n\ntry:\n    f(0)\nexcept ZeroDivisionError:\n    print("zero")\nf("a")\n')
+    lab.write(
+        'def f(x):\n    return 10 / x\n\ntry:\n    f(0)\nexcept ZeroDivisionError:\n    print("zero")\nf("a")\n'
+    )
     ui('#step').click()
     lab.pace('rapida')
     ui('#watch').click()
@@ -251,7 +289,9 @@ def python(browser, url):
     context.close()
 
     # On a phone, without movement for those who ask for it.
-    context = browser.new_context(viewport={'width': 390, 'height': 800}, has_touch=True, is_mobile=True, reduced_motion='reduce')
+    context = browser.new_context(
+        viewport={'width': 390, 'height': 800}, has_touch=True, is_mobile=True, reduced_motion='reduce'
+    )
     lab = Follower(context, url).open('python')
     lab.page.locator('.areas-bar').get_by_role('button', name='Codice').tap()
     lab.write(PYTHON)
@@ -262,10 +302,12 @@ def python(browser, url):
     assert lab.page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     assert not lab.errors, lab.errors
     context.close()
-    report('python: rallentatore, tempo, domande, punti di arresto, programmi lunghi, errori, moduli; portatile e telefono')
+    report(
+        'python: rallentatore, tempo, domande, punti di arresto, programmi lunghi, errori, moduli; portatile e telefono'
+    )
 
 
-CPP = '''#include <iostream>
+CPP = """#include <iostream>
 #include <vector>
 
 void scambia(int* a, int& b) {
@@ -285,7 +327,7 @@ int main() {
     delete p;
     return 0;
 }
-'''
+"""
 
 
 def cpp(browser, url):
@@ -319,7 +361,9 @@ def cpp(browser, url):
     lab.says('Programma terminato')
     assert ui('#output').text_content().count('totale 30') == 1
     # A mistake stops the drawing at its line; the message keeps the column of the source.
-    lab.write('#include <iostream>\nint main() {\n    int v[3] = {1, 2, 3}, i = 3;\n    std::cout << "prima\\n";\n    std::cout << v[i];\n}\n')
+    lab.write(
+        '#include <iostream>\nint main() {\n    int v[3] = {1, 2, 3}, i = 3;\n    std::cout << "prima\\n";\n    std::cout << v[i];\n}\n'
+    )
     ui('#step').click()
     lab.pace('rapida')
     ui('#watch').click()
@@ -329,7 +373,9 @@ def cpp(browser, url):
     text = ui('#output').inner_text()
     assert 'main.cpp:5:18: runtime error: index 3 out of bounds' in text, text
     # Questions, breakpoints, and a program with an error of the compiler.
-    lab.write('#include <iostream>\nint main() {\n    int n, t = 0, x;\n    std::cout << "Quanti? ";\n    std::cin >> n;\n    for (int i = 0; i < n; i++) {\n        std::cin >> x;\n        t += x;\n    }\n    std::cout << "totale " << t;\n}\n')
+    lab.write(
+        '#include <iostream>\nint main() {\n    int n, t = 0, x;\n    std::cout << "Quanti? ";\n    std::cin >> n;\n    for (int i = 0; i < n; i++) {\n        std::cin >> x;\n        t += x;\n    }\n    std::cout << "totale " << t;\n}\n'
+    )
     lab.stop_at('t += x')
     ui('#run').click()
     for value in ('2', '10'):
@@ -354,7 +400,7 @@ def cpp(browser, url):
     report('cpp: puntatori e riferimenti, vettori, heap, errori, domande e punti di arresto')
 
 
-R = '''voti <- c(24, 30, 27)
+R = """voti <- c(24, 30, 27)
 voti + c(1, 2, 3)
 alti <- voti[voti > 25]
 copia <- voti
@@ -367,16 +413,19 @@ for (i in 1:2) cat("giro", i, "\\n")
 esami <- data.frame(nome = c("Ada", "Ugo"), voto = c(30, 24))
 esami$lode <- esami$voto > 29
 hist(voti)
-'''
+"""
 
 
 class Reader:
     """The page of R, with the script told one step at a time."""
+
     def __init__(self, context, url):
         self.page = context.new_page()
         self.errors = []
         self.page.on('pageerror', lambda error: self.errors.append(str(error)))
-        self.page.on('console', lambda message: self.errors.append(message.text) if message.type == 'error' else None)
+        self.page.on(
+            'console', lambda message: self.errors.append(message.text) if message.type == 'error' else None
+        )
         self.page.goto(url + 'r.html')
         self.ui = self.page.locator
 
@@ -385,7 +434,9 @@ class Reader:
         self.ui(button).click()
 
     def slide(self, n):
-        self.ui('#trace-view .time').evaluate("(e, n) => { e.value = n; e.dispatchEvent(new Event('input')); }", n)
+        self.ui('#trace-view .time').evaluate(
+            "(e, n) => { e.value = n; e.dispatchEvent(new Event('input')); }", n
+        )
 
     def words(self, text, **more):
         expect(self.ui('#trace-view .step-words')).to_contain_text(text, **more)
@@ -436,7 +487,9 @@ def r(browser, url):
     expect(ui('#output')).to_contain_text('[1] 2')
 
     # Questions, with the same random numbers when the program is taken up again.
-    lab.write('x <- runif(1)\nn <- as.integer(readline("Quanti? "))\nt <- 0\nfor (i in seq_len(n)) {\n  t <- t + as.numeric(readline(paste0("Valore ", i, ": ")))\n}\ncat("totale", t, "\\n")\n')
+    lab.write(
+        'x <- runif(1)\nn <- as.integer(readline("Quanti? "))\nt <- 0\nfor (i in seq_len(n)) {\n  t <- t + as.numeric(readline(paste0("Valore ", i, ": ")))\n}\ncat("totale", t, "\\n")\n'
+    )
     ui('#step').click()
     lab.pace('rapida')
     ui('#watch').click()
@@ -476,14 +529,23 @@ def r(browser, url):
 
     # A drawing made of thousands of commands reaches the page whole, as the same drawing made by one.
     drawn = []
-    for commands in ('for (i in 1:3000) points(x[i], y[i], col = i %% 8 + 1)', 'points(x, y, col = 1:3000 %% 8 + 1)'):
-        lab.run('set.seed(5); x <- runif(3000); y <- runif(3000)\nplot(NA, xlim = 0:1, ylim = 0:1)\n' + commands + '\n')
+    for commands in (
+        'for (i in 1:3000) points(x[i], y[i], col = i %% 8 + 1)',
+        'points(x, y, col = 1:3000 %% 8 + 1)',
+    ):
+        lab.run(
+            'set.seed(5); x <- runif(3000); y <- runif(3000)\nplot(NA, xlim = 0:1, ylim = 0:1)\n'
+            + commands
+            + '\n'
+        )
         expect(ui('#output img')).to_have_count(1)
-        drawn.append(page.evaluate('''async () => {
+        drawn.append(
+            page.evaluate("""async () => {
             const image = document.querySelector('#output img'); await image.decode();
             const sheet = new OffscreenCanvas(image.naturalWidth, image.naturalHeight), pen = sheet.getContext('2d');
             pen.drawImage(image, 0, 0); return [...pen.getImageData(0, 0, sheet.width, sheet.height).data.filter((_, i) => i % 41 === 0)];
-        }'''))
+        }""")
+        )
     assert len(drawn[0]) == len(drawn[1]) > 50000 and max(abs(a - b) for a, b in zip(*drawn)) < 16
     # Figures without end: the first ones are shown, and the page says so.
     lab.run('for (i in 1:60) plot(i)\ncat("fine\\n")\n')
@@ -506,7 +568,9 @@ def r(browser, url):
     context.close()
 
     # On a phone, without movement for those who ask for it.
-    context = browser.new_context(viewport={'width': 390, 'height': 800}, has_touch=True, is_mobile=True, reduced_motion='reduce')
+    context = browser.new_context(
+        viewport={'width': 390, 'height': 800}, has_touch=True, is_mobile=True, reduced_motion='reduce'
+    )
     lab = Follower(context, url).open('r')
     lab.page.locator('.areas-bar').get_by_role('button', name='Codice').tap()
     lab.write(R)
@@ -518,13 +582,15 @@ def r(browser, url):
     assert lab.page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     assert not lab.errors, lab.errors
     context.close()
-    report('r: vettori, copie, ambienti, figure, domande, punti di arresto, programmi lunghi, errori; portatile e telefono')
+    report(
+        'r: vettori, copie, ambienti, figure, domande, punti di arresto, programmi lunghi, errori; portatile e telefono'
+    )
 
 
 def bench(browser, url):
     context = browser.new_context(viewport={'width': 1366, 'height': 800})
     lab = Reader(context, url)
-    ui, page = lab.ui, lab.page
+    ui = lab.ui
     expect(ui('#run-slow')).to_be_enabled(timeout=90000)
     lab.follow(R)
     # Slow motion begins by itself; the script has run once and its results are in the console.
@@ -573,7 +639,9 @@ def bench(browser, url):
     expect(ui('#console-output')).to_contain_text('sum(v) / length(v)')
     # A part of the script, with the numbers of its lines; what is edited no longer has a line marked.
     ui('#editor').fill(R + 'voti * 2\n')
-    ui('#editor').evaluate("e => { e.focus(); e.setSelectionRange(e.value.indexOf('voti * 2'), e.value.length); }")
+    ui('#editor').evaluate(
+        "e => { e.focus(); e.setSelectionRange(e.value.indexOf('voti * 2'), e.value.length); }"
+    )
     ui('#run-slow').click()
     lab.words('24 * 2 dà 48', timeout=30000)
     expect(ui('#trace-view .step-code')).to_contain_text('riga 14')
@@ -601,7 +669,9 @@ def bench(browser, url):
     context.close()
 
     # On a phone, without movement for those who ask for it.
-    context = browser.new_context(viewport={'width': 390, 'height': 800}, has_touch=True, is_mobile=True, reduced_motion='reduce')
+    context = browser.new_context(
+        viewport={'width': 390, 'height': 800}, has_touch=True, is_mobile=True, reduced_motion='reduce'
+    )
     lab = Reader(context, url)
     expect(lab.ui('#quick-slow')).to_be_enabled(timeout=90000)
     lab.follow(R, '#quick-slow')
@@ -612,10 +682,12 @@ def bench(browser, url):
     assert lab.page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     assert not lab.errors, lab.errors
     context.close()
-    report('r: vettori e banco, filtri, copie, funzioni, tabelle, grafici, errori, script lunghi; portatile e telefono')
+    report(
+        'r: vettori e banco, filtri, copie, funzioni, tabelle, grafici, errori, script lunghi; portatile e telefono'
+    )
 
 
-JAVA = '''import java.util.*;
+JAVA = """import java.util.*;
 
 public class Main {
     static class Punto {
@@ -640,7 +712,7 @@ public class Main {
         try { a.sposta(1); } catch (NullPointerException e) { System.out.println("preso"); }
     }
 }
-'''
+"""
 
 
 def java(browser, url):
@@ -658,6 +730,7 @@ def java(browser, url):
             if f'riga {line}' in ui('.step-code').inner_text() and text in ui('.step-words').inner_text():
                 return n
         raise AssertionError(f'riga {line}: {text}')
+
     # An object with two names: the constructor, the shared reference, a change seen from both.
     at(6, 'Comincia il costruttore di Punto')
     at(14, 'b riceve un riferimento all’oggetto Punto, lo stesso di a')
@@ -674,7 +747,9 @@ def java(browser, url):
     lab.says('Programma terminato')
     assert ui('#output').text_content().count('preso') == 1, ui('#output').text_content()
     # A question, a breakpoint in the loop that reads, and a mistake of the compiler.
-    lab.write('import java.util.Scanner;\npublic class Main {\n    public static void main(String[] args) {\n        Scanner in = new Scanner(System.in);\n        System.out.print("Quanti? ");\n        int n = in.nextInt(), t = 0;\n        for (int i = 0; i < n; i++) {\n            int x = in.nextInt();\n            t += x;\n        }\n        System.out.println("totale " + t);\n    }\n}\n')
+    lab.write(
+        'import java.util.Scanner;\npublic class Main {\n    public static void main(String[] args) {\n        Scanner in = new Scanner(System.in);\n        System.out.print("Quanti? ");\n        int n = in.nextInt(), t = 0;\n        for (int i = 0; i < n; i++) {\n            int x = in.nextInt();\n            t += x;\n        }\n        System.out.println("totale " + t);\n    }\n}\n'
+    )
     lab.stop_at('t += x')
     ui('#run').click()
     for value in ('2', '10'):
@@ -696,10 +771,13 @@ def java(browser, url):
     lab.says('ci sono errori da correggere', timeout=90000)
     assert not lab.errors, lab.errors
     context.close()
-    report('java: oggetti e riferimenti, polimorfismo, eccezioni, garbage collector, domande e punti di arresto')
+    report(
+        'java: oggetti e riferimenti, polimorfismo, eccezioni, garbage collector, domande e punti di arresto'
+    )
 
 
-MACHINES = {'assembly': """section .data
+MACHINES = {
+    'assembly': """section .data
     testo db "ciao", 10
     conto dq 42
 section .text
@@ -715,7 +793,8 @@ _start:
     mov rax, 60
     mov rdi, 0
     syscall
-""", 'arm': """.data
+""",
+    'arm': """.data
 testo: .ascii "ciao\\n"
 conto: .quad 42
 .text
@@ -731,7 +810,8 @@ _start:
     mov x0, #0
     mov x8, #93
     svc #0
-"""}
+""",
+}
 
 
 def computer(language):
@@ -744,12 +824,16 @@ def computer(language):
         ui, page = lab.ui, lab.page
         lab.write(MACHINES[language])
         ui('#step').click()
-        expect(ui('.level')).to_have_text(['Programma', 'Processore', 'Memoria', 'Sistema', 'Dispositivi', 'Calcolatore'], timeout=60000)
+        expect(ui('.level')).to_have_text(
+            ['Programma', 'Processore', 'Memoria', 'Sistema', 'Dispositivi', 'Calcolatore'], timeout=60000
+        )
         expect(ui('.lens')).to_be_hidden()
         view = beside(page, 'Scheda madre')
         expect(view.locator('.legs')).to_contain_text('Il programma arriva dal disco')
         # The names of the parts: another computer for ARM.
-        expect(ui('.computer-scene .name-tag[data-part=ssd]')).to_contain_text('Scheda microSD' if small else 'Disco SSD')
+        expect(ui('.computer-scene .name-tag[data-part=ssd]')).to_contain_text(
+            'Scheda microSD' if small else 'Disco SSD'
+        )
         for _ in range(2 if small else 1):
             ui('#step').click()
         expect(view.locator('.legs')).to_contain_text('«conto»')
@@ -764,7 +848,7 @@ def computer(language):
         places = set()
         for k in range(6):
             ui('.level').nth(k).click()
-            places.add(round(ui('.level').first.evaluate("e => e.offsetTop")))
+            places.add(round(ui('.level').first.evaluate('e => e.offsetTop')))
         assert len(places) == 1, places
         ui('.level').nth(2).click()
         expect(ui('.view-row [data-view=ram]')).to_have_attribute('aria-pressed', 'true')
@@ -808,18 +892,34 @@ def computer(language):
         assert page.evaluate('document.documentElement.scrollWidth - innerWidth') <= 0
         assert not lab.errors, lab.errors
         context.close()
-        report(f'{language}: scheda madre, RAM, schermo, tempi e accensione dallo stesso programma, anche sul telefono')
+        report(
+            f'{language}: scheda madre, RAM, schermo, tempi e accensione dallo stesso programma, anche sul telefono'
+        )
+
     return visit
 
 
-VISITS = {'python': python, 'cpp': cpp, 'java': java, 'r': r, 'banco': bench, 'assembly': computer('assembly'), 'arm': computer('arm')}
+VISITS = {
+    'python': python,
+    'cpp': cpp,
+    'java': java,
+    'r': r,
+    'banco': bench,
+    'assembly': computer('assembly'),
+    'arm': computer('arm'),
+}
 
 
 def main():
     with serve(SITE) as (url, pin), sync_playwright() as playwright:
-        browser = playwright.chromium.launch(executable_path=os.environ.get('CHROMIUM') or shutil.which('chromium'),
-                                             args=['--disable-dev-shm-usage', '--ignore-certificate-errors-spki-list=' + pin])
-        for choice in sys.argv[1:] or [*VISITS, *('en/' + language for language in VISITS if language != 'banco')]:
+        browser = playwright.chromium.launch(
+            executable_path=os.environ.get('CHROMIUM') or shutil.which('chromium'),
+            args=['--disable-dev-shm-usage', '--ignore-certificate-errors-spki-list=' + pin],
+        )
+        for choice in sys.argv[1:] or [
+            *VISITS,
+            *('en/' + language for language in VISITS if language != 'banco'),
+        ]:
             language, _, only = choice.partition(':')
             if language.startswith('en/'):
                 follow(browser, url, language[3:], only, 'en/')

@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Run release checks; --browser also requires the local Chromium integration suites."""
-from pathlib import Path
+
 import argparse
 import os
 import shutil
 import subprocess
 import sys
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -24,9 +25,14 @@ def browser_environment():
         if not shutil.which(tool):
             raise RuntimeError(f'Requisito browser mancante: {tool}')
     with sync_playwright() as playwright:
-        candidates = [os.environ['CHROMIUM']] if os.environ.get('CHROMIUM') else [
-            playwright.chromium.executable_path, shutil.which('chromium'),
-        ]
+        candidates = (
+            [os.environ['CHROMIUM']]
+            if os.environ.get('CHROMIUM')
+            else [
+                playwright.chromium.executable_path,
+                shutil.which('chromium'),
+            ]
+        )
     for candidate in filter(None, candidates):
         try:
             probe = subprocess.run([candidate, '--version'], capture_output=True, timeout=15, check=True)
@@ -34,24 +40,54 @@ def browser_environment():
             continue
         print(probe.stdout.decode(errors='replace').strip(), flush=True)
         return {**os.environ, 'CHROMIUM': candidate}
-    raise RuntimeError('Chromium non disponibile: python -m playwright install chromium oppure impostare CHROMIUM a un eseguibile funzionante. Nessuna suite browser è stata superata.')
+    raise RuntimeError(
+        'Chromium non disponibile: python -m playwright install chromium oppure impostare CHROMIUM a un eseguibile funzionante. Nessuna suite browser è stata superata.'
+    )
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--browser', action='store_true', help='Richiede anche tutte le suite Chromium locali; un requisito mancante è un errore.')
+    parser.add_argument(
+        '--browser',
+        action='store_true',
+        help='Richiede anche tutte le suite Chromium locali; un requisito mancante è un errore.',
+    )
     args = parser.parse_args()
     try:
         node = shutil.which('node')
         if not node:
             raise RuntimeError('Node.js non disponibile.')
-        run([node, '--test', *[str(p.relative_to(ROOT)) for p in sorted((ROOT / 'tests').glob('*.test.mjs'))]])
+        run(
+            [node, '--test', *[str(p.relative_to(ROOT)) for p in sorted((ROOT / 'tests').glob('*.test.mjs'))]]
+        )
         run([sys.executable, 'tools/verify_release.py'])
         if args.browser:
             env = browser_environment()
-            for script in ('browser.test.py', 'runtime.test.py', 'project_restore.test.py', 'ui_regressions.py', 'work_kept.py', 'workbench.py', 'notebook_rmd.py', 'upgrade.py', 'security_runtime.py', 'attack.py', 'https_origin.py', 'languages.py', 'navigation.py', 'english.py', 'lessons.py', 'execution.py'):
+            for script in (
+                'browser.test.py',
+                'runtime.test.py',
+                'project_restore.test.py',
+                'ui_regressions.py',
+                'work_kept.py',
+                'workbench.py',
+                'notebook_rmd.py',
+                'upgrade.py',
+                'security_runtime.py',
+                'attack.py',
+                'https_origin.py',
+                'languages.py',
+                'navigation.py',
+                'english.py',
+                'lessons.py',
+                'execution.py',
+            ):
                 run([sys.executable, 'tests/' + script], env=env)
-        print('PASS: verifiche richieste completate.' if args.browser else 'PASS: verifiche Node e integrità completate. Test browser non richiesti; usare --browser.', flush=True)
+        print(
+            'PASS: verifiche richieste completate.'
+            if args.browser
+            else 'PASS: verifiche Node e integrità completate. Test browser non richiesti; usare --browser.',
+            flush=True,
+        )
         return 0
     except (RuntimeError, subprocess.CalledProcessError) as error:
         print('FAIL:', error, file=sys.stderr)

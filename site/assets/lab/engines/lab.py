@@ -1,4 +1,5 @@
 """Runs the programs of the laboratory inside Pyodide: scripts, console, files, errors, figures."""
+
 import ast
 import asyncio
 import builtins
@@ -97,7 +98,11 @@ def run_coroutine(main, *, debug=None, loop_factory=None):
 def own_frames(frame, walk=traceback.walk_stack):
     """traceback.walk_stack without the calls that lead from the page to the program."""
     for item, line in walk(frame):
-        if item.f_code.co_filename != HERE and '/pyodide/' not in item.f_code.co_filename and '/_pyodide/' not in item.f_code.co_filename:
+        if (
+            item.f_code.co_filename != HERE
+            and '/pyodide/' not in item.f_code.co_filename
+            and '/_pyodide/' not in item.f_code.co_filename
+        ):
             yield item, line
 
 
@@ -135,7 +140,7 @@ class Session:
             raise NeedInput
         end = self.input.find('\n', self.position)
         end = len(self.input) if end < 0 else end + 1
-        line = self.input[self.position:end]
+        line = self.input[self.position : end]
         self.position = end
         return line
 
@@ -167,7 +172,7 @@ class Session:
             if path not in wanted:
                 os.remove(os.path.join(HOME, path))
         # Folders are not kept: a program that creates one finds the same situation when it runs again.
-        for folder, names, entries in os.walk(HOME, topdown=False):
+        for folder, _, _ in os.walk(HOME, topdown=False):
             if folder != HOME and not os.listdir(folder):
                 os.rmdir(folder)
         self.stamps = self.files()
@@ -226,7 +231,11 @@ class Session:
     def asks(self, text):
         if 'input' in text or 'stdin' in text:
             return True
-        return any('input' in value.__code__.co_names for value in self.namespace.values() if type(value) is types.FunctionType)
+        return any(
+            'input' in value.__code__.co_names
+            for value in self.namespace.values()
+            if type(value) is types.FunctionType
+        )
 
     def set_aside(self):
         memo, kept = {id(self.namespace): self.namespace}, {}
@@ -339,13 +348,17 @@ class Session:
             if item is None or id(item) in seen:
                 return
             seen.add(id(item))
-            frames = [f for f in item.stack if f.filename != HERE and '/_pyodide/' not in f.filename and '/pyodide/' not in f.filename]
+            frames = [
+                f
+                for f in item.stack
+                if f.filename != HERE and '/_pyodide/' not in f.filename and '/pyodide/' not in f.filename
+            ]
             for frame in frames:
                 if frame.filename.startswith(HOME + '/'):
-                    frame.filename = frame.filename[len(HOME) + 1:]
+                    frame.filename = frame.filename[len(HOME) + 1 :]
             item.stack = traceback.StackSummary.from_list(frames) if not frames else self.summary(frames)
             if (getattr(item, 'filename', None) or '').startswith(HOME + '/'):  # a syntax error in a module
-                item.filename = item.filename[len(HOME) + 1:]
+                item.filename = item.filename[len(HOME) + 1 :]
             clean(item.__cause__)
             clean(item.__context__)
             for inner in getattr(item, 'exceptions', None) or ():
@@ -384,7 +397,7 @@ class Session:
             return 'classe', '', ''
         if type(value) is types.FunctionType:
             code = value.__code__
-            return 'funzione', '', '(' + ', '.join(code.co_varnames[:code.co_argcount]) + ')'
+            return 'funzione', '', '(' + ', '.join(code.co_varnames[: code.co_argcount]) + ')'
         try:
             shape = getattr(value, 'shape', None)
         except Exception:
@@ -393,7 +406,9 @@ class Session:
         if isinstance(shape, tuple):
             size = ' × '.join(map(str, shape))
         elif isinstance(value, range):
-            size = str(max(0, (value.stop - value.start + value.step - (1 if value.step > 0 else -1)) // value.step))
+            size = str(
+                max(0, (value.stop - value.start + value.step - (1 if value.step > 0 else -1)) // value.step)
+            )
         elif isinstance(value, (str, bytes, list, tuple, dict, set, frozenset)):
             size = str(len(value))
             # Only the beginning is shown: the text of a million numbers would take a long time.

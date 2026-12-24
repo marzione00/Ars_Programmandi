@@ -1,7 +1,7 @@
 // Java classes compiled together with every program: the checks that java-classfile.mjs calls, and the
 // parts of the standard library that TeaVM leaves out or computes in another way.
-export const SUPPORT_FILES={
-'LabRuntime.java':`
+export const SUPPORT_FILES = {
+  'LabRuntime.java': `
 final class LabRuntime {
   private static int passed;
   static void inside() { passed++; }
@@ -75,8 +75,8 @@ final class LabRuntime {
   static void exit(int code) { System.out.flush(); System.err.print("\\u0003" + code + "\\u0003\\n"); System.err.flush(); throw new Exit(code); }
 }
 `,
-// Standard input, one line at a time as from a terminal.
-'LabInput.java':`
+  // Standard input, one line at a time as from a terminal.
+  'LabInput.java': `
 final class LabInput extends java.io.InputStream {
   static final LabInput INSTANCE = new LabInput();
   static java.io.InputStream get() { return INSTANCE; }
@@ -94,9 +94,9 @@ final class LabInput extends java.io.InputStream {
   }
 }
 `,
-// java.util.Scanner of TeaVM reads its source to the end before the first answer, so it cannot be used
-// with a person at the keyboard. This one takes the place of it in the classes of the user.
-'LabScanner.java':`
+  // java.util.Scanner of TeaVM reads its source to the end before the first answer, so it cannot be used
+  // with a person at the keyboard. This one takes the place of it in the classes of the user.
+  'LabScanner.java': `
 import java.util.*;
 import java.io.*;
 import java.math.*;
@@ -257,8 +257,8 @@ class LabScanner implements Iterator<String>, Closeable {
   @Override public void close() { closed = true; }
 }
 `,
-// java.nio.file.Files over the same files as java.io: in TeaVM the two do not see each other.
-'LabFiles.java':`
+  // java.nio.file.Files over the same files as java.io: in TeaVM the two do not see each other.
+  'LabFiles.java': `
 import java.io.*;
 import java.nio.file.*;
 import java.nio.file.attribute.*;
@@ -400,9 +400,9 @@ final class LabFiles {
   static void delete(Path path) throws IOException { if (!LabFile.delete(file(path))) throw new NoSuchFileException(path.toString()); }
 }
 `,
-// java.io.File over the files of the project. The page answers three questions, asked as names of files that
-// no project can have: the list of the files, the removal of one, the creation of a folder.
-'LabFile.java':`
+  // java.io.File over the files of the project. The page answers three questions, asked as names of files that
+  // no project can have: the list of the files, the removal of one, the creation of a folder.
+  'LabFile.java': `
 import java.io.*;
 import java.util.*;
 
@@ -470,8 +470,8 @@ final class LabFile {
   }
 }
 `,
-// Writers over System.out: in TeaVM the first flush() of one stops the program with a null reference.
-'LabConsole.java':`
+  // Writers over System.out: in TeaVM the first flush() of one stops the program with a null reference.
+  'LabConsole.java': `
 final class LabConsole extends java.io.OutputStream {
   private final java.io.OutputStream out;
   private LabConsole(java.io.OutputStream out) { this.out = out; }
@@ -482,7 +482,7 @@ final class LabConsole extends java.io.OutputStream {
   @Override public void close() { }
 }
 `,
-'LabOutputStreamWriter.java':`
+  'LabOutputStreamWriter.java': `
 import java.io.*;
 import java.nio.charset.Charset;
 
@@ -492,8 +492,8 @@ class LabOutputStreamWriter extends OutputStreamWriter {
   LabOutputStreamWriter(OutputStream out, Charset charset) { super(LabConsole.of(out), charset); }
 }
 `,
-// PrintWriter with the constructors that take the name of a file.
-'LabPrintWriter.java':`
+  // PrintWriter with the constructors that take the name of a file.
+  'LabPrintWriter.java': `
 import java.io.*;
 
 class LabPrintWriter extends PrintWriter {
@@ -505,8 +505,8 @@ class LabPrintWriter extends PrintWriter {
   LabPrintWriter(OutputStream out, boolean flush) { super(LabConsole.of(out), flush); }
 }
 `,
-// Functions of Math that TeaVM computes with a visible error, with the results the documentation asks for.
-'LabMath.java':`
+  // Functions of Math that TeaVM computes with a visible error, with the results the documentation asks for.
+  'LabMath.java': `
 final class LabMath {
   static long round(double x) {
     if (x != x) return 0;
@@ -552,7 +552,7 @@ final class LabMath {
   static double remainder(double x, double y) { return x - y * rint(x / y); }
 }
 `,
-'LabMissingFormatArgumentException.java':`
+  'LabMissingFormatArgumentException.java': `
 class LabMissingFormatArgumentException extends IllegalArgumentException {
   private final String specifier;
   LabMissingFormatArgumentException(String specifier) { this.specifier = specifier; }
@@ -560,16 +560,16 @@ class LabMissingFormatArgumentException extends IllegalArgumentException {
   @Override public String getMessage() { return "Format specifier '" + specifier + "'"; }
 }
 `,
-// The one of TeaVM explains itself with other words.
-'LabIllegalFormatConversionException.java':`
+  // The one of TeaVM explains itself with other words.
+  'LabIllegalFormatConversionException.java': `
 class LabIllegalFormatConversionException extends java.util.IllegalFormatConversionException {
   LabIllegalFormatConversionException(char kind, Class<?> type) { super(kind, type); }
   @Override public String getMessage() { return getConversion() + " != " + getArgumentClass().getName(); }
 }
 `,
-// String.format, printf and println(char[]): the formatter of TeaVM consumes an argument for %n and %%,
-// rounds in another way and knows a single language.
-'LabFormat.java':`
+  // String.format, printf and println(char[]): the formatter of TeaVM consumes an argument for %n and %%,
+  // rounds in another way and knows a single language.
+  'LabFormat.java': `
 import java.io.*;
 import java.math.*;
 import java.util.*;
@@ -748,8 +748,8 @@ final class LabFormat {
   }
 }
 `,
-// The generator documented for java.util.Random: with the same seed, the same numbers as any other Java.
-'LabRandom.java':`
+  // The generator documented for java.util.Random: with the same seed, the same numbers as any other Java.
+  'LabRandom.java': `
 class LabRandom extends java.util.Random {
   private long state;
   private boolean ready;
@@ -806,7 +806,7 @@ class LabRandom extends java.util.Random {
 };
 // What the texts of the program call: a copy for each package, because the classes without a package cannot be
 // seen from the others.
-export const nearby=pack=>`${pack?`package ${pack};`:''}
+export const nearby = pack => `${pack ? `package ${pack};` : ''}
 final class LabHere {
   static Object none() { return null; }
   // A divisor that javac does not know in advance: compiled to WebAssembly, it stops at a division by zero
@@ -818,8 +818,10 @@ final class LabHere {
 }
 `;
 // Classes of Java that TeaVM does not have, added to the programs that name them.
-export const ON_REQUEST={
-'IO.java':[/\bIO\s*\.\s*(?:print|println|readln)\b/,`
+export const ON_REQUEST = {
+  'IO.java': [
+    /\bIO\s*\.\s*(?:print|println|readln)\b/,
+    `
 final class IO {
   static void println(Object value) { System.out.println(value); }
   static void println() { System.out.println(); }
@@ -836,9 +838,12 @@ final class IO {
     } catch (java.io.IOException error) { return null; }
   }
 }
-`],
-// System.console(): the lines come from the keyboard of the page.
-'LabTerminal.java':[/\bconsole\s*\(\s*\)/,`
+`,
+  ],
+  // System.console(): the lines come from the keyboard of the page.
+  'LabTerminal.java': [
+    /\bconsole\s*\(\s*\)/,
+    `
 final class LabTerminal {
   private static final LabTerminal ONLY = new LabTerminal();
   static LabTerminal get() { return ONLY; }
@@ -861,9 +866,12 @@ final class LabTerminal {
   java.io.Reader reader() { return new java.io.InputStreamReader(LabInput.get()); }
   void flush() { System.out.flush(); }
 }
-`],
-// Threads with the names that Java gives them; an error that stops one of them is told as Java does.
-'LabThread.java':[/\bThread\b/,`
+`,
+  ],
+  // Threads with the names that Java gives them; an error that stops one of them is told as Java does.
+  'LabThread.java': [
+    /\bThread\b/,
+    `
 class LabThread extends Thread {
   private static int count;
   private boolean begun;
@@ -885,9 +893,12 @@ class LabThread extends Thread {
   LabThread(String name) { this(null, name); }
   LabThread(Runnable work, String name) { super(work, name != null ? name : "Thread-" + count++); }
 }
-`],
-// Methods that TeaVM leaves out. parallel(): with a single processor a stream gives the same results one piece at a time.
-'LabMore.java':[/\b(?:parallel|parallelStream|sequential|parseUnsigned(?:Int|Long)|toPath|parallel(?:Prefix|Sort|SetAll)|getenv)\s*\(/,`
+`,
+  ],
+  // Methods that TeaVM leaves out. parallel(): with a single processor a stream gives the same results one piece at a time.
+  'LabMore.java': [
+    /\b(?:parallel|parallelStream|sequential|parseUnsigned(?:Int|Long)|toPath|parallel(?:Prefix|Sort|SetAll)|getenv)\s*\(/,
+    `
 final class LabMore {
   static java.util.stream.IntStream parallel(java.util.stream.IntStream stream) { return stream; }
   static java.util.stream.LongStream parallel(java.util.stream.LongStream stream) { return stream; }
@@ -918,8 +929,11 @@ final class LabMore {
   static void parallelPrefix(int[] values, java.util.function.IntBinaryOperator join) { for (int i = 1; i < values.length; i++) values[i] = join.applyAsInt(values[i - 1], values[i]); }
   static void parallelPrefix(long[] values, java.util.function.LongBinaryOperator join) { for (int i = 1; i < values.length; i++) values[i] = join.applyAsLong(values[i - 1], values[i]); }
 }
-`],
-'LabRoot.java':[/\bBigDecimal\b[\s\S]*\.\s*sqrt\s*\(/,`
+`,
+  ],
+  'LabRoot.java': [
+    /\bBigDecimal\b[\s\S]*\.\s*sqrt\s*\(/,
+    `
 final class LabRoot {
   // The integer root of a number with twice the digits; the last digit says whether something is left.
   static java.math.BigDecimal sqrt(java.math.BigDecimal x, java.math.MathContext given) {
@@ -941,8 +955,11 @@ final class LabRoot {
     return root;
   }
 }
-`],
-'LabStringJoiner.java':[/\bStringJoiner\b/,`
+`,
+  ],
+  'LabStringJoiner.java': [
+    /\bStringJoiner\b/,
+    `
 final class LabStringJoiner {
   private final String prefix, delimiter, suffix;
   private StringBuilder text;
@@ -961,18 +978,39 @@ final class LabStringJoiner {
   public int length() { return toString().length(); }
   @Override public String toString() { return text == null && empty != null ? empty : prefix + (text == null ? "" : text) + suffix; }
 }
-`],
+`,
+  ],
 };
 // Classes of java.util that TeaVM does not have, with their name in the laboratory. javac needs their
 // declaration: [name, extended class, methods].
-export const ADDED={
-  LabStringJoiner:['java/util/StringJoiner','java/lang/Object',['<init>(Ljava/lang/CharSequence;)V','<init>(Ljava/lang/CharSequence;Ljava/lang/CharSequence;Ljava/lang/CharSequence;)V','setEmptyValue(Ljava/lang/CharSequence;)Ljava/util/StringJoiner;','add(Ljava/lang/CharSequence;)Ljava/util/StringJoiner;','merge(Ljava/util/StringJoiner;)Ljava/util/StringJoiner;','length()I','toString()Ljava/lang/String;']],
-  LabMissingFormatArgumentException:['java/util/MissingFormatArgumentException','java/lang/IllegalArgumentException',['<init>(Ljava/lang/String;)V','getFormatSpecifier()Ljava/lang/String;','getMessage()Ljava/lang/String;']],
+export const ADDED = {
+  LabStringJoiner: [
+    'java/util/StringJoiner',
+    'java/lang/Object',
+    [
+      '<init>(Ljava/lang/CharSequence;)V',
+      '<init>(Ljava/lang/CharSequence;Ljava/lang/CharSequence;Ljava/lang/CharSequence;)V',
+      'setEmptyValue(Ljava/lang/CharSequence;)Ljava/util/StringJoiner;',
+      'add(Ljava/lang/CharSequence;)Ljava/util/StringJoiner;',
+      'merge(Ljava/util/StringJoiner;)Ljava/util/StringJoiner;',
+      'length()I',
+      'toString()Ljava/lang/String;',
+    ],
+  ],
+  LabMissingFormatArgumentException: [
+    'java/util/MissingFormatArgumentException',
+    'java/lang/IllegalArgumentException',
+    [
+      '<init>(Ljava/lang/String;)V',
+      'getFormatSpecifier()Ljava/lang/String;',
+      'getMessage()Ljava/lang/String;',
+    ],
+  ],
 };
 // Starts the class of the user and reports what stops it, as the java command does. call: how to reach main. pack:
 // the package of that class, which is seen from there even when it is not public.
 // threads: the program can have other threads, which go on after the end of main.
-export const launcher=(call,pack,threads=false)=>`${pack?`package ${pack};`:''}
+export const launcher = (call, pack, threads = false) => `${pack ? `package ${pack};` : ''}
 final class LabMain {
   public static void main(String[] args) throws Throwable {
     boolean failed = false;
@@ -983,7 +1021,7 @@ final class LabMain {
       System.err.print("Exception in thread \\"main\\" ");
       error.printStackTrace();
       failed = true;
-    }${threads?'\n    labj.lang.Ending.last(failed);':''}
+    }${threads ? '\n    labj.lang.Ending.last(failed);' : ''}
     if (failed) System.err.print("\\u0003!\\u0003");
   }
 }

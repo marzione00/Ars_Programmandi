@@ -14,6 +14,6 @@
       const address = new URL(text, document.baseURI).href;
       return workers.has(address) ? address : null;
     },
-    createHTML: (text, type, sink) => sink === 'DOMParser parseFromString' ? text : null,
+    createHTML: (text, type, sink) => (sink === 'DOMParser parseFromString' ? text : null),
   });
 })();

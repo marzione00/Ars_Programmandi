@@ -4,16 +4,15 @@ Run with CHROMIUM=/path/to/chromium python3 tests/upgrade.py.
 The old worker reproduces the navigation behaviour of 2.1 and 2.3. The new
 worker, update page, storage and application come from the current checkout.
 """
+
 import os
-from pathlib import Path
 import runpy
 import shutil
 import tempfile
+from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
-
 from served import ROOT, SITE
-
 
 RUNTIME = runpy.run_path(str(ROOT / 'tests/runtime.test.py'))
 LEGACY_WORKER = """
@@ -45,7 +44,8 @@ def check(playwright, folder, version):
     with RUNTIME['serve'](folder) as (url, pin):
         browser = playwright.chromium.launch(
             executable_path=os.environ.get('CHROMIUM') or shutil.which('chromium'),
-            args=['--ignore-certificate-errors-spki-list=' + pin, '--disable-dev-shm-usage'])
+            args=['--ignore-certificate-errors-spki-list=' + pin, '--disable-dev-shm-usage'],
+        )
         context = browser.new_context()
         old = context.new_page()
         old.goto(url)

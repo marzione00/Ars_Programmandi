@@ -4,13 +4,49 @@ const prefix = 'lab-r-shell-' + new URL(scope).pathname + ':';
 const cacheName = prefix + '5.0.0';
 // Keep aggiorna.html and its script outside the shell, including for future updates.
 const paths = [
-  './', 'index.html', 'crediti.html', 'assets/entry.js', 'assets/entry.mjs', 'assets/entry.css', 'assets/signature.css', 'assets/theme.js', 'assets/theme.css', 'assets/background.js', 'assets/symbols.svg', 'assets/fonts.css',
-  'assets/fonts/chakra-petch-600.woff2', 'assets/fonts/chakra-petch-700.woff2', 'assets/fonts/ibm-plex-sans-400.woff2', 'assets/fonts/ibm-plex-sans-600.woff2',
-  'assets/fonts/ibm-plex-mono-400.woff2', 'assets/fonts/ibm-plex-mono-500.woff2', 'assets/fonts/ibm-plex-mono-600.woff2',
-  'assets/lab/theme.mjs', 'assets/lab/languages/index.mjs', 'assets/i18n.mjs', 'assets/worker.mjs',
-  'r.html', 'manifest.webmanifest', 'assets/app.mjs', 'assets/core.mjs', 'assets/editing.mjs',
-  'assets/security.mjs', 'assets/storage.mjs', 'assets/zip.mjs', 'assets/advanced.mjs',
-  'assets/workbench.css', 'assets/workspace.css', 'assets/workspace.mjs', 'assets/rmd.mjs', 'assets/notebook-csv.mjs', 'assets/r-worker.js', 'assets/recover.js', 'assets/guard.js', 'assets/mark.svg', 'assets/icon-192.png', 'assets/icon-512.png',
+  './',
+  'index.html',
+  'crediti.html',
+  'assets/entry.js',
+  'assets/entry.mjs',
+  'assets/entry.css',
+  'assets/signature.css',
+  'assets/theme.js',
+  'assets/theme.css',
+  'assets/background.js',
+  'assets/symbols.svg',
+  'assets/fonts.css',
+  'assets/fonts/chakra-petch-600.woff2',
+  'assets/fonts/chakra-petch-700.woff2',
+  'assets/fonts/ibm-plex-sans-400.woff2',
+  'assets/fonts/ibm-plex-sans-600.woff2',
+  'assets/fonts/ibm-plex-mono-400.woff2',
+  'assets/fonts/ibm-plex-mono-500.woff2',
+  'assets/fonts/ibm-plex-mono-600.woff2',
+  'assets/lab/theme.mjs',
+  'assets/lab/languages/index.mjs',
+  'assets/i18n.mjs',
+  'assets/worker.mjs',
+  'r.html',
+  'manifest.webmanifest',
+  'assets/app.mjs',
+  'assets/core.mjs',
+  'assets/editing.mjs',
+  'assets/security.mjs',
+  'assets/storage.mjs',
+  'assets/zip.mjs',
+  'assets/advanced.mjs',
+  'assets/workbench.css',
+  'assets/workspace.css',
+  'assets/workspace.mjs',
+  'assets/rmd.mjs',
+  'assets/notebook-csv.mjs',
+  'assets/r-worker.js',
+  'assets/recover.js',
+  'assets/guard.js',
+  'assets/mark.svg',
+  'assets/icon-192.png',
+  'assets/icon-512.png',
 ];
 const shellURLs = new Set(paths.map(path => new URL(path, scope).href));
 // The laboratories, their engines and the English pages always come from the network, so that a page and its
@@ -18,7 +54,8 @@ const shellURLs = new Set(paths.map(path => new URL(path, scope).href));
 const laboratories = prefix + 'laboratori';
 const LABORATORY = /^(?:lab\.html$|en\/|assets\/(?:lab|en)\/|vendor\/(?:clang|java|pyodide)\/)/;
 // The pages that work in this way.
-const PAGE = /^(?:lab\.html|en\/(?:[a-z]+\.html)?)$/, inside = address => new URL(address).pathname.slice(new URL(scope).pathname.length);
+const PAGE = /^(?:lab\.html|en\/(?:[a-z]+\.html)?)$/;
+const inside = address => new URL(address).pathname.slice(new URL(scope).pathname.length);
 let loadingShell;
 
 // SHA-256 of every file that can be kept, written by tools/verify_release.py. The caches of the browser are
@@ -126,20 +163,26 @@ const sums = {
   'assets/en/lessons/assembly/08-bit.md': 'KQMXI9qcJE+BVr8fG4tXRoT5HXBnjckbGzCW7DDtKdE=',
   'assets/en/lessons/assembly/indice.json': 'eKf5uJeEEoJTxXCeW8qhZWL7djam4OjT0O+xGCHxx3g=',
   'assets/en/lessons/calcolatore/01-macchina.md': 'HS8p9r0UXy9/Clc23YwYnseQuKOLPJAXWBmVw3BUIbs=',
-  'assets/en/lessons/calcolatore/02-dal-testo-all-esecuzione.md': 'njAAyBvBUH6F4ga/fn6h3RbLtKKr0n0zUj+agxvFtgo=',
+  'assets/en/lessons/calcolatore/02-dal-testo-all-esecuzione.md':
+    'njAAyBvBUH6F4ga/fn6h3RbLtKKr0n0zUj+agxvFtgo=',
   'assets/en/lessons/calcolatore/03-numeri-e-testi.md': 'pPFkJPqDciW2uXboQ0wSdLpLBisl70oM+gIuy1cbexA=',
   'assets/en/lessons/calcolatore/04-memoria.md': 'zudKal/+m0XWXFLEOv4SzNUxv7gZ/Y/YQpWXxHBF7YE=',
   'assets/en/lessons/calcolatore/05-livelli-della-memoria.md': 'YclYIYN+Rkp/iWRDxLxwo0q4S+UZyPL+qMG/7C5XzyE=',
   'assets/en/lessons/calcolatore/06-sistema-operativo.md': '1u5av0g96iFxm/BnbVDQc03sKMn7CXVR/Y29yQWFwKU=',
   'assets/en/lessons/calcolatore/07-costo.md': 'e/vS1BoJqSgC6VODpVSD6cSqEnIAjHaZE0sDtVSxVN0=',
   'assets/en/lessons/calcolatore/08-porte-logiche.md': '5D2pPfFmoV0uICftZ/yL61BEIsinBzQRlWii4/IhCzY=',
-  'assets/en/lessons/calcolatore/09-molte-istruzioni-insieme.md': 'WPWqzNWmwkKI9wkmzZbvqBRnQQZsmoRPOiGslAMW5G4=',
-  'assets/en/lessons/calcolatore/10-processi-e-memoria-virtuale.md': '9URjqDsKau5iZoGTJdXH7ZkkUBeNrXzuplObkI/DSHY=',
+  'assets/en/lessons/calcolatore/09-molte-istruzioni-insieme.md':
+    'WPWqzNWmwkKI9wkmzZbvqBRnQQZsmoRPOiGslAMW5G4=',
+  'assets/en/lessons/calcolatore/10-processi-e-memoria-virtuale.md':
+    '9URjqDsKau5iZoGTJdXH7ZkkUBeNrXzuplObkI/DSHY=',
   'assets/en/lessons/calcolatore/11-piu-lavori-insieme.md': 'kue0yRehPpWPrIWI6x8M9OM0cY/j7uTf25dIz++WA7Q=',
   'assets/en/lessons/calcolatore/12-dischi-e-file.md': 'jXngSBY+zRMImGk8RTbcL6xpMTicGL3szbEX1symPlw=',
-  'assets/en/lessons/calcolatore/13-dall-accensione-al-programma.md': 'rhm/5UEEErPe4QCoUM9+pVPm86ToTueGwvZoDxlTdI0=',
-  'assets/en/lessons/calcolatore/14-dal-sorgente-all-eseguibile.md': 'RChTYYMvC0sOb7hfcQTdHcN7JY74DbGY1XgrsUdsN4g=',
-  'assets/en/lessons/calcolatore/15-due-famiglie-di-processori.md': 'gJfHR645nH/0JA3Juda8VWHUZVfCr1besJRq8SDSXuI=',
+  'assets/en/lessons/calcolatore/13-dall-accensione-al-programma.md':
+    'rhm/5UEEErPe4QCoUM9+pVPm86ToTueGwvZoDxlTdI0=',
+  'assets/en/lessons/calcolatore/14-dal-sorgente-all-eseguibile.md':
+    'RChTYYMvC0sOb7hfcQTdHcN7JY74DbGY1XgrsUdsN4g=',
+  'assets/en/lessons/calcolatore/15-due-famiglie-di-processori.md':
+    'gJfHR645nH/0JA3Juda8VWHUZVfCr1besJRq8SDSXuI=',
   'assets/en/lessons/calcolatore/16-un-messaggio-in-rete.md': 'v3GgbleVEhdl2r2yQRWPGZkKfaMH4RlSwGaCI6O+BHc=',
   'assets/en/lessons/calcolatore/17-la-scheda-madre.md': 'FvoeuVpu5DGbIUKufA/WyIDPXoL2dAeLjHYcQEakhYo=',
   'assets/en/lessons/calcolatore/18-dentro-la-ram.md': 'DdDRlxpn5LdwQFZDlfX/tOWcvVve1DPYlRYLfLTlgx4=',
@@ -191,11 +234,14 @@ const sums = {
   'assets/en/lessons/sicurezza/01-di-chi-ci-si-fida.md': 'jOuAlaQfy+7VFB+txzJYwoYVrEOHnXuA2LZrJpQPD74=',
   'assets/en/lessons/sicurezza/02-oltre-il-confine.md': '+arPtTqzV3Wab0HlnRd9Q419biRpm5kxGnxEDYAhyno=',
   'assets/en/lessons/sicurezza/03-numeri-che-traboccano.md': 'pbHTnmEne9fPV0JtOdgSsivBRmTPYERcEB2fH4LkIsE=',
-  'assets/en/lessons/sicurezza/04-quando-un-dato-diventa-un-comando.md': 'a9ikjyjpDrlRYJjE5tyYGkocIFdZX/13R0Th9dJIfz8=',
+  'assets/en/lessons/sicurezza/04-quando-un-dato-diventa-un-comando.md':
+    'a9ikjyjpDrlRYJjE5tyYGkocIFdZX/13R0Th9dJIfz8=',
   'assets/en/lessons/sicurezza/05-password-e-impronte.md': 'gqqeICMCTsvlgvWm8NQcjIz28YRNFr9VnqdjKRr0ggs=',
   'assets/en/lessons/sicurezza/06-caso-e-cifratura.md': 'wn+KWF/FYWTLsv+faRxHrh9RgDT+b/KkBtx/gwtLFdw=',
-  'assets/en/lessons/sicurezza/07-fra-il-controllo-e-l-uso.md': '28noKDPvc7Ho12UgVlAKs1PNPHIDB+WW2CBknyPSe5U=',
-  'assets/en/lessons/sicurezza/08-quando-qualcosa-va-storto.md': '0AJRHk9GGaYByRsx5anz0eu56trHmtBCO4XfRwz8eJM=',
+  'assets/en/lessons/sicurezza/07-fra-il-controllo-e-l-uso.md':
+    '28noKDPvc7Ho12UgVlAKs1PNPHIDB+WW2CBknyPSe5U=',
+  'assets/en/lessons/sicurezza/08-quando-qualcosa-va-storto.md':
+    '0AJRHk9GGaYByRsx5anz0eu56trHmtBCO4XfRwz8eJM=',
   'assets/en/lessons/sicurezza/indice.json': '5JNNZZwBsqcLICK6jn6P0ud5cyhMNBMwfjIs/SohdyA=',
   'assets/en/texts.mjs': '2uciQASdNC2eCipNdTI4gdB8peQ8tx/9eK3VemWCtK8=',
   'assets/entry.css': 'Nz067AQoyrWp8kQRntd28TKxIYlPq+RXlr6LTGNSZj8=',
@@ -404,20 +450,27 @@ const sums = {
   'assets/lab/lessons/assembly/08-bit.md': 'oAmsDfoSFi+g3gn0vCpL3DPP4q9xyOLyDcl7nXdoe+w=',
   'assets/lab/lessons/assembly/indice.json': 'SNU5ZUEm/kQqeK4O8pVW3ayYJLRzRF2S8JYeBMw/HRs=',
   'assets/lab/lessons/calcolatore/01-macchina.md': 'OT7+Nan1huh0TjDv+mKuRBKLoxsTb/uVf2M0IPH7UME=',
-  'assets/lab/lessons/calcolatore/02-dal-testo-all-esecuzione.md': 'R4tUJqqxlCH79n0ubaioWd0+WPGppaV8C3fejfWy7NM=',
+  'assets/lab/lessons/calcolatore/02-dal-testo-all-esecuzione.md':
+    'R4tUJqqxlCH79n0ubaioWd0+WPGppaV8C3fejfWy7NM=',
   'assets/lab/lessons/calcolatore/03-numeri-e-testi.md': '2cxNhk8kK3g+OdITz5lVxyZSPSL8NYKEowTUScRul0s=',
   'assets/lab/lessons/calcolatore/04-memoria.md': 'YzEQgp5uPvB4N5fHr56AsIAingOENYy/Yp6fGdbrEaU=',
-  'assets/lab/lessons/calcolatore/05-livelli-della-memoria.md': 'mzjvL5Ev3gyME4t2dMru1q6W+0bPVKzlopAo5KKRv3w=',
+  'assets/lab/lessons/calcolatore/05-livelli-della-memoria.md':
+    'mzjvL5Ev3gyME4t2dMru1q6W+0bPVKzlopAo5KKRv3w=',
   'assets/lab/lessons/calcolatore/06-sistema-operativo.md': 'yAqm21I5y+//LYgpLNZXw7r6KNvR8MNEK8ZGL9DMkNo=',
   'assets/lab/lessons/calcolatore/07-costo.md': 'XGP3w2I2sTai6cw+2DO+ML2R0mVQQ6FaRHkzDgcHiW4=',
   'assets/lab/lessons/calcolatore/08-porte-logiche.md': 'rj1dd5Hrr1x6136Qd7z4hdb3cTcDZ1wEJgF+o/vPmEI=',
-  'assets/lab/lessons/calcolatore/09-molte-istruzioni-insieme.md': 'ESzJPhVzt3XA0qPz6AuMc3VI5csy5LPwslzI2kgLteI=',
-  'assets/lab/lessons/calcolatore/10-processi-e-memoria-virtuale.md': 'QQvhwC14Q12sOwmmH4P//JdU212vBVm9/qpi80AiS0U=',
+  'assets/lab/lessons/calcolatore/09-molte-istruzioni-insieme.md':
+    'ESzJPhVzt3XA0qPz6AuMc3VI5csy5LPwslzI2kgLteI=',
+  'assets/lab/lessons/calcolatore/10-processi-e-memoria-virtuale.md':
+    'QQvhwC14Q12sOwmmH4P//JdU212vBVm9/qpi80AiS0U=',
   'assets/lab/lessons/calcolatore/11-piu-lavori-insieme.md': '/PPr9lcR0xnWR574JgxamK/Q6JcMR4iw/t8qH4ntPP8=',
   'assets/lab/lessons/calcolatore/12-dischi-e-file.md': 'qxnleO5w5ezwggiUQxhwwWALSmRLuA5lnoxhxpeD6/A=',
-  'assets/lab/lessons/calcolatore/13-dall-accensione-al-programma.md': 'HmdzUHTXtQFz1mtyOtkOOkEx3hGfyDVBwFSE9wU17wg=',
-  'assets/lab/lessons/calcolatore/14-dal-sorgente-all-eseguibile.md': 'BecB3+oQkdTV1PkHJrWCk/Of87l27Tw/xj0pk0v9GfM=',
-  'assets/lab/lessons/calcolatore/15-due-famiglie-di-processori.md': 'WxO/SuuCzWBrC5A6fqtRc65rhHuYLXx3QqvxbXJLrSY=',
+  'assets/lab/lessons/calcolatore/13-dall-accensione-al-programma.md':
+    'HmdzUHTXtQFz1mtyOtkOOkEx3hGfyDVBwFSE9wU17wg=',
+  'assets/lab/lessons/calcolatore/14-dal-sorgente-all-eseguibile.md':
+    'BecB3+oQkdTV1PkHJrWCk/Of87l27Tw/xj0pk0v9GfM=',
+  'assets/lab/lessons/calcolatore/15-due-famiglie-di-processori.md':
+    'WxO/SuuCzWBrC5A6fqtRc65rhHuYLXx3QqvxbXJLrSY=',
   'assets/lab/lessons/calcolatore/16-un-messaggio-in-rete.md': 'dzAjpvYToJ2OwW2iaRqxBYfg/dZ88lnZzdfk+hoxAd4=',
   'assets/lab/lessons/calcolatore/17-la-scheda-madre.md': 'FukcdHIAZPzWRDCMgRL+UtyezbCgkNImnV1C75q4iPk=',
   'assets/lab/lessons/calcolatore/18-dentro-la-ram.md': 'PF2lkGdhhwTmrmMokJnQgjAAZ7bKpMtgYvtyh2x3qAs=',
@@ -469,11 +522,14 @@ const sums = {
   'assets/lab/lessons/sicurezza/01-di-chi-ci-si-fida.md': 'bb+S6wL6HVehXvY/8Py071o+yjb9mJB3n788Josjh4k=',
   'assets/lab/lessons/sicurezza/02-oltre-il-confine.md': 's7qz0qQqAh1t6ZYITp9GjFxviVQ+qZXvBbqBiy5Im08=',
   'assets/lab/lessons/sicurezza/03-numeri-che-traboccano.md': '+DhDKNffJM0D4bPnm3ZogD8Zq/2/QI3Vo+WaG5m1ADQ=',
-  'assets/lab/lessons/sicurezza/04-quando-un-dato-diventa-un-comando.md': 'a2jEj/TR02GbUv6z6wKRL03SaXw0yJPjPeQcyEDYeQo=',
+  'assets/lab/lessons/sicurezza/04-quando-un-dato-diventa-un-comando.md':
+    'a2jEj/TR02GbUv6z6wKRL03SaXw0yJPjPeQcyEDYeQo=',
   'assets/lab/lessons/sicurezza/05-password-e-impronte.md': '9/WjY4bhxZFYuvTR4fKv/erHxIVEEfeV8CH7uay4+vw=',
   'assets/lab/lessons/sicurezza/06-caso-e-cifratura.md': '6vQdikpoH/OmXlqGZUD6nNXfUkx8LDB9X4pd8kCd6XM=',
-  'assets/lab/lessons/sicurezza/07-fra-il-controllo-e-l-uso.md': '6kR9bbRXnNCR8+VoEa0ZVkzYJUS5J+ZLcUnY+pOfGtM=',
-  'assets/lab/lessons/sicurezza/08-quando-qualcosa-va-storto.md': 'ycTMjTd73L3857hHVgUVemDVTaMKKhja63JBUEMNh/U=',
+  'assets/lab/lessons/sicurezza/07-fra-il-controllo-e-l-uso.md':
+    '6kR9bbRXnNCR8+VoEa0ZVkzYJUS5J+ZLcUnY+pOfGtM=',
+  'assets/lab/lessons/sicurezza/08-quando-qualcosa-va-storto.md':
+    'ycTMjTd73L3857hHVgUVemDVTaMKKhja63JBUEMNh/U=',
   'assets/lab/lessons/sicurezza/indice.json': 'RGmC+05QFLlLWBXj7QLDzcaNrVAXaH7kkDSLKpo+9ak=',
   'assets/lab/notes.mjs': 'LQkqnK5f0C53j4cIHxdWDUG2Tz0KUEukfkbM3diGLkY=',
   'assets/lab/output.mjs': 'xmXq/dPRDfwtGxsH+461wmnfGNPK1sdWVWbfM1KCxzM=',
@@ -544,7 +600,8 @@ const sums = {
   'vendor/java/compiler.wasm-deobfuscator.wasm': 'qqjAtv7DlNu/il+QCmaCTlVMcVfMnopALzekp98UTHM=',
   'vendor/java/lezer-java.mjs': 'IAaszfEz7MWhYbw58gWdU+DGd1a8ZqAfkdX8D1X87tA=',
   'vendor/java/runtime-classlib-teavm.bin': '9nel9qLp2qlKFDiYJzfnd4d3zyPsk+yjA+Saqd7kWhY=',
-  'vendor/pyodide/numpy-2.6.0rc1-cp314-cp314-pyemscripten_2026_0_wasm32.whl': '5xbeinJM8Se4oKzPIA0TzB+YUCHfqZiUCF6mDBZ1Xag=',
+  'vendor/pyodide/numpy-2.6.0rc1-cp314-cp314-pyemscripten_2026_0_wasm32.whl':
+    '5xbeinJM8Se4oKzPIA0TzB+YUCHfqZiUCF6mDBZ1Xag=',
   'vendor/pyodide/pyodide-lock.json': 'XcL8EZEIvBSMdFfchudnW1yH4cr9QgucNMHq73s2wBA=',
   'vendor/pyodide/pyodide.asm.mjs': 'IlFLi+aYDiigLIsdY4fOjf5mb8Tt+NVHz/Xc4p/02XI=',
   'vendor/pyodide/pyodide.asm.wasm': '4U1JzsqbSg4nTqkY86iY3i04gLblVzps/hoiZ+zHAyk=',
@@ -569,8 +626,10 @@ async function copyOf(cache, address) {
 
 function populateShell(cache) {
   if (!loadingShell) {
-    const fresh = [...shellURLs].map(url => new Request(url, {cache: 'reload'}));
-    loadingShell = cache.addAll(fresh).finally(() => { loadingShell = undefined; });
+    const fresh = [...shellURLs].map(url => new Request(url, { cache: 'reload' }));
+    loadingShell = cache.addAll(fresh).finally(() => {
+      loadingShell = undefined;
+    });
   }
   return loadingShell;
 }
@@ -578,26 +637,42 @@ function populateShell(cache) {
 self.addEventListener('install', event => {
   // Switch only after all assets are present. Do not navigate clients or restart R
   // in other tabs, which can still contain unsaved analyses.
-  event.waitUntil(caches.open(cacheName).then(populateShell).then(() => self.skipWaiting()));
+  event.waitUntil(
+    caches
+      .open(cacheName)
+      .then(populateShell)
+      .then(() => self.skipWaiting()),
+  );
 });
 
 self.addEventListener('activate', event => {
-  event.waitUntil(caches.keys().then(keys => Promise.all(
-    keys.filter(key => key.startsWith(prefix) && key !== cacheName && key !== laboratories).map(key => caches.delete(key))
-  )).then(renewLaboratories));
+  event.waitUntil(
+    caches
+      .keys()
+      .then(keys =>
+        Promise.all(
+          keys
+            .filter(key => key.startsWith(prefix) && key !== cacheName && key !== laboratories)
+            .map(key => caches.delete(key)),
+        ),
+      )
+      .then(renewLaboratories),
+  );
 });
 
 // The laboratories already used stay available without network after a new release: only the files that have
 // changed are downloaded again, one at a time.
 async function renewLaboratories() {
-  if (!await caches.has(laboratories)) return;
+  if (!(await caches.has(laboratories))) return;
   const cache = await caches.open(laboratories);
-  for (const {url} of await cache.keys()) {
+  for (const { url } of await cache.keys()) {
     try {
-      if (await copyOf(cache, url) || !sums[nameOf(url)]) continue;
-      const answer = await fetch(url, {cache: 'reload'});
-      if (answer.status === 200 && await genuine(url, answer)) await cache.put(url, answer);
-    } catch { /* without network the file comes back at the next visit */ }
+      if ((await copyOf(cache, url)) || !sums[nameOf(url)]) continue;
+      const answer = await fetch(url, { cache: 'reload' });
+      if (answer.status === 200 && (await genuine(url, answer))) await cache.put(url, answer);
+    } catch {
+      /* without network the file comes back at the next visit */
+    }
   }
 }
 
@@ -616,18 +691,29 @@ self.addEventListener('message', event => {
 async function keepLaboratory(urls) {
   const cache = await caches.open(laboratories);
   await self.clients.claim();
-  await Promise.all(urls.filter(url => typeof url === 'string').slice(0, 200).map(async url => {
-    const address = new URL(url);
-    address.hash = '';
-    if (!address.href.startsWith(scope)) return;
-    if (PAGE.test(inside(address))) address.search = '';
-    if (!sums[nameOf(address.href)] || await cache.match(address.href)) return;
-    const answer = await fetch(address.href);
-    if (answer.status === 200) await cache.put(address.href, answer);
-  }));
+  await Promise.all(
+    urls
+      .filter(url => typeof url === 'string')
+      .slice(0, 200)
+      .map(async url => {
+        const address = new URL(url);
+        address.hash = '';
+        if (!address.href.startsWith(scope)) return;
+        if (PAGE.test(inside(address))) address.search = '';
+        if (!sums[nameOf(address.href)] || (await cache.match(address.href))) return;
+        const answer = await fetch(address.href);
+        if (answer.status === 200) await cache.put(address.href, answer);
+      }),
+  );
 }
 self.addEventListener('message', event => {
-  if (event.data?.type !== 'lab-r:keep' || !Array.isArray(event.data.urls) || !event.source?.url?.startsWith(scope) || !PAGE.test(inside(event.source.url))) return;
+  if (
+    event.data?.type !== 'lab-r:keep' ||
+    !Array.isArray(event.data.urls) ||
+    !event.source?.url?.startsWith(scope) ||
+    !PAGE.test(inside(event.source.url))
+  )
+    return;
   event.waitUntil(keepLaboratory(event.data.urls).catch(() => {}));
 });
 
@@ -661,14 +747,18 @@ async function serveLaboratory(request, address) {
   try {
     const answer = await fetch(request);
     if (cache && answer.status === 200) {
-      const stored = await cache.match(address), mark = response => response?.headers.get('etag') ?? response?.headers.get('last-modified');
+      const stored = await cache.match(address);
+      const mark = response => response?.headers.get('etag') ?? response?.headers.get('last-modified');
       // The engines weigh tens of megabytes: the copy is written again only when the file has changed.
-      if (!stored || !mark(answer) || mark(stored) !== mark(answer)) await cache.put(address, answer.clone()).catch(() => {});
+      if (!stored || !mark(answer) || mark(stored) !== mark(answer))
+        await cache.put(address, answer.clone()).catch(() => {});
     }
     return answer;
   } catch (error) {
     // Without network a module of the shell can also come from there.
-    const stored = await copyOf(cache, address) ?? await copyOf(await caches.open(cacheName).catch(() => null), address);
+    const stored =
+      (await copyOf(cache, address)) ??
+      (await copyOf(await caches.open(cacheName).catch(() => null), address));
     if (stored) return stored;
     throw error;
   }
@@ -676,16 +766,19 @@ async function serveLaboratory(request, address) {
 
 // A laboratory also uses some modules of the shell: it receives them from the network like the others.
 async function serve(event, address) {
-  if (LABORATORY.test(inside(address)) && !shellURLs.has(address)) return serveLaboratory(event.request, address);
-  const client = event.request.mode === 'navigate' ? null : await self.clients.get(event.clientId).catch(() => null);
-  if (client?.url.startsWith(scope) && PAGE.test(inside(client.url))) return serveLaboratory(event.request, address);
+  if (LABORATORY.test(inside(address)) && !shellURLs.has(address))
+    return serveLaboratory(event.request, address);
+  const client =
+    event.request.mode === 'navigate' ? null : await self.clients.get(event.clientId).catch(() => null);
+  if (client?.url.startsWith(scope) && PAGE.test(inside(client.url)))
+    return serveLaboratory(event.request, address);
   return serveShell(event.request, address);
 }
 
 self.addEventListener('fetch', event => {
   const request = event.request;
   const address = request.method === 'GET' ? shellAddress(request) : '';
-  if (shellURLs.has(address) || address.startsWith(scope) && LABORATORY.test(address.slice(scope.length))) {
+  if (shellURLs.has(address) || (address.startsWith(scope) && LABORATORY.test(address.slice(scope.length)))) {
     event.respondWith(serve(event, address));
   }
 });

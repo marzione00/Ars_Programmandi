@@ -1,0 +1,13 @@
+# Codice di altri, distribuito com’è stato ricevuto
+site/vendor/
+# File scritti dagli strumenti
+site/en/
+site/assets/en/texts.mjs
+site/SHA256SUMS
+site/**/indice.json
+package-lock.json
+tests/fixtures/
+# Testi, che hanno la loro forma
+*.md
+LICENSES/
+*.html

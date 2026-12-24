@@ -2,27 +2,43 @@
 
 The programs of the lessons and of the examples in English are run by tests/lessons.py and tests/execution.py.
 """
+
 import os
 import re
 import runpy
 import shutil
 
 from playwright.sync_api import expect, sync_playwright
-
 from served import ROOT, SITE
 
 common = runpy.run_path(str(ROOT / 'tests/languages.py'))
-Lab, serve, report, ANSWER, LOOP, MISTAKE = (common[name] for name in ('Lab', 'serve', 'report', 'ANSWER', 'LOOP', 'MISTAKE'))
-NAMES = {'r': 'R', 'python': 'Python', 'cpp': 'C++', 'java': 'Java', 'assembly': 'x86 assembly', 'arm': 'ARM assembly'}
+Lab, serve, report, ANSWER, LOOP, MISTAKE = (
+    common[name] for name in ('Lab', 'serve', 'report', 'ANSWER', 'LOOP', 'MISTAKE')
+)
+NAMES = {
+    'r': 'R',
+    'python': 'Python',
+    'cpp': 'C++',
+    'java': 'Java',
+    'assembly': 'x86 assembly',
+    'arm': 'ARM assembly',
+}
 ITALIAN = re.search(r'\)\(\?:(.+?)\)\(\?!', (ROOT / 'tests/italian.mjs').read_text(encoding='utf-8')).group(1)
-EXPLAINED = {'r': 'Unknown name', 'python': 'Index outside', 'cpp': 'semicolon', 'java': 'Index outside', 'assembly': 'Error', 'arm': 'Error'}
+EXPLAINED = {
+    'r': 'Unknown name',
+    'python': 'Index outside',
+    'cpp': 'semicolon',
+    'java': 'Index outside',
+    'assembly': 'Error',
+    'arm': 'Error',
+}
 # Everything a page says, also what is hidden or read aloud. The link to the Italian page is the only exception.
-SAID = '''() => {
+SAID = """() => {
   const said = [], skipped = 'script, style, #tongue, #editor, #output', walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   while (walker.nextNode()) if (!walker.currentNode.parentElement.closest(skipped)) said.push(walker.currentNode.data);
   for (const item of document.querySelectorAll('body *')) if (!item.closest('#tongue')) for (const name of ['aria-label', 'title', 'placeholder', 'aria-valuetext']) if (item.hasAttribute(name)) said.push(item.getAttribute(name));
   return [document.title, ...said];
-}'''
+}"""
 
 
 class Reader(Lab):
@@ -32,7 +48,10 @@ class Reader(Lab):
         return self
 
     def ended(self):
-        expect(self.ui('#status')).to_have_text(re.compile(r'^(?:Program finished|Program stopped|The program (?:broke off|was not))'), timeout=90000)
+        expect(self.ui('#status')).to_have_text(
+            re.compile(r'^(?:Program finished|Program stopped|The program (?:broke off|was not))'),
+            timeout=90000,
+        )
         return self.ui('#output').inner_text()
 
     def saved(self):
@@ -40,7 +59,11 @@ class Reader(Lab):
         self.page.wait_for_timeout(600)
 
     def english(self, where):
-        left = [text for text in self.page.evaluate(SAID) if re.search(rf'(?<![\w.{{-])(?:{ITALIAN})(?![\w}}])', text, re.I)]
+        left = [
+            text
+            for text in self.page.evaluate(SAID)
+            if re.search(rf'(?<![\w.{{-])(?:{ITALIAN})(?![\w}}])', text, re.I)
+        ]
         assert not left, (where, left[:5])
 
 
@@ -107,7 +130,9 @@ def laboratories(lab):
         lab.saved()
         page.goto(f'{lab.url}lab.html?linguaggio={language}')
         expect(ui('#editor')).to_have_value(code)
-    report('six laboratories: guide, lessons, examples, run, stop, explained error; one project for the two languages')
+    report(
+        'six laboratories: guide, lessons, examples, run, stop, explained error; one project for the two languages'
+    )
 
 
 def exercise(lab):
@@ -135,7 +160,9 @@ def exercise(lab):
 def bench(lab):
     ui, page = lab.ui, lab.page
     page.goto(lab.url + 'en/r.html')
-    expect(ui('#run-all')).to_be_enabled(timeout=90000)  # on an address that has served the bench before, R starts by itself
+    expect(ui('#run-all')).to_be_enabled(
+        timeout=90000
+    )  # on an address that has served the bench before, R starts by itself
     expect(ui('#run-all')).to_have_text('▶ Run all')
     lab.english('bench')
     ui('#editor').fill('x <- c(2, 4)\nplot(x)\nmean(x)\nzz\n')
@@ -178,8 +205,10 @@ def offline(context, url):
 
 def main():
     with serve(SITE) as (url, pin), sync_playwright() as playwright:
-        browser = playwright.chromium.launch(executable_path=os.environ.get('CHROMIUM') or shutil.which('chromium'),
-                                             args=['--disable-dev-shm-usage', '--ignore-certificate-errors-spki-list=' + pin])
+        browser = playwright.chromium.launch(
+            executable_path=os.environ.get('CHROMIUM') or shutil.which('chromium'),
+            args=['--disable-dev-shm-usage', '--ignore-certificate-errors-spki-list=' + pin],
+        )
         context = browser.new_context(viewport={'width': 1366, 'height': 820}, accept_downloads=True)
         lab = Reader(context, url)
         for visit in (entry, laboratories, exercise, bench):

@@ -3,20 +3,26 @@
 The pages are served over HTTPS under /Ars_Programmandi/, as on GitHub Pages, so that the service worker is active.
 The lessons have their own suite, tests/lessons.py.
 """
+
 import io
 import os
 import re
 import runpy
 import shutil
 import zipfile
-from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
-
 from served import ROOT, SITE
 
 serve = runpy.run_path(str(ROOT / 'tests/runtime.test.py'))['serve']
-NAMES = {'r': 'R', 'python': 'Python', 'cpp': 'C++', 'java': 'Java', 'assembly': 'Assembly x86', 'arm': 'Assembly ARM'}
+NAMES = {
+    'r': 'R',
+    'python': 'Python',
+    'cpp': 'C++',
+    'java': 'Java',
+    'assembly': 'Assembly x86',
+    'arm': 'Assembly ARM',
+}
 ENDED = re.compile(r'^(?:Programma terminato|Programma fermato|Il programma (?:si è interrotto|non è stato))')
 ANSWER = {
     'r': 'cat(6 * 7, "\\n")\n',
@@ -47,8 +53,16 @@ FLOOD = {
 MISTAKE = {
     'r': ('x <- c(1, 2)\nprint(y)\n', 2, 'Nome sconosciuto'),
     'python': ('x = [1, 2]\nprint(x[5])\n', 2, 'Indice fuori'),
-    'cpp': ('#include <iostream>\nint main() {\n    int a = 5\n    std::cout << a;\n}\n', 3, 'Manca un punto e virgola'),
-    'java': ('public class Main {\n    public static void main(String[] args) {\n        int[] v = new int[2];\n        v[2] = 1;\n    }\n}\n', 4, 'Indice fuori'),
+    'cpp': (
+        '#include <iostream>\nint main() {\n    int a = 5\n    std::cout << a;\n}\n',
+        3,
+        'Manca un punto e virgola',
+    ),
+    'java': (
+        'public class Main {\n    public static void main(String[] args) {\n        int[] v = new int[2];\n        v[2] = 1;\n    }\n}\n',
+        4,
+        'Indice fuori',
+    ),
     'assembly': ('section .text\nglobal _start\n_start:\n mov rax, [rbx]\n', 4, ''),
     'arm': ('.text\n.global _start\n_start:\n ldr x0, [x1]\n', 4, ''),
 }
@@ -60,11 +74,21 @@ def report(text):
 
 class Lab:
     def __init__(self, context, url):
-        self.page, self.url, self.errors, self.outside, self.dialogs, self.accept = context.new_page(), url, [], [], [], True
+        self.page, self.url, self.errors, self.outside, self.dialogs, self.accept = (
+            context.new_page(),
+            url,
+            [],
+            [],
+            [],
+            True,
+        )
         self.ui = self.page.locator
         self.page.on('pageerror', lambda error: self.errors.append(str(error)))
         self.page.on('console', lambda m: self.errors.append(m.text) if m.type == 'error' else None)
-        self.page.on('request', lambda r: self.outside.append(r.url) if not r.url.startswith((url, 'blob:', 'data:')) else None)
+        self.page.on(
+            'request',
+            lambda r: self.outside.append(r.url) if not r.url.startswith((url, 'blob:', 'data:')) else None,
+        )
         self.page.on('dialog', self.dialog)
 
     def dialog(self, dialog):
@@ -197,7 +221,9 @@ def keyboard_input(lab):
 def files(lab):
     ui, page = lab.ui, lab.page
     lab.open('python')
-    lab.write('with open("esito.txt", "w") as f:\n    f.write("quarantadue")\nimport aiuto\nprint(aiuto.doppio(21))\n')
+    lab.write(
+        'with open("esito.txt", "w") as f:\n    f.write("quarantadue")\nimport aiuto\nprint(aiuto.doppio(21))\n'
+    )
     lab.answer = 'aiuto.py'
     ui('#tab-files').click()
     lab.button('Nuovo file').click()
@@ -219,16 +245,22 @@ def files(lab):
         out.writestr('compito/dati/numeri.txt', '1 2 3\n' * 500)
         out.writestr('__MACOSX/compito/._programma.py', b'\0\1')
     lab.accept = False
-    ui('#project-picker').set_input_files({'name': 'compito.zip', 'mimeType': 'application/zip', 'buffer': other.getvalue()})
+    ui('#project-picker').set_input_files(
+        {'name': 'compito.zip', 'mimeType': 'application/zip', 'buffer': other.getvalue()}
+    )
     page.wait_for_timeout(300)
     expect(ui('#file-list')).to_contain_text('esito.txt')
     lab.accept = True
-    ui('#project-picker').set_input_files({'name': 'compito.zip', 'mimeType': 'application/zip', 'buffer': other.getvalue()})
+    ui('#project-picker').set_input_files(
+        {'name': 'compito.zip', 'mimeType': 'application/zip', 'buffer': other.getvalue()}
+    )
     expect(ui('#status')).to_have_text('Progetto aperto.')
     expect(ui('#file-list')).not_to_contain_text('esito.txt')
     assert lab.run().startswith('dal computer')
     for name, content in (('danno.zip', other.getvalue()[:-40]), ('testo.zip', b'non sono uno zip' * 10)):
-        ui('#project-picker').set_input_files({'name': name, 'mimeType': 'application/zip', 'buffer': content})
+        ui('#project-picker').set_input_files(
+            {'name': name, 'mimeType': 'application/zip', 'buffer': content}
+        )
         expect(ui('#status')).to_contain_text('archivio ZIP leggibile')
     expect(ui('#file-list')).to_contain_text('programma.py')
     report('files: new, imported module, written by a program, downloaded; ZIP saved and opened')
@@ -237,9 +269,27 @@ def files(lab):
 def exercises(lab):
     ui, page = lab.ui, lab.page
     for language, lesson, number, wrong, right in (
-        ('python', 'Prendere decisioni', 0, 'n = int(input())\nprint("positivo")\n', 'n = int(input())\nprint("positivo" if n > 0 else "negativo" if n < 0 else "zero")\n'),
-        ('java', 'Metodi', 1, None, 'public class Main {\n    static int vocali(String t) {\n        int n = 0;\n        for (char c : t.toLowerCase().toCharArray()) if ("aeiou".indexOf(c) >= 0) n++;\n        return n;\n    }\n    public static void main(String[] a) {}\n}\n'),
-        ('assembly', 'Registri e istruzioni', 1, None, 'section .text\nglobal _start\nscambia:\n mov rax, rdi\n mov rdi, rsi\n mov rsi, rax\n ret\n_start:\n mov rax, 60\n syscall\n'),
+        (
+            'python',
+            'Prendere decisioni',
+            0,
+            'n = int(input())\nprint("positivo")\n',
+            'n = int(input())\nprint("positivo" if n > 0 else "negativo" if n < 0 else "zero")\n',
+        ),
+        (
+            'java',
+            'Metodi',
+            1,
+            None,
+            'public class Main {\n    static int vocali(String t) {\n        int n = 0;\n        for (char c : t.toLowerCase().toCharArray()) if ("aeiou".indexOf(c) >= 0) n++;\n        return n;\n    }\n    public static void main(String[] a) {}\n}\n',
+        ),
+        (
+            'assembly',
+            'Registri e istruzioni',
+            1,
+            None,
+            'section .text\nglobal _start\nscambia:\n mov rax, rdi\n mov rdi, rsi\n mov rsi, rax\n ret\n_start:\n mov rax, 60\n syscall\n',
+        ),
     ):
         lab.open(language)
         lab.lesson(lesson)
@@ -284,13 +334,20 @@ def python_console(lab):
     assert '[1, 2, 3]' in ask('sorted(valori)')
     assert 'ZeroDivisionError' in ask('1 / 0')
     # Neither the page nor the network are within reach of the program.
-    text = ask('import js; print([n for n in ("document", "fetch", "localStorage", "indexedDB") if hasattr(js, n)])')
+    text = ask(
+        'import js; print([n for n in ("document", "fetch", "localStorage", "indexedDB") if hasattr(js, n)])'
+    )
     assert text.rstrip().endswith('[]'), text[-300:]
-    assert 'Error' in ask('import urllib.request; urllib.request.urlopen("https://example.com/")').split('>>>')[-1]
+    assert (
+        'Error'
+        in ask('import urllib.request; urllib.request.urlopen("https://example.com/")').split('>>>')[-1]
+    )
     ui('#console-field').press('ArrowUp')
     assert 'urlopen' in ui('#console-field').input_value()
     assert 'numpy' not in ask('import sys; print("numpy" in sys.modules)').split('>>>')[-1].split('\n', 1)[1]
-    assert lab.run('import numpy as np\nprint(np.arange(6).reshape(2, 3).sum(axis=0))\n').startswith('[3 5 7]')
+    assert lab.run('import numpy as np\nprint(np.arange(6).reshape(2, 3).sum(axis=0))\n').startswith(
+        '[3 5 7]'
+    )
     lab.accept = True
     lab.run('import pandas\n')
     expect(ui('#notes')).to_contain_text('Pacchetto da scaricare')
@@ -301,7 +358,9 @@ def python_console(lab):
 def processor(lab):
     ui, page = lab.ui, lab.page
     lab.open('assembly')
-    lab.write('section .text\nglobal _start\n_start:\n mov rbx, 3\ngiro:\n dec rbx\n jnz giro\n mov rax, 60\n mov rdi, 7\n syscall\n')
+    lab.write(
+        'section .text\nglobal _start\n_start:\n mov rbx, 3\ngiro:\n dec rbx\n jnz giro\n mov rax, 60\n mov rdi, 7\n syscall\n'
+    )
     page.keyboard.press('F10')
     expect(ui('#status')).to_contain_text('Pronto')
     ui('#step').click()
@@ -330,7 +389,9 @@ def processor(lab):
 def arm(lab):
     ui, page = lab.ui, lab.page
     lab.open('arm')
-    lab.write('.text\n.global _start\n_start:\n mov x19, #3\ngiro:\n subs x19, x19, #1\n b.ne giro\n mov x8, #93\n mov x0, #7\n svc #0\n')
+    lab.write(
+        '.text\n.global _start\n_start:\n mov x19, #3\ngiro:\n subs x19, x19, #1\n b.ne giro\n mov x8, #93\n mov x0, #7\n svc #0\n'
+    )
     ui('#step').click()  # the program is loaded
     expect(ui('#status')).to_contain_text('Pronto')
     ui('#step').click()
@@ -340,7 +401,9 @@ def arm(lab):
     expect(row.locator('.value')).to_have_text('2')
     ui('#back').click()
     expect(row.locator('.value')).to_have_text('3')
-    ui('#editor').evaluate("e => { const i = e.value.indexOf('b.ne'); e.focus(); e.setSelectionRange(i, i); }")
+    ui('#editor').evaluate(
+        "e => { const i = e.value.indexOf('b.ne'); e.focus(); e.setSelectionRange(i, i); }"
+    )
     page.keyboard.press('F9')
     ui('#run').click()
     expect(ui('#status')).to_contain_text('Fermo alla riga 7')
@@ -359,7 +422,14 @@ def arm(lab):
 
 def collections(lab):
     ui, page = lab.ui, lab.page
-    for language, asked in (('r', 'regressione'), ('python', 'fattoriale'), ('cpp', 'puntatore'), ('java', 'coda'), ('assembly', 'stack'), ('arm', 'stack')):
+    for language, asked in (
+        ('r', 'regressione'),
+        ('python', 'fattoriale'),
+        ('cpp', 'puntatore'),
+        ('java', 'coda'),
+        ('assembly', 'stack'),
+        ('arm', 'stack'),
+    ):
         lab.open(language)
         ui('#tab-examples').click()
         cards = page.locator('#panel-examples .card')
@@ -376,16 +446,29 @@ def collections(lab):
         cards.first.click()
         expect(page.locator('.sample-program').first).to_be_visible()
         name = page.evaluate('document.activeElement.textContent')
-        shown = page.locator('.sample-program').filter(has=page.get_by_role('heading', name=name, exact=True)).first
+        shown = (
+            page.locator('.sample-program')
+            .filter(has=page.get_by_role('heading', name=name, exact=True))
+            .first
+        )
         expect(shown).to_be_in_viewport()
         shown.get_by_role('button', name='Prova nell’editor').click()
         # The comments stand beside the code in the page, and inside the program in the editor.
         written = [line.strip() for line in ui('#editor').input_value().split('\n') if line.strip()]
         code = [line for line in written if not re.match(r'#(?!include)|//|;', line)]
         assert len(written) - len(code) >= len(code) / 2, (language, name, 'comments')
-        assert code == [line.strip() for part in shown.locator('.example').last.locator('code').all() for line in part.inner_text().split('\n') if line.strip()], (language, name)
+        assert code == [
+            line.strip()
+            for part in shown.locator('.example').last.locator('code').all()
+            for line in part.inner_text().split('\n')
+            if line.strip()
+        ], (language, name)
         lab.run()
-        assert ui('#status').get_attribute('data-error') != 'true', (language, name, ui('#output').inner_text())
+        assert ui('#status').get_attribute('data-error') != 'true', (
+            language,
+            name,
+            ui('#output').inner_text(),
+        )
         ui('#tab-examples').click()
         shown.get_by_role('button', name='Al rallentatore').first.click()
         expect(ui('#widen')).to_have_text('Mostra lezioni ed esempi', timeout=90000)
@@ -476,10 +559,10 @@ def offline(context, url):
     lab.ui('#tab-files').click()
     lab.ui('#erase').click()
     lab.page.wait_for_url(url)
-    left = lab.page.evaluate('''async () => [
+    left = lab.page.evaluate("""async () => [
       ...(await caches.keys()).filter(key => key.endsWith(':laboratori')), ...['lab-linguaggio', 'lab-tema'].filter(key => localStorage.getItem(key) !== null),
       ...await new Promise(yes => { const open = indexedDB.open('Laboratorio-linguaggi-v1'); open.onsuccess = () => {
-        const all = open.result.transaction('progetti').objectStore('progetti').getAllKeys(); all.onsuccess = () => { open.result.close(); yes(all.result); }; }; })]''')
+        const all = open.result.transaction('progetti').objectStore('progetti').getAllKeys(); all.onsuccess = () => { open.result.close(); yes(all.result); }; }; })]""")
     assert left == [], left
     lab.page.close()
     report('offline: a laboratory already used works without network; local data erased on request')
@@ -487,8 +570,10 @@ def offline(context, url):
 
 def main():
     with serve(SITE) as (url, pin), sync_playwright() as playwright:
-        browser = playwright.chromium.launch(executable_path=os.environ.get('CHROMIUM') or shutil.which('chromium'),
-                                             args=['--disable-dev-shm-usage', '--ignore-certificate-errors-spki-list=' + pin])
+        browser = playwright.chromium.launch(
+            executable_path=os.environ.get('CHROMIUM') or shutil.which('chromium'),
+            args=['--disable-dev-shm-usage', '--ignore-certificate-errors-spki-list=' + pin],
+        )
         context = browser.new_context(viewport={'width': 1366, 'height': 820}, accept_downloads=True)
         lab = Lab(context, url)
         entry(lab)

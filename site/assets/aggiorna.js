@@ -12,7 +12,7 @@
   }
 
   async function upgrade() {
-    const registration = await navigator.serviceWorker.register(script, {scope, updateViaCache: 'none'});
+    const registration = await navigator.serviceWorker.register(script, { scope, updateViaCache: 'none' });
     if (registration.scope !== scope) throw Error();
     // register() can return an existing registration without checking the network.
     await registration.update();
@@ -22,7 +22,7 @@
         if (!worker || worker.scriptURL !== script || worker.state === 'redundant') {
           reject();
         } else if (worker.state !== 'activated') {
-          worker.addEventListener('statechange', check, {once: true});
+          worker.addEventListener('statechange', check, { once: true });
         } else {
           const channel = new MessageChannel();
           channel.port1.onmessage = event => {
@@ -39,10 +39,14 @@
 
   // A stale worker or a network failure must never cause a reload loop.
   let timer;
-  const deadline = new Promise((_, reject) => { timer = setTimeout(reject, 20000); });
-  Promise.race([upgrade(), deadline]).then(open, () => {
-    document.getElementById('status').textContent =
-      'Aggiornamento non completato. Verifica la connessione e riprova. Se compare ancora la versione precedente, salva il lavoro e chiudi le altre schede del laboratorio.';
-    document.getElementById('retry').hidden = false;
-  }).finally(() => clearTimeout(timer));
+  const deadline = new Promise((_, reject) => {
+    timer = setTimeout(reject, 20000);
+  });
+  Promise.race([upgrade(), deadline])
+    .then(open, () => {
+      document.getElementById('status').textContent =
+        'Aggiornamento non completato. Verifica la connessione e riprova. Se compare ancora la versione precedente, salva il lavoro e chiudi le altre schede del laboratorio.';
+      document.getElementById('retry').hidden = false;
+    })
+    .finally(() => clearTimeout(timer));
 })();

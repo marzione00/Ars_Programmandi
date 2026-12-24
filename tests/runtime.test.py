@@ -1,22 +1,22 @@
 """Smoke and lifecycle tests for the shipped app over loopback HTTPS under /Ars_Programmandi/.
 Requires Python Playwright, Chromium, and OpenSSL. No external packages are downloaded.
 """
+
 import base64
-from contextlib import contextmanager
-from functools import partial
 import hashlib
-from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import os
-from pathlib import Path
 import shutil
 import ssl
 import subprocess
 import tempfile
 import threading
+from contextlib import contextmanager
+from functools import partial
+from http.server import ThreadingHTTPServer
+from pathlib import Path
 from urllib.parse import urlsplit
 
 from playwright.sync_api import expect, sync_playwright
-
 from served import ROOT, SITE, Served
 
 
@@ -46,11 +46,28 @@ def serve(root):
     with tempfile.TemporaryDirectory() as temp:
         cert = Path(temp) / 'cert.pem'
         key = Path(temp) / 'key.pem'
-        subprocess.run([
-            'openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1',
-            '-subj', '/CN=localhost', '-addext', 'subjectAltName=IP:127.0.0.1',
-            '-keyout', str(key), '-out', str(cert),
-        ], check=True, capture_output=True)
+        subprocess.run(
+            [
+                'openssl',
+                'req',
+                '-x509',
+                '-newkey',
+                'rsa:2048',
+                '-nodes',
+                '-days',
+                '1',
+                '-subj',
+                '/CN=localhost',
+                '-addext',
+                'subjectAltName=IP:127.0.0.1',
+                '-keyout',
+                str(key),
+                '-out',
+                str(cert),
+            ],
+            check=True,
+            capture_output=True,
+        )
         pub = subprocess.check_output(['openssl', 'x509', '-in', str(cert), '-noout', '-pubkey'])
         der = subprocess.check_output(['openssl', 'pkey', '-pubin', '-outform', 'der'], input=pub)
         pin = base64.b64encode(hashlib.sha256(der).digest()).decode()
@@ -70,10 +87,16 @@ def serve(root):
 def main():
     root = SITE
     with serve(root) as (url, pin), sync_playwright() as playwright:
-        executable = os.environ.get('CHROMIUM') or shutil.which('chromium') or playwright.chromium.executable_path
-        browser = playwright.chromium.launch(executable_path=executable, args=[
-            '--disable-dev-shm-usage', '--ignore-certificate-errors-spki-list=' + pin,
-        ])
+        executable = (
+            os.environ.get('CHROMIUM') or shutil.which('chromium') or playwright.chromium.executable_path
+        )
+        browser = playwright.chromium.launch(
+            executable_path=executable,
+            args=[
+                '--disable-dev-shm-usage',
+                '--ignore-certificate-errors-spki-list=' + pin,
+            ],
+        )
         context = browser.new_context(viewport={'width': 1440, 'height': 960})
         page = context.new_page()
         errors = []
@@ -91,14 +114,23 @@ def main():
         print('PASS Avvio e nuovo tentativo dopo errore temporaneo del modulo locale', flush=True)
         page.locator('#editor').fill((ROOT / 'tests' / 'smoke.R').read_text(encoding='utf-8'))
         page.locator('#run-all').click()
-        expect(page.locator('#console-output .log-stdout').filter(has_text='PASS — R base, lm, CSV, RDS')).to_have_count(1, timeout=60000)
+        expect(
+            page.locator('#console-output .log-stdout').filter(has_text='PASS — R base, lm, CSV, RDS')
+        ).to_have_count(1, timeout=60000)
         expect(page.locator('#run-all')).to_be_enabled(timeout=30000)
         assert page.locator('#plot-container canvas').count() > 0
         page.locator('#tab-files').click()
         row = page.locator('#file-list .resource-item').filter(has_text='test-lab-r.csv')
         with page.expect_download() as download:
             row.get_by_role('button', name='↓ Scarica').click()
-        assert download.value.path().read_bytes().splitlines() == [b'"x","y"', b'1,3', b'2,5', b'3,7', b'4,9', b'5,11']
+        assert download.value.path().read_bytes().splitlines() == [
+            b'"x","y"',
+            b'1,3',
+            b'2,5',
+            b'3,7',
+            b'4,9',
+            b'5,11',
+        ]
         print('PASS Smoke R reale, grafico e CSV scaricato byte per byte', flush=True)
         # A reload activates the installed worker before the purge.
         page.evaluate('navigator.serviceWorker.ready.then(r => Boolean(r.active))')
@@ -120,7 +152,11 @@ def main():
           const cache = await caches.open(names.find(k => k.startsWith('lab-r-shell-')));
           return (await cache.keys()).map(r => new URL(r.url).pathname);
         }""")
-        assert '/Ars_Programmandi/index.html' in urls and '/Ars_Programmandi/r.html' in urls and '/Ars_Programmandi/assets/app.mjs' in urls
+        assert (
+            '/Ars_Programmandi/index.html' in urls
+            and '/Ars_Programmandi/r.html' in urls
+            and '/Ars_Programmandi/assets/app.mjs' in urls
+        )
         assert all(path.startswith('/Ars_Programmandi/') and '/vendor/' not in path for path in urls)
         context.set_offline(True)
         page.reload(wait_until='domcontentloaded')

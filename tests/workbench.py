@@ -3,13 +3,11 @@ of a notebook, tables, the first command on a shared address. Chromium with real
 
 Each check comes from a problem found by using the published site of version 3.0.0.
 """
-import os
+
 import re
 import runpy
-from pathlib import Path
 
 from playwright.sync_api import expect
-
 from served import ROOT
 
 common = runpy.run_path(str(ROOT / 'tests/work_kept.py'))
@@ -59,7 +57,9 @@ def plots(lab):
     lab.ui('#tab-plots').click()
     lab.ui('#clear-plots').click()
     lab.page.wait_for_timeout(300)
-    lab.line_by_line('plot(1:10)\nlines(1:10, col = "red", lwd = 3)\nx <- 2\nabline(h = 5, col = "blue", lwd = 3)\n')
+    lab.line_by_line(
+        'plot(1:10)\nlines(1:10, col = "red", lwd = 3)\nx <- 2\nabline(h = 5, col = "blue", lwd = 3)\n'
+    )
     red, blue = lab.colours()
     assert red > 200 and blue > 200 and lab.plots() == '1 / 1', (red, blue, lab.plots())
     assert 'Errore' not in lab.r('points(2, 2)') and lab.plots() == '1 / 1'
@@ -73,13 +73,15 @@ def plots(lab):
         lab.page.keyboard.press('Control+Enter')
     expect(lab.ui('#console-output')).to_contain_text('Errore: alt')
     assert '[1] 1' in lab.r('a')
-    report('Ctrl+Enter given while R is busy waits its turn; a plot grows with the following statements, also after an error')
+    report(
+        'Ctrl+Enter given while R is busy waits its turn; a plot grows with the following statements, also after an error'
+    )
 
     for code in ('par(mfrow = c(1, 2))', 'plot(1:3)', 'hist(c(1, 2, 2), col = "red")'):
         lab.r(code)
     assert lab.plots() == '2 / 2', lab.plots()
     red, _ = lab.colours()
-    assert 1000 < red, red
+    assert red > 1000, red
     assert 'plot.new has not been called yet' in lab.script('lines(1:3)')
     output = lab.script('for (i in 1:11) plot(i)')
     assert '11 grafici: la scheda Grafici conserva gli ultimi 7' in output, output
@@ -95,19 +97,25 @@ def plots(lab):
     lab.r('dev.off()')
     assert 'plot.new has not been called yet' in lab.r('lines(1:3)') and lab.plots() == before
     report('pdf() given on its own line receives the plots until dev.off()')
-    report('par(mfrow) holds between statements; a script starts from an empty page; the plots left out are counted')
+    report(
+        'par(mfrow) holds between statements; a script starts from an empty page; the plots left out are counted'
+    )
 
 
 def output(lab):
     text = lab.script('for (i in 1:600) cat("riga", i, "\\n")\nmean(1:10)')
-    assert 'riga 1 ' in text and 'righe intermedie omesse' in text and text.rstrip().endswith('[1] 5.5'), text[-200:]
+    assert 'riga 1 ' in text and 'righe intermedie omesse' in text and text.rstrip().endswith('[1] 5.5'), (
+        text[-200:]
+    )
     assert text.index('riga 30 ') < text.index('righe intermedie omesse') < text.index('riga 600')
     report('a long output keeps its beginning and its results')
 
     text = lab.script('library(pacchettoinesistente)\ncat("continua\\n")')
     assert 'there is no package called' in text and '\ncontinua' not in text, text
     assert '[1] FALSE' in lab.r('esito <- suppressWarnings(require(pacchettoinesistente)); esito')
-    assert '[1] TRUE' in lab.r('nome <- "tools"; library(nome, character.only = TRUE); "tools" %in% .packages()')
+    assert '[1] TRUE' in lab.r(
+        'nome <- "tools"; library(nome, character.only = TRUE); "tools" %in% .packages()'
+    )
     # A package of the repository is downloaded and loaded by library() itself, with its own arguments.
     lab.r('options(webr_pkg_repos = "' + lab.page.url.rsplit('/', 1)[0] + '/tests/fixtures/repo")')
     text = lab.r('library(minipkg, warn.conflicts = FALSE); print(saluto())')
@@ -115,14 +123,20 @@ def output(lab):
     lab.r('detach("package:minipkg", unload = TRUE); remove.packages("minipkg")')
     text = lab.r('print(require(minipkg)); print(saluto())')
     assert '[1] TRUE' in text and '[1] "ciao dal pacchetto di prova"' in text, text
-    report('library() and require() download a package that is missing and stop the program when it does not exist')
+    report(
+        'library() and require() download a package that is missing and stop the program when it does not exist'
+    )
 
 
 def tables(lab):
-    lab.r('voti <- data.frame(voto = c(28, 30), row.names = c("Ada", "Alan")); m <- table(c("a", "b", "a")); s <- c("-", "+", "=1")')
+    lab.r(
+        'voti <- data.frame(voto = c(28, 30), row.names = c("Ada", "Alan")); m <- table(c("a", "b", "a")); s <- c("-", "+", "=1")'
+    )
     lab.ui('#tab-env').click()
     for name, expected in (('voti', ('Ada', 'Alan', '28')), ('m', ('Freq', 'a', '2'))):
-        lab.ui('#panel-env .resource-item').filter(has=lab.page.locator('strong', has_text=re.compile(f'^{name}$'))).get_by_role('button', name='Visualizza').click()
+        lab.ui('#panel-env .resource-item').filter(
+            has=lab.page.locator('strong', has_text=re.compile(f'^{name}$'))
+        ).get_by_role('button', name='Visualizza').click()
         for text in expected:
             expect(lab.ui('#viewer-content')).to_contain_text(text)
         lab.idle()
@@ -132,7 +146,9 @@ def tables(lab):
 def notebook(lab):
     chunks = '\n'.join(f'```{{r g{i}}}\nplot(cumsum(rnorm(500)), type = "l")\n```\n' for i in range(9))
     source = f'---\ntitle: figure\n---\n\n{chunks}\n```{{r sei}}\nfor (i in 1:6) plot(i)\n```\n'
-    lab.ui('#rmd-picker').set_input_files([{'name': 'figure.Rmd', 'mimeType': 'text/plain', 'buffer': source.encode()}])
+    lab.ui('#rmd-picker').set_input_files(
+        [{'name': 'figure.Rmd', 'mimeType': 'text/plain', 'buffer': source.encode()}]
+    )
     expect(lab.ui('#notebook-cells .cell-figures')).to_have_count(10)
     lab.ui('#run-notebook').click()
     expect(lab.ui('#notebook-progress')).to_contain_text('10 su 10', timeout=120000)
@@ -145,7 +161,9 @@ def typing(lab):
     area.fill('')
     area.focus()
     lab.page.keyboard.type('f <- function(x) {\nif (x > 0) {\nprint(x)\n}\n}\ny <- 1')
-    assert area.input_value() == 'f <- function(x) {\n  if (x > 0) {\n    print(x)\n  }\n}\ny <- 1', area.input_value()
+    assert area.input_value() == 'f <- function(x) {\n  if (x > 0) {\n    print(x)\n  }\n}\ny <- 1', (
+        area.input_value()
+    )
     report('a function typed line by line has its braces in place')
 
 

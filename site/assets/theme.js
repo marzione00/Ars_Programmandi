@@ -2,6 +2,10 @@
 (() => {
   'use strict';
   let theme = null;
-  try { theme = localStorage.getItem('lab-tema'); } catch { /* storage not available: system theme */ }
+  try {
+    theme = localStorage.getItem('lab-tema');
+  } catch {
+    /* storage not available: system theme */
+  }
   if (theme === 'chiaro') document.documentElement.dataset.theme = theme;
 })();

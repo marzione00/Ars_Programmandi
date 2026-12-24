@@ -2,15 +2,19 @@
 // HexFormat. javac does not accept a source in a package of Java, so theirs begins with «labj» in place of «java»:
 // borrowed() changes the name in the programs, which keeps its length, and the engine changes it back in what is read.
 // Each source is compiled the first time that a program names it, or names a class that needs it.
-export const PAUSE=7777777777777,THREADS='labj/lang/Ending';
-const CONCURRENT='labj/util/concurrent/',LOCKS=CONCURRENT+'locks/',ATOMIC=CONCURRENT+'atomic/';
-const head=folder=>`package ${folder.slice(0,-1).replaceAll('/','.')};import java.util.*;import java.util.function.*;import java.util.concurrent.*;`;
-const LIBRARY={
-'labj/lang/':{
-IllegalThreadStateException:`public class IllegalThreadStateException extends IllegalArgumentException { }`,
-// After main: the program ends with its last thread that is not a daemon, whatever the daemons are doing. The time of
-// this wait is one that the laboratory knows: it ends very soon, and does not count as something still to come.
-Ending:`public final class Ending {
+export const PAUSE = 7777777777777;
+export const THREADS = 'labj/lang/Ending';
+const CONCURRENT = 'labj/util/concurrent/';
+const LOCKS = CONCURRENT + 'locks/';
+const ATOMIC = CONCURRENT + 'atomic/';
+const head = folder =>
+  `package ${folder.slice(0, -1).replaceAll('/', '.')};import java.util.*;import java.util.function.*;import java.util.concurrent.*;`;
+const LIBRARY = {
+  'labj/lang/': {
+    IllegalThreadStateException: `public class IllegalThreadStateException extends IllegalArgumentException { }`,
+    // After main: the program ends with its last thread that is not a daemon, whatever the daemons are doing. The time of
+    // this wait is one that the laboratory knows: it ends very soon, and does not count as something still to come.
+    Ending: `public final class Ending {
   private static final ArrayList<Thread> started = new ArrayList<>();
   public static void begins(Thread thread) { started.add(thread); }
   public static void last(boolean failed) {
@@ -23,9 +27,9 @@ Ending:`public final class Ending {
     }
   }
 }`,
-},
-[CONCURRENT]:{
-Future:`public interface Future<V> {
+  },
+  [CONCURRENT]: {
+    Future: `public interface Future<V> {
   boolean cancel(boolean interrupt);
   boolean isCancelled();
   boolean isDone();
@@ -42,28 +46,28 @@ Future:`public interface Future<V> {
     try { get(); return State.SUCCESS; } catch (InterruptedException | ExecutionException error) { return State.FAILED; }
   }
 }`,
-RunnableFuture:`public interface RunnableFuture<V> extends Runnable, Future<V> { void run(); }`,
-Delayed:`public interface Delayed extends Comparable<Delayed> { long getDelay(TimeUnit unit); }`,
-ScheduledFuture:`public interface ScheduledFuture<V> extends Delayed, Future<V> { }`,
-TimeoutException:`public class TimeoutException extends Exception {
+    RunnableFuture: `public interface RunnableFuture<V> extends Runnable, Future<V> { void run(); }`,
+    Delayed: `public interface Delayed extends Comparable<Delayed> { long getDelay(TimeUnit unit); }`,
+    ScheduledFuture: `public interface ScheduledFuture<V> extends Delayed, Future<V> { }`,
+    TimeoutException: `public class TimeoutException extends Exception {
   public TimeoutException() { }
   public TimeoutException(String message) { super(message); }
 }`,
-RejectedExecutionException:`public class RejectedExecutionException extends RuntimeException {
+    RejectedExecutionException: `public class RejectedExecutionException extends RuntimeException {
   public RejectedExecutionException() { }
   public RejectedExecutionException(String message) { super(message); }
 }`,
-CompletionException:`public class CompletionException extends RuntimeException {
+    CompletionException: `public class CompletionException extends RuntimeException {
   public CompletionException(String message) { super(message); }
   public CompletionException(String message, Throwable cause) { super(message, cause); }
   public CompletionException(Throwable cause) { super(cause); }
 }`,
-BrokenBarrierException:`public class BrokenBarrierException extends Exception {
+    BrokenBarrierException: `public class BrokenBarrierException extends Exception {
   public BrokenBarrierException() { }
   public BrokenBarrierException(String message) { super(message); }
 }`,
-ThreadFactory:`public interface ThreadFactory { Thread newThread(Runnable work); }`,
-FutureTask:`public class FutureTask<V> implements RunnableFuture<V> {
+    ThreadFactory: `public interface ThreadFactory { Thread newThread(Runnable work); }`,
+    FutureTask: `public class FutureTask<V> implements RunnableFuture<V> {
   private Callable<V> work;
   private V value;
   private Throwable failure;
@@ -119,7 +123,7 @@ FutureTask:`public class FutureTask<V> implements RunnableFuture<V> {
     return value;
   }
 }`,
-ExecutorService:`public interface ExecutorService extends Executor, AutoCloseable {
+    ExecutorService: `public interface ExecutorService extends Executor, AutoCloseable {
   void shutdown();
   List<Runnable> shutdownNow();
   boolean isShutdown();
@@ -146,8 +150,8 @@ ExecutorService:`public interface ExecutorService extends Executor, AutoCloseabl
     while (!ended) try { ended = awaitTermination(1, TimeUnit.DAYS); } catch (InterruptedException error) { shutdownNow(); }
   }
 }`,
-RejectedExecutionHandler:`public interface RejectedExecutionHandler { void rejectedExecution(Runnable work, ThreadPoolExecutor pool); }`,
-ThreadPoolExecutor:`public class ThreadPoolExecutor implements ExecutorService {
+    RejectedExecutionHandler: `public interface RejectedExecutionHandler { void rejectedExecution(Runnable work, ThreadPoolExecutor pool); }`,
+    ThreadPoolExecutor: `public class ThreadPoolExecutor implements ExecutorService {
   public static class AbortPolicy implements RejectedExecutionHandler {
     public void rejectedExecution(Runnable work, ThreadPoolExecutor pool) { throw new RejectedExecutionException("Task " + work + " rejected from " + pool); }
   }
@@ -269,13 +273,13 @@ ThreadPoolExecutor:`public class ThreadPoolExecutor implements ExecutorService {
     return super.toString() + "[" + (!closed ? "Running" : threads.isEmpty() ? "Terminated" : "Shutting down") + ", pool size = " + threads.size() + ", active threads = " + getActiveCount() + ", queued tasks = " + queue.size() + ", completed tasks = " + completed + "]";
   }
 }`,
-ScheduledExecutorService:`public interface ScheduledExecutorService extends ExecutorService {
+    ScheduledExecutorService: `public interface ScheduledExecutorService extends ExecutorService {
   ScheduledFuture<?> schedule(Runnable work, long delay, TimeUnit unit);
   <V> ScheduledFuture<V> schedule(Callable<V> work, long delay, TimeUnit unit);
   ScheduledFuture<?> scheduleAtFixedRate(Runnable work, long delay, long period, TimeUnit unit);
   ScheduledFuture<?> scheduleWithFixedDelay(Runnable work, long delay, long pause, TimeUnit unit);
 }`,
-ScheduledThreadPoolExecutor:`public class ScheduledThreadPoolExecutor implements ScheduledExecutorService {
+    ScheduledThreadPoolExecutor: `public class ScheduledThreadPoolExecutor implements ScheduledExecutorService {
   private final class Task<V> extends FutureTask<V> implements ScheduledFuture<V> {
     long at, every; final long order = count++;
     Task(Callable<V> work, long at, long every) { super(work); this.at = at; this.every = every; }
@@ -352,7 +356,7 @@ ScheduledThreadPoolExecutor:`public class ScheduledThreadPoolExecutor implements
     }
   }
 }`,
-Executors:`public final class Executors {
+    Executors: `public final class Executors {
   private Executors() { }
   private static ExecutorService pool(int core, int most, ThreadFactory factory) {
     return new ThreadPoolExecutor(core, most, 60, TimeUnit.SECONDS, core == 0 ? null : new LinkedBlockingQueue<>(), factory);
@@ -374,7 +378,7 @@ Executors:`public final class Executors {
   public static Callable<Object> callable(Runnable work) { return () -> { work.run(); return null; }; }
   public static <T> Callable<T> callable(Runnable work, T value) { return () -> { work.run(); return value; }; }
 }`,
-ForkJoinPool:`public class ForkJoinPool extends ThreadPoolExecutor {
+    ForkJoinPool: `public class ForkJoinPool extends ThreadPoolExecutor {
   private static int pools;
   private static ForkJoinPool common;
   private final int size;
@@ -392,9 +396,9 @@ ForkJoinPool:`public class ForkJoinPool extends ThreadPoolExecutor {
   public <T> ForkJoinTask<T> submit(ForkJoinTask<T> task) { execute(task); return task; }
   public void execute(ForkJoinTask<?> task) { execute(task.handed()); }
 }`,
-// The part of a problem given to someone else: here it is computed by the first thread that asks for its result, or
-// at the end of the problem it belongs to.
-ForkJoinTask:`public abstract class ForkJoinTask<V> implements Future<V> {
+    // The part of a problem given to someone else: here it is computed by the first thread that asks for its result, or
+    // at the end of the problem it belongs to.
+    ForkJoinTask: `public abstract class ForkJoinTask<V> implements Future<V> {
   private static final ArrayDeque<ForkJoinTask<?>> left = new ArrayDeque<>();
   private boolean given, started, done;
   private Throwable failure;
@@ -427,9 +431,9 @@ ForkJoinTask:`public abstract class ForkJoinTask<V> implements Future<V> {
   public V get(long time, TimeUnit unit) throws InterruptedException, ExecutionException { return get(); }
   public V getRawResult() { return value; }
 }`,
-RecursiveTask:`public abstract class RecursiveTask<V> extends ForkJoinTask<V> { protected abstract V compute(); final V work() { return compute(); } }`,
-RecursiveAction:`public abstract class RecursiveAction extends ForkJoinTask<Void> { protected abstract void compute(); final Void work() { compute(); return null; } }`,
-CountDownLatch:`public class CountDownLatch {
+    RecursiveTask: `public abstract class RecursiveTask<V> extends ForkJoinTask<V> { protected abstract V compute(); final V work() { return compute(); } }`,
+    RecursiveAction: `public abstract class RecursiveAction extends ForkJoinTask<Void> { protected abstract void compute(); final Void work() { compute(); return null; } }`,
+    CountDownLatch: `public class CountDownLatch {
   private long count;
   public CountDownLatch(int count) { if (count < 0) throw new IllegalArgumentException("count < 0"); this.count = count; }
   public synchronized void countDown() { if (count > 0 && --count == 0) notifyAll(); }
@@ -446,7 +450,7 @@ CountDownLatch:`public class CountDownLatch {
   }
   @Override public String toString() { return super.toString() + "[Count = " + count + "]"; }
 }`,
-CyclicBarrier:`public class CyclicBarrier {
+    CyclicBarrier: `public class CyclicBarrier {
   private final int parties;
   private final Runnable action;
   private int missing, turn;
@@ -471,7 +475,7 @@ CyclicBarrier:`public class CyclicBarrier {
   public synchronized boolean isBroken() { return broken; }
   public synchronized void reset() { if (missing < parties) broken = true; notifyAll(); missing = parties; turn++; broken = false; }
 }`,
-Semaphore:`public class Semaphore {
+    Semaphore: `public class Semaphore {
   private int permits;
   private final boolean fair;
   public Semaphore(int permits) { this(permits, false); }
@@ -499,8 +503,8 @@ Semaphore:`public class Semaphore {
   public boolean isFair() { return fair; }
   @Override public String toString() { return super.toString() + "[Permits = " + permits + "]"; }
 }`,
-// A queue whose readers wait for an element, and whose writers wait for room.
-LinkedBlockingQueue:`public class LinkedBlockingQueue<E> extends AbstractQueue<E> implements BlockingQueue<E> {
+    // A queue whose readers wait for an element, and whose writers wait for room.
+    LinkedBlockingQueue: `public class LinkedBlockingQueue<E> extends AbstractQueue<E> implements BlockingQueue<E> {
   protected Queue<E> items = new LinkedList<>();
   private final int capacity;
   public LinkedBlockingQueue() { this(Integer.MAX_VALUE); }
@@ -529,12 +533,12 @@ LinkedBlockingQueue:`public class LinkedBlockingQueue<E> extends AbstractQueue<E
   public synchronized int drainTo(Collection<? super E> other, int most) { int n = 0; for (; n < most && !items.isEmpty(); n++) other.add(items.poll()); if (n > 0) notifyAll(); return n; }
   public synchronized Iterator<E> iterator() { return new ArrayList<>(items).iterator(); }
 }`,
-PriorityBlockingQueue:`public class PriorityBlockingQueue<E> extends LinkedBlockingQueue<E> {
+    PriorityBlockingQueue: `public class PriorityBlockingQueue<E> extends LinkedBlockingQueue<E> {
   public PriorityBlockingQueue() { items = new PriorityQueue<>(); }
   public PriorityBlockingQueue(int size) { this(); }
   public PriorityBlockingQueue(int size, Comparator<? super E> order) { items = new PriorityQueue<>(Math.max(1, size), order); }
 }`,
-SynchronousQueue:`public class SynchronousQueue<E> extends LinkedBlockingQueue<E> {
+    SynchronousQueue: `public class SynchronousQueue<E> extends LinkedBlockingQueue<E> {
   private int readers;
   public SynchronousQueue() { }
   public SynchronousQueue(boolean fair) { }
@@ -545,7 +549,7 @@ SynchronousQueue:`public class SynchronousQueue<E> extends LinkedBlockingQueue<E
   @Override public int size() { return 0; }
   @Override public int remainingCapacity() { return 0; }
 }`,
-ConcurrentLinkedQueue:`public class ConcurrentLinkedQueue<E> extends AbstractQueue<E> {
+    ConcurrentLinkedQueue: `public class ConcurrentLinkedQueue<E> extends AbstractQueue<E> {
   private final LinkedList<E> items = new LinkedList<>();
   public ConcurrentLinkedQueue() { }
   public ConcurrentLinkedQueue(Collection<? extends E> values) { addAll(values); }
@@ -556,11 +560,11 @@ ConcurrentLinkedQueue:`public class ConcurrentLinkedQueue<E> extends AbstractQue
   public boolean remove(Object value) { return items.remove(value); }
   public Iterator<E> iterator() { return new ArrayList<>(items).iterator(); }
 }`,
-ConcurrentLinkedDeque:`public class ConcurrentLinkedDeque<E> extends ArrayDeque<E> {
+    ConcurrentLinkedDeque: `public class ConcurrentLinkedDeque<E> extends ArrayDeque<E> {
   public ConcurrentLinkedDeque() { }
   public ConcurrentLinkedDeque(Collection<? extends E> values) { super(values); }
 }`,
-ConcurrentSkipListMap:`public class ConcurrentSkipListMap<K, V> extends TreeMap<K, V> implements ConcurrentMap<K, V> {
+    ConcurrentSkipListMap: `public class ConcurrentSkipListMap<K, V> extends TreeMap<K, V> implements ConcurrentMap<K, V> {
   public ConcurrentSkipListMap() { }
   public ConcurrentSkipListMap(Comparator<? super K> order) { super(order); }
   public ConcurrentSkipListMap(Map<? extends K, ? extends V> values) { putAll(values); }
@@ -569,12 +573,12 @@ ConcurrentSkipListMap:`public class ConcurrentSkipListMap<K, V> extends TreeMap<
   @Override public V replace(K key, V value) { return containsKey(key) ? put(key, value) : null; }
   @Override public boolean replace(K key, V old, V value) { if (!containsKey(key) || !Objects.equals(get(key), old)) return false; put(key, value); return true; }
 }`,
-ConcurrentSkipListSet:`public class ConcurrentSkipListSet<E> extends TreeSet<E> {
+    ConcurrentSkipListSet: `public class ConcurrentSkipListSet<E> extends TreeSet<E> {
   public ConcurrentSkipListSet() { }
   public ConcurrentSkipListSet(Comparator<? super E> order) { super(order); }
   public ConcurrentSkipListSet(Collection<? extends E> values) { super(values); }
 }`,
-CopyOnWriteArraySet:`public class CopyOnWriteArraySet<E> extends AbstractSet<E> {
+    CopyOnWriteArraySet: `public class CopyOnWriteArraySet<E> extends AbstractSet<E> {
   private final CopyOnWriteArrayList<E> items = new CopyOnWriteArrayList<>();
   public CopyOnWriteArraySet() { }
   public CopyOnWriteArraySet(Collection<? extends E> values) { addAll(values); }
@@ -584,7 +588,7 @@ CopyOnWriteArraySet:`public class CopyOnWriteArraySet<E> extends AbstractSet<E> 
   public Iterator<E> iterator() { return items.iterator(); }
   public int size() { return items.size(); }
 }`,
-ThreadLocalRandom:`public class ThreadLocalRandom extends Random {
+    ThreadLocalRandom: `public class ThreadLocalRandom extends Random {
   private static ThreadLocalRandom only;
   private ThreadLocalRandom() { }
   public static ThreadLocalRandom current() { if (only == null) only = new ThreadLocalRandom(); return only; }
@@ -594,8 +598,8 @@ ThreadLocalRandom:`public class ThreadLocalRandom extends Random {
   @Override public double nextDouble(double to) { return nextDouble() * to; }
   @Override public double nextDouble(double from, double to) { return from + nextDouble() * (to - from); }
 }`,
-CompletionStage:`public interface CompletionStage<T> { CompletableFuture<T> toCompletableFuture(); }`,
-CompletableFuture:`public class CompletableFuture<T> implements Future<T>, CompletionStage<T> {
+    CompletionStage: `public interface CompletionStage<T> { CompletableFuture<T> toCompletableFuture(); }`,
+    CompletableFuture: `public class CompletableFuture<T> implements Future<T>, CompletionStage<T> {
   private T value;
   private Throwable failure;
   private boolean done;
@@ -715,16 +719,16 @@ CompletableFuture:`public class CompletableFuture<T> implements Future<T>, Compl
   public boolean isCompletedExceptionally() { return done && failure != null; }
   @Override public String toString() { return super.toString() + (!done ? "[Not completed]" : failure != null ? "[Completed exceptionally: " + failure + "]" : "[Completed normally]"); }
 }`,
-},
-[LOCKS]:{
-Condition:`public interface Condition {
+  },
+  [LOCKS]: {
+    Condition: `public interface Condition {
   void await() throws InterruptedException;
   boolean await(long time, TimeUnit unit) throws InterruptedException;
   void awaitUninterruptibly();
   void signal();
   void signalAll();
 }`,
-Lock:`public interface Lock {
+    Lock: `public interface Lock {
   void lock();
   void lockInterruptibly() throws InterruptedException;
   boolean tryLock();
@@ -732,8 +736,8 @@ Lock:`public interface Lock {
   void unlock();
   Condition newCondition();
 }`,
-ReadWriteLock:`public interface ReadWriteLock { Lock readLock(); Lock writeLock(); }`,
-ReentrantLock:`public class ReentrantLock implements Lock {
+    ReadWriteLock: `public interface ReadWriteLock { Lock readLock(); Lock writeLock(); }`,
+    ReentrantLock: `public class ReentrantLock implements Lock {
   private Thread owner;
   private int holds, waiting;
   private final boolean fair;
@@ -799,7 +803,7 @@ ReentrantLock:`public class ReentrantLock implements Lock {
     };
   }
 }`,
-ReentrantReadWriteLock:`public class ReentrantReadWriteLock implements ReadWriteLock {
+    ReentrantReadWriteLock: `public class ReentrantReadWriteLock implements ReadWriteLock {
   private int readers;
   private final ReentrantLock writer = new ReentrantLock();
   public ReentrantReadWriteLock() { }
@@ -837,9 +841,9 @@ ReentrantReadWriteLock:`public class ReentrantReadWriteLock implements ReadWrite
   public int getReadLockCount() { return readers; }
   public boolean isWriteLocked() { return writer.isLocked(); }
 }`,
-},
-[ATOMIC]:{
-LongAdder:`public class LongAdder extends Number {
+  },
+  [ATOMIC]: {
+    LongAdder: `public class LongAdder extends Number {
   private long value;
   public void add(long more) { value += more; }
   public void increment() { value++; }
@@ -853,7 +857,7 @@ LongAdder:`public class LongAdder extends Number {
   public double doubleValue() { return value; }
   @Override public String toString() { return Long.toString(value); }
 }`,
-AtomicIntegerArray:`public class AtomicIntegerArray {
+    AtomicIntegerArray: `public class AtomicIntegerArray {
   private final int[] values;
   public AtomicIntegerArray(int size) { values = new int[size]; }
   public AtomicIntegerArray(int[] values) { this.values = values.clone(); }
@@ -872,7 +876,7 @@ AtomicIntegerArray:`public class AtomicIntegerArray {
   public int accumulateAndGet(int i, int other, IntBinaryOperator change) { return values[i] = change.applyAsInt(values[i], other); }
   @Override public String toString() { return Arrays.toString(values); }
 }`,
-AtomicLongArray:`public class AtomicLongArray {
+    AtomicLongArray: `public class AtomicLongArray {
   private final long[] values;
   public AtomicLongArray(int size) { values = new long[size]; }
   public AtomicLongArray(long[] values) { this.values = values.clone(); }
@@ -886,9 +890,9 @@ AtomicLongArray:`public class AtomicLongArray {
   public boolean compareAndSet(int i, long old, long value) { if (values[i] != old) return false; values[i] = value; return true; }
   @Override public String toString() { return Arrays.toString(values); }
 }`,
-},
-'labj/util/':{
-TimerTask:`public abstract class TimerTask implements Runnable {
+  },
+  'labj/util/': {
+    TimerTask: `public abstract class TimerTask implements Runnable {
   long at, every;
   boolean given, stopped;
   protected TimerTask() { }
@@ -896,8 +900,8 @@ TimerTask:`public abstract class TimerTask implements Runnable {
   public boolean cancel() { boolean waiting = given && !stopped; stopped = true; return waiting; }
   public long scheduledExecutionTime() { return every < 0 ? at + every : at - every; }
 }`,
-// The one of TeaVM is not a thread, and the program ends without it.
-Timer:`public class Timer {
+    // The one of TeaVM is not a thread, and the program ends without it.
+    Timer: `public class Timer {
   private static int count;
   private final PriorityQueue<TimerTask> queue = new PriorityQueue<>((a, b) -> Long.compare(a.at, b.at));
   private boolean over;
@@ -940,7 +944,7 @@ Timer:`public class Timer {
   public void cancel() { synchronized (queue) { over = true; queue.clear(); queue.notify(); } }
   public int purge() { synchronized (queue) { int before = queue.size(); queue.removeIf(task -> task.stopped); return before - queue.size(); } }
 }`,
-HexFormat:`public final class HexFormat {
+    HexFormat: `public final class HexFormat {
   private final String delimiter, prefix, suffix;
   private final boolean upper;
   private HexFormat(String delimiter, String prefix, String suffix, boolean upper) { this.delimiter = delimiter; this.prefix = prefix; this.suffix = suffix; this.upper = upper; }
@@ -977,10 +981,10 @@ HexFormat:`public final class HexFormat {
   public static int fromHexDigit(int c) { int value = Character.digit((char) c, 16); if (value < 0) throw new NumberFormatException("not a hexadecimal digit: \\"" + (char) c + "\\" = " + c); return value; }
   public static int fromHexDigits(CharSequence text) { return (int) Long.parseLong(text.toString(), 16); }
 }`,
-},
-'labj/security/':{
-// The fingerprints of FIPS 180-4 and RFC 1321. The constants are the first bits of the roots of the first primes.
-MessageDigest:`public class MessageDigest {
+  },
+  'labj/security/': {
+    // The fingerprints of FIPS 180-4 and RFC 1321. The constants are the first bits of the roots of the first primes.
+    MessageDigest: `public class MessageDigest {
   private final String name;
   private java.io.ByteArrayOutputStream given = new java.io.ByteArrayOutputStream();
   private MessageDigest(String name) { this.name = name; }
@@ -1114,42 +1118,96 @@ MessageDigest:`public class MessageDigest {
     return bytes(halves, false);
   }
 }`,
-},
+  },
 };
 
-const SOURCES=new Map(Object.entries(LIBRARY).flatMap(([folder,classes])=>Object.entries(classes).map(([name,text])=>[folder+name,{name,pack:folder.slice(4,-1).replaceAll('/','.'),text:head(folder)+text}])));
+const SOURCES = new Map(
+  Object.entries(LIBRARY).flatMap(([folder, classes]) =>
+    Object.entries(classes).map(([name, text]) => [
+      folder + name,
+      { name, pack: folder.slice(4, -1).replaceAll('/', '.'), text: head(folder) + text },
+    ]),
+  ),
+);
 // Those that TeaVM has too, in a form that does not serve: an import of the whole package would bring in both.
-const DOUBLE=new Set(['ThreadLocalRandom','Timer','TimerTask']);
-const words=text=>new Set(text.match(/[A-Za-z_]\w*/g));
+const DOUBLE = new Set(['ThreadLocalRandom', 'Timer', 'TimerTask']);
+const words = text => new Set(text.match(/[A-Za-z_]\w*/g));
 // The sources that a program needs, by path. codes: its files, without comments and texts.
-export function libraryFor(codes){
-  const own=new Set(codes.flatMap(code=>[...code.matchAll(/\b(?:class|interface|enum|record)\s+([A-Za-z_]\w*)/g)].map(([,name])=>name)));
-  const chosen=new Map(),waiting=[],ask=(said,packs)=>{for(const [path,item] of SOURCES)if(!chosen.has(path)&&said.has(item.name)&&packs(item.pack)){chosen.set(path,item);waiting.push(item.text);}};
+export function libraryFor(codes) {
+  const own = new Set(
+    codes.flatMap(code =>
+      [...code.matchAll(/\b(?:class|interface|enum|record)\s+([A-Za-z_]\w*)/g)].map(([, name]) => name),
+    ),
+  );
+  const chosen = new Map();
+  const waiting = [];
+  const ask = (said, packs) => {
+    for (const [path, item] of SOURCES)
+      if (!chosen.has(path) && said.has(item.name) && packs(item.pack)) {
+        chosen.set(path, item);
+        waiting.push(item.text);
+      }
+  };
   // A class of the program wins over the one of the library with the same name.
-  for(const code of codes)ask(new Set([...words(code)].filter(name=>!own.has(name))),pack=>new RegExp(`\\bjava\\s*${pack.replaceAll('.','\\s*\\.\\s*')}\\b`).test(code));
-  while(waiting.length)ask(words(waiting.pop()),()=>true);
-  if([...codes,...[...chosen.values()].map(({text})=>text)].some(text=>/\bThread\b/.test(text)))for(const path of [THREADS,'labj/lang/IllegalThreadStateException'])chosen.set(path,SOURCES.get(path));
+  for (const code of codes)
+    ask(new Set([...words(code)].filter(name => !own.has(name))), pack =>
+      new RegExp(`\\bjava\\s*${pack.replaceAll('.', '\\s*\\.\\s*')}\\b`).test(code),
+    );
+  while (waiting.length) ask(words(waiting.pop()), () => true);
+  if ([...codes, ...[...chosen.values()].map(({ text }) => text)].some(text => /\bThread\b/.test(text)))
+    for (const path of [THREADS, 'labj/lang/IllegalThreadStateException'])
+      chosen.set(path, SOURCES.get(path));
   return chosen;
 }
 // The program with the names of those classes. code: the same text without comments and strings, at the same places.
-export function borrowed(text,code,chosen){
-  const names=new Map(),said=words(code);for(const {name,pack} of chosen.values())names.set(pack,(names.get(pack)??new Set()).add(name));
-  let out='',from=0;
-  for(const item of code.matchAll(/\bjava\s*((?:\.\s*\w+\s*)+)(\.\s*\*\s*;)?/g)){
-    const parts=item[1].replace(/\s/g,'').split('.').slice(1),end=item.index+item[0].length;
-    if(item[2]){
-      const pack='.'+parts.join('.');
+export function borrowed(text, code, chosen) {
+  const names = new Map();
+  const said = words(code);
+  for (const { name, pack } of chosen.values()) names.set(pack, (names.get(pack) ?? new Set()).add(name));
+  let out = '';
+  let from = 0;
+  for (const item of code.matchAll(/\bjava\s*((?:\.\s*\w+\s*)+)(\.\s*\*\s*;)?/g)) {
+    const parts = item[1].replace(/\s/g, '').split('.').slice(1);
+    const end = item.index + item[0].length;
+    if (item[2]) {
+      const pack = '.' + parts.join('.');
       // A package that TeaVM does not have at all is not there to be imported when no class of it is used.
-      if(pack==='.util.concurrent.locks'){const start=names.has(pack)?item.index:code.lastIndexOf('import',item.index);out+=text.slice(from,start)+(names.has(pack)?'labj':' '.repeat(end-start));from=names.has(pack)?start+4:end;continue;}
-      if(!names.has(pack))continue;
-      out+=text.slice(from,end)+`import labj${pack}.*;`+[...names.get(pack)].filter(name=>DOUBLE.has(name)&&said.has(name)).map(name=>`import labj${pack}.${name};`).join('');from=end;
-    }else if(parts.some((name,k)=>names.get('.'+parts.slice(0,k).join('.'))?.has(name))){out+=text.slice(from,item.index)+'labj';from=item.index+4;}
+      if (pack === '.util.concurrent.locks') {
+        const start = names.has(pack) ? item.index : code.lastIndexOf('import', item.index);
+        out += text.slice(from, start) + (names.has(pack) ? 'labj' : ' '.repeat(end - start));
+        from = names.has(pack) ? start + 4 : end;
+        continue;
+      }
+      if (!names.has(pack)) continue;
+      out +=
+        text.slice(from, end) +
+        `import labj${pack}.*;` +
+        [...names.get(pack)]
+          .filter(name => DOUBLE.has(name) && said.has(name))
+          .map(name => `import labj${pack}.${name};`)
+          .join('');
+      from = end;
+    } else if (parts.some((name, k) => names.get('.' + parts.slice(0, k).join('.'))?.has(name))) {
+      out += text.slice(from, item.index) + 'labj';
+      from = item.index + 4;
+    }
   }
-  return out+text.slice(from);
+  return out + text.slice(from);
 }
 // The names that the program shows: in a text, and in the bytes of the module.
-export const returned=text=>text.replace(/\blabj(?=[./](?:lang|util|security)[./])/g,'java');
-export function returnedBytes(module){
-  for(let at=0;(at=module.indexOf(108,at))>=0;at++)if(module[at+1]===97&&module[at+2]===98&&module[at+3]===106&&(module[at+4]===46||module[at+4]===47)){module[at]=106;module[at+1]=97;module[at+2]=118;module[at+3]=97;}
+export const returned = text => text.replace(/\blabj(?=[./](?:lang|util|security)[./])/g, 'java');
+export function returnedBytes(module) {
+  for (let at = 0; (at = module.indexOf(108, at)) >= 0; at++)
+    if (
+      module[at + 1] === 97 &&
+      module[at + 2] === 98 &&
+      module[at + 3] === 106 &&
+      (module[at + 4] === 46 || module[at + 4] === 47)
+    ) {
+      module[at] = 106;
+      module[at + 1] = 97;
+      module[at + 2] = 118;
+      module[at + 3] = 97;
+    }
   return module;
 }

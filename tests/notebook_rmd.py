@@ -3,15 +3,14 @@
 Run from a checkout with Python Playwright and Chromium installed.
 CHROMIUM selects the browser executable. ARS_ROOT can point to an extracted ZIP.
 """
+
 import functools
 import hashlib
 import http.server
 import os
-from pathlib import Path
 import threading
 
 from playwright.sync_api import expect, sync_playwright
-
 from served import ROOT, SITE, Served
 
 FIXTURE = (ROOT / 'tests/fixtures/notebook-base.Rmd').read_bytes()
@@ -58,13 +57,18 @@ def run(page, errors, dialogs):
     expect(ui('#notebook-doc')).to_contain_text('non ancora salvato')
 
     # 1. Open an R Markdown notebook: nothing runs, structure and preview are right.
-    ui('#rmd-picker').set_input_files([{'name': 'notebook-base.Rmd', 'mimeType': 'text/markdown', 'buffer': FIXTURE}])
+    ui('#rmd-picker').set_input_files(
+        [{'name': 'notebook-base.Rmd', 'mimeType': 'text/markdown', 'buffer': FIXTURE}]
+    )
     expect(ui('#notebook-doc')).to_have_text('Documento: notebook-base.Rmd')
     cells = ui('#notebook-cells .notebook-cell')
     expect(ui('#notebook-cells .chunk-options input')).to_have_count(5)
     expect(ui('#notebook-cells textarea.yaml-source')).to_have_count(1)
     assert ui('#notebook-cells .cell-output').all_inner_texts() == ['Non eseguita'] * 5
-    assert ui('#notebook-cells .chunk-options input').nth(2).input_value() == 'r istogramma, fig.width=6, fig.height=4, echo=FALSE'
+    assert (
+        ui('#notebook-cells .chunk-options input').nth(2).input_value()
+        == 'r istogramma, fig.width=6, fig.height=4, echo=FALSE'
+    )
     preview = ui('#notebook-cells .notebook-preview')
     assert preview.locator('table tbody tr').count() == 2 and preview.locator('ol > li').count() == 2
     assert preview.locator('ol ul li').count() == 2 and preview.locator('blockquote').count() == 1
@@ -103,13 +107,23 @@ def run(page, errors, dialogs):
     html, _ = download(page, '#notebook-html')
     html = html.decode()
     assert '<h1>Granulometria di un campione di sabbia</h1>' in html and 'opts_chunk' not in html
-    assert 'hist(diametro_mm' not in html and 'data:image/png;base64' in html and '<table>' in html and 'Median' in html
+    assert (
+        'hist(diametro_mm' not in html
+        and 'data:image/png;base64' in html
+        and '<table>' in html
+        and 'Median' in html
+    )
     report('HTML report: YAML title, include=FALSE hidden, echo=FALSE code hidden, figure embedded')
     ui('#notebook-more').click()
     script, name = download(page, '#notebook-r')
     lines = script.decode().splitlines()
     skipped = [line for line in lines if 'install.packages' in line]
-    assert name == 'notebook.R' and skipped and all(line.startswith('## ') for line in skipped) and any(line.startswith('hist(diametro_mm, freq = FALSE') for line in lines), script.decode()
+    assert (
+        name == 'notebook.R'
+        and skipped
+        and all(line.startswith('## ') for line in skipped)
+        and any(line.startswith('hist(diametro_mm, freq = FALSE') for line in lines)
+    ), script.decode()
     report('R script export: chunks with eval=FALSE are commented out, as knitr::purl() does')
 
     # 6. Edit one chunk and one header; only those lines change.
@@ -121,7 +135,13 @@ def run(page, errors, dialogs):
     options.dispatch_event('change')
     expect(cells.nth(6).locator('.cell-head strong')).to_contain_text('Codice R · quantili')
     data, _ = download(page, '#download-rmd')
-    expected = base.replace('diametro_mm <- rlnorm(100, meanlog = log(0.5), sdlog = 0.4)', 'diametro_mm <- runif(100)').replace('```\n```{r}\nquantile', '```\n```{r quantili}\nquantile').encode()
+    expected = (
+        base.replace(
+            'diametro_mm <- rlnorm(100, meanlog = log(0.5), sdlog = 0.4)', 'diametro_mm <- runif(100)'
+        )
+        .replace('```\n```{r}\nquantile', '```\n```{r quantili}\nquantile')
+        .encode()
+    )
     assert data == expected, data.decode()
     report('edited chunk and renamed header change only their own lines')
     options.fill('python')
@@ -186,7 +206,9 @@ def run(page, errors, dialogs):
     report('reopen from Files; Quarto, edge cases and CRLF documents are byte-identical through the UI')
 
     # 11. Quarto chunk with hash-pipe options runs; python chunk is shown as code only.
-    ui('#rmd-picker').set_input_files([{'name': 'quarto-opzioni.qmd', 'mimeType': 'text/markdown', 'buffer': QUARTO}])
+    ui('#rmd-picker').set_input_files(
+        [{'name': 'quarto-opzioni.qmd', 'mimeType': 'text/markdown', 'buffer': QUARTO}]
+    )
     expect(ui('#notebook-doc')).to_have_text('Documento: quarto-opzioni.qmd')
     ui('#run-notebook').click()
     idle(page)
@@ -204,11 +226,13 @@ def run(page, errors, dialogs):
 
     # 13. Opening via the regular project importer must select Notebook, even for mixed uploads.
     ui('#tab-files').click()
-    ui('#file-picker').set_input_files([
-        {'name': 'misure.csv', 'mimeType': 'text/csv', 'buffer': b'x\n1\n'},
-        {'name': 'campioni.RMD', 'mimeType': 'application/octet-stream', 'buffer': FIXTURE},
-        {'name': 'misura.Rmd', 'mimeType': 'text/plain', 'buffer': crlf},
-    ])
+    ui('#file-picker').set_input_files(
+        [
+            {'name': 'misure.csv', 'mimeType': 'text/csv', 'buffer': b'x\n1\n'},
+            {'name': 'campioni.RMD', 'mimeType': 'application/octet-stream', 'buffer': FIXTURE},
+            {'name': 'misura.Rmd', 'mimeType': 'text/plain', 'buffer': crlf},
+        ]
+    )
     expect(ui('#notebook-doc')).to_have_text('Documento: campioni.RMD')
     expect(ui('#panel-notebook')).to_be_visible()
     expect(ui('#rmd-files')).to_have_value('campioni.RMD')
@@ -244,10 +268,18 @@ def legacy(page, errors, dialogs):
     assert '[1] 2' in ui('#notebook-cells .cell-output').inner_text()
     data, name = download(page, '#download-rmd')
     assert name == 'Progetto-iniziale.Rmd', name
-    assert data.decode() == '---\ntitle: "Progetto iniziale"\noutput: html_notebook\n---\n\n# Prova\nTesto *breve*.\n\n```{r}\n1 + 1\n```\n', data.decode()
+    assert (
+        data.decode()
+        == '---\ntitle: "Progetto iniziale"\noutput: html_notebook\n---\n\n# Prova\nTesto *breve*.\n\n```{r}\n1 + 1\n```\n'
+    ), data.decode()
     ui('#add-yaml-cell').click()
     expect(ui('#notebook-cells textarea.yaml-source')).to_have_count(1)
-    assert ui('#notebook-cells .notebook-cell').first.locator('textarea').input_value().startswith('---\ntitle: "Progetto iniziale"')
+    assert (
+        ui('#notebook-cells .notebook-cell')
+        .first.locator('textarea')
+        .input_value()
+        .startswith('---\ntitle: "Progetto iniziale"')
+    )
     ui('#save-rmd').click()
     idle(page)
     expect(ui('#notebook-doc')).to_have_text('Documento: Progetto-iniziale.Rmd')
@@ -281,7 +313,9 @@ def csv_notebook(page, errors, dialogs):
     ui('#file-picker').set_input_files(csv('a.csv', 40))
     expect(ui('#file-list')).to_contain_text('a.csv')
     idle(page)
-    source = b'```{r}\nx <- read.csv("dati/a.csv")\ny <- read.csv("./dati/b.csv")\ncat(x$valore + y$valore)\n```\n'
+    source = (
+        b'```{r}\nx <- read.csv("dati/a.csv")\ny <- read.csv("./dati/b.csv")\ncat(x$valore + y$valore)\n```\n'
+    )
     ui('#rmd-picker').set_input_files({'name': 'somma.Rmd', 'mimeType': 'text/markdown', 'buffer': source})
     expect(ui('#notebook-missing')).to_contain_text('dati/a.csv, dati/b.csv')
     ui('#notebook-use-csv').click()
@@ -315,15 +349,30 @@ def main():
     url = 'http://127.0.0.1:%d/' % server.server_address[1]
     with sync_playwright() as p:
         browser = p.chromium.launch(
-            executable_path=os.environ.get('CHROMIUM', '/usr/bin/chromium'),
-            args=['--disable-dev-shm-usage'])
+            executable_path=os.environ.get('CHROMIUM', '/usr/bin/chromium'), args=['--disable-dev-shm-usage']
+        )
         for scenario in (run, legacy, csv_notebook):
             context = browser.new_context(viewport={'width': 1440, 'height': 900})
             page = context.new_page()
             errors, dialogs = [], []
-            page.on('console', lambda m: errors.append(m.text) if m.type == 'error' and 'Failed to load resource' not in m.text and 'repo.r-wasm.org' not in m.text else None)
+            page.on(
+                'console',
+                lambda m: (
+                    errors.append(m.text)
+                    if m.type == 'error'
+                    and 'Failed to load resource' not in m.text
+                    and 'repo.r-wasm.org' not in m.text
+                    else None
+                ),
+            )
             page.on('pageerror', lambda e: errors.append(str(e)))
-            page.on('dialog', lambda d: (dialogs.append(d.message), d.accept(d.default_value) if d.type == 'prompt' else d.accept()))
+            page.on(
+                'dialog',
+                lambda d: (
+                    dialogs.append(d.message),
+                    d.accept(d.default_value) if d.type == 'prompt' else d.accept(),
+                ),
+            )
             page.goto(url + 'r.html')
             try:
                 scenario(page, errors, dialogs)

@@ -3,5 +3,6 @@
 (() => {
   'use strict';
   const part = location.hash.slice(1);
-  if (new URLSearchParams(location.search).has('notebook') || part && !part.startsWith('scelta')) location.replace('r.html' + location.search + location.hash);
+  if (new URLSearchParams(location.search).has('notebook') || (part && !part.startsWith('scelta')))
+    location.replace('r.html' + location.search + location.hash);
 })();

@@ -6,6 +6,7 @@ sample that this program saves.
     python3 tests/arm_real.py [seed] [how many] [punto]     punto: numbers with the point
     python3 tests/arm_real.py --write      saves tests/fixtures/arm-real.json
 """
+
 import json
 import subprocess
 import sys
@@ -16,9 +17,13 @@ from unicorn import UC_ARCH_ARM64, UC_MODE_ARM, Uc, UcError
 from unicorn import arm64_const as arm
 
 HERE = Path(__file__).resolve().parent
-REGISTERS = [arm.UC_ARM64_REG_X0 + r for r in range(29)] + [arm.UC_ARM64_REG_X29, arm.UC_ARM64_REG_X30, arm.UC_ARM64_REG_SP]
+REGISTERS = [arm.UC_ARM64_REG_X0 + r for r in range(29)] + [
+    arm.UC_ARM64_REG_X29,
+    arm.UC_ARM64_REG_X30,
+    arm.UC_ARM64_REG_SP,
+]
 REGISTERS += [arm.UC_ARM64_REG_D0 + r for r in range(32)]
-TEXT, DATA, MEMORY, STACK_TOP = 0x401000, 0x404000, 8192, 0x7ffffffff000
+TEXT, DATA, MEMORY, STACK_TOP = 0x401000, 0x404000, 8192, 0x7FFFFFFFF000
 RULE = bytes((k * 167 + (k >> 8) * 31 + 11) & 255 for k in range(2 * MEMORY))
 JUMPS = ('b', 'bl', 'br', 'blr', 'ret', 'cbz', 'cbnz', 'tbz', 'tbnz')
 
@@ -28,7 +33,12 @@ def compare(seed, many, kind=''):
     machine.reg_write(arm.UC_ARM64_REG_CPACR_EL1, 3 << 20)  # the registers with the point can be used
     machine.mem_map(0x400000, 0x10000)
     machine.mem_map(STACK_TOP - 0x10000, 0x10000)
-    lines = subprocess.run(['node', str(HERE / 'arm_real.mjs'), str(seed), str(many), kind], capture_output=True, text=True, check=True).stdout.splitlines()
+    lines = subprocess.run(
+        ['node', str(HERE / 'arm_real.mjs'), str(seed), str(many), kind],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.splitlines()
     same, wrong, sample = 0, [], []
     for k, line in enumerate(lines):
         text, before, flags, ours = json.loads(line)
@@ -63,9 +73,13 @@ def compare(seed, many, kind=''):
         changed = {str(r): format(value, 'x') for r, value in enumerate(after) if value != int(before[r], 16)}
         good = changed == ours['changed'] and machine.reg_read(arm.UC_ARM64_REG_NZCV) >> 28 == ours['flags']
         # After a jump the emulator may already have looked for the next instruction, where there is none.
-        good = good and (failed and name in JUMPS or format(machine.reg_read(arm.UC_ARM64_REG_PC), 'x') == ours['pc'])
+        good = good and (
+            failed and name in JUMPS or format(machine.reg_read(arm.UC_ARM64_REG_PC), 'x') == ours['pc']
+        )
         for address, value, size in ours['written']:
-            good = good and int.from_bytes(machine.mem_read(int(address, 16), size), 'little') == int(value, 16)
+            good = good and int.from_bytes(machine.mem_read(int(address, 16), size), 'little') == int(
+                value, 16
+            )
         if good:
             same += 1
             sample.append([k, text, ours])
@@ -87,7 +101,7 @@ if __name__ == '__main__':
     else:
         kind = 'punto' if 'punto' in sys.argv else ''
         given = [int(value) for value in sys.argv[1:] if value.isdigit()]
-        seed, many = given + [1, 20000][len(given):]
+        seed, many = given + [1, 20000][len(given) :]
         same, wrong, _ = compare(seed, many, kind)
         for item in wrong[:10]:
             print('DIFFERENT', *item)

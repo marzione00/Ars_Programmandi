@@ -3,15 +3,14 @@
 Run from a checkout with Python Playwright, Chromium and pdftotext installed.
 CHROMIUM selects the browser executable. ARS_ROOT can point to an extracted ZIP.
 """
+
 import functools
 import http.server
 import os
-from pathlib import Path
 import subprocess
 import threading
 
 from playwright.sync_api import expect, sync_playwright
-
 from served import SITE, Served
 
 
@@ -31,10 +30,9 @@ def check(page):
     print('PASS keyboard delimiters, nesting, strings and comments', flush=True)
 
     ui('#tab-files').click()
-    ui('#file-picker').set_input_files([
-        {'name': n, 'mimeType': 'text/csv', 'buffer': b'x\n1\n'}
-        for n in ('a.csv', 'b.csv')
-    ])
+    ui('#file-picker').set_input_files(
+        [{'name': n, 'mimeType': 'text/csv', 'buffer': b'x\n1\n'} for n in ('a.csv', 'b.csv')]
+    )
     expect(ui('#file-list .resource-item')).to_have_count(2)
     ui('#file-filter').fill('a.csv')
     ui('#refresh-files').click()
@@ -42,12 +40,13 @@ def check(page):
     expect(ui('#file-list .resource-item:visible strong')).to_have_text(['a.csv'])
     print('PASS persistent file filter', flush=True)
 
-    editor.fill("prezzi <- data.frame(x=c(NA,-2,-10,1.2,1.11,Inf,NaN,-Inf), "
-                "etichetta=c('a','b','c','d','e','f','g','h'))")
+    editor.fill(
+        'prezzi <- data.frame(x=c(NA,-2,-10,1.2,1.11,Inf,NaN,-Inf), '
+        "etichetta=c('a','b','c','d','e','f','g','h'))"
+    )
     ui('#run-all').click()
     ui('#tab-env').click()
-    ui('#env-list .resource-item').filter(has_text='prezzi').get_by_role(
-        'button', name='Visualizza').click()
+    ui('#env-list .resource-item').filter(has_text='prezzi').get_by_role('button', name='Visualizza').click()
     heading = ui('#viewer-content th button').first
     values = ui('#viewer-content tbody tr td:first-child')
     heading.click()
@@ -60,13 +59,16 @@ def check(page):
     ui('#add-text-cell').click()
     ui('#notebook-cells textarea').fill('# Risultati\nUna singola pagina.')
     pdf = page.pdf(format='A4')
-    body = subprocess.run(['pdftotext', '-', '-'], input=pdf,
-                          stdout=subprocess.PIPE, check=True).stdout.decode()
+    body = subprocess.run(
+        ['pdftotext', '-', '-'], input=pdf, stdout=subprocess.PIPE, check=True
+    ).stdout.decode()
     assert body.count('\f') == 1 and 'Una singola pagina' in body, repr(body)
     print('PASS printed short notebook occupies exactly one A4 page', flush=True)
 
-    for source in ("for (i in 1:550) cat(i, paste(rep('x', 32),collapse=''), '\\n'); "
-                   "stop('Fine con errore')", "stop('La seconda cella è stata eseguita')"):
+    for source in (
+        "for (i in 1:550) cat(i, paste(rep('x', 32),collapse=''), '\\n'); stop('Fine con errore')",
+        "stop('La seconda cella è stata eseguita')",
+    ):
         ui('#add-r-cell').click()
         ui('#notebook-cells textarea').last.fill(source)
     ui('#run-notebook').click()
@@ -81,14 +83,14 @@ def check(page):
     page.once('dialog', lambda dialog: dialog.accept('seconda.R'))
     ui('#tab-new').click()
     expect(ui('#script-tabs button')).to_have_count(2)
-    page.evaluate('''() => {
+    page.evaluate("""() => {
       const put = IDBObjectStore.prototype.put;
       IDBObjectStore.prototype.put = function (value, key) {
         const request = put.call(this, value, key);
         if (key === 'ide') this.transaction.abort();
         return request;
       };
-    }''')
+    }""")
     editor.fill('# seconda scheda\nx <- 2\n')
     ui('#script-tabs button').first.click()
     page.reload()
@@ -100,7 +102,9 @@ def check(page):
     # macOS can give an accented letter as a letter followed by a combining mark.
     ui('#tab-files').click()
     ui('#file-filter').fill('')
-    ui('#file-picker').set_input_files([{'name': 'citta\u0300.csv', 'mimeType': 'text/csv', 'buffer': b'x\n1\n'}])
+    ui('#file-picker').set_input_files(
+        [{'name': 'citta\u0300.csv', 'mimeType': 'text/csv', 'buffer': b'x\n1\n'}]
+    )
     expect(ui('#file-list')).to_contain_text('citt\u00e0.csv')
     print('PASS a file name with a decomposed accent is imported in composed form', flush=True)
 
@@ -108,13 +112,15 @@ def check(page):
 if __name__ == '__main__':
     root = SITE
     server = http.server.ThreadingHTTPServer(
-        ('127.0.0.1', 0), functools.partial(QuietServer, directory=str(root)))
+        ('127.0.0.1', 0), functools.partial(QuietServer, directory=str(root))
+    )
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch(
                 executable_path=os.environ.get('CHROMIUM', '/usr/bin/chromium'),
-                args=['--disable-dev-shm-usage'])
+                args=['--disable-dev-shm-usage'],
+            )
             page = browser.new_page(viewport={'width': 1440, 'height': 900})
             page.goto(f'http://127.0.0.1:{server.server_port}/r.html')
             check(page)

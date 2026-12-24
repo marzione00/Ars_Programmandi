@@ -7,27 +7,33 @@
 // both('riga','row') a word whose translation depends on the place
 //
 // A worker has no document: it receives the language as its name.
-export const LANG=(globalThis.document?globalThis.document.documentElement?.lang:globalThis.name)==='en'?'en':'it';
-export const EN=LANG==='en',LOCALE=EN?'en-US':'it-IT';
-const texts=EN?(await import('./en/texts.mjs')).default:null,made=new WeakMap();
+export const LANG =
+  (globalThis.document ? globalThis.document.documentElement?.lang : globalThis.name) === 'en' ? 'en' : 'it';
+export const EN = LANG === 'en';
+export const LOCALE = EN ? 'en-US' : 'it-IT';
+const texts = EN ? (await import('./en/texts.mjs')).default : null;
+const made = new WeakMap();
 
 // The pieces of a translation: a text, the number of a value, a text…
-const pieces=text=>text.split(/\{(\d+)\}/).map((part,i)=>i%2?Number(part):part);
-export function translation(strings){
-  if(!made.has(strings)){
-    const key=strings.reduce((all,part,i)=>`${all}{${i-1}}${part}`),text=texts?.[key];
-    made.set(strings,text===undefined?null:pieces(text));
+const pieces = text => text.split(/\{(\d+)\}/).map((part, i) => (i % 2 ? Number(part) : part));
+export function translation(strings) {
+  if (!made.has(strings)) {
+    const key = strings.reduce((all, part, i) => `${all}{${i - 1}}${part}`);
+    const text = texts?.[key];
+    made.set(strings, text === undefined ? null : pieces(text));
   }
   return made.get(strings);
 }
-export function it(strings,...values){
-  const found=texts&&translation(strings);
-  if(found)return found.map((part,i)=>i%2?`${values[part]}`:part).join('');
-  return strings.reduce((all,part,i)=>`${all}${values[i-1]}${part}`);
+export function it(strings, ...values) {
+  const found = texts && translation(strings);
+  if (found) return found.map((part, i) => (i % 2 ? `${values[part]}` : part)).join('');
+  return strings.reduce((all, part, i) => `${all}${values[i - 1]}${part}`);
 }
-export const word=text=>texts?.[text]??text;
-export const both=(italian,english)=>EN?english:italian;
+export const word = text => texts?.[text] ?? text;
+export const both = (italian, english) => (EN ? english : italian);
 // The English article: a vector, an int.
-export const an=text=>(/^[aeiou]/i.test(text)?'an ':'a ')+text;
+export const an = text => (/^[aeiou]/i.test(text) ? 'an ' : 'a ') + text;
 // Quotation marks around a name: «nome» and “name”.
-export const OPEN=both('«','“'),SHUT=both('»','”'),quoted=text=>OPEN+text+SHUT;
+export const OPEN = both('«', '“');
+export const SHUT = both('»', '”');
+export const quoted = text => OPEN + text + SHUT;

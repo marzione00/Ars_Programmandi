@@ -14,14 +14,15 @@ The scenarios are written for Playwright. This file gives them the few calls the
 evaluate, reload, expect) on top of WebDriver, so the same checks run unchanged. WebDriver does not
 expose console messages: the checks on console errors are vacuous here.
 """
+
 import functools
 import http.server
 import importlib.util
 import os
-from pathlib import Path
 import sys
 import threading
 import time
+from pathlib import Path
 
 from selenium import webdriver
 from selenium.common.exceptions import NoAlertPresentException, UnexpectedAlertPresentException
@@ -29,7 +30,6 @@ from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
 from selenium.webdriver.webkitgtk.options import Options
 from selenium.webdriver.webkitgtk.service import Service
-
 from served import SITE
 
 HERE = Path(__file__).resolve().parent
@@ -68,13 +68,17 @@ class Page:
 
     def evaluate(self, expression):
         # Scripts sent through WebDriver have no base address for a relative import.
-        expression = expression.replace("import('./vendor/webr/webr.mjs')", "import(new URL('vendor/webr/webr.mjs', location.href).href)")
+        expression = expression.replace(
+            "import('./vendor/webr/webr.mjs')", "import(new URL('vendor/webr/webr.mjs', location.href).href)"
+        )
         result = self.script(
             'const done = arguments[arguments.length - 1];'
             'try { const value = (' + expression + ');'
             ' Promise.resolve(typeof value === "function" ? value() : value)'
             '.then(v => done({value: v === undefined ? null : v}), e => done({error: String(e && e.stack || e)})); }'
-            'catch (e) { done({error: String(e && e.stack || e)}); }', asynchronous=True)
+            'catch (e) { done({error: String(e && e.stack || e)}); }',
+            asynchronous=True,
+        )
         if 'error' in result:
             raise AssertionError('evaluate: ' + result['error'])
         return result['value']
@@ -83,11 +87,15 @@ class Page:
         # WebDriver returns from a navigation before the application has taken control of its buttons.
         end = time.time() + timeout
         while time.time() < end:
-            if self.script("const s = document.getElementById('status'), b = document.getElementById('run-all');"
-                           "return !!s && !!b && !b.disabled && /pronta/i.test(s.textContent)"):
+            if self.script(
+                "const s = document.getElementById('status'), b = document.getElementById('run-all');"
+                'return !!s && !!b && !b.disabled && /pronta/i.test(s.textContent)'
+            ):
                 return
             time.sleep(0.5)
-        raise AssertionError('R not ready: ' + str(self.script("return document.getElementById('status')?.textContent")))
+        raise AssertionError(
+            'R not ready: ' + str(self.script("return document.getElementById('status')?.textContent"))
+        )
 
     def reload(self):
         self.driver.refresh()
@@ -102,8 +110,12 @@ class Locator:
         self.page.script('document.querySelector(arguments[0]).click()', self.selector)
 
     def fill(self, text):
-        self.page.script('const e = document.querySelector(arguments[0]); e.focus(); e.value = arguments[1];'
-                         'e.dispatchEvent(new Event("input", {bubbles: true}));', self.selector, text)
+        self.page.script(
+            'const e = document.querySelector(arguments[0]); e.focus(); e.value = arguments[1];'
+            'e.dispatchEvent(new Event("input", {bubbles: true}));',
+            self.selector,
+            text,
+        )
 
     def press(self, key):
         assert key == 'Enter', key
@@ -144,8 +156,12 @@ def main():
     suite = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(suite)
     suite.expect = Expect
-    servers = [http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(suite.Quiet, directory=str(SITE))),
-               http.server.ThreadingHTTPServer(('127.0.0.1', 0), suite.Foreign)]
+    servers = [
+        http.server.ThreadingHTTPServer(
+            ('127.0.0.1', 0), functools.partial(suite.Quiet, directory=str(SITE))
+        ),
+        http.server.ThreadingHTTPServer(('127.0.0.1', 0), suite.Foreign),
+    ]
     for server in servers:
         threading.Thread(target=server.serve_forever, daemon=True).start()
     app, foreign = ['http://127.0.0.1:%d' % server.server_address[1] for server in servers]

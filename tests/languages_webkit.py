@@ -7,6 +7,7 @@ Optional, like tests/security_webkit.py, whose requirements and variables apply 
 It runs in WebKit the same checks of the lessons as tests/lessons.py (names of languages on the command
 line restrict them) and, for each language, input from the keyboard and a program that never ends.
 """
+
 import http.server
 import json
 import os
@@ -14,14 +15,12 @@ import sys
 import threading
 import time
 from functools import partial
-from pathlib import Path
 
 from selenium import webdriver
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
 from selenium.webdriver.webkitgtk.options import Options
 from selenium.webdriver.webkitgtk.service import Service
-
 from served import SITE, Served
 
 MINIBROWSER = os.environ.get('MINIBROWSER', '/usr/lib/x86_64-linux-gnu/webkit2gtk-4.1/MiniBrowser')
@@ -46,7 +45,7 @@ def until(condition, what, seconds=120):
         value = condition()
         if value:
             return value
-        time.sleep(.1)
+        time.sleep(0.1)
     raise AssertionError('Attesa scaduta: ' + what)
 
 
@@ -71,21 +70,29 @@ def main():
                 find('answer-field').send_keys('Ada', Keys.ENTER)
                 until(lambda: status().startswith('Programma terminato'), 'fine del programma')
                 assert 'Ciao, Ada' in find('output').text, find('output').text
-            driver.execute_script("const e = document.getElementById('editor'); e.value = arguments[0]; e.dispatchEvent(new Event('input'));", LOOP[language])
+            driver.execute_script(
+                "const e = document.getElementById('editor'); e.value = arguments[0]; e.dispatchEvent(new Event('input'));",
+                LOOP[language],
+            )
             find('run').click()
             until(lambda: status().startswith('In esecuzione'), 'programma senza fine')
             time.sleep(1)
             find('stop').click()
             until(lambda: 'fermato' in status(), 'arresto')
-            result = driver.execute_async_script("""
+            result = driver.execute_async_script(
+                """
               const [id, done] = arguments;
               import('/tests/lessons-run.mjs').then(module => module.verify(id)).then(value => done(JSON.stringify(value)), error => done(JSON.stringify({problems: [String(error)], count: {}})));
-            """, language)
+            """,
+                language,
+            )
             result = json.loads(result)
             for problem in result['problems']:
                 print('PROBLEMA', language, problem, flush=True)
             failed = failed or bool(result['problems'])
-            print('FAIL' if result['problems'] else 'PASS', language, 'in WebKit:', result['count'], flush=True)
+            print(
+                'FAIL' if result['problems'] else 'PASS', language, 'in WebKit:', result['count'], flush=True
+            )
         print('Browser: WebKitGTK', driver.capabilities.get('browserVersion'), flush=True)
     finally:
         driver.quit()

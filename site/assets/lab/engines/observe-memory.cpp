@@ -9,9 +9,20 @@ void* operator new[](std::size_t n) {
   lab::last_array = n;
   return ::operator new(n);
 }
-void operator delete(void* p) noexcept { if (lab::blocks) lab::forget(p); std::free(p); }
-void operator delete[](void* p) noexcept { ::operator delete(p); }
-void operator delete(void* p, std::size_t) noexcept { ::operator delete(p); }
-void operator delete[](void* p, std::size_t) noexcept { ::operator delete(p); }
+void operator delete(void* p) noexcept {
+  if (lab::blocks) lab::forget(p);
+  std::free(p);
+}
+void operator delete[](void* p) noexcept {
+  ::operator delete(p);
+}
+void operator delete(void* p, std::size_t) noexcept {
+  ::operator delete(p);
+}
+void operator delete[](void* p, std::size_t) noexcept {
+  ::operator delete(p);
+}
 // The state asked by the page while the program waits for a value.
-extern "C" __attribute__((export_name("lab_now"))) void lab_now() { lab::send(); }
+extern "C" __attribute__((export_name("lab_now"))) void lab_now() {
+  lab::send();
+}

@@ -2,13 +2,31 @@
 
 It runs in the same module as lab.py. The program is only compiled, as Python does before running it.
 """
+
 import dis
 import types
 
 # Instructions that only prepare the interpreter, or take the room of others.
-SILENT = {'RESUME', 'NOP', 'CACHE', 'EXTENDED_ARG', 'NOT_TAKEN', 'PUSH_NULL', 'COPY_FREE_VARS', 'MAKE_CELL', 'RETURN_GENERATOR'}
+SILENT = {
+    'RESUME',
+    'NOP',
+    'CACHE',
+    'EXTENDED_ARG',
+    'NOT_TAKEN',
+    'PUSH_NULL',
+    'COPY_FREE_VARS',
+    'MAKE_CELL',
+    'RETURN_GENERATOR',
+}
 
-OWN = {'__module__', '__qualname__', '__firstlineno__', '__static_attributes__', '__classdictcell__', '__conditional_annotations__'}
+OWN = {
+    '__module__',
+    '__qualname__',
+    '__firstlineno__',
+    '__static_attributes__',
+    '__classdictcell__',
+    '__conditional_annotations__',
+}
 
 
 def shown(item):
@@ -20,7 +38,25 @@ def shown(item):
         text = str(item.arg)
     elif item.opname == 'COMPARE_OP':
         text = text.removeprefix('bool(').removesuffix(')') if text.startswith('bool(') else text
-    elif not text and item.arg is not None and item.opname in ('CALL', 'CALL_KW', 'BUILD_LIST', 'BUILD_TUPLE', 'BUILD_SET', 'BUILD_MAP', 'BUILD_STRING', 'BUILD_SLICE', 'UNPACK_SEQUENCE', 'RAISE_VARARGS', 'SWAP', 'COPY'):
+    elif (
+        not text
+        and item.arg is not None
+        and item.opname
+        in (
+            'CALL',
+            'CALL_KW',
+            'BUILD_LIST',
+            'BUILD_TUPLE',
+            'BUILD_SET',
+            'BUILD_MAP',
+            'BUILD_STRING',
+            'BUILD_SLICE',
+            'UNPACK_SEQUENCE',
+            'RAISE_VARARGS',
+            'SWAP',
+            'COPY',
+        )
+    ):
         text = str(item.arg)
     return text if len(text) <= 60 else text[:59] + '…'
 

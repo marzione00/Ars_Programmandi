@@ -6,6 +6,7 @@ check runs on an address like that of GitHub Pages, where R starts only on reque
 Run from a checkout with Python Playwright, Chromium and OpenSSL installed. CHROMIUM selects the
 browser executable. ARS_ROOT can point to an extracted ZIP.
 """
+
 import base64
 import hashlib
 import http.server
@@ -19,7 +20,6 @@ from functools import partial
 from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
-
 from served import SITE, Served
 
 PAGES = 'prova.github.io'
@@ -60,14 +60,14 @@ class Page:
         return self.ui('#console-output').inner_text()
 
     def saved_files(self):
-        return self.page.evaluate('''() => new Promise((yes, no) => {
+        return self.page.evaluate("""() => new Promise((yes, no) => {
           const open = indexedDB.open('GeoStat-Lab-R-v1');
           open.onerror = no;
           open.onsuccess = () => {
             const db = open.result, all = db.transaction([...db.objectStoreNames]).objectStore(db.objectStoreNames[0]).get('files');
             all.onsuccess = () => {db.close(); yes((all.result ?? []).map(([path, bytes]) => [path, bytes.length]).sort());};
           };
-        })''')
+        })""")
 
     def select(self, start, end):
         self.ui('#editor').evaluate('(e, [a, b]) => {e.focus(); e.setSelectionRange(a, b);}', [start, end])
@@ -109,10 +109,10 @@ def editor(lab):
 
     area.focus()
     page.keyboard.press('Tab')
-    assert page.evaluate("document.activeElement.id") == 'editor'
+    assert page.evaluate('document.activeElement.id') == 'editor'
     page.keyboard.press('Escape')
     page.keyboard.press('Tab')
-    assert page.evaluate("document.activeElement.id") != 'editor'
+    assert page.evaluate('document.activeElement.id') != 'editor'
     report('Esc and then Tab leaves the editor from the keyboard')
 
 
@@ -153,7 +153,9 @@ def session(lab):
 
 
 def names_and_sizes(lab):
-    lab.r('paste <- function(...) stop("mia"); lapply <- c <- unlist <- list.files <- function(...) stop("mia"); writeLines("uno", "appunti.txt")')
+    lab.r(
+        'paste <- function(...) stop("mia"); lapply <- c <- unlist <- list.files <- function(...) stop("mia"); writeLines("uno", "appunti.txt")'
+    )
     assert ['appunti.txt', 4] in lab.saved_files(), lab.saved_files()
     lab.ui('#tab-env').click()
     expect(lab.ui('#env-list')).to_contain_text('paste')
@@ -198,11 +200,20 @@ def notebook(lab):
     expect(outputs.nth(0)).to_have_text('prima\nErrore: guasto')
     lab.idle()
     expect(run).to_be_focused()
-    report('typing in a cell goes on while the notebook runs; the error is named and comes last; the focus stays')
+    report(
+        'typing in a cell goes on while the notebook runs; the error is named and comes last; the focus stays'
+    )
 
     def lesson(edition):
-        return [{'name': name + '.Rmd', 'mimeType': 'text/plain', 'buffer': f'---\ntitle: {name}\n---\n\nEdizione {edition}\n'.encode()}
-                for name in ('lezione1', 'lezione2')]
+        return [
+            {
+                'name': name + '.Rmd',
+                'mimeType': 'text/plain',
+                'buffer': f'---\ntitle: {name}\n---\n\nEdizione {edition}\n'.encode(),
+            }
+            for name in ('lezione1', 'lezione2')
+        ]
+
     lab.ui('#rmd-picker').set_input_files(lesson(1))
     expect(lab.ui('#rmd-title')).to_have_text('lezione1')
     lab.ui('#rmd-files').select_option('lezione2.Rmd')
@@ -237,7 +248,9 @@ def two_tabs(context, url):
     expect(first.ui('#save-elsewhere')).to_be_visible()
     second.r('writeLines("d", "quarta.txt")')
     first.r('writeLines("e", "quinta.txt")')
-    assert [path for path, _ in second.saved_files()] == ['prima.txt', 'quarta.txt', 'terza.txt'], second.saved_files()
+    assert [path for path, _ in second.saved_files()] == ['prima.txt', 'quarta.txt', 'terza.txt'], (
+        second.saved_files()
+    )
     second.page.reload()
     second.idle()
     expect(second.ui('#save-elsewhere')).to_be_hidden()
@@ -269,21 +282,50 @@ def laboratory():
     """Chromium, the address of the laboratory and an address like that of GitHub Pages."""
     with tempfile.TemporaryDirectory() as temp:
         cert, key = Path(temp) / 'cert.pem', Path(temp) / 'key.pem'
-        subprocess.run(['openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1', '-subj', '/CN=' + PAGES,
-                        '-addext', 'subjectAltName=DNS:' + PAGES, '-keyout', str(key), '-out', str(cert)], check=True, capture_output=True)
+        subprocess.run(
+            [
+                'openssl',
+                'req',
+                '-x509',
+                '-newkey',
+                'rsa:2048',
+                '-nodes',
+                '-days',
+                '1',
+                '-subj',
+                '/CN=' + PAGES,
+                '-addext',
+                'subjectAltName=DNS:' + PAGES,
+                '-keyout',
+                str(key),
+                '-out',
+                str(cert),
+            ],
+            check=True,
+            capture_output=True,
+        )
         pub = subprocess.check_output(['openssl', 'x509', '-in', str(cert), '-noout', '-pubkey'])
         der = subprocess.check_output(['openssl', 'pkey', '-pubin', '-outform', 'der'], input=pub)
         pin = base64.b64encode(hashlib.sha256(der).digest()).decode()
-        servers = [http.server.ThreadingHTTPServer(('127.0.0.1', 0), partial(Site, directory=str(SITE))) for _ in range(2)]
+        servers = [
+            http.server.ThreadingHTTPServer(('127.0.0.1', 0), partial(Site, directory=str(SITE)))
+            for _ in range(2)
+        ]
         tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         tls.load_cert_chain(cert, key)
         servers[1].socket = tls.wrap_socket(servers[1].socket, server_side=True)
         for server in servers:
             threading.Thread(target=server.serve_forever, daemon=True).start()
         with sync_playwright() as p:
-            browser = p.chromium.launch(executable_path=os.environ.get('CHROMIUM', '/usr/bin/chromium'), args=[
-                '--disable-dev-shm-usage', '--no-proxy-server', '--ignore-certificate-errors-spki-list=' + pin,
-                f'--host-resolver-rules=MAP {PAGES}:443 127.0.0.1:{servers[1].server_port}'])
+            browser = p.chromium.launch(
+                executable_path=os.environ.get('CHROMIUM', '/usr/bin/chromium'),
+                args=[
+                    '--disable-dev-shm-usage',
+                    '--no-proxy-server',
+                    '--ignore-certificate-errors-spki-list=' + pin,
+                    f'--host-resolver-rules=MAP {PAGES}:443 127.0.0.1:{servers[1].server_port}',
+                ],
+            )
             yield browser, f'http://127.0.0.1:{servers[0].server_port}/', f'https://{PAGES}/Ars_Programmandi/'
             browser.close()
         for server in servers:
