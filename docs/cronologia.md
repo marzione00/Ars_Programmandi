@@ -1,10 +1,12 @@
 # Cronologia
 
-I percorsi citati nelle voci fino alla 4.3.0 sono quelli di allora: `assets/` e `vendor/` stavano nella cartella principale, oggi sono in `site/`. Il collaudo di ogni versione è in [collaudo/storico](collaudo/storico).
+I percorsi citati in ogni voce sono quelli di allora: fino alla 4.3.0 `assets/` e `vendor/` stavano nella cartella principale, dalla 5.0.0 le cartelle di `site/assets/` hanno la forma descritta in [Struttura del progetto](struttura.md). Il collaudo di ogni versione è in [collaudo/storico](collaudo/storico).
 
 ## 5.0.0
 
-Il sito è in due lingue. Pagine, comandi, spiegazioni, messaggi, racconto delle esecuzioni, lezioni, esempi, commenti e uscite dei programmi esistono in italiano e in inglese; `IT` ed `EN` in alto portano alla stessa pagina nell’altra lingua. Le pagine inglesi stanno in `site/en/` e vengono ricavate da quelle italiane con `tools/english_pages.mjs`. `site/assets/i18n.mjs` sceglie i testi del codice, `site/assets/en/` contiene le traduzioni. Il lavoro salvato è comune alle due lingue. `tests/i18n.test.mjs` controlla che non manchi nessuna traduzione e che le due versioni di ogni lezione abbiano la stessa struttura; le prove nel browser eseguono anche i programmi in inglese.
+Il sito è in due lingue. Pagine, comandi, spiegazioni, messaggi, racconto delle esecuzioni, lezioni, esempi, commenti e uscite dei programmi esistono in italiano e in inglese; `IT` ed `EN` in alto portano alla stessa pagina nell’altra lingua. Le pagine inglesi stanno in `site/en/` e vengono ricavate da quelle italiane con `tools/english_pages.mjs`. `site/assets/common/i18n.mjs` sceglie i testi del codice, `site/assets/common/texts-en.mjs` contiene le traduzioni. Il lavoro salvato è comune alle due lingue. `tests/unit/i18n.test.mjs` controlla che non manchi nessuna traduzione e che le due versioni di ogni lezione abbiano la stessa struttura; le prove nel browser eseguono anche i programmi in inglese.
+
+Il codice è riorganizzato, con lo stesso comportamento. Le cartelle di `site/assets/` separano le parti comuni, la pagina di ingresso, i laboratori e il banco di analisi di R; lezioni ed esempi sono in `site/content/`. I file più estesi, a cominciare da quello del banco, di oltre 5.000 righe, sono divisi in moduli con un solo compito ciascuno. Le 67 classi Java aggiunte alla libreria hanno un file per ciascuna. Una sola formattazione vale per tutto il progetto e gli strumenti la controllano a ogni proposta, insieme alle dipendenze fra i moduli. Le prove sono divise per genere. La [guida allo sviluppo](sviluppo.md) descrive preparazione, comandi, convenzioni e modifiche più frequenti.
 
 ## 4.4.0
 

@@ -1,10 +1,10 @@
 // The functions of the library of C that a program in assembly calls most often. A call to one of them is a single
 // step: its instructions are not those of the user. Arguments, answer and effects are the ones of the real
 // library; the registers that a function may change are changed, because a program must not count on them.
-import { it } from '../../i18n.mjs';
+import { it } from '../../common/i18n.mjs';
 
 // Where a program finds them: a table in front of its instructions, as a linker makes it.
-export const LIBRARY = 0x400100n;
+const LIBRARY = 0x400100n;
 const M64 = (1n << 64n) - 1n;
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
@@ -90,7 +90,7 @@ export function format(pattern, { next, real, text }) {
       precision = Number(precision || 0);
     }
     let sign = '';
-    let body = '';
+    let body;
     const bits = { hh: 8, h: 16, l: 64, ll: 64, z: 64, j: 64, t: 64 }[size] ?? 32;
     if (type === 'n') {
       next();

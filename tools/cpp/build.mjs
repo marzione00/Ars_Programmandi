@@ -16,7 +16,7 @@ import {
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { gzipSync } from 'node:zlib';
-import { FLAGS } from '../../site/assets/lab/engines/cpp-flags.mjs';
+import { FLAGS } from '../../site/assets/lab/engines/cpp/flags.mjs';
 
 const [pack, llvm, work] = process.argv.slice(2);
 if (!work)
@@ -55,7 +55,7 @@ async function clang(args, files) {
       },
     });
   } catch (error) {
-    throw Error(args.join(' ') + '\n' + (errors || error.message));
+    throw Error(args.join(' ') + '\n' + (errors || error.message), { cause: error });
   }
 }
 

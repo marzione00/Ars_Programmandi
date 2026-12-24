@@ -2,7 +2,7 @@
 // origin before the destination, % in front of registers, $ in front of numbers, the size at the end of the
 // name of the instruction, addresses as distance(base,index,scale). Here a statement becomes the same statement
 // in the syntax of Intel, as tokens.
-import { it } from '../../i18n.mjs';
+import { it } from '../../common/i18n.mjs';
 import { instruction } from './isa.mjs';
 
 const REGISTER = /%(?:[re]?(?:[a-d]x|[sb]p|[sd]i)|[a-d][lh]|(?:[sb]p|[sd]i)l|r\d+[dwb]?|rip|[xy]mm\d+)\b/i;
@@ -109,4 +109,4 @@ function operand(list, { size, branch, fail }) {
   return [...(size ? [{ t: size }, { t: 'ptr' }] : []), { t: '[' }, ...inside, { t: ']' }];
 }
 // A name after $ is an address, and the reader of Intel wants to be told.
-const named = list => (list.some(({ t }) => /^[A-Za-z_.]/.test(t) && t !== '\"') ? [{ t: 'offset' }] : []);
+const named = list => (list.some(({ t }) => /^[A-Za-z_.]/.test(t) && t !== '"') ? [{ t: 'offset' }] : []);

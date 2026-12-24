@@ -10,7 +10,7 @@ La verifica automatica comprende test JavaScript, prove Chromium con simulazione
 
 ## Motore WebR reale
 
-1. Avviare R e controllare R.version.string, `sessionInfo()`, output console, errori/warning, grafici. Eseguire `tests/smoke.R`, scaricare CSV/RDS prodotti e verificare contenuto. Provare codice errato e reset in caso di blocco; verificare watchdog senza aspettarsi interruzione immediata.
+1. Avviare R e controllare R.version.string, `sessionInfo()`, output console, errori/warning, grafici. Eseguire `tests/fixtures/smoke.R`, scaricare CSV/RDS prodotti e verificare contenuto. Provare codice errato e reset in caso di blocco; verificare watchdog senza aspettarsi interruzione immediata.
 2. Nel Package Manager caricare catalogo, confrontare con `webr_pkg_repos` e versione R; installare almeno ggplot2, dplyr, readxl, writexl e provare i blocchi commentati nello smoke test. Testare a parte sf, terra, gstat e randomForest se disponibili; se assenti registrare non disponibile, se presenti ma l'installazione fallisce registrare errore reale. Eseguire anche `install.packages()` da console. Esportare JSON e ripristinare, confrontare versioni.
 3. Cache pacchetti opt-in su HTTPS dedicato: abilitare cache, installare un pacchetto compatibile tramite gestore, salvare cache, reset, ripristinare cache e usare `library()`. Misurare spazio. Provare fallimento quota, modalità senza salvataggio, cancellazione cache e dati locali. Non distribuire questa funzione se il percorso o il tipo di DB non sono confermati sul browser target.
 
@@ -52,7 +52,7 @@ Accettazione: studente completa un'esercitazione con soli browser e tablet, e co
 7. Con un notebook in esecuzione provare riordino, eliminazione e cambio progetto: devono restare bloccati. Superare il budget delle figure: il messaggio deve spiegare l’omissione senza impedire il salvataggio delle celle.
 8. Verificare zoom dei grafici, chiusura del dialogo e stampa del notebook con figure. Controllare il footer compatto e i link a licenze/attribuzioni.
 
-Per ripetere le regressioni R con le espressioni generate dal workbench, aprire `tests/workspace-smoke.R` nell’editor ed eseguire tutto in una sessione di prova. L’ultima riga deve stampare `PASS`.
+Per ripetere le regressioni R con le espressioni generate dal workbench, aprire `tests/fixtures/workspace-smoke.R` nell’editor ed eseguire tutto in una sessione di prova. L’ultima riga deve stampare `PASS`.
 
 
 ## Notebook R Markdown e Quarto 2.2.0
@@ -72,14 +72,14 @@ Per ripetere le regressioni R con le espressioni generate dal workbench, aprire 
 
 Da eseguire sul sito pubblicato, con gli strumenti di sviluppo aperti sulla scheda Rete, in Chrome, Safari e Firefox e su iPad e Android.
 
-1. Avvio: R deve partire e disegnare `hist(rnorm(100))`. Un errore «Ars Programmandi: il motore R non può eseguire JavaScript» all’avvio indica un frammento del motore assente dall’elenco di `site/assets/r-worker.js`: annotare il testo riportato nella console del worker.
+1. Avvio: R deve partire e disegnare `hist(rnorm(100))`. Un errore «Ars Programmandi: il motore R non può eseguire JavaScript» all’avvio indica un frammento del motore assente dall’elenco di `site/assets/common/r-worker.js`: annotare il testo riportato nella console del worker.
 2. Pacchetti: installare `ggplot2`, `readxl`, `dplyr`, `knitr`, `sf`, `gstat`, `terra` e `plotly` dal Package Manager e caricarli con `library()`; con `sf` trasformare un punto (`st_transform(st_sfc(st_point(c(9.19, 45.46)), crs = 4326), 32632)`), con `gstat` stimare un variogramma. Se un pacchetto non si carica con il messaggio «Ars Programmandi: il motore R non può caricare questa libreria: contiene JavaScript che il laboratorio non ha verificato», annotare pacchetto, versione e testo riportato nella console del worker e seguire `docs/sicurezza/configurazione.md`, «Librerie dei pacchetti». Sulla 2.1.0 pubblicata sono stati provati `ggplot2`, `dplyr`, `readxl`, `knitr`, `sf`, `gstat`, `terra` e `randomForest`; per la 2.3.0 la prova con il repository reale resta da fare dopo la pubblicazione.
 3. Sito esterno: `dati <- read.csv("https://raw.githubusercontent.com/mwaskom/seaborn-data/master/iris.csv")`. R deve segnalare che la connessione non si apre e deve comparire la richiesta con il nome del sito. Rifiutare: nella scheda Rete non deve partire alcuna richiesta verso quel sito e il comando ripetuto non deve riproporre la domanda. Riavviare R, ripetere e accettare: dopo «Esegui di nuovo il codice» i dati devono arrivare. Dopo un nuovo riavvio il sito deve tornare non autorizzato.
 4. JavaScript: `webr::eval_js("1 + 1")` deve restituire l’errore R del laboratorio e la sessione deve restare utilizzabile.
 5. Persistenza: `webr::mount("/x", type = "IDBFS")` e `webr::syncfs(FALSE)` devono restituire un errore R. In Applicazione → IndexedDB devono comparire soltanto il database dei progetti e, su origine dedicata con cache attiva, quello della cache dei pacchetti.
 6. Cache dei pacchetti (solo origine dedicata): abilitare, installare un pacchetto, «Salva cache», ricaricare, ripristinare. Il percorso passa dal confinamento e non è stato provato su HTTPS.
-7. Aggiornamento: con la versione precedente già visitata, il ricaricamento non basta. Finché una scheda del laboratorio resta aperta il browser continua a servire la versione precedente; chiudere tutte le schede e riaprire il sito. Deve comparire «2.3.0» nell’intestazione e il service worker deve servire `site/assets/r-worker.js` dalla nuova cache `2.3.0-confinamento`; a rete assente lo shell deve aprirsi. Provato in locale da 2.1.0 a 2.3.0: script, file del progetto e notebook salvati dalla 2.1.0 restano intatti. Ripetere aprendo il laboratorio da un collegamento con frammento o parametri, per esempio `…/Ars_Programmandi/#guida` o `…/Ars_Programmandi/?utm_source=prova`, con la 2.1.0 ancora installata: la pagina può ricaricarsi da sola una volta («Aggiornamento del laboratorio in corso…») e poi R deve partire.
-8. Eseguire `python3 tools/check.py --browser` e registrare browser, sistema e risultati di tutte le suite. Dove possibile eseguire anche `tests/security_webkit.py`.
+7. Aggiornamento: con la versione precedente già visitata, il ricaricamento non basta. Finché una scheda del laboratorio resta aperta il browser continua a servire la versione precedente; chiudere tutte le schede e riaprire il sito. Deve comparire «2.3.0» nell’intestazione e il service worker deve servire `site/assets/common/r-worker.js` dalla nuova cache `2.3.0-confinamento`; a rete assente lo shell deve aprirsi. Provato in locale da 2.1.0 a 2.3.0: script, file del progetto e notebook salvati dalla 2.1.0 restano intatti. Ripetere aprendo il laboratorio da un collegamento con frammento o parametri, per esempio `…/Ars_Programmandi/#guida` o `…/Ars_Programmandi/?utm_source=prova`, con la 2.1.0 ancora installata: la pagina può ricaricarsi da sola una volta («Aggiornamento del laboratorio in corso…») e poi R deve partire.
+8. Eseguire `python3 tools/check.py --browser` e registrare browser, sistema e risultati di tutte le suite. Dove possibile eseguire anche `tests/browser/bench_webkit.py`.
 
 ## Laboratori 3.0.0
 

@@ -1,6 +1,6 @@
 // The execution of a program recorded by its engine, one step after another, and the commands that move
 // along it: the same ones the simulator of the processor offers, so that the page treats them alike.
-import { it } from '../../i18n.mjs';
+import { it } from '../../common/i18n.mjs';
 import { Stopped } from '../engines/worker-engine.mjs';
 
 const text = (value, length = 400) => (typeof value === 'string' ? value.slice(0, length) : '');
@@ -32,7 +32,32 @@ const details = ({ at, to, part, alias, own, head, type, exact }) => ({
 const END = 1e15;
 const KEPT = 1000;
 
-// What the worker sends is data of the program of the user: it is checked here, once.
+/**
+ * A name, an element or a field, as the drawing shows it.
+ * @typedef {object} Box
+ * @property {string} label
+ * @property {string} text
+ * @property {number} ref the object it points to, or 0
+ *
+ * The program between a step and the next one.
+ * @typedef {object} State
+ * @property {Array<{id: number, name: string, kind: string, vars: Box[], rest: number}>} stack the calls in progress, the
+ *   last one at the end; rest: the variables that are not shown
+ * @property {Map<number, {id: number, form: string, title: string, size: number, items: Box[], where: string}>} heap
+ * @property {number} out how many characters have been written
+ *
+ * What brings from a state to the next one.
+ * @typedef {object} Step
+ * @property {string} event riga (a statement), giro (another round of a loop), entra (into a function), torna (with its
+ *   value), cede (a generator, for a while), esce (thrown out by an error), passa (another thread goes on)
+ * @property {number} at its statement, in `statements`
+ * @property {Array<Box & {kind: string}>} values the values computed on the way
+ */
+
+/**
+ * The steps of a program, from `first` to `last`. What the worker sends comes from the program of the user: it is checked
+ * here, once.
+ */
 export class Recording {
   constructor(data, sources, output = '') {
     this.sources = sources;

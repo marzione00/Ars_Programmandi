@@ -1,10 +1,10 @@
 // From source text to instructions and data, in the syntax of the GNU assembler for AArch64.
-import { SHUT, both, it } from '../../i18n.mjs';
-import { REGISTERS, CONDITION, instruction, MNEMONICS } from './isa.mjs';
-import { encode, movable, bytesOf, widthOf } from './encoder.mjs';
-import { check as checkVector, LOADS } from './vector.mjs';
-import { TEXT, number, nearest } from '../asm/text.mjs';
-import { readSource, image } from '../asm/source.mjs';
+import { SHUT, both, it } from '../../common/i18n.mjs';
+import { image, readSource } from '../asm/source.mjs';
+import { nearest, number } from '../asm/text.mjs';
+import { bytesOf, encode, movable, widthOf } from './encoder.mjs';
+import { CONDITION, MNEMONICS, REGISTERS, instruction } from './isa.mjs';
+import { LOADS, check as checkVector } from './vector-code.mjs';
 
 // The operands of each instruction. R register of the size of the instruction, P the same or sp, X and W
 // registers of 64 and 32 bits, E register of any size, i number, l label, c condition, m memory, = constant kept
@@ -224,7 +224,7 @@ function operands({ symbols, fail, split, value, moves, at, end }) {
   }
   const plain = list => value(lower(list[0]) === '#' ? list.slice(1) : list);
   const isName = list =>
-    list.some(({ t }) => /^[a-z_.$\u00c0-\u024f]/i.test(t) && t !== '\"' && number(t, 'arm') === null);
+    list.some(({ t }) => /^[a-z_.$\u00c0-\u024f]/i.test(t) && t !== '"' && number(t, 'arm') === null);
 
   function statement(word, rest, list) {
     const known = instruction(word);

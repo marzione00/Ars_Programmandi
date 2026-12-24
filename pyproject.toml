@@ -2,7 +2,7 @@
 [tool.ruff]
 line-length = 110
 target-version = "py312"
-extend-exclude = ["site/vendor", "tests/fixtures"]
+extend-exclude = ["site/vendor", "tests/fixtures", "*.md"]
 
 [tool.ruff.format]
 quote-style = "single"
@@ -20,4 +20,4 @@ ignore = [
 
 [tool.ruff.lint.per-file-ignores]
 # Eseguiti nello spazio dei nomi preparato da lab.py
-"site/assets/lab/engines/*.py" = ["F821"]
+"site/assets/lab/engines/python/*.py" = ["F821"]

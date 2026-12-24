@@ -4,11 +4,11 @@
 // instructions and keeps copies of the memory in its caches; here they follow one another.
 //
 // This module holds what is the same for every processor; the story of each one says what its instructions do.
-import { it } from '../../i18n.mjs';
+import { it } from '../../common/i18n.mjs';
 import { EXIT } from './computer.mjs';
-import { place, short, long, real, hex, list, bytesText } from './values.mjs';
-import { SERVICES, REFUSED } from './system.mjs';
 import { PURPOSE } from './library.mjs';
+import { REFUSED, SERVICES } from './system.mjs';
+import { bytesText, hex, list, long, place, real, short } from './values.mjs';
 
 // How many arguments of a function are worth saying, when they are not two.
 const TAKES = {
@@ -224,15 +224,13 @@ export function begin(machine, { names, flags: FLAGS, pc }) {
         'Execute',
         it`La CPU sospende il programma e passa il controllo al sistema operativo. In ${number} c’è ${service.number}: ${name ? `${name}, ${told}${path && device === 'disco' ? ` (${path})` : ''}` : it`un servizio non disponibile`}.`,
         {
-          moves: [...reading]
-            .slice(0, 2)
-            .map(([r, { value }]) => ({
-              from: reg(r),
-              to: 'controllo',
-              tag: S(value),
-              kind: 'value',
-              at: [0, 0.7],
-            })),
+          moves: [...reading].slice(0, 2).map(([r, { value }]) => ({
+            from: reg(r),
+            to: 'controllo',
+            tag: S(value),
+            kind: 'value',
+            at: [0, 0.7],
+          })),
           lit: ['controllo'],
         },
       );
@@ -337,15 +335,13 @@ export function begin(machine, { names, flags: FLAGS, pc }) {
         'Execute',
         it`${by} chiama ${name}, una funzione della libreria C${PURPOSE[name] ? it`, che ` + PURPOSE[name] : ''}.${used ? it` I primi argomenti sono ${list(first.map((r, k) => `${called(r)} = ${L(given[k] ?? regs[r])}`))}.` : ''} Le sue istruzioni non fanno parte del programma: qui si vede soltanto l’effetto.`,
         {
-          moves: first
-            .slice(0, 2)
-            .map((r, k) => ({
-              from: reg(r),
-              to: 'controllo',
-              tag: S(given[k] ?? regs[r]),
-              kind: 'value',
-              at: [0, 0.7],
-            })),
+          moves: first.slice(0, 2).map((r, k) => ({
+            from: reg(r),
+            to: 'controllo',
+            tag: S(given[k] ?? regs[r]),
+            kind: 'value',
+            at: [0, 0.7],
+          })),
           lit: ['controllo', ...first.map(reg)],
         },
       );

@@ -1,12 +1,12 @@
 // What the laboratory says and shows of x86-64: the simulator, the names, and the explanations of each view.
 // arm/processor.mjs has the same parts. The views use them without knowing which processor they are about.
-import { it } from '../../i18n.mjs';
+import { it } from '../../common/i18n.mjs';
+import { bytesText, chosen, hex } from '../asm/values.mjs';
 import { assemble } from './assembler.mjs';
+import { REGISTERS, REGISTER_NAMES, RSP } from './isa.mjs';
 import { Machine } from './machine.mjs';
 import { story } from './story.mjs';
-import { REGISTERS, REGISTER_NAMES, RSP } from './isa.mjs';
 import { FIRST } from './vector.mjs';
-import { hex, bytesText, chosen } from '../asm/values.mjs';
 
 const PARTS = REGISTER_NAMES.slice(0, FIRST).map((_, r) =>
   [4, 2, 1].map(

@@ -1,10 +1,10 @@
 // An x86-64 processor with memory, stack and the few Linux services a first program needs. It executes
 // the instructions of assembler.mjs; nothing here touches the page or the network.
-import { it } from '../../i18n.mjs';
-import { REGISTER_NAMES, RSP } from './isa.mjs';
+import { it } from '../../common/i18n.mjs';
+import { Computer, EXIT, Fault, M64, MASK, SIGN, STACK_TOP, hex, signed } from '../asm/computer.mjs';
 import { functionAt } from '../asm/library.mjs';
-import { execute as executeVector } from './vector.mjs';
-import { Computer, Fault, hex, signed, M64, MASK, SIGN, STACK_TOP, EXIT } from '../asm/computer.mjs';
+import { REGISTER_NAMES, RSP } from './isa.mjs';
+import { execute as executeVector } from './vector-run.mjs';
 
 const RAX = 0;
 const RCX = 1;
@@ -51,7 +51,7 @@ const ARCH = {
   offered: it`fra gli altri 0 (read), 1 (write), 2 (open), 12 (brk) e 60 (exit)`,
 };
 // The services of 32-bit programs, which 64-bit Linux still answers: other numbers, other registers.
-export const OLD = {
+const OLD = {
   said: 'int 0x80',
   width: 4,
   services: {

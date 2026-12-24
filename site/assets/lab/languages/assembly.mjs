@@ -1,7 +1,8 @@
-import { both, it } from '../../i18n.mjs';
-import { AssemblyEngine } from '../engines/assembly.mjs';
-import processor from '../x86/processor.mjs';
+// The laboratory of x86-64 assembly. What each field means is in index.mjs.
+import { both, it } from '../../common/i18n.mjs';
+import { AssemblyEngine } from '../asm/engine.mjs';
 import { INSTRUCTIONS, instruction } from '../x86/isa.mjs';
+import processor from '../x86/processor.mjs';
 import { NAMES, vector } from '../x86/vector.mjs';
 
 const GROUPS = [

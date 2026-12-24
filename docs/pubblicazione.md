@@ -22,14 +22,14 @@ Aprire `http://localhost:8000/`. Non usare `file://`. Il service worker, che per
 python3 tools/check.py
 ```
 
-Il comando esegue le prove Node e controlla le impronte SHA-256 e SRI. Per le suite nel browser installare le dipendenze di `tests/requirements.txt` e Chromium in un ambiente di prova, poi usare `python3 tools/check.py --browser`. Servono anche OpenSSL e `pdftotext`. Il comando segnala errore se il browser manca; non installa niente da solo.
+Il comando esegue le prove unitarie e controlla le impronte SHA-256 e SRI; con `--style` anche la forma del codice. Gli strumenti da installare sono elencati nella [guida allo sviluppo](sviluppo.md#preparazione). Con `--browser` partono le prove nel browser, che richiedono anche OpenSSL e `pdftotext`. Il comando segnala errore se il browser manca; non installa niente da solo.
 
 [Esiti e limiti del collaudo](collaudo/rapporto.md) · [Protocollo manuale](collaudo/protocollo.md) · [Collaudi precedenti](collaudo/storico)
 
 ## Una versione nuova
 
-1. Modificare i file in `site/`, in tutte e due le [lingue](struttura.md#le-due-lingue): `node tools/english_pages.mjs` riscrive le pagine inglesi e `node tools/example_index.mjs` gli indici degli esempi.
-2. Aggiornare il numero di versione in `site/sw.js`, `site/r.html`, `site/aggiorna.html`, `CITATION.cff`, `README.md` e `tests/upgrade.py`.
-3. Eseguire `python3 tools/verify_release.py --refresh`: senza questo passaggio il browser rifiuta i file modificati.
-4. Eseguire `python3 tools/check.py --browser` e annotare l’esito in `docs/collaudo/rapporto.md`; il rapporto precedente passa in `docs/collaudo/storico/`.
-5. Aggiungere una voce alla [cronologia](cronologia.md) e proporre la modifica con una pull request.
+1. Modificare i file in `site/`, in tutte e due le [lingue](struttura.md#le-due-lingue).
+2. Scrivere il numero nuovo in tutti i file che lo contengono: `node tools/version.mjs 5.1.0`. Aggiungere una voce alla [cronologia](cronologia.md).
+3. Eseguire `npm run format` e `npm run refresh`: senza il secondo il browser rifiuta i file modificati.
+4. Eseguire `python3 tools/check.py --style --browser` e annotare l’esito in `docs/collaudo/rapporto.md`; il rapporto precedente passa in `docs/collaudo/storico/`.
+5. Proporre la modifica con una pull request. Quando entra in `main` il sito viene pubblicato.

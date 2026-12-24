@@ -1,7 +1,8 @@
 // The files that a program has open. In its text a file is known by the variable that leads to it: the
 // statements that name the variable tell what the library asks of the kernel. The library keeps a block of the
 // file in the memory of the program, so most readings and writings ask nothing.
-import { it } from '../../i18n.mjs';
+import { it } from '../../common/i18n.mjs';
+
 const WORD = /^[\w.]+$/;
 const quoted = text => /^\s*r?(["'])(.*?)\1/.exec(text ?? '')?.[2] ?? '';
 const writes = mode => (/a/.test(mode) ? 'a' : /[wx]/.test(mode));

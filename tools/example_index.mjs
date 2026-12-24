@@ -3,12 +3,13 @@
 // of a theme is chosen in the index itself, and stays. The English collections and lessons have the same files
 // and the same symbols: their indexes take the titles from their own texts.
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { readCollection } from '../site/assets/lab/lesson.mjs';
+import { readCollection } from '../site/assets/lab/lessons/lesson.mjs';
 
-const root = new URL('../site/assets/lab/examples/', import.meta.url);
-const english = new URL('../site/assets/en/examples/', import.meta.url);
-const lessons = new URL('../site/assets/lab/lessons/', import.meta.url);
-const lessonsInEnglish = new URL('../site/assets/en/lessons/', import.meta.url);
+const content = new URL('../site/content/', import.meta.url);
+const root = new URL('it/examples/', content);
+const english = new URL('en/examples/', content);
+const lessons = new URL('it/lessons/', content);
+const lessonsInEnglish = new URL('en/lessons/', content);
 const read = path => readFileSync(path, 'utf8');
 const known = path => (existsSync(path) ? JSON.parse(read(path)) : []);
 export function indexOf(id, inEnglish = false) {

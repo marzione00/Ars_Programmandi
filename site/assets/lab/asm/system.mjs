@@ -1,7 +1,7 @@
 // The part of Linux that a program in assembly meets: keyboard, screen, the files of the project, memory on
 // request, the clock. A service answers as the kernel does, with a negative number when it refuses. Nothing here
 // touches the page, the network or the files of the user: the files are copies, given back at the end.
-import { it } from '../../i18n.mjs';
+import { it } from '../../common/i18n.mjs';
 import { HEAP, hex } from './computer.mjs';
 
 // What each service is for, as the page says it, and the device it works with.

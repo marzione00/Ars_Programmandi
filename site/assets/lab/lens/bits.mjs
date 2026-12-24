@@ -1,6 +1,7 @@
 // How a value stands in memory, bit by bit. Nothing here touches the page: from the text of a value and its
 // type come the bits, their groups and the numbers that they write.
-import { LOCALE, it, quoted } from '../../i18n.mjs';
+import { LOCALE, it, quoted } from '../../common/i18n.mjs';
+
 const M = size => (1n << BigInt(size)) - 1n;
 const digits = (bits, size) => BigInt.asUintN(size, bits).toString(2).padStart(size, '0');
 // Every type of the engines: the kind of number and the bits that it takes.
@@ -53,7 +54,7 @@ function realBits(value, size) {
   return view.getBigUint64(0);
 }
 // The number that the bits write, with all its decimal digits.
-export function exactly(bits, size = 64, most = 60) {
+function exactly(bits, size = 64, most = 60) {
   const [wide, narrow, bias] = size === 32 ? [8, 23, 127] : [11, 52, 1023];
   const negative = (bits >> BigInt(size - 1)) & 1n;
   const power = Number((bits >> BigInt(narrow)) & M(wide));
@@ -78,7 +79,7 @@ export function exactly(bits, size = 64, most = 60) {
   }
   return (negative ? '-' : '') + text;
 }
-const real = (text, size) => {
+const real = text => {
   const value = /^[-+]?(?:inf|Inf|Infinity)$/.test(text)
     ? text[0] === '-'
       ? -Infinity
@@ -178,7 +179,7 @@ const unescape = text =>
       : ({ '\\n': '\n', '\\t': '\t', '\\r': '\r', '\\0': '\0' }[all] ?? all[1]),
   );
 // The characters of a text with their number and the bytes of UTF-8.
-export function characters(text) {
+function characters(text) {
   const encoder = new TextEncoder();
   return [...text].map(char => ({ char, code: char.codePointAt(0), bytes: [...encoder.encode(char)] }));
 }
@@ -209,7 +210,7 @@ export const hex = (bits, size) =>
     .toUpperCase();
 
 // A number written with an exponent, or with zeros that say nothing, in its plainest form.
-export function written(text) {
+function written(text) {
   const [, sign, whole = '', part = '', exponent = '0'] =
     /^([-+]?)(\d*)\.?(\d*)(?:e([-+]?\d+))?$/i.exec(String(text).trim()) ?? [];
   if (whole + part === '') return String(text);

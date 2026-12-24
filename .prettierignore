@@ -2,7 +2,6 @@
 site/vendor/
 # File scritti dagli strumenti
 site/en/
-site/assets/en/texts.mjs
 site/SHA256SUMS
 site/**/indice.json
 package-lock.json
@@ -10,4 +9,5 @@ tests/fixtures/
 # Testi, che hanno la loro forma
 *.md
 LICENSES/
+# Pagine scritte a mano: Prettier divide le righe dove uno spazio in più cambierebbe l’aspetto
 *.html

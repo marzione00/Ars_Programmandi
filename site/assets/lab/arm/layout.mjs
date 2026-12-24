@@ -1,6 +1,7 @@
 // How the 32 bits of an AArch64 instruction are divided. layout(word): the fields from the most significant
 // bit, [name, first bit, last bit]; describe says what each one means in the instruction at hand.
-import { it } from '../../i18n.mjs';
+import { it } from '../../common/i18n.mjs';
+
 const R = [
   ['Rn', 9, 5],
   ['Rd', 4, 0],

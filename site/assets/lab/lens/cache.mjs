@@ -1,9 +1,9 @@
 // The drawing of the levels of the memory: a value is looked for in L1, then in L2, in L3 and at last in the
 // RAM; the block of 64 bytes that contains it comes up and stays in every level it goes through.
-import { both, it } from '../../i18n.mjs';
-import { s, colour, cut } from '../draw.mjs';
-import { Sketch } from './sketch.mjs';
+import { both, it } from '../../common/i18n.mjs';
+import { colour, cut, s } from '../drawing/draw.mjs';
 import { LEVELS } from './levels.mjs';
+import { Sketch } from './sketch.mjs';
 
 const ROWS = [
   [6, 46, 352],

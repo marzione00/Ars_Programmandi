@@ -1,7 +1,7 @@
 // A desktop computer: the motherboard with its processor, two modules of memory, a disk, the chipset and a
 // graphics card, and around it the power supply, the monitor and the keyboard.
-import { it } from '../../i18n.mjs';
-import { prism } from '../draw.mjs';
+import { it } from '../../common/i18n.mjs';
+import { prism } from '../drawing/draw.mjs';
 import { Ground } from './solids.mjs';
 
 export function tower() {

@@ -1,10 +1,10 @@
 // The panel of a recorded program: the drawing with its commands, and below names and objects as text.
-import { LOCALE, it } from '../../i18n.mjs';
-import { el } from '../dom.mjs';
-import { Player } from '../player.mjs';
+import { el } from '../../common/dom.mjs';
+import { LOCALE, it } from '../../common/i18n.mjs';
+import { Player } from '../drawing/player.mjs';
+import { Lens } from '../lens/lens.mjs';
 import { Board } from './board.mjs';
 import { PHASES, Tale, cut } from './tale.mjs';
-import { Lens } from '../lens/lens.mjs';
 
 export class TraceView extends Player {
   // title(path): the name of another file of the program, to say where a line is.

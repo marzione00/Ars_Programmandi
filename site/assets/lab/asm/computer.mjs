@@ -4,10 +4,10 @@
 //   registers: how many; sp: the stack pointer; result: the register of the value of a function;
 //   overrun: how its programs go wrong; services: {number: name}, call: [number, arguments…, answer], the
 //   registers of a request, said: the instruction that makes it, names and offered for the messages: see system.mjs.
-import { it, SHUT } from '../../i18n.mjs';
-import { TEXT, DATA } from './text.mjs';
+import { SHUT, it } from '../../common/i18n.mjs';
+import { FUNCTIONS, fromDouble, functionAt, streamAt, toDouble } from './library.mjs';
 import { serve } from './system.mjs';
-import { FUNCTIONS, functionAt, streamAt, toDouble, fromDouble } from './library.mjs';
+import { DATA, TEXT } from './text.mjs';
 
 const PAGE = 4096;
 export const M64 = 0xffffffffffffffffn;
@@ -390,7 +390,7 @@ export class Computer {
   // Returns whether it has ended; if not, the program waits for the keyboard.
   external(address, shift = 0) {
     const name = functionAt(address);
-    const { result, floats, given, spare, sp } = this.arch;
+    const { result, given, spare, sp } = this.arch;
     this.offset = shift;
     this.outside = {
       name,

@@ -1,9 +1,9 @@
 // From the text of a program to its sections: labels, data, constants and the list of its instructions. The
 // instructions themselves belong to the assembler of each processor.
-import { it, OPEN, SHUT } from '../../i18n.mjs';
-import { TEXT, DATA, tokens, calculate, nearest, split } from './text.mjs';
+import { OPEN, SHUT, it } from '../../common/i18n.mjs';
+import { EXPORTED, addressOf, fromDouble, fromSingle, isKnown } from './library.mjs';
 import { Lines } from './lines.mjs';
-import { addressOf, isKnown, EXPORTED, fromSingle, fromDouble } from './library.mjs';
+import { DATA, TEXT, calculate, nearest, split, tokens } from './text.mjs';
 
 const MAX_LINES = 20000;
 const MAX_DATA = 1 << 25;
@@ -174,7 +174,7 @@ function readOnce(source, places, dialect, files, bases = null) {
       if (section === 'data') cells.set(reach(), size);
       for (const part of parts) {
         const text =
-          part.length === 1 && part[0].t === '\"' && !(gnu && part[0].quote === "'") ? part[0].bytes : null;
+          part.length === 1 && part[0].t === '"' && !(gnu && part[0].quote === "'") ? part[0].bytes : null;
         if (text && (size === 1 || text.length > size)) {
           const padded = Math.ceil(text.length / size) * size;
           emit(padded, () => Uint8Array.from({ length: padded }, (_, i) => text[i] ?? 0));
@@ -227,7 +227,7 @@ function readOnce(source, places, dialect, files, bases = null) {
     }
     if (['.ascii', '.asciz', '.string'].includes(word)) {
       const parts = split(rest);
-      if (!parts.length || parts.some(p => p.length !== 1 || p[0].t !== '\"'))
+      if (!parts.length || parts.some(p => p.length !== 1 || p[0].t !== '"'))
         fail(word + it` richiede un testo fra virgolette.`);
       for (const [text] of parts) {
         const bytes = Uint8Array.from(word === '.ascii' ? text.bytes : [...text.bytes, 0]);
@@ -238,7 +238,7 @@ function readOnce(source, places, dialect, files, bases = null) {
     return false;
   }
   function statement(list) {
-    while (list.length > 1 && list[1].t === ':' && list[0].t !== '\"') {
+    while (list.length > 1 && list[1].t === ':' && list[0].t !== '"') {
       const name = list[0].t;
       if (!gnu && list[2]?.t?.toLowerCase() === 'equ') {
         list = [list[0], ...list.slice(2)];
@@ -276,7 +276,7 @@ function readOnce(source, places, dialect, files, bases = null) {
     }
     if (word === 'section' || word === '.section' || word === 'segment') {
       const name =
-        rest[0]?.t === '\"' ? new TextDecoder().decode(Uint8Array.from(rest[0].bytes)) : (second ?? '');
+        rest[0]?.t === '"' ? new TextDecoder().decode(Uint8Array.from(rest[0].bytes)) : (second ?? '');
       const found = /^\.?(data|bss|rodata)/.exec(name);
       if (/^(?:\.text|text|\.code|code$|\.init$)/.test(name)) {
         section = 'text';

@@ -1,7 +1,7 @@
 // Prepares a program to be followed and, when the compiler refuses the prepared text, finds the function that it
 // refuses and asks less of that one: first only its statements, then nothing. The rest of the program keeps all
 // its steps.
-import { both, it } from '../../i18n.mjs';
+import { both, it } from '../../common/i18n.mjs';
 
 // The place of an error; when it is in the text added by the laboratory, the notes that follow say which line of
 // the program asked for it.

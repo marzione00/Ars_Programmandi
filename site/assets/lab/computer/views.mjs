@@ -1,14 +1,15 @@
 // The views on the parts of the computer. Each is made from the same step as the others: the accesses to the
 // memory, the requests to the kernel, what is written on the screen. Nothing here is prepared for an example.
-import { LOCALE, both, it, word, SHUT } from '../../i18n.mjs';
-import { el, button } from '../dom.mjs';
+import { button, el } from '../../common/dom.mjs';
+import { LOCALE, SHUT, both, it, word } from '../../common/i18n.mjs';
+import { facts } from '../lens/views/pieces.mjs';
 import { ComputerDrawing } from './board.mjs';
-import { RamDrawing, DiskDrawing, ScreenDrawing, KeyDrawing, usage } from './insides.mjs';
-import { CoreDrawing, PowerDrawing } from './chip.mjs';
-import { TimesDrawing, scale, uses, real, human } from './times.mjs';
-import { journey, called, TIMES } from './journey.mjs';
 import { boot } from './boot.mjs';
-import { locate, physical, TIMES as ROWS } from './dram.mjs';
+import { CoreDrawing, PowerDrawing } from './chip.mjs';
+import { TIMES as ROWS, locate, physical } from './dram.mjs';
+import { DiskDrawing, KeyDrawing, RamDrawing, ScreenDrawing, usage } from './insides.mjs';
+import { TIMES, called, journey } from './journey.mjs';
+import { TimesDrawing, human, real, scale, uses } from './times.mjs';
 
 const cut = (text, length) => (text.length > length ? text.slice(0, length - 1) + '…' : text);
 const number = n => n.toLocaleString(LOCALE);
@@ -191,9 +192,9 @@ export class ComputerViews {
     const load = data.some(({ write }) => !write);
     const store = data.some(({ write }) => write);
     const far = step.some(({ level }) => level > 0);
-    let float = false;
-    let alu = true;
-    let jump = false;
+    let float;
+    let alu;
+    let jump;
     if (lens.machine) {
       const op = (lens.machine.last?.instruction?.op ?? '').toLowerCase();
       float = FLOAT.test(op);
@@ -300,7 +301,7 @@ export class ComputerViews {
                 ` ${blocks.length > 1 ? it`è l’ultimo di ${blocks.length} blocchi richiesti` : it`arriva dalla RAM`}. `,
                 said,
               ),
-              lens.facts([
+              facts([
                 [it`Attesa nel banco`, `${ROWS[row]} ns`],
                 [it`Indirizzo`, '0x' + address.toString(16)],
                 [it`Righe trovate aperte`, it`${number(rows.found.aperta)} su ${number(total)}`],
@@ -312,7 +313,7 @@ export class ComputerViews {
                 {},
                 it`In questo passaggio la RAM non viene letta: ciò che serve è nelle cache o nei registri. Il disegno mostra l’ultimo blocco arrivato.`,
               ),
-              lens.facts([
+              facts([
                 [it`Indirizzo`, '0x' + address.toString(16)],
                 [it`Letture dalla RAM fin qui`, number(total)],
               ]),
@@ -364,7 +365,7 @@ export class ComputerViews {
       this.text(
         small ? it`Dentro la scheda microSD` : it`Dentro il disco`,
         el('p', {}, said),
-        lens.facts([
+        facts([
           [it`Una lettura`, it`circa ` + real(small ? TIMES.scheda : TIMES.disco)],
           [
             it`Rispetto alla RAM`,
@@ -407,7 +408,7 @@ export class ComputerViews {
               ? it`Il programma non ha ancora scritto niente. Lo schermo ridisegna comunque la stessa immagine 60 volte al secondo.`
               : it`In questo passaggio il testo non cambia. Lo schermo ridisegna comunque la stessa immagine 60 volte al secondo.`,
         ),
-        lens.facts([
+        facts([
           [it`Un punto`, it`tre numeri da 0 a 255: rosso, verde, blu`],
           [it`Un’immagine`, it`6,2 milioni di byte`],
           [it`Attesa`, it`fino a ` + real(TIMES.schermo)],
@@ -451,7 +452,7 @@ export class ComputerViews {
               : it`Il programma aspetta una riga dalla tastiera. Ogni tasto farà questa strada, e il kernel terrà da parte i caratteri fino a Invio.`
             : it`In questo passaggio il programma non legge la tastiera. I tasti premuti arrivano ugualmente al kernel, che li consegna alla finestra attiva.`,
         ),
-        lens.facts([
+        facts([
           [it`Il tasto`, it`un contatto fra una riga e una colonna`],
           ...(code !== null && first
             ? [
@@ -515,7 +516,7 @@ export class ComputerViews {
             ? it`Il programma aspetta. Se nessun altro ha lavoro il kernel ferma il nucleo: il clock si spegne, la tensione scende e il consumo cala di molto. Un’interruzione lo risveglia in milionesimi di secondo.`
             : it`Il nucleo lavora. A ogni ciclo milioni di interruttori si caricano e si scaricano: l’energia non si accumula, diventa tutta calore e deve uscire.`,
         ),
-        lens.facts([
+        facts([
           [it`Consumo`, 'C · V² · f'],
           [it`Tensione`, small ? (rests ? it`0,6 V` : it`0,9 V`) : rests ? it`0,7 V` : it`1,1 V`],
           [it`Frequenza`, rests ? it`ferma` : small ? it`2,4 GHz` : '4 GHz'],

@@ -1,12 +1,12 @@
 // From source text to instructions and data. Intel syntax, in the two dialects used in courses: NASM
 // (section .data, db, resb) and the GNU assembler (.data, .quad, .intel_syntax noprefix).
-import { SHUT, both, it } from '../../i18n.mjs';
-import { REGISTERS, instruction, MNEMONICS } from './isa.mjs';
-import { encode, lengthOf, near } from './encoder.mjs';
-import { TEXT, number as numberOf, nearest } from '../asm/text.mjs';
-import { readSource, image } from '../asm/source.mjs';
+import { SHUT, both, it } from '../../common/i18n.mjs';
+import { image, readSource } from '../asm/source.mjs';
+import { TEXT, nearest, number as numberOf } from '../asm/text.mjs';
 import { isAtt, translate } from './att.mjs';
-import { check as check128 } from './vector.mjs';
+import { encode, lengthOf, near } from './encoder.mjs';
+import { MNEMONICS, REGISTERS, instruction } from './isa.mjs';
+import { check as check128 } from './vector-code.mjs';
 
 const SIZES = {
   byte: 1,
@@ -111,7 +111,7 @@ export function assemble(source, files) {
     }
     if (places && next.every((at, k) => at === places[k])) {
       const lost = program.instructions.find(
-        ({ name, fields, address, next: end, ops }) =>
+        ({ name, fields, next: end, ops }) =>
           ['loop', 'jrcxz'].includes(name) &&
           BigInt.asIntN(8, BigInt(fields.at(-1)[1][0])) !== ops[0].value - end,
       );
@@ -202,7 +202,7 @@ function operands({ gnu, att, symbols, fail, split, value, moves }) {
     if (items[0]?.t === '[' && items.at(-1)?.t === ']' && items.filter(t => t.t === '[').length === 2)
       return operand(items.slice(1, -1), known, index, total);
     const open = items.findIndex(t => t.t === '[');
-    const apart = t => t && (t.t === '\"' || t.t === '[' || /^[\w.$@?]/.test(t.t));
+    const apart = t => t && (t.t === '"' || t.t === '[' || /^[\w.$@?]/.test(t.t));
     if (open !== 1 && REGISTERS.has(first()) && apart(items[1]))
       fail(it`Manca una virgola fra gli operandi, dopo ` + items[0].t + '.');
     if (open >= 0) {
@@ -219,7 +219,7 @@ function operands({ gnu, att, symbols, fail, split, value, moves }) {
     if (!items.length) fail(it`Manca un operando.`);
     const number = () => value(items);
     const named = items.some(
-      t => /^[A-Za-z_.@?~]/.test(t.t) && t.t !== '\"' && numberOf(t.t) === null && !/^\d+[bf]$/.test(t.t),
+      t => /^[A-Za-z_.@?~]/.test(t.t) && t.t !== '"' && numberOf(t.t) === null && !/^\d+[bf]$/.test(t.t),
     );
     // In the GNU dialect a bare name is the content of memory at that address, unless offset is written.
     if (gnu && named && !isOffset && !branch && known.name !== 'push') {

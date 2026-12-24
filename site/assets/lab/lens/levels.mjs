@@ -1,9 +1,9 @@
 // The levels of the memory: what a program reads and writes goes through three caches before the RAM. The
 // caches are small ones, so that a short program fills them too; the way they work is the usual one: blocks of
 // 64 bytes, and when there is no room the block unused for the longest time goes out.
-import { both, it } from '../../i18n.mjs';
-import { sizeOf } from './why.mjs';
+import { both, it } from '../../common/i18n.mjs';
 import { Rows } from '../computer/dram.mjs';
+import { sizeOf } from './why.mjs';
 
 const BLOCK = 64n;
 export const LEVELS = [

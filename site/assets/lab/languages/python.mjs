@@ -1,4 +1,5 @@
-import { it } from '../../i18n.mjs';
+// The laboratory of Python. What each field means is in index.mjs.
+import { it } from '../../common/i18n.mjs';
 import { WorkerEngine } from '../engines/worker-engine.mjs';
 
 // Messages of Python in Italian, with what to look at. The first pattern that matches is shown.
@@ -272,7 +273,7 @@ export default {
     '/',
     '%',
   ],
-  engine: () => new WorkerEngine('./python.worker.mjs'),
+  engine: () => new WorkerEngine('./python/worker.mjs'),
   start: it`Preparazione di Python`,
   console: it`Scrivi un’espressione o un’istruzione, per esempio 2 ** 10`,
   trace: 'python',

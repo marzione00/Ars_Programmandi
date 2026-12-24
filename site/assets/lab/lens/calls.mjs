@@ -1,8 +1,8 @@
 // What a program asks of the operating system, step by step, and where an exception goes: the one of the
 // processor through the kernel, the one of the language back along the calls. The requests are those that the
 // same program makes under Linux on x86-64, written as strace lists them.
-import { LOCALE, it } from '../../i18n.mjs';
-import { SERVICES, REFUSED } from '../asm/system.mjs';
+import { LOCALE, it } from '../../common/i18n.mjs';
+import { REFUSED, SERVICES } from '../asm/system.mjs';
 import { OpenFiles, opened } from './files.mjs';
 
 const encoder = new TextEncoder();

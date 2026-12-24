@@ -2,7 +2,8 @@
 // repetitions repeated, conditions decided, other files of the project included. NASM and the GNU assembler
 // have different words for the same things. A line that comes from a macro keeps the number of the line of the
 // macro where it is written, as a function does; one of an included file has the number of the line that includes it.
-import { both, it } from '../../i18n.mjs';
+import { both, it } from '../../common/i18n.mjs';
+
 const MOST = 20000;
 const DEEPEST = 64;
 const LONGEST = 20000;
@@ -13,7 +14,7 @@ const outside = (text, change) =>
     part.length > 1 && /^["']/.test(part) ? part : change(part),
   );
 // The arguments of a macro: commas divide them, but for those between quotes, parentheses or braces.
-export function pieces(text, blanks = false) {
+function pieces(text, blanks = false) {
   const out = [];
   let depth = 0;
   let quote = '';

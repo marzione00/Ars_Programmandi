@@ -1,6 +1,6 @@
 // A core of the processor as a small town of blocks, and the current that makes it work.
-import { LOCALE, it } from '../../i18n.mjs';
-import { s, colour, line, plane, prism, COS, round } from '../draw.mjs';
+import { LOCALE, it } from '../../common/i18n.mjs';
+import { COS, colour, line, plane, prism, round, s } from '../drawing/draw.mjs';
 import { Sketch } from '../lens/sketch.mjs';
 
 // x, y, width, depth, height on the ground of the core, and the name in one or two rows.

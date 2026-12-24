@@ -1,6 +1,6 @@
 // The part of AArch64, the 64-bit instruction set of ARM, that the simulator knows: registers, conditions,
 // instructions, and what each instruction does in words.
-import { it } from '../../i18n.mjs';
+import { it } from '../../common/i18n.mjs';
 import { VECTORS, NAMES as VECTOR_NAMES, vector } from './vector.mjs';
 
 export const SP = 31;

@@ -1,9 +1,9 @@
 // The bytes of the instructions, as they stand in the memory of a real processor. Where x86-64 offers more
 // than one way to write the same instruction, this module chooses the one of NASM. The bytes are divided in
 // fields, so that the page can say what each of them is for.
-import { it } from '../../i18n.mjs';
+import { it } from '../../common/i18n.mjs';
 import { CONDITION } from './isa.mjs';
-import { encode as encodeVector } from './vector.mjs';
+import { encode as encodeVector } from './vector-code.mjs';
 
 const REX = { w: 8, r: 4, x: 2, b: 1 };
 const ARITHMETIC = ['add', 'or', 'adc', 'sbb', 'and', 'sub', 'xor', 'cmp'];
@@ -109,10 +109,7 @@ export function encode(i, far = false) {
   };
   // opcode, with the operand x reached through ModRM, the register or the number written in its field, and an
   // immediate. narrow: the size does not ask for REX.W, as for push.
-  function write(
-    opcode,
-    { x, reg = 0, registers = [], size: n = size, before = [], value = [], narrow = false, plus } = {},
-  ) {
+  function write(opcode, { x, reg = 0, size: n = size, before = [], value = [], narrow = false, plus } = {}) {
     const way = x ? reach(x, reg) : null;
     const low = ops.some(o => o.kind === 'reg' && o.size === 1 && !o.high && o.reg > 3 && o.reg < 8);
     const rex =

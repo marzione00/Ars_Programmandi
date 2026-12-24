@@ -1,22 +1,22 @@
 // The machine code of AArch64: every instruction is a word of 32 bits, stored with the lowest byte first. What
 // does not fit in the word is refused here, with the way to write it.
-import { it } from '../../i18n.mjs';
+import { it } from '../../common/i18n.mjs';
 import { CONDITION, opposite } from './isa.mjs';
-import { encode as encodeVector, memoryBits, FIRST } from './vector.mjs';
+import { encode as encodeVector, memoryBits } from './vector-code.mjs';
+import { FIRST } from './vector.mjs';
 
 const wide = size => (size === 8 ? 1 : 0);
-const bitsOf = size => BigInt(size * 8);
 const low = (value, size) => BigInt.asUintN(size * 8, value);
 const SHIFTS = { lsl: 0, lsr: 1, asr: 2, ror: 3 };
 const EXTENDS = { uxtb: 0, uxth: 1, uxtw: 2, uxtx: 3, sxtb: 4, sxth: 5, sxtw: 6, sxtx: 7 };
 const word = (...parts) => parts.reduce((all, [value, at]) => (all | (Number(value) << at)) >>> 0, 0) >>> 0;
-export class Unfit extends Error {}
+class Unfit extends Error {}
 const refuse = text => {
   throw new Unfit(text);
 };
 
 // A number of the logical instructions is a group of ones, repeated and rotated: N, immr, imms, or null.
-export function pattern(value, size) {
+function pattern(value, size) {
   const bits = size * 8;
   let number = low(value, size);
   if (number === 0n || number === low(-1n, size)) return null;

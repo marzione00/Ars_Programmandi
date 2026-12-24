@@ -1,5 +1,6 @@
-import { it } from '../../i18n.mjs';
-import { REngine } from '../engines/r.mjs';
+// The laboratory of R: the messages explained, the guide, the session of webR. The bench for data analysis is in bench/. What each field means is in index.mjs.
+import { it } from '../../common/i18n.mjs';
+import { REngine } from '../engines/r/r.mjs';
 import { VOICE, scriptCode } from '../trace/r.mjs';
 
 // Messages of R in Italian, with what to look at. The first pattern that matches is shown.

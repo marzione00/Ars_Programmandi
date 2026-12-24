@@ -1,7 +1,7 @@
 // What the small drawings beside the program have in common: they are made of plates and cubes, they show a
 // step at rest, and they move while it plays. The big drawing of the program is another matter.
-import { el } from '../dom.mjs';
-import { s, line, plane, prism, cut, plate, Packet, layers } from '../draw.mjs';
+import { el } from '../../common/dom.mjs';
+import { Packet, cut, layers, line, plane, plate, prism, s } from '../drawing/draw.mjs';
 
 const LETTER = 7.85;
 

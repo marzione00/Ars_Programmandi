@@ -1,7 +1,8 @@
 // What the instructions below a line of a program do, in words: those of the interpreter of Python, of the
 // virtual machines of Java and R, and of WebAssembly, into which the C++ of the laboratory is compiled. All of
 // them work on a stack of values: an instruction takes its operands from the top and leaves its result there.
-import { both, it } from '../../i18n.mjs';
+import { both, it } from '../../common/i18n.mjs';
+
 const OPERATORS = {
   '+': it`Somma`,
   '-': it`Sottrae`,

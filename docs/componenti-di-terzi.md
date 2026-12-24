@@ -2,12 +2,12 @@
 
 ## Aspetto
 
-Dalla versione 3.0.0 l’aspetto segue **SistemiLab**, il sito del corso di architettura dei sistemi di Marzio De Corato e Danilo Bruschi, 2026, <https://github.com/marzione00/Archittetura_PUB_>. Colori, forme e caratteri sono ripresi in `site/assets/theme.css`, `site/assets/entry.css`, `site/assets/lab/lab.css`, `site/assets/workbench.css` e `site/assets/workspace.css`. Due file sono copie, distribuite con licenza [CC BY-NC-SA 4.0](../LICENSE) come l’originale:
+Dalla versione 3.0.0 l’aspetto segue **SistemiLab**, il sito del corso di architettura dei sistemi di Marzio De Corato e Danilo Bruschi, 2026, <https://github.com/marzione00/Archittetura_PUB_>. Colori, forme e caratteri sono ripresi in `site/assets/common/theme.css`, `site/assets/home/home.css`, `site/assets/lab/page/lab.css`, `site/assets/bench/bench.css` e `site/assets/bench/panels.css`. Due file sono copie, distribuite con licenza [CC BY-NC-SA 4.0](../LICENSE) come l’originale:
 
-- `site/assets/symbols.svg`, 25 simboli di `sl/js/simboli.js`, con gli stili riscritti come attributi;
-- `site/assets/background.js`, da `sl/js/sfondo.js`, con il rinvio al foglio di stile aggiornato.
+- `site/assets/images/symbols.svg`, 25 simboli di `sl/js/simboli.js`, con gli stili riscritti come attributi;
+- `site/assets/common/background.js`, da `sl/js/sfondo.js`, con il rinvio al foglio di stile aggiornato.
 
-Il marchio in `site/assets/mark.svg` e le icone che ne derivano sono originali.
+Il marchio in `site/assets/images/mark.svg` e le icone che ne derivano sono originali.
 
 I caratteri in `site/assets/fonts/` (Chakra Petch, IBM Plex Sans, IBM Plex Mono) sono distribuiti con licenza SIL Open Font License 1.1; i testi si trovano nella stessa cartella.
 

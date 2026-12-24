@@ -1,7 +1,7 @@
 // What a step of any program does in the whole computer. It starts from what the other views already know, the
 // accesses to the memory with the level where each has been found and the requests to the kernel, and makes of
 // them a few legs over the board: which parts work, what goes along which wire, how long it takes.
-import { LOCALE, both, it, quoted } from '../../i18n.mjs';
+import { LOCALE, both, it, quoted } from '../../common/i18n.mjs';
 import { locate } from './dram.mjs';
 
 const cut = (text, length) => (text.length > length ? text.slice(0, length - 1) + '…' : text);

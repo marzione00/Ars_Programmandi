@@ -107,7 +107,7 @@ export function translate(html, page, words, missing = new Set()) {
       : tag.replace(READ, (whole, name, value) => (WORDS.test(value) ? `${name}="${say(value)}"` : whole));
   const inside = text => text.replace(/<[a-z][^>]*>/g, attributes);
   // The line that leads here from the Italian page is of no use.
-  const made = pieces(html.replace(/  <p id="english".*<\/p>\n/, ''))
+  const made = pieces(html.replace(/ *<p id="english".*<\/p>\n/, ''))
     .map(({ text, said }) => {
       if (text.startsWith('<!--') || /^<(?:script|style)\b/.test(text)) return text;
       return said ? say(text.replace(/<[a-z][^>]*>/g, tag => tag)) : inside(text);
@@ -125,7 +125,7 @@ export function translate(html, page, words, missing = new Set()) {
       `<a class="tongue" id="tongue" href="../${page === 'index.html' ? '' : page}" hreflang="it" lang="it" title="Italiano">IT</a>`,
     )
     .replace(
-      /(<link rel="alternate" hreflang="it" href=")[^"]*("><link rel="alternate" hreflang="en" href=")[^"]*(">)/,
+      /(<link rel="alternate" hreflang="it" href=")[^"]*(">\s*<link rel="alternate" hreflang="en" href=")[^"]*(">)/,
       `$1../${page === 'index.html' ? '' : page}$2${PAGES[page].slice(3).replace('index.html', './')}$3`,
     );
 }

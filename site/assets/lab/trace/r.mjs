@@ -1,7 +1,7 @@
 // The execution of a script of R: what assets/lab/engines/observe.R records, and how it is told. R computes on whole
 // vectors, so besides names and objects there is a bench, with the operands one above the other.
-import { EN, LOCALE, an, both, it } from '../../i18n.mjs';
-import { worded } from '../engines/words.mjs';
+import { EN, LOCALE, an, both, it } from '../../common/i18n.mjs';
+import { engineFile } from '../engines/engine-files.mjs';
 import { Recording } from './recording.mjs';
 import { Tale, cut, flat, list, names, partOf } from './tale.mjs';
 import { common } from './voice.mjs';
@@ -44,16 +44,14 @@ export class ScriptRecording extends Recording {
       out: written(whole(item?.out)),
     });
     const events = array(data.events);
-    const steps = events
-      .slice(1)
-      .map(event => ({
-        event: event.event,
-        at: event.at,
-        name: event.name,
-        error: event.error,
-        ...(event.result === undefined ? {} : { result: [event.result, 0] }),
-        ...state(event.state),
-      }));
+    const steps = events.slice(1).map(event => ({
+      event: event.event,
+      at: event.at,
+      name: event.name,
+      error: event.error,
+      ...(event.result === undefined ? {} : { result: [event.result, 0] }),
+      ...state(event.state),
+    }));
     const before = state(events[0]?.state);
     super(
       {
@@ -172,7 +170,7 @@ const the = title => (EN ? 'the ' : FEMININE.test(title) ? 'la ' : 'il ') + titl
 const one = title => (EN ? an(title) : (FEMININE.test(title) ? 'una ' : 'un ') + title);
 const fresh = title => (EN ? 'the new ' : FEMININE.test(title) ? 'la nuova ' : 'il nuovo ') + title;
 const cap = said => said.charAt(0).toUpperCase() + said.slice(1);
-const measure = ({ title, size: n, form }) =>
+const measure = ({ size: n, form }) =>
   form === 'tabella' ? '' : form === 'campi' ? it` con ${size(n)}` : it` di ${size(n)}`;
 // Functions that work on one element at a time.
 const EACH = new Set([
@@ -469,7 +467,7 @@ class ScriptTale extends Tale {
     const { path, line, column, endLine, endColumn } = this.statement ?? {};
     return this.statement
       ? flat(this.recording.slice(path, line, column, endLine, endColumn)).replace(
-          /^[\p{L}\p{N}_.$\[\]"', ]+?\s*(?:<<?-|=(?!=))\s*/u,
+          /^[\p{L}\p{N}_.$[\]"', ]+?\s*(?:<<?-|=(?!=))\s*/u,
           '',
         )
       : '';
@@ -714,14 +712,8 @@ class ScriptTale extends Tale {
 
 // R code from the same release as the page: the one that records a script, and the one that gives the
 // instructions of its statements.
-async function source(name) {
-  const answer = await fetch(new URL('../engines/' + name, import.meta.url));
-  if (!answer.ok)
-    throw Error(it`Il file che segue lo script non è disponibile. Controlla la rete e riprova.`);
-  return worded(name, await answer.text());
-}
-export const recorder = () => source('observe.R');
-export const translator = () => source('bytecode.R');
+export const recorder = () => engineFile('r/observe.R');
+export const translator = () => engineFile('r/bytecode.R');
 // The instructions of a script for the lens. ask(texts): a promise of the instructions of each statement.
 export async function scriptCode(recording, ask) {
   const { statements } = recording;

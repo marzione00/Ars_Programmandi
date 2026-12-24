@@ -1,0 +1,11 @@
+{
+  "model": "https://marzione00.github.io/Archittetura_PUB_/ (2ba6e08)",
+  "sha256": {
+    "assets/common/theme.css": "613f7f14d6a2c02c3055d52d2a71d4cb47d19d029a0f1675136cc8fb47a9890c",
+    "assets/common/fonts.css": "2976bfa110dd7cc0d0c6cf736dfc00352f68e196a711da2f65a4eb03a6266f76",
+    "assets/images/symbols.svg": "d15b911c198515fb5e4a78cba8c36e909cc3b94816123ae43060e6c9af65ea96",
+    "assets/images/mark.svg": "a637c0fa40201213d79c6a9719ce15ad625c05d5eb4f75814703becd5d343008",
+    "assets/images/icon-192.png": "b345b742ce834f746237f7887f7deae5fe66e447798aa75b4fe770afdc91a325",
+    "assets/images/icon-512.png": "f3ec95b488074332256f2ca5cf279cfa0a5cc03d537fcd59b41edeb359bc4449"
+  }
+}

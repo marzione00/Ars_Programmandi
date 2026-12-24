@@ -1,6 +1,6 @@
 // The solids of the drawings of a computer, seen from above: boxes, faces, texts that lie on a face, bundles
 // of copper. What is drawn first stays behind.
-import { s, line, plane, prism, COS } from '../draw.mjs';
+import { COS, line, plane, prism, s } from '../drawing/draw.mjs';
 
 export class Ground {
   // parts: what can light up, by name. ox, oy: where the corner of the board falls.

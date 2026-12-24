@@ -1,5 +1,5 @@
 // The part of x86-64 the simulator knows: registers, instructions, and what each instruction does in words.
-import { it } from '../../i18n.mjs';
+import { it } from '../../common/i18n.mjs';
 import { VECTORS, NAMES as VECTOR_NAMES, vector } from './vector.mjs';
 
 const NAMES = [

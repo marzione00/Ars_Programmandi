@@ -3,7 +3,36 @@
 //
 // The worker starts from a blob, so the browser applies to it the security policy of the page: no site
 // other than this one, no code built from text. worker-host.mjs then removes the stored data from reach.
-import { LANG, it } from '../../i18n.mjs';
+import { LANG, it } from '../../common/i18n.mjs';
+
+/**
+ * A request to run a program.
+ * @typedef {object} Request
+ * @property {Array<[string, Uint8Array]>} files the files that the program sees, by path
+ * @property {string} entry the one that runs
+ * @property {string} [input] what has already been typed
+ * @property {boolean} [closed] nothing more will be typed
+ * @property {*} [tape] what the last answer said of the clock and of the random numbers, for a program that starts again
+ * @property {*} [build] the program already translated, from the last answer
+ *
+ * The end of a run. A program that waits for the keyboard ends with `input`: session.mjs asks for a line and runs it
+ * again, with the same tape, up to the same point.
+ * @typedef {object} Answer
+ * @property {'ok' | 'error' | 'compile' | 'input' | 'limit' | 'stopped' | 'oltre'} status oltre: the recording is full
+ *   and the program goes on
+ * @property {string} [messages] what the compiler says
+ * @property {string} [error] what has stopped the program, when it has not been written among the errors
+ * @property {number} [exit] the code of the end
+ * @property {Array<[string, Uint8Array]>} [changed] the files that the program has written
+ * @property {string[]} [removed] those that it has deleted
+ * @property {object} [recording] the steps, after trace(): see trace/recording.mjs
+ *
+ * @typedef {object} Handlers
+ * @property {(stream: 'out' | 'err', text: string) => void} [output]
+ * @property {(png: Uint8Array) => void} [image]
+ * @property {(about: {label: string, loaded?: number, total?: number}) => void} [progress]
+ */
+
 const MAX_TEXT = 1 << 20;
 const text = value => (typeof value === 'string' ? value.slice(0, MAX_TEXT) : '');
 
@@ -30,7 +59,7 @@ export class WorkerEngine {
   get started() {
     return Boolean(this.#ready);
   }
-  // handlers.progress({label,loaded,total})
+  /** Loads the engine, once. @param {Handlers} handlers */
   start(handlers = {}) {
     if (this.#ready) return this.#ready;
     const source = URL.createObjectURL(
@@ -78,29 +107,32 @@ export class WorkerEngine {
     });
     return this.#ready;
   }
-  // request {files,entry,input,closed,tape,…}; handlers {output(stream,text), image(png), progress(…)}
+  /** @param {Request} request @param {Handlers} handlers @returns {Promise<Answer>} */
   async run(request, handlers = {}) {
     await this.start(handlers);
     return this.#request('run', request, handlers);
   }
-  // Like run, with the state of the program after every step.
+  /** Like run, with the state of the program after every step. */
   async trace(request, handlers = {}) {
     await this.start(handlers);
     return this.#request('trace', request, handlers);
   }
-  // The instructions into which the program is translated, line by line: nothing of the program runs.
+  /** The instructions into which the program is translated, line by line: nothing of the program runs. */
   async translate(request, handlers = {}) {
     await this.start(handlers);
     return this.#request('translate', request, handlers);
   }
+  /** A line of the console, in the session of the last run. */
   async evaluate(request, handlers = {}) {
     await this.start(handlers);
     return this.#request('evaluate', request, handlers);
   }
+  /** Adds a package that is not in the site. */
   async install(request, handlers = {}) {
     await this.start(handlers);
     return this.#request('install', request, handlers);
   }
+  /** Ends the worker, whatever it is doing. */
   stop() {
     const pending = this.#pending;
     this.#worker?.terminate();

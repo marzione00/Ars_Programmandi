@@ -1,9 +1,9 @@
 // The story of an instruction of AArch64: see asm/tale.mjs for the phases.
-import { both, it } from '../../i18n.mjs';
-import { REGISTER_NAMES, CONDITION, SP, LR } from './isa.mjs';
+import { both, it } from '../../common/i18n.mjs';
 import { begin } from '../asm/tale.mjs';
-import { hex, brief, real } from '../asm/values.mjs';
-import { tell } from './vector.mjs';
+import { brief, hex, real } from '../asm/values.mjs';
+import { CONDITION, LR, REGISTER_NAMES, SP } from './isa.mjs';
+import { tell } from './vector-story.mjs';
 
 const signed = (value, size) => BigInt.asIntN(size * 8, value);
 const WORDS = { names: REGISTER_NAMES, flags: { n: 'N', z: 'Z', c: 'C', v: 'V' }, pc: 'pc' };

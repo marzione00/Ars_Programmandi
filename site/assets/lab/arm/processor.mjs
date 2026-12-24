@@ -1,12 +1,12 @@
 // What the laboratory says and shows of AArch64: the same parts as x86/processor.mjs.
-import { both, it, word } from '../../i18n.mjs';
+import { both, it, word } from '../../common/i18n.mjs';
+import { hex } from '../asm/values.mjs';
 import { assemble } from './assembler.mjs';
+import { FP, LR, REGISTER_NAMES, SP } from './isa.mjs';
+import { TINT, layout, meaning } from './layout.mjs';
 import { Machine } from './machine.mjs';
 import { story } from './story.mjs';
-import { REGISTER_NAMES, SP, LR, FP } from './isa.mjs';
-import { layout, meaning, TINT } from './layout.mjs';
 import { FIRST } from './vector.mjs';
-import { hex, chosen } from '../asm/values.mjs';
 
 const CONDITIONAL = /^(?:b\.|[ct]bn?z$)/;
 function reason(phase, { instruction: i, reads = [], writes = [], straight, outside }) {

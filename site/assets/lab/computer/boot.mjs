@@ -1,6 +1,7 @@
 // From the button to the program, a leg at a time, over the same board as the steps of the program. A desktop
 // computer and one with a single board do it in the same order, with different parts.
-import { it } from '../../i18n.mjs';
+import { it } from '../../common/i18n.mjs';
+
 const START = {
   python: [
     it`python3 programma.py`,

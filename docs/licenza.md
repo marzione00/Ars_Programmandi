@@ -32,7 +32,7 @@ La stessa sintesi si legge nel sito, alla pagina [Licenza e crediti](https://mar
 
 ## Materiali ripresi
 
-I simboli in `site/assets/symbols.svg` e lo sfondo in `site/assets/background.js` provengono da SistemiLab, di Marzio De Corato e Danilo Bruschi, e conservano la licenza CC BY-NC-SA 4.0. La struttura del laboratorio di R deriva da GeoStat Lab, di Marzio De Corato, e fa parte di Ars Programmandi con la stessa licenza.
+I simboli in `site/assets/images/symbols.svg` e lo sfondo in `site/assets/common/background.js` provengono da SistemiLab, di Marzio De Corato e Danilo Bruschi, e conservano la licenza CC BY-NC-SA 4.0. La struttura del laboratorio di R deriva da GeoStat Lab, di Marzio De Corato, e fa parte di Ars Programmandi con la stessa licenza.
 
 ## Componenti di terzi
 

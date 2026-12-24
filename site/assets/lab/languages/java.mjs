@@ -1,6 +1,7 @@
-import { both, it } from '../../i18n.mjs';
+// The laboratory of Java. What each field means is in index.mjs.
+import { both, it } from '../../common/i18n.mjs';
 import { WorkerEngine } from '../engines/worker-engine.mjs';
-import { bare } from '../highlight.mjs';
+import { bare } from '../page/highlight.mjs';
 
 // Where the classes that a program uses most are, for who forgets their import.
 const PACKAGES = new Map(
@@ -84,7 +85,7 @@ const ERRORS = [
     it`Java aspettava un nome. Accade quando un’istruzione è scritta fuori da un metodo, o quando a un parametro manca il tipo o il nome.`,
   ],
   [
-    /error: '([()\[\]{])' expected|error: '\)' or ',' expected/,
+    /error: '([()[\]{])' expected|error: '\)' or ',' expected/,
     it`Parentesi mancante`,
     it`A ogni parentesi aperta ne corrisponde una chiusa: controlla la riga indicata, da sinistra a destra.`,
   ],
@@ -376,7 +377,7 @@ export default {
     '%',
     '@',
   ],
-  engine: () => new WorkerEngine('./java.worker.mjs'),
+  engine: () => new WorkerEngine('./java/worker.mjs'),
   trace: 'java',
   start: it`Preparazione del compilatore Java`,
   template: it`// Scrivi qui il tuo programma e premi Esegui.\n\n// Rende disponibile Scanner, che legge dalla tastiera.\nimport java.util.Scanner;\n\n// In Java tutto il codice sta dentro una classe: questa si chiama Main.\npublic class Main {\n    // Il programma comincia da qui.\n    public static void main(String[] args) {\n        // Prepara la lettura dalla tastiera.\n        Scanner tastiera = new Scanner(System.in);\n        // Mostra la domanda.\n        System.out.print("Come ti chiami? ");\n        // Aspetta la risposta e la chiama nome.\n        String nome = tastiera.nextLine();\n        // Saluta: il segno + unisce i testi.\n        System.out.println("Ciao, " + nome + "!");\n    }\n}\n`,

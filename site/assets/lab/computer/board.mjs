@@ -2,11 +2,11 @@
 // the parts that work, the packets along the copper, the plates with the names. On a small screen the picture
 // follows the leg, and the names are those of the parts at work. Scenery, names and packets lie on three
 // sheets: the camera moves the first and the last as they are, without painting them again.
-import { it } from '../../i18n.mjs';
-import { el, button } from '../dom.mjs';
-import { s, line, colour, COLOURS, smooth, Packet, layers } from '../draw.mjs';
-import { tower } from './tower.mjs';
+import { button, el } from '../../common/dom.mjs';
+import { it } from '../../common/i18n.mjs';
+import { COLOURS, Packet, colour, layers, line, s, smooth } from '../drawing/draw.mjs';
 import { single } from './single.mjs';
+import { tower } from './tower.mjs';
 
 const PROCESSOR = ['core', 'l1', 'l2', 'l3', 'mc', 'io'];
 const mix = (a, b, t) => a.map((value, k) => value + (b[k] - value) * t);

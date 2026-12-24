@@ -1,7 +1,7 @@
 // A single-board computer with an ARM processor: cores, graphics and controllers in one chip, the memory in
 // another beside it, a small card in the place of the disk. There are no slots: everything is soldered.
-import { it } from '../../i18n.mjs';
-import { prism } from '../draw.mjs';
+import { it } from '../../common/i18n.mjs';
+import { prism } from '../drawing/draw.mjs';
 import { Ground } from './solids.mjs';
 
 export function single() {

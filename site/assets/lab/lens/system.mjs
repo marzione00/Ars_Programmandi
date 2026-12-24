@@ -1,10 +1,10 @@
 // The drawing of the operating system: above the border the program and its library, in user mode; below the
 // kernel, the only one that reaches the devices. An exception of the language stays above and goes back along
 // the calls; one of the processor crosses the border.
-import { LOCALE, it } from '../../i18n.mjs';
-import { s, colour, cut } from '../draw.mjs';
-import { Sketch } from './sketch.mjs';
+import { LOCALE, it } from '../../common/i18n.mjs';
+import { colour, cut, s } from '../drawing/draw.mjs';
 import { DEVICES } from './calls.mjs';
+import { Sketch } from './sketch.mjs';
 
 const PROGRAM = [6, 20, 182];
 const BETWEEN = [208, 20, 186];

@@ -1,6 +1,7 @@
 // The words of an assembly program and the values written in them, common to the assemblers of the
 // laboratories.
-import { it } from '../../i18n.mjs';
+import { it } from '../../common/i18n.mjs';
+
 export const TEXT = 0x401000n;
 export const DATA = 0x404000n;
 
@@ -229,7 +230,7 @@ class Expression {
           (this.gnu ? it`.double o .float` : it`dq o dd`) +
           '.',
       );
-    if (token.t === '\"') {
+    if (token.t === '"') {
       if (!token.bytes.length || token.bytes.length > 8)
         throw Error(it`Qui serve un numero o un carattere, non una stringa.`);
       return token.bytes.reduceRight((n, b) => (n << 8n) | BigInt(b), 0n);
@@ -247,7 +248,7 @@ export const calculate = (list, symbols, dialect) => {
   const e = new Expression(list, symbols, dialect);
   const value = e.parse();
   if (e.i < list.length)
-    throw Error(it`Simbolo inatteso: ` + (list[e.i].t === '\"' ? it`stringa` : list[e.i].t));
+    throw Error(it`Simbolo inatteso: ` + (list[e.i].t === '"' ? it`stringa` : list[e.i].t));
   return value;
 };
 export function split(list) {

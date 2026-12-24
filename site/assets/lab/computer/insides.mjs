@@ -1,7 +1,7 @@
 // Inside the parts of the computer: the RAM, the disk, the screen, the keyboard. Each drawing takes from the
 // step what passes through that part, and shows its way.
-import { LOCALE, both, it } from '../../i18n.mjs';
-import { s, colour, line, plane, prism, round } from '../draw.mjs';
+import { LOCALE, both, it } from '../../common/i18n.mjs';
+import { colour, line, plane, prism, round, s } from '../drawing/draw.mjs';
 import { Sketch } from '../lens/sketch.mjs';
 import { FIELDS } from './dram.mjs';
 import { dots } from './font.mjs';

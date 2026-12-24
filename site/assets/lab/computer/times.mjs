@@ -1,7 +1,7 @@
 // How long things take in a computer, from an addition to the start of the whole machine. The times differ by
 // a factor of a hundred billion: a drawing can show them only counting how many times each is ten times longer.
-import { LOCALE, it } from '../../i18n.mjs';
-import { s, colour, line, plane, prism, round } from '../draw.mjs';
+import { LOCALE, it } from '../../common/i18n.mjs';
+import { colour, line, plane, prism, round, s } from '../drawing/draw.mjs';
 import { Sketch } from '../lens/sketch.mjs';
 import { TIMES } from './journey.mjs';
 

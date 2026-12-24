@@ -1,10 +1,11 @@
 // An AArch64 processor. It executes the instructions of assembler.mjs; memory, steps and services are those of
 // asm/computer.mjs.
-import { it } from '../../i18n.mjs';
-import { REGISTER_NAMES, SP, LR } from './isa.mjs';
+import { it } from '../../common/i18n.mjs';
+import { Computer, EXIT, Fault, M64, MASK, SIGN, hex, signed } from '../asm/computer.mjs';
 import { functionAt } from '../asm/library.mjs';
-import { execute as executeVector, FIRST } from './vector.mjs';
-import { Computer, Fault, hex, signed, M64, MASK, SIGN, STACK_TOP, EXIT } from '../asm/computer.mjs';
+import { LR, REGISTER_NAMES, SP } from './isa.mjs';
+import { execute as executeVector } from './vector-run.mjs';
+import { FIRST } from './vector.mjs';
 
 const ARCH = {
   registers: 64,

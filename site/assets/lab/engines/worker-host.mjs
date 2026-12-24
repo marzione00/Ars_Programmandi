@@ -1,6 +1,7 @@
 // The worker side shared by the engines. Import it first: it takes the stored data of the site, and the
 // ways to reach other sites, out of the reach of the programs before any engine starts.
-import { it } from '../../i18n.mjs';
+import { it } from '../../common/i18n.mjs';
+
 const assets = new URL('../../../vendor/', import.meta.url).href;
 const own = new URL('./', import.meta.url).href;
 const permitted = [assets, own];

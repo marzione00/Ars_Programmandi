@@ -1,5 +1,5 @@
 // The sentences of the drawing for each language. The first one holds what the languages have in common.
-import { EN, LOCALE, an, both, it } from '../../i18n.mjs';
+import { EN, LOCALE, an, both, it } from '../../common/i18n.mjs';
 import { cut, list } from './tale.mjs';
 
 const FEMININE = /^(?:lista|tupla|coda|classe|stringa)/;
@@ -54,7 +54,7 @@ const FALSE = new Set([
   'null',
   'nullptr',
 ]);
-export const truth = text => !FALSE.has(text);
+const truth = text => !FALSE.has(text);
 
 export const common = {
   reads: ['Name', 'Attribute', 'Subscript'],
@@ -100,7 +100,7 @@ export const common = {
           : it`La condizione è falsa: il ciclo termina.`)
     );
   },
-  loopTakes: (round, text, names) =>
+  loopTakes: (round, text) =>
     it`${round ? it`Giro ${round}` : it`Un altro giro`} del ciclo: l’elemento preso dalla sequenza è ${cut(text, 40)}.`,
   loopEnds: round =>
     round === 1
@@ -400,7 +400,7 @@ function cpp() {
         .filter(({ label }) => label !== 'this' && !label.includes('.'))
         .map(({ text }) => cut(text, 16))
         .join(', ')})`,
-    entra(name, frame, again) {
+    entra(name, frame) {
       const values = frame.vars
         .filter(({ label }) => label !== 'this' && !label.includes('.'))
         .slice(0, 4)
@@ -545,7 +545,7 @@ function java() {
     },
     gone: labels =>
       it`${labels.length > 1 ? it`Le variabili` : it`La variabile`} ${list(labels.slice(0, 5))} non ${labels.length > 1 ? it`esistono` : it`esiste`} più: il suo blocco è finito.`,
-    outcome(kind, text, name) {
+    outcome(kind, text) {
       return /^(?:true|false)$/.test(text)
         ? common.outcome.call(this, kind, text, '')
         : it`La condizione decide quale strada prende il programma.`;

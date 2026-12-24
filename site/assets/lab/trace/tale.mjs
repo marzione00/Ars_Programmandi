@@ -4,7 +4,8 @@
 //
 // Places of the drawing: nome:<frame>:<variable>, riquadro:<frame>, oggetto:<object>, parte:<object>:<index>,
 // conto (where expressions are computed) and schermo.
-import { both, it } from '../../i18n.mjs';
+import { both, it } from '../../common/i18n.mjs';
+
 export const PHASES = ['Legge', 'Valuta', 'Chiama', 'Crea', 'Assegna', 'Stampa'];
 
 const list = items =>
@@ -15,6 +16,18 @@ const contains = (a, b) =>
 const same = (a, b) => contains(a, b) && contains(b, a);
 const once = (items, key) => [...new Map(items.map(item => [key(item), item])).values()];
 
+/**
+ * A part of a step that the drawing shows by itself.
+ * @typedef {object} Scene
+ * @property {string} phase one of PHASES, or Ritorna, Cambia, Libera, Errore, Filtra, Ricicla, Disegna
+ * @property {string} text its sentence
+ * @property {object} from the state before it: a State of recording.mjs
+ * @property {object} to the state after it
+ * @property {Array<{from: string, to: string, tag: string, at: [number, number], kind: string}>} moves the values that
+ *   travel: from where, to where, what is written on them, and between which parts of the time of the scene
+ * @property {string[]} lit the places that are lit
+ * @property {string} [formula] the expression that is being computed
+ */
 export class Tale {
   // voice: the words of a language, see the module of each one.
   constructor(recording, voice) {
@@ -22,6 +35,7 @@ export class Tale {
     this.voice = voice;
   }
 
+  /** @returns {Scene[]} what happens in the step n */
   scenes(n) {
     const { recording, voice } = this;
     const step = recording.step(n);
@@ -413,7 +427,7 @@ export class Tale {
     const step = /^(?:(\+\+|--)(.+)|(.+?)(\+\+|--))$/s.exec(source);
     const parts = step
       ? [source, step[2] ?? step[3], (step[1] ?? step[4])[0], '1']
-      : /^(.*?)(\*\*|\/\/|<<|>>|[-+*\/%@&|^])=(.*)$/s.exec(source);
+      : /^(.*?)(\*\*|\/\/|<<|>>|[-+*/%@&|^])=(.*)$/s.exec(source);
     if (!parts) return null;
     let from = null;
     let old;

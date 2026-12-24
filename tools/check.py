@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
-"""Run release checks; --browser also requires the local Chromium integration suites."""
+"""Verifiche della versione da pubblicare.
+
+python3 tools/check.py                        prove unitarie e integrità dei file
+python3 tools/check.py --style                anche forma e regole del codice
+python3 tools/check.py --browser              anche tutte le prove in Chromium con i motori veri (circa due ore)
+python3 tools/check.py --browser offline ...  soltanto le prove indicate, dai nomi dei file di tests/browser
+"""
 
 import argparse
 import os
@@ -9,30 +15,56 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+# In quest'ordine: prima quelle brevi, che trovano gli errori più comuni.
+SUITES = [
+    'bench_doubles',
+    'bench_engine',
+    'bench_projects',
+    'bench_interface',
+    'bench_saving',
+    'bench_learning',
+    'bench_rmd',
+    'bench_attacks',
+    'upgrade',
+    'offline',
+    'attacks',
+    'laboratories',
+    'navigation',
+    'english',
+    'lessons',
+    'recordings',
+]
+STYLE = [
+    ['npx', '--no-install', 'prettier', '--check', '.'],
+    ['npx', '--no-install', 'eslint', '.'],
+    ['ruff', 'check', '.'],
+    ['ruff', 'format', '--check', '.'],
+]
 
 
 def run(command, env=None):
-    print('CHECK:', ' '.join(map(str, command)), flush=True)
+    print('VERIFICA:', ' '.join(map(str, command)), flush=True)
     subprocess.run(command, cwd=ROOT, env=env, check=True)
 
 
+def needs(*tools):
+    for tool in tools:
+        if not shutil.which(tool):
+            raise RuntimeError(f'Manca un programma necessario: {tool}. Vedi docs/sviluppo.md.')
+
+
 def browser_environment():
+    """The environment of the suites, with a Chromium that starts: a missing requirement is an error, not a skip."""
     try:
         from playwright.sync_api import sync_playwright
     except ImportError as error:
-        raise RuntimeError('Installare tests/requirements.txt e Chromium prima dei test browser.') from error
-    for tool in ('openssl', 'pdftotext'):
-        if not shutil.which(tool):
-            raise RuntimeError(f'Requisito browser mancante: {tool}')
+        raise RuntimeError(
+            'Installare tests/requirements.txt e Chromium prima delle prove nel browser.'
+        ) from error
+    needs('openssl', 'pdftotext')
     with sync_playwright() as playwright:
-        candidates = (
-            [os.environ['CHROMIUM']]
-            if os.environ.get('CHROMIUM')
-            else [
-                playwright.chromium.executable_path,
-                shutil.which('chromium'),
-            ]
-        )
+        chosen = os.environ.get('CHROMIUM')
+        candidates = [chosen] if chosen else [playwright.chromium.executable_path, shutil.which('chromium')]
     for candidate in filter(None, candidates):
         try:
             probe = subprocess.run([candidate, '--version'], capture_output=True, timeout=15, check=True)
@@ -41,57 +73,42 @@ def browser_environment():
         print(probe.stdout.decode(errors='replace').strip(), flush=True)
         return {**os.environ, 'CHROMIUM': candidate}
     raise RuntimeError(
-        'Chromium non disponibile: python -m playwright install chromium oppure impostare CHROMIUM a un eseguibile funzionante. Nessuna suite browser è stata superata.'
+        'Chromium non disponibile: python3 -m playwright install chromium, oppure il percorso di un eseguibile in CHROMIUM.'
     )
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument('--style', action='store_true', help='anche forma e regole del codice')
     parser.add_argument(
-        '--browser',
-        action='store_true',
-        help='Richiede anche tutte le suite Chromium locali; un requisito mancante è un errore.',
+        '--browser', nargs='*', choices=SUITES, metavar='PROVA', help='anche le prove in Chromium'
     )
     args = parser.parse_args()
     try:
-        node = shutil.which('node')
-        if not node:
-            raise RuntimeError('Node.js non disponibile.')
-        run(
-            [node, '--test', *[str(p.relative_to(ROOT)) for p in sorted((ROOT / 'tests').glob('*.test.mjs'))]]
-        )
+        needs('node', 'npx')
+        if not (ROOT / 'node_modules').is_dir():
+            raise RuntimeError('Mancano gli strumenti di sviluppo: npm ci')
+        if args.style:
+            needs('ruff')
+            for command in STYLE:
+                run(command)
+        tests = sorted(path.relative_to(ROOT).as_posix() for path in (ROOT / 'tests/unit').glob('*.test.mjs'))
+        run(['node', '--test', *tests])
         run([sys.executable, 'tools/verify_release.py'])
-        if args.browser:
+        if args.browser is not None:
             env = browser_environment()
-            for script in (
-                'browser.test.py',
-                'runtime.test.py',
-                'project_restore.test.py',
-                'ui_regressions.py',
-                'work_kept.py',
-                'workbench.py',
-                'notebook_rmd.py',
-                'upgrade.py',
-                'security_runtime.py',
-                'attack.py',
-                'https_origin.py',
-                'languages.py',
-                'navigation.py',
-                'english.py',
-                'lessons.py',
-                'execution.py',
-            ):
-                run([sys.executable, 'tests/' + script], env=env)
-        print(
-            'PASS: verifiche richieste completate.'
-            if args.browser
-            else 'PASS: verifiche Node e integrità completate. Test browser non richiesti; usare --browser.',
-            flush=True,
-        )
-        return 0
+            for suite in args.browser or SUITES:
+                run([sys.executable, f'tests/browser/{suite}.py'], env=env)
     except (RuntimeError, subprocess.CalledProcessError) as error:
-        print('FAIL:', error, file=sys.stderr)
+        print('NON SUPERATA:', error, file=sys.stderr)
         return 1
+    print(
+        'SUPERATE le verifiche richieste.'
+        + ('' if args.browser is not None else ' Prove nel browser: --browser.')
+    )
+    return 0
 
 
 if __name__ == '__main__':

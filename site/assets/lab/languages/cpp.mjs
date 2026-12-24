@@ -1,6 +1,7 @@
-import { it } from '../../i18n.mjs';
+// The laboratory of C++. What each field means is in index.mjs.
+import { it } from '../../common/i18n.mjs';
 import { WorkerEngine } from '../engines/worker-engine.mjs';
-import { bare } from '../highlight.mjs';
+import { bare } from '../page/highlight.mjs';
 
 const ERRORS = [
   [
@@ -303,7 +304,7 @@ export default {
     '/',
     '%',
   ],
-  engine: () => new WorkerEngine('./cpp.worker.mjs'),
+  engine: () => new WorkerEngine('./cpp/worker.mjs'),
   trace: 'cpp',
   // The program that checks an exercise includes the one of the student, whose main gets another name.
   checkFile: 'verifica.cpp',

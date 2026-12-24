@@ -1,9 +1,9 @@
 // The values of a simulated processor as a reader finds them: an address with the name of the place where it
 // points, any other number in decimal. Every text about the processor writes them in this way.
-import { both, it } from '../../i18n.mjs';
-import { TEXT, DATA } from './text.mjs';
-import { STACK_TOP, EXIT, HEAP } from './computer.mjs';
-import { toDouble, toSingle, functionAt } from './library.mjs';
+import { both, it } from '../../common/i18n.mjs';
+import { EXIT, HEAP, STACK_TOP } from './computer.mjs';
+import { functionAt, toDouble, toSingle } from './library.mjs';
+import { DATA, TEXT } from './text.mjs';
 
 const STACK_LOW = STACK_TOP - (1n << 20n);
 export const hex = value => '0x' + BigInt.asUintN(64, value).toString(16);

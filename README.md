@@ -31,7 +31,7 @@ Che cosa contiene ogni laboratorio, comando per comando, è in [Che cosa fanno i
 | [`tests/`](tests) | prove automatiche |
 | [`tools/`](tools) | comandi per controllare, aggiornare e ricostruire |
 
-[Struttura del codice](docs/struttura.md) · [Pubblicazione e controlli](docs/pubblicazione.md) · [Scrivere le lezioni](docs/scrivere-le-lezioni.md) · [Cronologia](docs/cronologia.md) · [Collaudo](docs/collaudo/rapporto.md)
+[Struttura del codice](docs/struttura.md) · [Guida allo sviluppo](docs/sviluppo.md) · [Pubblicazione e controlli](docs/pubblicazione.md) · [Scrivere le lezioni](docs/scrivere-le-lezioni.md) · [Cronologia](docs/cronologia.md) · [Collaudo](docs/collaudo/rapporto.md)
 
 Per provarlo sul proprio computer:
 

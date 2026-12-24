@@ -1,7 +1,8 @@
 // How much work a program has done up to a step: how many times each line has run, and what kind of operations.
 // Goes along the steps of an execution. add(work, n) counts the step n; the counts start again when the program
 // goes back or when another program takes its place.
-import { it } from '../../i18n.mjs';
+import { it } from '../../common/i18n.mjs';
+
 class Work {
   constructor() {
     this.reset();

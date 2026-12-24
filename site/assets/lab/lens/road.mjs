@@ -2,8 +2,8 @@
 // statements an interpreter takes one at a time while the program runs, and a program that a compiler has
 // translated as a whole before the start. The strip shows which of the two is at work, at every step of any
 // program.
-import { it } from '../../i18n.mjs';
-import { s, colour } from '../draw.mjs';
+import { it } from '../../common/i18n.mjs';
+import { colour, s } from '../drawing/draw.mjs';
 import { Sketch } from './sketch.mjs';
 
 // script: who interprets and executes the text. For the others: who translates it, what comes out, who

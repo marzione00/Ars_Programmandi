@@ -1,9 +1,9 @@
 // The story of an instruction of x86-64: see asm/tale.mjs for the phases.
-import { it } from '../../i18n.mjs';
-import { REGISTER_NAMES, CONDITION, RSP } from './isa.mjs';
+import { it } from '../../common/i18n.mjs';
 import { begin } from '../asm/tale.mjs';
-import { tell } from './vector.mjs';
-import { hex, brief, bytesText as shownBytes } from '../asm/values.mjs';
+import { brief, hex, bytesText as shownBytes } from '../asm/values.mjs';
+import { CONDITION, REGISTER_NAMES, RSP } from './isa.mjs';
+import { tell } from './vector-story.mjs';
 
 const RAX = 0;
 const RCX = 1;
@@ -65,7 +65,6 @@ export function story(machine, describe = () => '') {
   if (!tale) return [];
   const {
     i,
-    scenes,
     regs,
     after,
     flags,

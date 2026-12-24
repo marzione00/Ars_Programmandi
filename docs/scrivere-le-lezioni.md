@@ -4,9 +4,9 @@ Ogni lezione è un file Markdown nella cartella del linguaggio. Per aggiungerne 
 
 ## In due lingue
 
-Ogni lezione e ogni raccolta di esempi ha una copia in inglese con lo stesso nome di file, in `site/assets/en/lessons/` e `site/assets/en/examples/`. Le due copie hanno gli stessi blocchi nello stesso ordine; i nomi dei blocchi e degli attributi restano in italiano. Nella copia inglese si traducono testo, commenti, nomi del programma, stringhe e uscita. I nomi degli esercizi, come `{#fattoriale}`, non cambiano: il laboratorio li usa per ricordare le risposte già date.
+Ogni lezione e ogni raccolta di esempi ha una copia in inglese con lo stesso nome di file, in `site/content/en/lessons/` e `site/content/en/examples/`. Le due copie hanno gli stessi blocchi nello stesso ordine; i nomi dei blocchi e degli attributi restano in italiano. Nella copia inglese si traducono testo, commenti, nomi del programma, stringhe e uscita. I nomi degli esercizi, come `{#fattoriale}`, non cambiano: il laboratorio li usa per ricordare le risposte già date.
 
-`tests/i18n.test.mjs` confronta la struttura delle due copie e cerca testo italiano rimasto in quella inglese; la verifica nel browser esegue i programmi di entrambe.
+`tests/unit/i18n.test.mjs` confronta la struttura delle due copie e cerca testo italiano rimasto in quella inglese; la verifica nel browser esegue i programmi di entrambe.
 
 ## Intestazione
 
@@ -71,7 +71,7 @@ Le lezioni di «Codice sicuro» mostrano l’errore, il suo effetto nel laborato
 
 # Aggiungere esempi
 
-Le raccolte stanno in `site/assets/lab/examples/`, una cartella per linguaggio e un file per tema, con la stessa intestazione delle lezioni. Il disegno accanto al tema è la voce `simbolo` di `indice.json`. Ogni esempio ha un titolo con un nome, una frase, il programma e ciò che produce:
+Le raccolte stanno in `site/content/it/examples/`, una cartella per linguaggio e un file per tema, con la stessa intestazione delle lezioni. Il disegno accanto al tema è la voce `simbolo` di `indice.json`. Ogni esempio ha un titolo con un nome, una frase, il programma e ciò che produce:
 
 ````
 ## Somma dei primi cento numeri {#somma-cento}
@@ -86,6 +86,6 @@ print(sum(range(1, 101)))
 ```
 ````
 
-Ogni programma comincia con un commento che dice che cosa fa, seguito da una riga vuota; poi ogni istruzione ha sopra di sé un commento che la spiega a chi non conosce il linguaggio. Restano senza commento le righe che chiudono soltanto un blocco e quelle che proseguono l’istruzione precedente. `tests/notes.test.mjs` lo controlla, anche in tutte le lezioni. Nella pagina i commenti diventano testo accanto al codice; nell’editor si adattano alla larghezza dello schermo.
+Ogni programma comincia con un commento che dice che cosa fa, seguito da una riga vuota; poi ogni istruzione ha sopra di sé un commento che la spiega a chi non conosce il linguaggio. Restano senza commento le righe che chiudono soltanto un blocco e quelle che proseguono l’istruzione precedente. `tests/unit/notes.test.mjs` lo controlla, anche in tutte le lezioni. Nella pagina i commenti diventano testo accanto al codice; nell’editor si adattano alla larghezza dello schermo.
 
 Valgono gli stessi blocchi delle lezioni (`ingresso`, `registri`, `file nome=…`, `esempio errore="…"`). Dopo ogni modifica `node tools/example_index.mjs` riscrive gli indici usati dalla ricerca e conserva i disegni scelti; il controllo automatico esegue ogni esempio e ne confronta l’uscita.

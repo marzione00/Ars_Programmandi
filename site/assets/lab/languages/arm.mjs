@@ -1,8 +1,9 @@
-import { both, it } from '../../i18n.mjs';
-import { AssemblyEngine } from '../engines/assembly.mjs';
-import processor from '../arm/processor.mjs';
+// The laboratory of AArch64 assembly. What each field means is in index.mjs.
+import { both, it } from '../../common/i18n.mjs';
 import { INSTRUCTIONS, instruction } from '../arm/isa.mjs';
+import processor from '../arm/processor.mjs';
 import { NAMES, vector } from '../arm/vector.mjs';
+import { AssemblyEngine } from '../asm/engine.mjs';
 
 const GROUPS = [
   it`Trasferimento`,

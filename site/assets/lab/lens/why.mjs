@@ -1,6 +1,7 @@
 // Why the machine does what the drawing shows: for each phase of a step, what happens below it. The sentences
 // start from the values of the step, so they hold for any program; each names the lesson that goes further.
-import { LOCALE, it, word } from '../../i18n.mjs';
+import { LOCALE, it, word } from '../../common/i18n.mjs';
+
 export const LESSONS = {
   macchina: '01-macchina',
   testo: '02-dal-testo-all-esecuzione',
@@ -56,7 +57,7 @@ const isWhole = text => /^-?\d+$/.test(text);
 // What a phase does in memory, in the languages with a recording. view: language, scene, step, statement, state
 // before and after the step, and the text of the source.
 export function reason(view) {
-  const { language, scene, after, before, statement, source = '' } = view;
+  const { language, scene, after, statement } = view;
   const { phase } = scene;
   const kind = statement?.kind ?? '';
   const low = language === 'cpp';

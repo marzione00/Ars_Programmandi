@@ -1,6 +1,6 @@
 // The recording of a compiled program, step by step: C++ and Java announce their statements to it, and it
 // asks for the state when a step ends. The result has the form that trace/recording.mjs reads.
-export const LIMIT = 2000;
+const LIMIT = 2000;
 const SECONDS = 15;
 const VALUES = 60;
 

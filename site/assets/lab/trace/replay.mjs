@@ -1,7 +1,7 @@
 // The commands that move along the recording of a script of R. The script has already run: here nothing is
 // executed, and going back is always possible.
-import { LOCALE, it } from '../../i18n.mjs';
-import { $ } from '../dom.mjs';
+import { $ } from '../../common/dom.mjs';
+import { LOCALE, it } from '../../common/i18n.mjs';
 import { ScriptRecording, VOICE, scriptCode } from './r.mjs';
 import { TraceView } from './view.mjs';
 

@@ -1,11 +1,11 @@
 // The choice of what to look at. Six levels, from the text of the program down to the whole computer; each has
 // a few views, and one line says what the open one shows.
-import { it } from '../../i18n.mjs';
-import { el, button } from '../dom.mjs';
-import { s, line, plane, prism } from '../draw.mjs';
+import { button, el } from '../../common/dom.mjs';
+import { it } from '../../common/i18n.mjs';
+import { line, plane, prism, s } from '../drawing/draw.mjs';
 
 const narrow = matchMedia('(max-width: 900px)');
-export const LEVELS = [
+const LEVELS = [
   [
     'programma',
     it`Programma`,
@@ -56,7 +56,7 @@ export const LEVELS = [
 export const NAMES = Object.fromEntries(
   LEVELS.flatMap(([, , views]) => views.map(([id, name]) => [id, name])),
 );
-export const levelOf = id => LEVELS.find(([, , views]) => views.some(([view]) => view === id))[0];
+const levelOf = id => LEVELS.find(([, , views]) => views.some(([view]) => view === id))[0];
 
 // The symbols: small solids like those of the drawings.
 const SYMBOLS = {
