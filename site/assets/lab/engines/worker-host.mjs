@@ -1,5 +1,6 @@
 // The worker side shared by the engines. Import it first: it takes the stored data of the site, and the
 // ways to reach other sites, out of the reach of the programs before any engine starts.
+import {it} from '../../i18n.mjs';
 const assets=new URL('../../../vendor/',import.meta.url).href;
 const own=new URL('./',import.meta.url).href,permitted=[assets,own],routes=new Map();
 const nativeFetch=globalThis.fetch.bind(globalThis),systemTime=Date.now.bind(Date),elapsed=performance.now.bind(performance),systemRandom=crypto.getRandomValues.bind(crypto);
@@ -13,7 +14,7 @@ function remove(target,names){
 }
 remove(globalThis,['indexedDB','caches','cookieStore','BroadcastChannel','Worker','SharedWorker','WebSocket','WebSocketStream','EventSource','WebTransport','XMLHttpRequest','importScripts','Notification','RTCPeerConnection','ServiceWorkerRegistration']);
 if(globalThis.navigator)remove(navigator,['storage','locks','serviceWorker','sendBeacon','storageBuckets','usb','serial','hid']);
-for(const name of ['indexedDB','caches','BroadcastChannel','Worker','WebSocket','EventSource','XMLHttpRequest'])if(globalThis[name]!==undefined)throw Error('Isolamento del motore non riuscito: '+name);
+for(const name of ['indexedDB','caches','BroadcastChannel','Worker','WebSocket','EventSource','XMLHttpRequest'])if(globalThis[name]!==undefined)throw Error(it`Isolamento del motore non riuscito: `+name);
 
 export const vendor=path=>new URL(path,assets).href;
 export function permit(prefix){permitted.push(prefix);}
@@ -22,8 +23,8 @@ export function route(path,respond){routes.set(vendor(path),respond);}
 const address=input=>new URL(typeof input==='string'?input:input.url??String(input),assets).href;
 function read(input,options={}){
   const url=address(input);
-  if(!permitted.some(prefix=>url.startsWith(prefix)))return Promise.reject(new TypeError('Indirizzo non consentito nel laboratorio: '+url));
-  if(options.method&&options.method.toUpperCase()!=='GET')return Promise.reject(new TypeError('Il laboratorio consente soltanto la lettura.'));
+  if(!permitted.some(prefix=>url.startsWith(prefix)))return Promise.reject(new TypeError(it`Indirizzo non consentito nel laboratorio: `+url));
+  if(options.method&&options.method.toUpperCase()!=='GET')return Promise.reject(new TypeError(it`Il laboratorio consente soltanto la lettura.`));
   return nativeFetch(url,{credentials:'omit',referrerPolicy:'no-referrer',integrity:options.integrity??''});
 }
 const confinedFetch=(input,options)=>routes.get(address(input))?.()??read(input,options);
@@ -37,7 +38,7 @@ export function image(png){post({id:current,type:'image',png});}
 // A file of an engine, with the progress of the download. Names in .gz are stored compressed.
 export async function asset(path,label=''){
   const answer=await read(vendor(path));
-  if(!answer.ok)throw Error('File del motore non raggiungibile: '+path+' ('+answer.status+').');
+  if(!answer.ok)throw Error(it`File del motore non raggiungibile: `+path+' ('+answer.status+').');
   const total=Number(answer.headers.get('content-length'))||0;let loaded=0,shown=0;
   const counted=answer.body.pipeThrough(new TransformStream({transform(chunk,controller){
     loaded+=chunk.length;controller.enqueue(chunk);
@@ -61,7 +62,7 @@ export class Output{
     this.#stream=stream;this.#parts.push(text);this.#size+=text.length;this.#total+=text.length;
     const now=elapsed();
     if(this.#size>16384||now-this.#last>40)this.flush(now);
-    if(this.#total>this.limit){this.flush();throw new OutputLimit('Il programma ha scritto più di un milione di caratteri ed è stato fermato.');}
+    if(this.#total>this.limit){this.flush();throw new OutputLimit(it`Il programma ha scritto più di un milione di caratteri ed è stato fermato.`);}
   }
   flush(now=elapsed()){
     this.#last=now;
@@ -100,7 +101,7 @@ export function serve(actions){
     const {id,type,...request}=event.data??{};
     current=id;
     try{
-      if(!Object.hasOwn(actions,type))throw Error('Richiesta sconosciuta: '+type);
+      if(!Object.hasOwn(actions,type))throw Error(it`Richiesta sconosciuta: `+type);
       const result=await actions[type](request);
       post({id,type:'result',result});
     }catch(error){post({id,type:'failure',message:String(error?.message||error?.stack||error)});}

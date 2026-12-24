@@ -1,5 +1,6 @@
 // How the 32 bits of an AArch64 instruction are divided. layout(word): the fields from the most significant
 // bit, [name, first bit, last bit]; describe says what each one means in the instruction at hand.
+import {it} from '../../i18n.mjs';
 const R=[['Rn',9,5],['Rd',4,0]];
 export function layout(word){
   const bit=(high,low=high)=>word>>>low&(2**(high-low+1)-1),op=(high,low)=>['op',high,low],top=bit(28,25);
@@ -52,44 +53,44 @@ export function layout(word){
 // The colour of each field, shared with the bytes of x86.
 export const TINT={op:'opcode',sf:'rex',misura:'rex',Rd:'modrm',Rn:'modrm',Rm:'modrm',Ra:'modrm',Rt:'modrm',Rt2:'modrm',cond:'sib',tipo:'sib',est:'sib',modo:'sib',scala:'sib',sh:'sib',hw:'sib',precisione:'sib',posti:'sib',nzcv:'sib',distanza:'spostamento',basso:'spostamento'};
 
-const CONDITIONS=['eq','ne','cs','cc','mi','pl','vs','vc','hi','ls','ge','lt','gt','le','al','nv'],EXTENSIONS=['uxtb','uxth','uxtw','uxtx o lsl','sxtb','sxth','sxtw','sxtx'];
+const CONDITIONS=['eq','ne','cs','cc','mi','pl','vs','vc','hi','ls','ge','lt','gt','le','al','nv'],EXTENSIONS=['uxtb','uxth','uxtw',it`uxtx o lsl`,'sxtb','sxth','sxtw','sxtx'];
 const signed=(value,wide)=>value>=2**(wide-1)?value-2**wide:value,minus=value=>String(value).replace('-','−');
 export function meaning([name,high,low],i){
   const word=Number(i.code),value=word>>>low&(2**(high-low+1)-1),wide=high-low+1,store=/^st/.test(i.name),jump=i.family==='b'||/^(?:b|bl|[ct]bn?z)$/.test(i.name);
   const [first]=i.ops,memory=i.ops.find(o=>o.kind==='mem'),named=i.ops.flatMap(o=>o.kind==='mem'?[o.base,o.index].filter(Boolean):o.kind==='reg'?[o]:[]),number=o=>o.vector?o.reg-32:o.reg,same=named.filter(o=>number(o)===value),point=named.some(o=>o.vector);
   // The register as the program calls it: w0 and x0 have the same number.
-  const register=()=>{const found=name==='Rd'||name==='Rt'?first:name==='Rm'||name==='Rt2'?same.at(-1):memory&&name==='Rn'?memory.base:same.find(o=>o!==first)??same[0];return found?.vector?found.name:value===31&&!found?.sp?'quello che vale sempre zero':found?.reg===value?found.name:(point?'d':'x')+value;};
+  const register=()=>{const found=name==='Rd'||name==='Rt'?first:name==='Rm'||name==='Rt2'?same.at(-1):memory&&name==='Rn'?memory.base:same.find(o=>o!==first)??same[0];return found?.vector?found.name:value===31&&!found?.sp?it`quello che vale sempre zero`:found?.reg===value?found.name:(point?'d':'x')+value;};
   switch(name){
-    case 'op':return 'Quale operazione eseguire.';
-    case 'sf':return value?'1: registri a 64 bit, i nomi con la x.':'0: registri a 32 bit, i nomi con la w.';
-    case 'misura':return `La dimensione del dato: ${i.width||i.size} byte${/p$/.test(i.name)?' per registro':''}.`;
-    case 'Rd':return i.name==='cmp'||i.name==='cmn'||i.name==='tst'?'La destinazione è il registro che vale zero: il risultato va perduto e restano i flag.':`Registro di destinazione: ${register()}.`;
-    case 'Rt':return `${jump?'Registro da controllare':store?'Registro da scrivere in memoria':'Registro che riceve il dato'}: ${register()}.`;
-    case 'Rt2':return `Secondo registro: ${register()}.`;
-    case 'Rn':return `${memory||/^(?:br|blr|ret)$/.test(i.name)?'Registro che contiene l’indirizzo':'Primo operando'}: ${register()}.`;
-    case 'Rm':return `${memory?'Registro usato come indice':'Secondo operando'}: ${register()}.`;
-    case 'Ra':return `Registro da sommare al prodotto: ${register()}.`;
-    case 'numero':case 'valore':return `Il numero scritto nell’istruzione: ${value}.`;
-    case 'sh':return value?'1: il numero va spostato a sinistra di 12 bit.':'0: il numero resta com’è.';
-    case 'precisione':return value===1?'01: precisione doppia, 8 byte per numero, i registri d.':value===0?'00: precisione singola, 4 byte per numero, i registri s.':'La precisione dei numeri.';
-    case 'compatto':return `Il numero ${i.ops[1].value} in otto bit: il segno, tre per l’esponente, quattro per le cifre.`;
-    case 'hw':return `Il numero occupa i bit da ${16*value} a ${16*value+15}.`;
-    case 'maschera':return 'Una regola compatta per formare il numero: quanti uno consecutivi, di quanto ruotati, ogni quanti bit ripetuti.';
-    case 'immr':case 'imms':return `Posizione dei bit da copiare: ${value}.`;
-    case 'basso':return 'Le due cifre più basse della distanza.';
+    case 'op':return it`Quale operazione eseguire.`;
+    case 'sf':return value?it`1: registri a 64 bit, i nomi con la x.`:it`0: registri a 32 bit, i nomi con la w.`;
+    case 'misura':return it`La dimensione del dato: ${i.width||i.size} byte${/p$/.test(i.name)?it` per registro`:''}.`;
+    case 'Rd':return i.name==='cmp'||i.name==='cmn'||i.name==='tst'?it`La destinazione è il registro che vale zero: il risultato va perduto e restano i flag.`:it`Registro di destinazione: ${register()}.`;
+    case 'Rt':return `${jump?it`Registro da controllare`:store?it`Registro da scrivere in memoria`:it`Registro che riceve il dato`}: ${register()}.`;
+    case 'Rt2':return it`Secondo registro: ${register()}.`;
+    case 'Rn':return `${memory||/^(?:br|blr|ret)$/.test(i.name)?it`Registro che contiene l’indirizzo`:it`Primo operando`}: ${register()}.`;
+    case 'Rm':return `${memory?it`Registro usato come indice`:it`Secondo operando`}: ${register()}.`;
+    case 'Ra':return it`Registro da sommare al prodotto: ${register()}.`;
+    case 'numero':case 'valore':return it`Il numero scritto nell’istruzione: ${value}.`;
+    case 'sh':return value?it`1: il numero va spostato a sinistra di 12 bit.`:it`0: il numero resta com’è.`;
+    case 'precisione':return value===1?it`01: precisione doppia, 8 byte per numero, i registri d.`:value===0?it`00: precisione singola, 4 byte per numero, i registri s.`:it`La precisione dei numeri.`;
+    case 'compatto':return it`Il numero ${i.ops[1].value} in otto bit: il segno, tre per l’esponente, quattro per le cifre.`;
+    case 'hw':return it`Il numero occupa i bit da ${16*value} a ${16*value+15}.`;
+    case 'maschera':return it`Una regola compatta per formare il numero: quanti uno consecutivi, di quanto ruotati, ogni quanti bit ripetuti.`;
+    case 'immr':case 'imms':return it`Posizione dei bit da copiare: ${value}.`;
+    case 'basso':return it`Le due cifre più basse della distanza.`;
     case 'distanza':{
-      if(jump||i.ops.some(o=>o.kind==='literal')){const n=signed(value,wide);return `La distanza dal pc, contata in istruzioni: ${minus(n)}, cioè ${minus(4*n)} byte.`;}
-      if(i.name==='adr'||i.name==='adrp')return 'Il resto della distanza dal pc, con il segno.';
+      if(jump||i.ops.some(o=>o.kind==='literal')){const n=signed(value,wide);return it`La distanza dal pc, contata in istruzioni: ${minus(n)}, cioè ${minus(4*n)} byte.`;}
+      if(i.name==='adr'||i.name==='adrp')return it`Il resto della distanza dal pc, con il segno.`;
       const scale=/p$/.test(i.name)?i.size:wide===12?i.width:1,n=wide===12?value:signed(value,wide);
-      return `La distanza da sommare all’indirizzo: ${minus(n)}${scale>1&&n?` × ${scale} = ${minus(n*scale)}`:''}.`;
+      return it`La distanza da sommare all’indirizzo: ${minus(n)}${scale>1&&n?` × ${scale} = ${minus(n*scale)}`:''}.`;
     }
-    case 'cond':return `La condizione: ${CONDITIONS[value]}.${/^(?:cset|csetm|cinc|cinv|cneg)$/.test(i.name)?' È scritta al contrario, perché l’istruzione vera sceglie il primo registro quando la condizione vale.':''}`;
-    case 'tipo':return `Come spostare il secondo operando: ${['lsl','lsr','asr','ror'][value]}.`;
-    case 'posti':return `Di quanti posti: ${value}.`;
-    case 'est':return `Come portare l’indice o l’operando a 64 bit: ${EXTENSIONS[value]}.`;
-    case 'scala':return value?'1: l’indice va moltiplicato per la dimensione del dato.':'0: l’indice si somma com’è.';
-    case 'modo':return {offset:'Il registro dell’indirizzo resta com’è.',pre:'Il registro dell’indirizzo cambia prima dell’accesso.',post:'Il registro dell’indirizzo cambia dopo l’accesso.'}[i.ops.at(-1).mode];
-    case 'alto':case 'posto':return `Fa parte della posizione del bit da controllare, ${i.ops[1].value}.`;
-    case 'nzcv':return 'I valori da dare ai flag N, Z, C e V se la condizione è falsa.';
+    case 'cond':return it`La condizione: ${CONDITIONS[value]}.${/^(?:cset|csetm|cinc|cinv|cneg)$/.test(i.name)?it` È scritta al contrario, perché l’istruzione vera sceglie il primo registro quando la condizione vale.`:''}`;
+    case 'tipo':return it`Come spostare il secondo operando: ${['lsl','lsr','asr','ror'][value]}.`;
+    case 'posti':return it`Di quanti posti: ${value}.`;
+    case 'est':return it`Come portare l’indice o l’operando a 64 bit: ${EXTENSIONS[value]}.`;
+    case 'scala':return value?it`1: l’indice va moltiplicato per la dimensione del dato.`:it`0: l’indice si somma com’è.`;
+    case 'modo':return {offset:it`Il registro dell’indirizzo resta com’è.`,pre:it`Il registro dell’indirizzo cambia prima dell’accesso.`,post:it`Il registro dell’indirizzo cambia dopo l’accesso.`}[i.ops.at(-1).mode];
+    case 'alto':case 'posto':return it`Fa parte della posizione del bit da controllare, ${i.ops[1].value}.`;
+    case 'nzcv':return it`I valori da dare ai flag N, Z, C e V se la condizione è falsa.`;
   }
 }

@@ -1,13 +1,14 @@
 // A core of the processor as a small town of blocks, and the current that makes it work.
+import {LOCALE,it} from '../../i18n.mjs';
 import {s,colour,line,plane,prism,COS,round} from '../draw.mjs';
 import {Sketch} from '../lens/sketch.mjs';
 
 // x, y, width, depth, height on the ground of the core, and the name in one or two rows.
 const BLOCKS={
-  salti:[8,8,84,54,12,'Salti','previsti'],codice:[100,8,92,54,12,'L1','istruzioni'],decodifica:[200,8,92,54,12,'Decodifica'],
-  registri:[8,72,110,54,12,'Registri'],coda:[126,72,166,54,12,'Coda','e riordino'],
-  alu:[8,136,66,54,16,'ALU'],virgola:[82,136,84,54,16,'Virgola','mobile'],memoria:[174,136,118,54,16,'Letture','e scritture'],
-  l2:[8,200,158,46,9,'L2'],dati:[174,200,118,46,12,'L1','dati'],
+  salti:[8,8,84,54,12,it`Salti`,it`previsti`],codice:[100,8,92,54,12,'L1',it`istruzioni`],decodifica:[200,8,92,54,12,it`Decodifica`],
+  registri:[8,72,110,54,12,it`Registri`],coda:[126,72,166,54,12,it`Coda`,it`e riordino`],
+  alu:[8,136,66,54,16,'ALU'],virgola:[82,136,84,54,16,it`Virgola`,it`mobile`],memoria:[174,136,118,54,16,it`Letture`,it`e scritture`],
+  l2:[8,200,158,46,9,'L2'],dati:[174,200,118,46,12,'L1',it`dati`],
 };
 export class CoreDrawing extends Sketch{
   constructor(){super('inside');this.pace=7000;}
@@ -38,17 +39,17 @@ export class PowerDrawing extends Sketch{
   show(view,said){this.set(view,said);}
   draw(){
     const {rests,small,watts}=this.view;this.size(400,336);
-    const scopes=[[4,'Presa','230 V',t=>Math.sin(t*6*Math.PI)*.72],[138,'Alimentatore',small?'5 V':'12 V',t=>.42+.02*Math.sin(t*60)],[272,'Regolatori',rests?small?'0,6 V':'0,7 V':small?'0,9 V':'1,1 V',t=>-.52+.11*(((t*9)%1)-.5)]];
+    const scopes=[[4,it`Presa`,'230 V',t=>Math.sin(t*6*Math.PI)*.72],[138,it`Alimentatore`,small?'5 V':'12 V',t=>.42+.02*Math.sin(t*60)],[272,it`Regolatori`,rests?small?it`0,6 V`:it`0,7 V`:small?it`0,9 V`:it`1,1 V`,t=>-.52+.11*(((t*9)%1)-.5)]];
     scopes.forEach(([x,title,value,f],k)=>{const group=this.sheet([x,18,122,92],title);group.append(s('text',{x:x+112,y:103,'text-anchor':'end',class:'road-note now'},value));group.append(s('path',{class:'zero',d:`M${x+8} 68H${x+114}`}));const trace=s('path',{class:'scope '+colour(['Fetch','Execute','Write back'][k]),d:wave(x+8,32,106,72,f),pathLength:100});this.air.moving.append(trace);this.traces??=[];this.traces.push([trace,k*.2]);if(k)this.lane([x-12,64],[x,64]);});
-    ['alternata','continua','a piccoli impulsi'].forEach((text,k)=>this.label(65+k*134,126,text,{class:'road-note tiny','text-anchor':'middle'}));
+    [it`alternata`,it`continua`,it`a piccoli impulsi`].forEach((text,k)=>this.label(65+k*134,126,text,{class:'road-note tiny','text-anchor':'middle'}));
     // The chip, the metal that spreads the heat, the fan.
     const at=plane(92,196,.86);this.svg.append(s('g',{class:'solid board'},...prism(at,-20,-20,0,120,120,6)));
     const chip=s('g',{class:'solid core'},...prism(at,14,14,6,52,52,8));this.svg.append(chip);
     const fins=s('g',{class:'solid card'});for(let k=0;k<7;k++)fins.append(...prism(at,4+k*11,4,34,5,72,small?16:34));this.svg.append(fins);
     if(!rests)this.lights.push([.3,chip,'lit',colour('Errore')]);
     this.heat=[0,1,2].map(k=>{const [x,y]=at(20+k*20,40,small?54:74),node=s('path',{class:'heat',d:`M${round(x)} ${round(y)}q6 -7 0 -14t0 -14`});this.air.moving.append(node);return node;});if(rests)this.heat.forEach(node=>node.classList.add('away'));
-    this.label(4,326,small?'dissipatore':'dissipatore e ventola');
-    watts.forEach(([name,now,most],k)=>{const y=152+k*44;this.label(214,y,name);this.label(394,y,`${now.toLocaleString('it-IT')} W`,{'text-anchor':'end',class:'road-note now'});this.svg.append(s('rect',{x:214,y:y+7,width:180,height:9,class:'cell'}),s('rect',{x:214,y:y+7,width:round(Math.max(2,180*Math.sqrt(now/most))),height:9,class:'watt'+(k||rests?'':' hot')}));});
+    this.label(4,326,small?it`dissipatore`:it`dissipatore e ventola`);
+    watts.forEach(([name,now,most],k)=>{const y=152+k*44;this.label(214,y,name);this.label(394,y,`${now.toLocaleString(LOCALE)} W`,{'text-anchor':'end',class:'road-note now'});this.svg.append(s('rect',{x:214,y:y+7,width:180,height:9,class:'cell'}),s('rect',{x:214,y:y+7,width:round(Math.max(2,180*Math.sqrt(now/most))),height:9,class:'watt'+(k||rests?'':' hot')}));});
   }
   clear(){super.clear();this.traces=[];this.heat=[];}
   move(time){

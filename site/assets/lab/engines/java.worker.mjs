@@ -1,4 +1,6 @@
 // Java: javac and TeaVM, both compiled to WebAssembly, turn the sources into a program for the browser.
+import {it} from '../../i18n.mjs';
+import {worded} from './words.mjs';
 import {serve,asset,progress,Output,Tape,NeedInput,OutputLimit} from './worker-host.mjs';
 import {loadJava,loadDeobfuscator,namesInBytes} from './java-runtime.mjs';
 import {transformArchive,transformClass,declareClass,MORE} from './java-classfile.mjs';
@@ -10,7 +12,7 @@ import {instructions} from './java-code.mjs';
 import {trap} from './trap.mjs';
 
 // Every thread waits: with Java the command would never end.
-const STILL='Il programma non può più proseguire: ogni thread rimasto aspetta che un altro lo svegli o gli lasci un oggetto, e nessuno può farlo. Succede quando due thread si aspettano a vicenda (deadlock), e quando un ExecutorService non viene chiuso con shutdown(): i suoi thread aspettano altri compiti. Con il comando java il programma resterebbe fermo qui.';
+const STILL=it`Il programma non può più proseguire: ogni thread rimasto aspetta che un altro lo svegli o gli lasci un oggetto, e nessuno può farlo. Succede quando due thread si aspettano a vicenda (deadlock), e quando un ExecutorService non viene chiuso con shutdown(): i suoi thread aspettano altri compiti. Con il comando java il programma resterebbe fermo qui.`;
 // The program has reached its end, or System.exit.
 class Finished extends Error{}
 const decoder=new TextDecoder(),encoder=new TextEncoder();
@@ -128,7 +130,7 @@ function fileImports(files){
     open,openAsyncStart:(id,name,mode)=>{fileImports.complete?.(id,hold(open(name,mode)));},
     write:save,writeSync:(name,data)=>hold(save(name,data)),
     close:(name,mode,data)=>data==null?good(new Uint8Array(0)):save(name,data),closeSync:(name,mode,data)=>hold(data==null?good(new Uint8Array(0)):save(name,data)),
-    loadImageAsyncStart:id=>fileImports.complete?.(id,hold(bad('non disponibile'))),loadFontAsyncStart:id=>fileImports.complete?.(id,hold(bad('non disponibile'))),
+    loadImageAsyncStart:id=>fileImports.complete?.(id,hold(bad(it`non disponibile`))),loadFontAsyncStart:id=>fileImports.complete?.(id,hold(bad(it`non disponibile`))),
   };
 }
 
@@ -148,7 +150,7 @@ function libraryClasses(chosen){
     compiler.clearSourceFiles();compiler.clearOutputFiles();compiler.clearInputClassFiles();
     for(const [name,bytes] of classes())compiler.addClassFile(name,signed(bytes));
     for(const [,{name,text}] of missing)compiler.addSourceFile(name+'.java',text);
-    if(!compiler.compile())throw Error('Libreria del laboratorio: '+diagnostics.map(d=>d.file+':'+d.line+': '+d.message).join('\n'));
+    if(!compiler.compile())throw Error(it`Libreria del laboratorio: `+diagnostics.map(d=>d.file+':'+d.line+': '+d.message).join('\n'));
     for(const [path] of missing)made.set(path,[]);
     for(const name of Array.from(compiler.listOutputFiles()))made.get(name.replace(/(?:\$[^/]*)?\.class$/,''))?.push([name,transformClass(new Uint8Array(compiler.getOutputFile(name)))]);
   }
@@ -174,8 +176,8 @@ function build(sources,entry,{change=text=>text,observed=null,check=false}={}){
   for(const pack of packs)compiler.addSourceFile(from(pack,'LabHere.java'),nearby(pack));
   for(const [path,[mention,text]] of Object.entries(ON_REQUEST))if(mention.test(all)&&!sources.has(path))for(const pack of path.startsWith('Lab')?['']:packs)compiler.addSourceFile(from(pack,path),(pack&&`package ${pack};`)+text);
   if(main)compiler.addSourceFile('LabMain.java',launcher(main.call,main.pack,added.has(THREADS)));
-  if(!compiler.compile())return {messages:report(sources)||'La compilazione non è riuscita.\n'+diagnostics.map(d=>d.file+':'+d.line+': '+d.message).join('\n')};
-  if(!main)return {messages:'Manca il metodo da cui comincia il programma: public static void main(String[] args).'};
+  if(!compiler.compile())return {messages:report(sources)||it`La compilazione non è riuscita.\n`+diagnostics.map(d=>d.file+':'+d.line+': '+d.message).join('\n')};
+  if(!main)return {messages:it`Manca il metodo da cui comincia il programma: public static void main(String[] args).`};
   const messages=report(sources);
   if(check)return {main,messages};
   for(const name of Array.from(compiler.listOutputFiles())){
@@ -183,9 +185,9 @@ function build(sources,entry,{change=text=>text,observed=null,check=false}={}){
     compiler.addOutputClassFile(name,signed(transformClass(new Uint8Array(compiler.getOutputFile(name)))));
   }
   diagnostics=[];
-  if(!compiler.generateWebAssembly({outputName:'app',mainClass:[main.pack,'LabMain'].filter(Boolean).join('.'),optimizationLevel:'SIMPLE'}))return {messages:report(sources)||diagnostics.map(d=>d.message).join('\n')||'Il programma usa una parte di Java che il laboratorio non ha.'};
+  if(!compiler.generateWebAssembly({outputName:'app',mainClass:[main.pack,'LabMain'].filter(Boolean).join('.'),optimizationLevel:'SIMPLE'}))return {messages:report(sources)||diagnostics.map(d=>d.message).join('\n')||it`Il programma usa una parte di Java che il laboratorio non ha.`};
   const module=new Uint8Array(compiler.getWebAssemblyOutputFile('app.wasm')),wasm=namesInBytes(added.size?returnedBytes(module):module);
-  if(!WebAssembly.validate(wasm,{builtins:['js-string']})){let why='';try{new WebAssembly.Module(wasm,{builtins:['js-string']});}catch(e){why=' '+String(e.message).slice(0,300);}throw Error('Il modulo generato non è valido.'+why);}
+  if(!WebAssembly.validate(wasm,{builtins:['js-string']})){let why='';try{new WebAssembly.Module(wasm,{builtins:['js-string']});}catch(e){why=' '+String(e.message).slice(0,300);}throw Error(it`Il modulo generato non è valido.`+why);}
   return {wasm,messages};
 }
 
@@ -200,7 +202,7 @@ async function compile(sources,entry,options={}){
     }
   }
   // A compiler stopped halfway keeps traces of the program: the next one gets a new compiler.
-  catch(e){compiler=null;return {messages:'Il compilatore del laboratorio non riesce a tradurre questo programma, che in un ambiente Java completo potrebbe essere corretto. Prova a semplificare l’ultima parte modificata.\n'+String(e?.message??e).slice(0,400)};}
+  catch(e){compiler=null;return {messages:it`Il compilatore del laboratorio non riesce a tradurre questo programma, che in un ambiente Java completo potrebbe essere corretto. Prova a semplificare l’ultima parte modificata.\n`+String(e?.message??e).slice(0,400)};}
 }
 const javaSources=files=>new Map(files.filter(([path])=>/\.java$/i.test(path)).map(([path,bytes])=>[path,decoder.decode(bytes)]));
 const same=(a,b)=>a.length===b.length&&a.every(([path,bytes],i)=>b[i][0]===path&&bytes.length===b[i][1].length&&bytes.every((value,k)=>value===b[i][1][k]));
@@ -215,7 +217,7 @@ async function prepare(sources,entry,{main,shift}){
   const reason=[...sources.values()].map(text=>unfollowable(onlyCode(text))).find(Boolean);if(reason)return {reason};
   observer??=await Promise.all([['LabTrace.java','observe.java'],['LabShown.java','']].map(async([path,name])=>{
     if(!name)return [path,'package labtrace; public interface LabShown { void lab$show(); }'];
-    const answer=await fetch(new URL(name,import.meta.url).href);if(!answer.ok)throw Error('File del motore non raggiungibile: '+name);return [path,await answer.text()];
+    const answer=await fetch(new URL(name,import.meta.url).href);if(!answer.ok)throw Error(it`File del motore non raggiungibile: `+name);return [path,worded(name,await answer.text())];
   }));
   const texts=new Map([...sources].map(([path,text])=>[path,wrapped(path,text,main.wrap)]));
   // Where a value that passes through a function changes the program, only the statements are followed; what the
@@ -227,7 +229,7 @@ async function prepare(sources,entry,{main,shift}){
 }
 // follow({written, empty}): gives the watcher of a program that is followed.
 async function execute(wasm,{files,input='',closed=false,tape:recorded},follow){
-  progress('In esecuzione');
+  progress(it`In esecuzione`);
   let broken=null;const began=performance.now(),tape=new Tape(recorded),bytes=encoder.encode(input),output=new Output(),project=new Map(files),before=new Map(project);
   let at=0,status='ok',error='',exit=0,stopped=null,uncaught=false,failure=null,message=null,answer=[];
   const pieces={out:'',err:''},watcher=follow?.({written:()=>output.written+pieces.out.length+pieces.err.length,empty:()=>at>=bytes.length&&!closed})??null;
@@ -300,19 +302,19 @@ async function execute(wasm,{files,input='',closed=false,tape:recorded},follow){
 
 serve({
   async start(){
-    const [wasm,declarations,classes,tool]=await Promise.all([asset('java/compiler.wasm','il compilatore'),asset('java/compile-classlib-teavm.bin'),asset('java/runtime-classlib-teavm.bin','la libreria standard'),asset('java/compiler.wasm-deobfuscator.wasm')]);
-    progress('Preparazione del compilatore');
+    const [wasm,declarations,classes,tool]=await Promise.all([asset('java/compiler.wasm',it`il compilatore`),asset('java/compile-classlib-teavm.bin'),asset('java/runtime-classlib-teavm.bin',it`la libreria standard`),asset('java/compiler.wasm-deobfuscator.wasm')]);
+    progress(it`Preparazione del compilatore`);
     const extended=(name,bytes)=>{const methods=[...DECLARED[name]??[],...MORE[name.slice(0,-6)]??[]];return methods.length?transformClass(bytes,{instrument:false,addMethods:methods}):null;};
     sdk=signed(await transformArchive(declarations,extended,Object.values(ADDED).map(([name,...rest])=>[name+'.class',declareClass(name,...rest)])));library=signed(classes);
     try{module=(await loadJava(wasm)).module;await prepareCompiler();}
-    catch(error){throw error instanceof WebAssembly.CompileError?Error('Questo browser non sa eseguire il compilatore Java: serve una versione recente (Chrome 119, Firefox 120, Safari 18.2 o successive).'):error;}
+    catch(error){throw error instanceof WebAssembly.CompileError?Error(it`Questo browser non sa eseguire il compilatore Java: serve una versione recente (Chrome 119, Firefox 120, Safari 18.2 o successive).`):error;}
     deobfuscate=await loadDeobfuscator(tool);
     return {version:'Java 25 · TeaVM 0.14.1'};
   },
   async run(request){
     const {files,entry,build:ready,keep=false}=request,started=performance.now();let wasm=ready,messages='';
     if(!wasm){
-      progress('Compilazione');({wasm,messages}=await compile(javaSources(files),entry));
+      progress(it`Compilazione`);({wasm,messages}=await compile(javaSources(files),entry));
       if(!wasm)return {status:'compile',messages,milliseconds:performance.now()-started};
     }
     const compiled=performance.now(),{watcher,...result}=await execute(wasm,request);void watcher;
@@ -332,9 +334,9 @@ serve({
   async trace(request){
     const {files,entry,first=0,stops=[]}=request;
     if(!followed||followed.entry!==entry||!same(followed.files,files)){
-      followed=null;progress('Compilazione');const sources=javaSources(files),made=await compile(sources,entry,{check:true});
+      followed=null;progress(it`Compilazione`);const sources=javaSources(files),made=await compile(sources,entry,{check:true});
       if(!made.main)return {status:'compile',messages:made.messages};
-      progress('Preparazione del rallentatore');const ready=await prepare(sources,entry,{main:made.main,shift});
+      progress(it`Preparazione del rallentatore`);const ready=await prepare(sources,entry,{main:made.main,shift});
       followed={files,entry,messages:made.messages,ready,plain:ready.wasm?null:await compile(sources,entry)};
     }
     const {ready,plain,messages}=followed;
@@ -343,7 +345,7 @@ serve({
       const {watcher,...result}=await execute(plain.wasm,request);void watcher;return {...result,messages,recording:null,note:unfollowed(ready.reason),refused:ready.refused};
     }
     const {watcher,...result}=await execute(ready.wasm,request,io=>new Watcher(ready.program,{first,stops,...io}));
-    if(result.status!=='oltre'&&result.status!=='input')watcher.finish(result.status==='error'?result.error||'il programma si è interrotto':'');
+    if(result.status!=='oltre'&&result.status!=='input')watcher.finish(result.status==='error'?result.error||it`il programma si è interrotto`:'');
     return {...result,messages,recording:watcher.report(),note:halfway(ready.program.left)};
   },
 });

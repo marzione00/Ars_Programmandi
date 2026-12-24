@@ -1,13 +1,14 @@
 // An AArch64 processor. It executes the instructions of assembler.mjs; memory, steps and services are those of
 // asm/computer.mjs.
+import {it} from '../../i18n.mjs';
 import {REGISTER_NAMES,SP,LR} from './isa.mjs';
 import {functionAt} from '../asm/library.mjs';
 import {execute as executeVector,FIRST} from './vector.mjs';
 import {Computer,Fault,hex,signed,M64,MASK,SIGN,STACK_TOP,EXIT} from '../asm/computer.mjs';
 
-const ARCH={registers:64,floats:32,given:[0,1,2,3,4,5,6,7],spare:[...Array(18).keys()],stack:'sp',sp:SP,result:0,overrun:'il programma ha tolto dallo stack più di quanto vi ha messo',said:'svc',
+const ARCH={registers:64,floats:32,given:[0,1,2,3,4,5,6,7],spare:[...Array(18).keys()],stack:'sp',sp:SP,result:0,overrun:it`il programma ha tolto dallo stack più di quanto vi ha messo`,said:'svc',
   services:{29:'ioctl',35:'unlinkat',56:'openat',57:'close',62:'lseek',63:'read',64:'write',93:'exit',94:'exit_group',101:'nanosleep',113:'clock_gettime',115:'clock_nanosleep',169:'gettimeofday',172:'getpid',214:'brk',215:'munmap',222:'mmap',278:'getrandom'},
-  call:[8,0,1,2,3,4,5,0],names:['x8','x0','x1','x2','x3','x4','x5'],offered:'fra gli altri 56 (openat), 63 (read), 64 (write), 93 (exit) e 214 (brk)'};
+  call:[8,0,1,2,3,4,5,0],names:['x8','x0','x1','x2','x3','x4','x5'],offered:it`fra gli altri 56 (openat), 63 (read), 64 (write), 93 (exit) e 214 (brk)`};
 const unsigned=(value,size)=>BigInt.asUintN(size*8,value);
 
 export class Machine extends Computer{
@@ -21,10 +22,10 @@ export class Machine extends Computer{
   }
   flags(){const {n,z,c,v}=this;return {n,z,c,v};}
   lost(){
-    if(this.executed?.name==='ret'&&this.program.symbols.has('_start')&&this.pc===0n)return 'Il programma comincia da _start, che nessuno ha chiamato: x30 vale 0 e ret non trova un punto a cui tornare. Per terminare serve il servizio exit: mov x8, #93, poi il codice in x0, poi svc #0.';
-    if(this.executed?.name==='ret')return `ret ha portato a ${hex(this.pc)}, che non è l’indirizzo di un’istruzione. x30 contiene l’indirizzo di ritorno soltanto fino alla chiamata seguente: una funzione che ne chiama un’altra lo salva prima sullo stack.`;
-    return this.pc===this.program.end?'L’esecuzione ha superato l’ultima istruzione. Un programma termina con il servizio exit (x8 = 93), una funzione con ret.'
-      :this.amongData()??`L’esecuzione è saltata a ${hex(this.pc)}, che non è l’indirizzo di un’istruzione.`;
+    if(this.executed?.name==='ret'&&this.program.symbols.has('_start')&&this.pc===0n)return it`Il programma comincia da _start, che nessuno ha chiamato: x30 vale 0 e ret non trova un punto a cui tornare. Per terminare serve il servizio exit: mov x8, #93, poi il codice in x0, poi svc #0.`;
+    if(this.executed?.name==='ret')return it`ret ha portato a ${hex(this.pc)}, che non è l’indirizzo di un’istruzione. x30 contiene l’indirizzo di ritorno soltanto fino alla chiamata seguente: una funzione che ne chiama un’altra lo salva prima sullo stack.`;
+    return this.pc===this.program.end?it`L’esecuzione ha superato l’ultima istruzione. Un programma termina con il servizio exit (x8 = 93), una funzione con ret.`
+      :this.amongData()??it`L’esecuzione è saltata a ${hex(this.pc)}, che non è l’indirizzo di un’istruzione.`;
   }
 
   // Registers: number 31 is the stack pointer or a register that is always zero, as the operand says.
@@ -61,7 +62,7 @@ export class Machine extends Computer{
   // Memory. The address, and the base as it will be afterwards.
   place(o){
     const base=this.regs[o.base.reg];
-    if(o.base.reg===SP&&base&15n)throw new Fault('align',`sp vale ${hex(base)}: su ARM deve essere un multiplo di 16 quando si usa per leggere o scrivere. Sposta sp di 16 byte per volta, anche per salvare un solo registro.`);
+    if(o.base.reg===SP&&base&15n)throw new Fault('align',it`sp vale ${hex(base)}: su ARM deve essere un multiplo di 16 quando si usa per leggere o scrivere. Sposta sp di 16 byte per volta, anche per salvare un solo registro.`);
     const more=o.index?this.second(o.index,o.extend??{name:'lsl',amount:0n},8):o.disp;
     return {address:o.mode==='post'?base:unsigned(base+more,8),after:o.mode==='offset'?null:unsigned(base+o.disp,8)};
   }
@@ -106,7 +107,7 @@ export class Machine extends Computer{
       case 'smnegl':this.set(a,-(signed(R(b),4)*signed(R(c),4)));break;case 'umnegl':this.set(a,-(R(b)*R(c)));break;
       case 'smulh':this.set(a,signed(R(b),8)*signed(R(c),8)>>64n);break;case 'umulh':this.set(a,R(b)*R(c)>>64n);break;
       case 'udiv':case 'sdiv':{
-        const by=R(c);if(!by&&this.notices.length<50)this.notices.push({line:i.line,text:name+': il divisore è zero. Un processore ARM non segnala un errore e mette 0 nel registro.'});
+        const by=R(c);if(!by&&this.notices.length<50)this.notices.push({line:i.line,text:name+it`: il divisore è zero. Un processore ARM non segnala un errore e mette 0 nel registro.`});
         this.set(a,!by?0n:name==='udiv'?R(b)/by:signed(R(b),size)/signed(by,size));break;
       }
       case 'lsl':case 'lsr':case 'asr':case 'ror':this.set(a,this.shifted(name,R(b),(c.kind==='imm'?c.value:R(c))%bits,size));break;
@@ -143,8 +144,8 @@ export class Machine extends Computer{
       case 'stp':{const {address,after}=this.place(c);this.store(address,size,R(a));this.store(address+BigInt(size)&M64,size,R(b));this.update(c,after);break;}
       case 'svc':this.serve();break;
       case 'nop':break;
-      case 'brk':throw new Fault('trap','brk ferma il programma: Linux invia al processo il segnale SIGTRAP. Senza un debugger il programma termina.');
-      default:throw new Fault('illegal','Istruzione non disponibile nel simulatore: '+name+'.');
+      case 'brk':throw new Fault('trap',it`brk ferma il programma: Linux invia al processo il segnale SIGTRAP. Senza un debugger il programma termina.`);
+      default:throw new Fault('illegal',it`Istruzione non disponibile nel simulatore: `+name+'.');
     }
   }
 }

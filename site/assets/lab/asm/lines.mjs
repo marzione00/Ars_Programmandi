@@ -2,6 +2,7 @@
 // repetitions repeated, conditions decided, other files of the project included. NASM and the GNU assembler
 // have different words for the same things. A line that comes from a macro keeps the number of the line of the
 // macro where it is written, as a function does; one of an included file has the number of the line that includes it.
+import {both,it} from '../../i18n.mjs';
 const MOST=20000,DEEPEST=64,LONGEST=20000;
 
 // Pieces of a line outside its strings are changed by change(piece).
@@ -37,8 +38,8 @@ export class Lines{
     return rows;
   }
   // The same rows more times, one after the other.
-  repeat(copies,more={}){if(copies.reduce((sum,rows)=>sum+rows.length,0)>MOST)this.fail('Programma troppo lungo.');this.push(copies.flat(),null,more);}
-  push(rows,line=null,more={}){if(this.stack.length>DEEPEST)this.fail('Le macro si richiamano troppe volte una dentro l’altra.');this.stack.push({rows,at:0,line,...more});}
+  repeat(copies,more={}){if(copies.reduce((sum,rows)=>sum+rows.length,0)>MOST)this.fail(it`Programma troppo lungo.`);this.push(copies.flat(),null,more);}
+  push(rows,line=null,more={}){if(this.stack.length>DEEPEST)this.fail(it`Le macro si richiamano troppe volte una dentro l’altra.`);this.stack.push({rows,at:0,line,...more});}
   // The next row as it is written, with the number of its line in the program.
   raw(){
     for(;;){
@@ -52,7 +53,7 @@ export class Lines{
   block(opens,closes,name){
     const out=[],from=this.line;let depth=1;
     for(;;){
-      const row=this.raw();if(!row){this.line=from;this.fail(`${name}: manca la riga che chiude il blocco.`);}
+      const row=this.raw();if(!row){this.line=from;this.fail(it`${name}: manca la riga che chiude il blocco.`);}
       const word=this.word(row.text);
       if(opens.test(word))depth++;else if(closes.test(word)&&!--depth)return out;
       out.push([row.text,row.line]);
@@ -65,9 +66,9 @@ export class Lines{
   // The next line for the assembler: {text, line}, or null at the end.
   next(){
     for(;;){
-      const row=this.raw();if(!row){if(this.conditions.length){this.line=this.conditions[0].line;this.conditions=[];this.fail('Manca la riga che chiude la condizione: '+(this.gnu?'.endif':'%endif')+'.');}return null;}
-      if(++this.count>MOST)this.fail('Programma troppo lungo.');
-      if(row.text.length>LONGEST)this.fail('Riga troppo lunga.');
+      const row=this.raw();if(!row){if(this.conditions.length){this.line=this.conditions[0].line;this.conditions=[];this.fail(it`Manca la riga che chiude la condizione: `+(this.gnu?'.endif':'%endif')+'.');}return null;}
+      if(++this.count>MOST)this.fail(it`Programma troppo lungo.`);
+      if(row.text.length>LONGEST)this.fail(it`Riga troppo lunga.`);
       const word=this.word(row.text),directive=word.replace(/^[%.]/,''),own=this.gnu?word.startsWith('.'):word.startsWith('%');
       if(own&&/^(?:if|elif|else|endif)/.test(directive)&&this.condition(directive,row))continue;
       if(this.conditions.some(item=>!item.now))continue;
@@ -89,10 +90,10 @@ export class Lines{
       if(kind==='b'||kind==='empty')return !rest;if(kind==='nb'||kind==='nempty')return Boolean(rest);
       if(kind==='num'||kind==='nnum')return /^[+-]?\d/.test(rest)===(kind==='num');
       const value=this.compare(rest);
-      return {'':value!==0n,n:value===0n,eq:value===0n,ne:value!==0n,lt:value<0n,le:value<=0n,gt:value>0n,ge:value>=0n}[kind]??this.fail(`La condizione ${this.gnu?'.':'%'}${word} non è disponibile nel simulatore.`);
+      return {'':value!==0n,n:value===0n,eq:value===0n,ne:value!==0n,lt:value<0n,le:value<=0n,gt:value>0n,ge:value>=0n}[kind]??this.fail(it`La condizione ${this.gnu?'.':'%'}${word} non è disponibile nel simulatore.`);
     };
     if(word.startsWith('if')){const now=outer&&test();conditions.push({now,done:now,line});return true;}
-    if(!last)this.fail(`${this.gnu?'.':'%'}${word} senza la condizione che lo apre.`);
+    if(!last)this.fail(it`${this.gnu?'.':'%'}${word} senza la condizione che lo apre.`);
     if(word==='endif')conditions.pop();
     else if(word==='else'){last.now=outer&&!last.done;last.done=true;}
     else{last.now=outer&&!last.done&&test();last.done||=last.now;}
@@ -115,16 +116,16 @@ export class Lines{
     const rest=this.rest(text);
     if(word==='include'){
       const name=/^["'`<]?([^"'`>]+)/.exec(rest)?.[1]?.trim()??'',found=this.file(name);
-      if(found===undefined)this.fail(`Il file «${name}» non è nel progetto: caricalo dalla scheda File, nella stessa cartella del programma.`);
+      if(found===undefined)this.fail(it`Il file «${name}» non è nel progetto: caricalo dalla scheda File, nella stessa cartella del programma.`);
       this.push(this.rows(found),line,{name});return true;
     }
     if(this.gnu){
       if(word==='macro'){
-        const [,name,given]=/^([\w.$]+)\s*,?\s*(.*)$/s.exec(rest)??[];if(!name)this.fail('.macro richiede un nome.');
-        const parameters=pieces(given.replace(/\s*=\s*/g,'='),true).map(part=>{const [,label,kind,start]=/^([\w$]+)(?::(req|vararg))?(?:=(.*))?$/s.exec(part)??[];if(!label)this.fail(`Il parametro «${part}» della macro non è valido.`);return {label,kind,start:start??''};});
+        const [,name,given]=/^([\w.$]+)\s*,?\s*(.*)$/s.exec(rest)??[];if(!name)this.fail(it`.macro richiede un nome.`);
+        const parameters=pieces(given.replace(/\s*=\s*/g,'='),true).map(part=>{const [,label,kind,start]=/^([\w$]+)(?::(req|vararg))?(?:=(.*))?$/s.exec(part)??[];if(!label)this.fail(it`Il parametro «${part}» della macro non è valido.`);return {label,kind,start:start??''};});
         this.macros.set(name,{parameters,rows:this.block(/^\.macro$/,/^\.endm(?:acro)?$/,'.macro')});return true;
       }
-      if(word==='rept'){if(/^\S+\s+\.\w/.test(rest))return false;const rows=this.block(/^\.(?:rept|irpc?)$/,/^\.endr$/,'.rept'),n=this.times(rest);if(n*rows.length>MOST)this.fail('Programma troppo lungo.');this.repeat(Array(n).fill(rows));return true;}
+      if(word==='rept'){if(/^\S+\s+\.\w/.test(rest))return false;const rows=this.block(/^\.(?:rept|irpc?)$/,/^\.endr$/,'.rept'),n=this.times(rest);if(n*rows.length>MOST)this.fail(it`Programma troppo lungo.`);this.repeat(Array(n).fill(rows));return true;}
       if(word==='irp'||word==='irpc'){
         const [label,...values]=pieces(rest,word==='irp'),rows=this.block(/^\.(?:rept|irpc?)$/,/^\.endr$/,'.'+word);
         this.repeat((word==='irp'?values:[...(values[0]??'')]).map(value=>rows.map(([row,at])=>[this.fill(row,{[label]:value}),at])));
@@ -135,12 +136,12 @@ export class Lines{
       return word==='altmacro'||word==='noaltmacro'||word==='exitm';
     }
     if(word==='macro'||word==='imacro'){
-      const [,name,low,,high,starts]=/^(\S+)\s+(\d+)(-(\d+|\*))?\+?\s*(.*)$/s.exec(rest)??[];if(!name)this.fail('%macro richiede un nome e il numero dei parametri, per esempio: %macro stampa 2');
+      const [,name,low,,high,starts]=/^(\S+)\s+(\d+)(-(\d+|\*))?\+?\s*(.*)$/s.exec(rest)??[];if(!name)this.fail(it`%macro richiede un nome e il numero dei parametri, per esempio: %macro stampa 2`);
       const made={low:Number(low),high:high==='*'?Infinity:Number(high??low),greedy:/^\S+\s+\d+(?:-(?:\d+|\*))?\+/.test(rest),starts:pieces(starts??''),rows:this.block(/^%i?macro$/,/^%endmacro$|^%endm$/,'%macro')};
       this.macros.set(name,[...(this.macros.get(name)??[]),made]);if(word==='imacro')this.macros.set(name.toLowerCase(),this.macros.get(name));
       return true;
     }
-    if(word==='rep'){const rows=this.block(/^%rep$/,/^%endrep$/,'%rep'),n=this.times(rest);if(n*rows.length>MOST)this.fail('Programma troppo lungo.');this.repeat(Array(n).fill(rows),{repeated:true,conditions:this.conditions.length});return true;}
+    if(word==='rep'){const rows=this.block(/^%rep$/,/^%endrep$/,'%rep'),n=this.times(rest);if(n*rows.length>MOST)this.fail(it`Programma troppo lungo.`);this.repeat(Array(n).fill(rows),{repeated:true,conditions:this.conditions.length});return true;}
     if(word==='exitrep'){while(this.stack.length&&!this.stack.at(-1).repeated)this.stack.pop();this.conditions.length=Math.min(this.conditions.length,this.stack.pop()?.conditions??0);return true;}
     if(word==='unmacro'){this.macros.delete(rest.split(/\s/)[0]);return true;}
     if(word==='define'||word==='xdefine'||word==='idefine'){
@@ -149,7 +150,7 @@ export class Lines{
     }
     return ['push','pop','line','warning','use','pragma'].includes(word)||word==='error'&&this.fail(rest.replace(/^["']|["']$/g,''));
   }
-  times(text){const n=Number(this.value(text));if(!(n>=0&&n<=MOST))this.fail('Numero di ripetizioni non valido.');return n;}
+  times(text){const n=Number(this.value(text));if(!(n>=0&&n<=MOST))this.fail(it`Numero di ripetizioni non valido.`);return n;}
 
   // ---- Calls
   call(text,line){
@@ -161,15 +162,15 @@ export class Lines{
       for(const [i,part] of args.entries()){
         const named=/^([\w$]+)\s*=(?!=)\s*(.*)$/s.exec(part);
         if(named&&Object.hasOwn(values,named[1])){values[named[1]]=named[2];continue;}
-        const target=macro.parameters[at++];if(!target)this.fail(`La macro ${name} riceve ${macro.parameters.length} argomenti, qui ce ne sono ${args.length}.`);
+        const target=macro.parameters[at++];if(!target)this.fail(it`La macro ${name} riceve ${macro.parameters.length} argomenti, qui ce ne sono ${args.length}.`);
         if(target.kind==='vararg'){values[target.label]=args.slice(i).join(', ');break;}
         values[target.label]=/^"[^"]*"$/.test(part)?part.slice(1,-1):part;
       }
-      const missing=macro.parameters.find(({label:key,kind})=>kind==='req'&&!values[key]);if(missing)this.fail(`Alla macro ${name} manca l’argomento ${missing.label}.`);
+      const missing=macro.parameters.find(({label:key,kind})=>kind==='req'&&!values[key]);if(missing)this.fail(it`Alla macro ${name} manca l’argomento ${missing.label}.`);
       rows=macro.rows.map(([row,at])=>[this.fill(row,values,number),at]);
     }else{
       const args=pieces(given),made=macro.find(({low,high,greedy})=>args.length>=low&&(args.length<=high||greedy));
-      if(!made){const wanted=macro.map(({low,high})=>high===Infinity?`almeno ${low}`:low===high?low:`da ${low} a ${high}`).join(' o ');this.fail(`La macro ${name} riceve ${wanted} argomenti, qui ce ne sono ${args.length}.`);}
+      if(!made){const wanted=macro.map(({low,high})=>high===Infinity?it`almeno ${low}`:low===high?low:it`da ${low} a ${high}`).join(both(' o ',' or '));this.fail(it`La macro ${name} riceve ${wanted} argomenti, qui ce ne sono ${args.length}.`);}
       if(made.greedy&&args.length>made.low)args.splice(made.low-1,Infinity,args.slice(made.low-1).join(','));
       const all=[...args];for(let i=args.length;i<made.high&&made.starts[i-made.low]!==undefined;i++)all.push(made.starts[i-made.low]);
       rows=made.rows.map(([row,at])=>[row.replace(/%%([\w$]+)/g,(_,own)=>`..@${number}.${own}`).replace(/%\{(-?\d+)\}|%(\d+)/g,(_,braced,plain)=>{const n=Number(braced??plain);return n===0?String(args.length):all[n-1]??'';}).replace(/\s*%\+\s*/g,''),at]);

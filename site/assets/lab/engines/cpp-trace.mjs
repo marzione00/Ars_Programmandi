@@ -1,5 +1,6 @@
 // Follows a C++ program step by step: the prepared text is compiled beside the original, and the calls that
 // it makes while it runs become the recording.
+import {it} from '../../i18n.mjs';
 import {instrument} from './cpp-observe.mjs';
 import {gently} from './gently.mjs';
 import {State} from './cpp-state.mjs';
@@ -28,11 +29,11 @@ export async function prepare({files,sources,compile,known,header,memory}){
   for(const path of sources){
     const {text,messages}=await compile([path],[...files,...extra],['-fsyntax-only','-w','-Xclang','-ast-dump=json',...options]);
     if(!text||messages.includes('error:'))return {refused:messages};
-    try{trees.push([path,JSON.parse(text)]);}catch{return {reason:'È troppo grande.'};}
+    try{trees.push([path,JSON.parse(text)]);}catch{return {reason:it`È troppo grande.`};}
   }
   const main=sources.find(path=>trees.find(([entry])=>entry===path)[1].inner?.some(node=>node.kind==='FunctionDecl'&&node.name==='main'&&node.inner?.some(({kind})=>kind==='CompoundStmt')));
   if(!main)return {};
-  if(sources.some(path=>/\boperator\s+(?:new|delete)\b/.test(read(path))))return {reason:'Ridefinisce new e delete, le funzioni che il laboratorio usa per osservare lo heap.'};
+  if(sources.some(path=>/\boperator\s+(?:new|delete)\b/.test(read(path))))return {reason:it`Ridefinisce new e delete, le funzioni che il laboratorio usa per osservare lo heap.`};
   // Where a value that passes through a function changes the program, only the statements are followed; what the
   // compiler refuses even so runs without telling its steps.
   return gently(options=>instrument(texts,trees,options),async program=>{
@@ -66,7 +67,7 @@ export class Watcher{
     if(kind===7){this.ended=true;return 0;}
     const at=kind===2?statement:kind===3||kind===4?this.calls.at(-2)?.now??-1:statement,more={};
     if(kind===2){this.calls.push({now:statement});more.name=text;}
-    if(kind===3||kind===4){this.calls.pop();more.name=text;if(kind===3&&this.result)more.result=this.result;if(kind===4)more.error='eccezione';}
+    if(kind===3||kind===4){this.calls.pop();more.name=text;if(kind===3&&this.result)more.result=this.result;if(kind===4)more.error=it`eccezione`;}
     if(kind===6&&text)more.caught=text;
     if(!steps.over){steps.begins(EVENTS[kind],at,more);this.result=null;}
     if(steps.over&&kind<2)throw new Enough();

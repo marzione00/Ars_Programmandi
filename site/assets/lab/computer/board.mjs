@@ -2,6 +2,7 @@
 // the parts that work, the packets along the copper, the plates with the names. On a small screen the picture
 // follows the leg, and the names are those of the parts at work. Scenery, names and packets lie on three
 // sheets: the camera moves the first and the last as they are, without painting them again.
+import {it} from '../../i18n.mjs';
 import {el,button} from '../dom.mjs';
 import {s,line,colour,COLOURS,smooth,Packet,layers} from '../draw.mjs';
 import {tower} from './tower.mjs';
@@ -17,7 +18,7 @@ export class ComputerDrawing{
   // program plays it, not who watches.
   constructor({onpart,onleg}={}){
     this.svg=s('svg',{class:'machine-drawing computer','aria-hidden':'true',focusable:'false'});this.names=s('svg',{class:'computer-names','aria-hidden':'true',focusable:'false'});this.said=el('p',{class:'sr-only'});this.onleg=onleg;
-    this.wide=button('Vista intera',()=>{this.full=!this.full;this.camera=null;this.redraw();},{class:'whole-view','aria-pressed':'false'});
+    this.wide=button(it`Vista intera`,()=>{this.full=!this.full;this.camera=null;this.redraw();},{class:'whole-view','aria-pressed':'false'});
     this.air=layers(this.svg);this.air.node.append(this.names);this.node=el('div',{class:'sketch-scene computer-scene'},this.air.node,this.wide,this.said);
     this.legs=[];this.time=null;this.index=0;this.full=null;this.measure=SIZE;this.scenes={};
     this.node.addEventListener('click',event=>{const id=event.target.closest?.('[data-part]')?.dataset.part;if(id)onpart?.(id);});

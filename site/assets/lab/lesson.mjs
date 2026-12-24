@@ -1,5 +1,6 @@
 // Lessons are Markdown files, so that a teacher can change or add them without touching the code. The
 // format is described in docs/scrivere-le-lezioni.md; this module turns a file into data.
+import {both,it} from '../i18n.mjs';
 const LABELS=new Set(['esempio','uscita','ingresso','inizio','soluzione','sbagliata','prova','verifica','suggerimento','regola','file','registri']);
 const FENCE=/^(`{3,})\s*([^\s`]*)[ \t]*(.*)$/;
 
@@ -18,9 +19,9 @@ export function parts(text){
     const open=FENCE.exec(lines[i]);
     if(!open){prose.push(lines[i]);continue;}
     const end=lines.findIndex((line,j)=>j>i&&line.trimEnd()===open[1]);
-    if(end<0)throw Error('Blocco non chiuso alla riga '+(i+1)+'.');
+    if(end<0)throw Error(it`Blocco non chiuso alla riga `+(i+1)+'.');
     const kind=LABELS.has(open[2])?open[2]:'codice';
-    if(open[2]&&kind==='codice'&&/^[a-zà-ù]+$/.test(open[2])&&!['text','python','cpp','java','asm','testo'].includes(open[2]))throw Error('Blocco sconosciuto: '+open[2]+' (riga '+(i+1)+').');
+    if(open[2]&&kind==='codice'&&/^[a-zà-ù]+$/.test(open[2])&&!['text','python','cpp','java','asm','testo'].includes(open[2]))throw Error(it`Blocco sconosciuto: `+open[2]+both(' (riga ',' (line ')+(i+1)+').');
     flush();
     out.push({kind,text:lines.slice(i+1,end).join('\n'),attributes:attributes(open[3]),line:i+1});
     i=end;
@@ -35,13 +36,13 @@ export function forLanguage(source,id){
   source.split('\n').forEach((line,i)=>{
     const mark=!fence&&/^:::\s*([a-z ]*?)\s*$/.exec(line),block=FENCE.exec(line);
     if(mark){
-      if(mark[1]&&open||!mark[1]&&!open)throw Error('Parte per un linguaggio '+(open?'dentro un’altra':'chiusa senza essere aperta')+' alla riga '+(i+1)+'.');
+      if(mark[1]&&open||!mark[1]&&!open)throw Error(it`Parte per un linguaggio `+(open?it`dentro un’altra`:it`chiusa senza essere aperta`)+it` alla riga `+(i+1)+'.');
       open=mark[1]?i+1:0;chosen=!open||mark[1].split(/\s+/).includes(id);return;
     }
     if(fence){if(line.trimEnd()===fence)fence='';}else if(block)fence=block[1];
     if(chosen)out.push(line);
   });
-  if(open)throw Error('Parte per un linguaggio non chiusa, aperta alla riga '+open+'.');
+  if(open)throw Error(it`Parte per un linguaggio non chiusa, aperta alla riga `+open+'.');
   return out.join('\n').replace(/\n{3,}/g,'\n\n');
 }
 
@@ -58,7 +59,7 @@ function exercise(title,body,language,position){
     else if(part.kind==='file')item.files[a.nome]=part.text+'\n';
     else if(part.kind==='regola'){
       const pattern=a.richiede??a.vieta;
-      if(!pattern||!part.text)throw Error(name+': la regola richiede un’espressione e un messaggio.');
+      if(!pattern||!part.text)throw Error(name+it`: la regola richiede un’espressione e un messaggio.`);
       // Registers and instructions are the same in capital letters. ovunque: the rule also reads the texts
       // between quotes, where a result can be written by hand.
       item.rules.push({[a.richiede?'need':'forbid']:new RegExp(pattern,language.processor?'i':''),whole:Boolean(a.ovunque),message:part.text});
@@ -76,9 +77,9 @@ function exercise(title,body,language,position){
       }else for(const [key,value] of Object.entries(a))if(key.startsWith('atteso-'))(check.expect??={})[key.slice(7)]=BigInt(value);
       if(a.codice!==undefined)check.exit=Number(a.codice);
       item.checks.push(check);
-    }else throw Error(name+': il blocco '+part.kind+' non può stare in un esercizio.');
+    }else throw Error(name+it`: il blocco `+part.kind+it` non può stare in un esercizio.`);
   }
-  if(!item.solution||!item.checks.length)throw Error(name+': servono una soluzione e almeno una prova.');
+  if(!item.solution||!item.checks.length)throw Error(name+it`: servono una soluzione e almeno una prova.`);
   return item;
 }
 
@@ -86,9 +87,9 @@ function exercise(title,body,language,position){
 function heading(source,id){
   source=forLanguage(source.replace(/\r\n?/g,'\n'),id);
   const head=/^---\n([\s\S]*?)\n---\n/.exec(source);
-  if(!head)throw Error('Manca l’intestazione.');
+  if(!head)throw Error(it`Manca l’intestazione.`);
   const info=Object.fromEntries(head[1].split('\n').map(line=>/^(\w+):\s*(.*)$/.exec(line)).filter(Boolean).map(m=>[m[1],m[2]]));
-  if(!info.titolo)throw Error('Manca il titolo.');
+  if(!info.titolo)throw Error(it`Manca il titolo.`);
   return {title:info.titolo,goal:info.obiettivo??'',text:source.slice(head[0].length)};
 }
 const PARTS=['testo','codice','esempio','uscita','ingresso','registri','file'];
@@ -96,11 +97,11 @@ export function readLesson(source,language,id){
   const {title,goal,text}=heading(source,language.id);
   const sections=text.split(/^## Esercizio: /m);
   const body=parts(sections[0]);
-  for(const part of body)if(!PARTS.includes(part.kind))throw Error('Il blocco '+part.kind+' appartiene a un esercizio (riga '+part.line+').');
+  for(const part of body)if(!PARTS.includes(part.kind))throw Error(it`Il blocco `+part.kind+it` appartiene a un esercizio (riga `+part.line+').');
   return {id,title,goal,body,exercises:sections.slice(1).map((section,i)=>{const end=section.indexOf('\n');return exercise(section.slice(0,end).trim(),section.slice(end+1),language,i+1);})};
 }
 // Lines like "rax = 12": the registers at the end of an example in assembly.
-const registers=text=>Object.fromEntries(text.split('\n').filter(Boolean).map(line=>{const [,name,value]=/^(\w+) = (-?\w+)$/.exec(line)??[];if(!name)throw Error('Registro non leggibile: '+line);return [name,BigInt(value)];}));
+const registers=text=>Object.fromEntries(text.split('\n').filter(Boolean).map(line=>{const [,name,value]=/^(\w+) = (-?\w+)$/.exec(line)??[];if(!name)throw Error(it`Registro non leggibile: `+line);return [name,BigInt(value)];}));
 // Examples of a lesson, each with the input and output that follow it in the text.
 export function examples(lesson){
   const out=[];
@@ -117,14 +118,14 @@ export function examples(lesson){
 // program and what it writes. The result can take the place of a lesson when a program is opened.
 export function readCollection(source,language,id){
   const {title,goal,text}=heading(source,language.id),[before,...sections]=text.split(/^## /m),names=new Set();
-  if(before.trim())throw Error('Prima del primo esempio non deve esserci testo.');
+  if(before.trim())throw Error(it`Prima del primo esempio non deve esserci testo.`);
   const items=sections.map((section,k)=>{
     const end=section.indexOf('\n'),found=/^(.+?)\s*\{#([a-z0-9-]+)\}$/.exec(section.slice(0,end).trim());
-    if(!found||names.has(found[2]))throw Error(`Il titolo dell’esempio ${k+1} deve avere un nome proprio, come {#nome}.`);
+    if(!found||names.has(found[2]))throw Error(it`Il titolo dell’esempio ${k+1} deve avere un nome proprio, come {#nome}.`);
     names.add(found[2]);const body=parts(section.slice(end+1)),odd=body.find(part=>!PARTS.includes(part.kind)),programs=examples({body});
-    if(odd||programs.length!==1||body[0]?.kind!=='testo')throw Error(`${found[1]}: servono una frase e un solo programma.`);
+    if(odd||programs.length!==1||body[0]?.kind!=='testo')throw Error(it`${found[1]}: servono una frase e un solo programma.`);
     return {...programs[0],id:found[2],title:found[1],text:body[0].text,shown:body.filter(({kind})=>['ingresso','uscita','registri'].includes(kind))};
   });
-  if(!items.length)throw Error('La raccolta è vuota.');
+  if(!items.length)throw Error(it`La raccolta è vuota.`);
   return {id,title,goal,collection:true,items};
 }

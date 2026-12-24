@@ -1,5 +1,6 @@
 // How a value stands in memory, bit by bit. Nothing here touches the page: from the text of a value and its
 // type come the bits, their groups and the numbers that they write.
+import {LOCALE,it,quoted} from '../../i18n.mjs';
 const M=size=>(1n<<BigInt(size))-1n;
 const digits=(bits,size)=>BigInt.asUintN(size,bits).toString(2).padStart(size,'0');
 // Every type of the engines: the kind of number and the bits that it takes.
@@ -14,7 +15,7 @@ function realBits(value,size){const view=new DataView(new ArrayBuffer(8));if(siz
 // The number that the bits write, with all its decimal digits.
 export function exactly(bits,size=64,most=60){
   const [wide,narrow,bias]=size===32?[8,23,127]:[11,52,1023],negative=bits>>BigInt(size-1)&1n,power=Number(bits>>BigInt(narrow)&M(wide)),part=bits&M(narrow);
-  if(power===Number(M(wide)))return part?'NaN':(negative?'-':'')+'infinito';
+  if(power===Number(M(wide)))return part?'NaN':(negative?'-':'')+it`infinito`;
   const whole=power?part|1n<<BigInt(narrow):part,shift=(power||1)-bias-narrow;
   let text;
   if(shift>=0)text=(whole<<BigInt(shift)).toString();
@@ -30,7 +31,7 @@ const real=(text,size)=>{const value=/^[-+]?(?:inf|Inf|Infinity)$/.test(text)?(t
 export function represent({text,type,exact,ref,own,head},language,title=''){
   const words=WORDS[language]??{},inside=/^([a-z ]+)\[/.exec(title)?.[1];
   if(ref&&!own||own||head||!text||text==='?')return null;
-  const given=type||({long:'i64',float:'f32',short:'i16',byte:'i8'})[language==='java'?inside:'']||(language==='r'&&/interi/.test(title)?'i32':'');
+  const given=type||({long:'i64',float:'f32',short:'i16',byte:'i8'})[language==='java'?inside:'']||(language==='r'&&/interi|integer/.test(title)?'i32':'');
   const name=key=>words[key]??key;
   if(/^(?:true|false|True|False|TRUE|FALSE)$/.test(text)){const on=/^t/i.test(text);return language==='r'?whole(on?1n:0n,32,true,'logical'):{kind:'logico',value:on,size:8,bits:on?1n:0n,type:name('bool'),language};}
   if(language==='r'&&text==='NA')return given==='f64'?{...reals(NaN,64,'numeric'),bits:0x7ff00000000007a2n,special:'NA'}:{...whole(-(1n<<31n),32,true,given==='lgl'?'logical':'integer'),special:'NA'};
@@ -38,10 +39,10 @@ export function represent({text,type,exact,ref,own,head},language,title=''){
   if(quoted){
     const plain=unescape(quoted[2]);
     if((language==='cpp'||language==='java')&&quoted[1]==="'"){const code=plain.codePointAt(0)??0;return language==='java'?{...whole(BigInt(code),16,false,'char'),char:plain}:{...whole(BigInt(code),8,true,'char'),char:plain};}
-    return {kind:'testo',type:language==='r'?'character':language==='python'?'str':language==='java'?'String':'testo',characters:characters(plain.replace(/…$/,'')),cut:/…$/.test(plain),language};
+    return {kind:'testo',type:language==='r'?'character':language==='python'?'str':language==='java'?'String':it`testo`,characters:characters(plain.replace(/…$/,'')),cut:/…$/.test(plain),language};
   }
   const code=/^char (-?\d+)$/.exec(text);if(code)return whole(BigInt(code[1]),8,true,'char');
-  if(/^0x[\da-f]+$/i.test(text))return {...whole(BigInt(text),language==='assembly'?64:32,false,'indirizzo'),address:true};
+  if(/^0x[\da-f]+$/i.test(text))return {...whole(BigInt(text),language==='assembly'?64:32,false,it`indirizzo`),address:true};
   if(/^[-+]?\d+$/.test(text)&&!/^f/.test(given)){
     const value=BigInt(text);
     if(language==='python')return {kind:'libero',value,type:'int',size:value.toString(2).replace('-','').length};
@@ -82,24 +83,24 @@ function spoken(text){
 const power=n=>'2^'+(n<0?'−'+-n:n);
 // What the bits mean, in words. seen: how the program shows the number.
 export function meaning(value,seen=''){
-  const said=n=>n.toLocaleString('it-IT').replace('-','−');
-  if(value.special==='NA')return value.kind==='reale'?'NA è un NaN speciale: esponente con tutti i bit a 1 e il numero 1954 nella mantissa.':`NA è il numero ${said(value.value)}, il più piccolo a 32 bit, che R riserva a questo scopo.`;
-  if(value.kind==='logico'&&value.type==='bool'&&value.language==='python')return `In Python ${value.value?'True':'False'} è un intero particolare, con valore ${value.value?1:0}: un solo oggetto, condiviso da tutto il programma.`;
-  if(value.kind==='logico')return `Vale ${value.value?1:0}: basterebbe un bit, ma la memoria si legge un byte alla volta.`;
-  if(value.kind==='libero')return `In Python un int occupa tutto lo spazio che gli serve: l’interprete lo conserva a pezzi di 30 cifre binarie, qui ${Math.max(1,Math.ceil(value.size/30))}, e tiene il segno a parte. Il numero si legge sommando le potenze di 2 dove la cifra è 1.`;
-  if(value.kind==='testo')return value.characters.length?`Ogni carattere ha un numero, assegnato da Unicode; UTF-8 lo scrive in uno o più byte. Qui ${value.characters.length===1?'un carattere':value.characters.length+' caratteri'} e ${value.characters.reduce((n,{bytes})=>n+bytes.length,0)} byte${value.cut?', del testo che continua':''}.${value.language==='java'?' In memoria una comune macchina virtuale Java usa un byte per carattere finché bastano le lettere dell’Europa occidentale, due appena ne serve un’altra.':''}`:'Il testo è vuoto: nessun byte.';
+  const said=n=>n.toLocaleString(LOCALE).replace('-','−');
+  if(value.special==='NA')return value.kind==='reale'?it`NA è un NaN speciale: esponente con tutti i bit a 1 e il numero 1954 nella mantissa.`:it`NA è il numero ${said(value.value)}, il più piccolo a 32 bit, che R riserva a questo scopo.`;
+  if(value.kind==='logico'&&value.type==='bool'&&value.language==='python')return it`In Python ${value.value?'True':'False'} è un intero particolare, con valore ${value.value?1:0}: un solo oggetto, condiviso da tutto il programma.`;
+  if(value.kind==='logico')return it`Vale ${value.value?1:0}: basterebbe un bit, ma la memoria si legge un byte alla volta.`;
+  if(value.kind==='libero')return it`In Python un int occupa tutto lo spazio che gli serve: l’interprete lo conserva a pezzi di 30 cifre binarie, qui ${Math.max(1,Math.ceil(value.size/30))}, e tiene il segno a parte. Il numero si legge sommando le potenze di 2 dove la cifra è 1.`;
+  if(value.kind==='testo')return value.characters.length?it`Ogni carattere ha un numero, assegnato da Unicode; UTF-8 lo scrive in uno o più byte. Qui ${value.characters.length===1?it`un carattere`:value.characters.length+it` caratteri`} e ${value.characters.reduce((n,{bytes})=>n+bytes.length,0)} byte${value.cut?it`, del testo che continua`:''}.${value.language==='java'?it` In memoria una comune macchina virtuale Java usa un byte per carattere finché bastano le lettere dell’Europa occidentale, due appena ne serve un’altra.`:''}`:it`Il testo è vuoto: nessun byte.`;
   if(value.kind==='intero'){
-    if(value.address)return 'Un indirizzo è un numero: la posizione di un byte in memoria.';
-    if(value.char!==undefined)return `Il carattere ${value.char.trim()?`«${value.char}» `:''}è conservato come il numero ${value.value}.`;
+    if(value.address)return it`Un indirizzo è un numero: la posizione di un byte in memoria.`;
+    if(value.char!==undefined)return it`Il carattere ${value.char.trim()?quoted(value.char)+' ':''}è conservato come il numero ${value.value}.`;
     const top=value.size-1,low=value.bits&M(top);
-    return !value.signed?`Senza segno: ogni 1 aggiunge la sua potenza di 2. Con ${value.size} bit si va da 0 a ${said(M(value.size))}.`
-      :value.value<0n?`Complemento a due: il primo bit pesa −${power(top)}, gli altri aggiungono ${said(low)}. La somma è ${said(value.value)}.`
-      :`Il primo bit è 0, quindi il numero non è negativo: gli altri sommano le loro potenze di 2. Con ${value.size} bit si arriva a ${said(M(top))}.`;
+    return !value.signed?it`Senza segno: ogni 1 aggiunge la sua potenza di 2. Con ${value.size} bit si va da 0 a ${said(M(value.size))}.`
+      :value.value<0n?it`Complemento a due: il primo bit pesa −${power(top)}, gli altri aggiungono ${said(low)}. La somma è ${said(value.value)}.`
+      :it`Il primo bit è 0, quindi il numero non è negativo: gli altri sommano le loro potenze di 2. Con ${value.size} bit si arriva a ${said(M(top))}.`;
   }
   const [wide,narrow,bias]=value.size===32?[8,23,127]:[11,52,1023],exponent=Number(value.bits>>BigInt(narrow)&M(wide)),part=value.bits&M(narrow),sign=value.bits>>BigInt(value.size-1)?'−':'';
-  if(exponent===Number(M(wide)))return part?'NaN: esponente con tutti i bit a 1 e mantissa diversa da zero. Indica un risultato che non è un numero.':`${sign?'Meno infinito':'Infinito'}: esponente con tutti i bit a 1 e mantissa a zero.`;
-  if(!exponent&&!part)return 'Zero: tutti i bit a 0, tranne eventualmente il segno.';
+  if(exponent===Number(M(wide)))return part?it`NaN: esponente con tutti i bit a 1 e mantissa diversa da zero. Indica un risultato che non è un numero.`:it`${sign?it`Meno infinito`:it`Infinito`}: esponente con tutti i bit a 1 e mantissa a zero.`;
+  if(!exponent&&!part)return it`Zero: tutti i bit a 0, tranne eventualmente il segno.`;
   const exact=exactly(value.bits,value.size),shown=(exponent?1:0)+Number(part)/2**narrow,same=exact===written(seen);
-  const factor=exponent?String(Math.min(Math.floor(shown*1e7)/1e7,1.9999999)).replace('.',','):'una mantissa senza l’1 iniziale';
-  return `${sign}${factor} × ${power((exponent||1)-bias)}. ${same?'Il numero è rappresentato con esattezza.':`Il valore più vicino che entra in ${value.size} bit è ${spoken(exact)}.`}`;
+  const factor=exponent?String(Math.min(Math.floor(shown*1e7)/1e7,1.9999999)).replace('.',','):it`una mantissa senza l’1 iniziale`;
+  return `${sign}${factor} × ${power((exponent||1)-bias)}. ${same?it`Il numero è rappresentato con esattezza.`:it`Il valore più vicino che entra in ${value.size} bit è ${spoken(exact)}.`}`;
 }

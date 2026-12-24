@@ -1,5 +1,7 @@
 // The execution of a script of R: what assets/lab/engines/observe.R records, and how it is told. R computes on whole
 // vectors, so besides names and objects there is a bench, with the operands one above the other.
+import {EN,LOCALE,an,both,it} from '../../i18n.mjs';
+import {worded} from '../engines/words.mjs';
 import {Recording} from './recording.mjs';
 import {Tale,cut,flat,list,names,partOf} from './tale.mjs';
 import {common} from './voice.mjs';
@@ -45,59 +47,59 @@ export class ScriptRecording extends Recording{
   written(expression,statement){const found=statement&&expression?this.#find(expression,statement):null;return found?flat(found[0].slice(found[1],found[2]).join('')):expression;}
 }
 
-const size=(n,word='elemento',words='elementi')=>n===1?'un '+word:`${n.toLocaleString('it-IT')} ${words}`;
-const FEMININE=/^(?:lista|tabella|matrice)/,the=title=>(FEMININE.test(title)?'la ':'il ')+title,one=title=>(FEMININE.test(title)?'una ':'un ')+title,fresh=title=>FEMININE.test(title)?'la nuova '+title:'il nuovo '+title;
+const size=(n,word=it`elemento`,words=it`elementi`)=>n===1?both('un ','one ')+word:`${n.toLocaleString(LOCALE)} ${words}`;
+const FEMININE=/^(?:lista|tabella|matrice)/,the=title=>(EN?'the ':FEMININE.test(title)?'la ':'il ')+title,one=title=>EN?an(title):(FEMININE.test(title)?'una ':'un ')+title,fresh=title=>(EN?'the new ':FEMININE.test(title)?'la nuova ':'il nuovo ')+title;
 const cap=said=>said.charAt(0).toUpperCase()+said.slice(1);
-const measure=({title,size:n,form})=>form==='tabella'?'':form==='campi'?` con ${size(n)}`:` di ${size(n)}`;
+const measure=({title,size:n,form})=>form==='tabella'?'':form==='campi'?it` con ${size(n)}`:it` di ${size(n)}`;
 // Functions that work on one element at a time.
 const EACH=new Set(['sqrt','abs','round','signif','floor','ceiling','exp','log','log10','log2','is.na','nchar','toupper','tolower','ifelse','as.numeric','as.integer','as.character','as.logical','!','-','paste','paste0','substr']);
 const PLAIN={
-  Return:()=>'La funzione è arrivata al valore da restituire.',break:()=>'break interrompe il ciclo.',next:()=>'next passa subito al giro successivo.',
+  Return:()=>it`La funzione è arrivata al valore da restituire.`,break:()=>it`break interrompe il ciclo.`,next:()=>it`next passa subito al giro successivo.`,
 };
 export const VOICE={
-  ...common,heading:'Vettori e oggetti',nothing:'NULL',tests:['If','While','Change'],program:'Script',
+  ...common,heading:it`Vettori e oggetti`,nothing:'NULL',tests:['If','While','Change'],program:'Script',
   phases:['Legge','Ricicla','Valuta','Filtra','Assegna','Stampa'],
-  preface:'L’interprete legge lo script e ne controlla la forma. Il significato di ogni istruzione, con i suoi nomi e i suoi tipi, lo scopre soltanto eseguendola.',
-  start:'Lo script è pronto. L’interprete prende le istruzioni una alla volta, dalla prima: un nome sbagliato più in basso si scopre soltanto arrivandoci.',
-  outline:'Una freccia unisce ogni nome al suo vettore, alla sua lista o alla sua tabella; un valore singolo sta accanto al nome. Il banco mostra le operazioni su interi vettori, un elemento accanto all’altro. Il segno … indica un argomento che R non ha ancora calcolato.',
-  empty:['Qui lo script si vede mentre viene eseguito: i vettori in memoria, le operazioni elemento per elemento, il riciclo dei più corti, i filtri, le tabelle, le chiamate di funzione.'],
+  preface:it`L’interprete legge lo script e ne controlla la forma. Il significato di ogni istruzione, con i suoi nomi e i suoi tipi, lo scopre soltanto eseguendola.`,
+  start:it`Lo script è pronto. L’interprete prende le istruzioni una alla volta, dalla prima: un nome sbagliato più in basso si scopre soltanto arrivandoci.`,
+  outline:it`Una freccia unisce ogni nome al suo vettore, alla sua lista o alla sua tabella; un valore singolo sta accanto al nome. Il banco mostra le operazioni su interi vettori, un elemento accanto all’altro. Il segno … indica un argomento che R non ha ancora calcolato.`,
+  empty:[it`Qui lo script si vede mentre viene eseguito: i vettori in memoria, le operazioni elemento per elemento, il riciclo dei più corti, i filtri, le tabelle, le chiamate di funzione.`],
   read(items,rest){
-    const what=({object,text:shown})=>object?(FEMININE.test(object.title)?'la ':'il ')+object.title+measure(object):cut(shown,40);
-    const said=items.length===1?items.map(item=>`${item.name}, che ${item.object?'indica':'vale'} ${what(item)}`):items.map(item=>`${item.name} (${item.object?object_(item.object):cut(item.text,30)})`);
-    return `Legge ${list(said)}${rest>0?`, e altri ${rest} valori`:''}.`;
+    const what=({object,text:shown})=>object?the(object.title)+measure(object):cut(shown,40);
+    const said=items.length===1?items.map(item=>it`${item.name}, che ${item.object?it`indica`:it`vale`} ${what(item)}`):items.map(item=>`${item.name} (${item.object?object_(item.object):cut(item.text,30)})`);
+    return it`Legge ${list(said)}${rest>0?it`, e altri ${rest} valori`:''}.`;
   },
-  outcome:(kind,test,otherwise)=>test==='NA'?'La condizione è NA: R non può decidere e segnala un errore.':kind==='If'?test==='TRUE'?'La condizione è TRUE: si entra nel blocco.':`La condizione è FALSE: ${otherwise?'si passa a ciò che segue else':'il blocco viene saltato'}.`:test==='TRUE'?'La condizione è TRUE: il ciclo fa un altro giro.':'La condizione è FALSE: il ciclo termina.',
-  creates:objects=>objects.length===1?`Nasce in memoria ${one(objects[0].title)}${measure(objects[0])}.`:`Nascono in memoria ${list(objects.slice(0,3).map(object=>one(object.title)+measure(object)))}${objects.length>3?' e altri oggetti':''}.`,
-  define:(kind,name)=>`R registra la funzione ${name} senza eseguirla: il suo codice verrà eseguito quando qualcuno la chiama.`,
+  outcome:(kind,test,otherwise)=>test==='NA'?it`La condizione è NA: R non può decidere e segnala un errore.`:kind==='If'?test==='TRUE'?it`La condizione è TRUE: si entra nel blocco.`:it`La condizione è FALSE: ${otherwise?it`si passa a ciò che segue else`:it`il blocco viene saltato`}.`:test==='TRUE'?it`La condizione è TRUE: il ciclo fa un altro giro.`:it`La condizione è FALSE: il ciclo termina.`,
+  creates:objects=>objects.length===1?it`Nasce in memoria ${one(objects[0].title)}${measure(objects[0])}.`:it`Nascono in memoria ${list(objects.slice(0,3).map(object=>one(object.title)+measure(object)))}${objects.length>3?it` e altri oggetti`:''}.`,
+  define:(kind,name)=>it`R registra la funzione ${name} senza eseguirla: il suo codice verrà eseguito quando qualcuno la chiama.`,
   binds(item,past,target,others,made){
     const {label,text:shown}=item;
-    if(target)return `${label} indica ${made?fresh(target.title):the(target.title)}${!made&&others.length?`: lo stesso di ${list(others.slice(0,3))}, perché R copia un vettore solo quando uno dei nomi lo modifica`:''}.`;
-    if(shown==='funzione')return `${label} indica una funzione.`;
-    if(!past)return `Nasce ${label} con il valore ${cut(shown,40)}.`;
-    if(past.text==='…')return `R calcola ora l’argomento ${label}: vale ${cut(shown,40)}.`;
-    return past.text===shown&&!past.ref?`${label} riceve di nuovo ${cut(shown,40)}.`:past.ref?`${label} ora vale ${cut(shown,40)}.`:`${label} passa da ${cut(past.text,30)} a ${cut(shown,30)}.`;
+    if(target)return it`${label} indica ${made?fresh(target.title):the(target.title)}${!made&&others.length?it`: lo stesso di ${list(others.slice(0,3))}, perché R copia un vettore solo quando uno dei nomi lo modifica`:''}.`;
+    if(shown===both('funzione','function'))return it`${label} indica una funzione.`;
+    if(!past)return it`Nasce ${label} con il valore ${cut(shown,40)}.`;
+    if(past.text==='…')return it`R calcola ora l’argomento ${label}: vale ${cut(shown,40)}.`;
+    return past.text===shown&&!past.ref?it`${label} riceve di nuovo ${cut(shown,40)}.`:past.ref?it`${label} ora vale ${cut(shown,40)}.`:it`${label} passa da ${cut(past.text,30)} a ${cut(shown,30)}.`;
   },
   alters(object,old,altered,called){
     const said=[];
     if(object.form==='tabella'){
       const [now,past]=[object,old].map(({where})=>where.split('\u001f')),added=now.filter(name=>!past.includes(name)),lost=past.filter(name=>!now.includes(name));
-      if(added.length)said.push(`entra${added.length>1?'no le colonne':' la colonna'} ${list(added)}`);if(lost.length)said.push(`esc${lost.length>1?'ono le colonne':'e la colonna'} ${list(lost)}`);
-      if(object.size!==old.size)said.push(`ora ha ${size(object.size,'riga','righe').replace('un riga','una riga')}`);
-      if(!said.length){const columns=[...new Set(altered.flatMap(({item,past:before})=>{const cells=item.text.split('\u001f'),earlier=before?.text.split('\u001f')??[];return cells.flatMap((cell,j)=>cell===earlier[j]?[]:[now[j]]);}))];said.push(altered.length===1&&columns.length===1?`nella riga ${altered[0].item.label} cambia ${columns[0]}`:`cambiano ${altered.length===1?'i valori':altered.length+' righe'}${columns.length?` ${columns.length===1?'nella colonna':'nelle colonne'} ${list(columns)}`:''}`);}
-    }else if(object.size<old.size)said.push(`ora ha ${size(object.size)}`);
-    else if(altered.length>4)said.push(`${altered.length} elementi hanno un valore nuovo`);
-    else for(const {item,past} of altered){const where=object.form==='campi'?`l’elemento ${item.label}`:`in posizione ${item.label}`;said.push(!past||past.label!==item.label?`${object.form==='campi'?'entra '+where:where+' entra'} ${cut(item.text,24)}`:object.form==='campi'?`${where} diventa ${cut(item.text,24)}`:`${where} ${cut(past.text,16)} diventa ${cut(item.text,24)}`);}
-    return `${cap(the(object.title.replace(/ \d+ × \d+$/,'')))}${called.length?' di '+list(called.slice(0,3)):''} cambia: ${list(said)||'ha un contenuto diverso'}.`;
+      if(added.length)said.push(it`entra${added.length>1?it`no le colonne`:it` la colonna`} ${list(added)}`);if(lost.length)said.push(it`esc${lost.length>1?it`ono le colonne`:it`e la colonna`} ${list(lost)}`);
+      if(object.size!==old.size)said.push(it`ora ha ${size(object.size,it`riga`,it`righe`).replace(/^un riga$/,'una riga')}`);
+      if(!said.length){const columns=[...new Set(altered.flatMap(({item,past:before})=>{const cells=item.text.split('\u001f'),earlier=before?.text.split('\u001f')??[];return cells.flatMap((cell,j)=>cell===earlier[j]?[]:[now[j]]);}))];said.push(altered.length===1&&columns.length===1?it`nella riga ${altered[0].item.label} cambia ${columns[0]}`:it`cambiano ${altered.length===1?it`i valori`:altered.length+both(' righe',' rows')}${columns.length?` ${columns.length===1?it`nella colonna`:it`nelle colonne`} ${list(columns)}`:''}`);}
+    }else if(object.size<old.size)said.push(it`ora ha ${size(object.size)}`);
+    else if(altered.length>4)said.push(it`${altered.length} elementi hanno un valore nuovo`);
+    else for(const {item,past} of altered){const where=object.form==='campi'?it`l’elemento ${item.label}`:it`in posizione ${item.label}`;said.push(!past||past.label!==item.label?`${object.form==='campi'?it`entra `+where:where+it` entra`} ${cut(item.text,24)}`:object.form==='campi'?it`${where} diventa ${cut(item.text,24)}`:it`${where} ${cut(past.text,16)} diventa ${cut(item.text,24)}`);}
+    return it`${cap(the(object.title.replace(/ \d+ × \d+$/,'')))}${called.length?it` di `+list(called.slice(0,3)):''} cambia: ${list(said)||it`ha un contenuto diverso`}.`;
   },
-  gone:labels=>`${labels.length>1?'I nomi':'Il nome'} ${list(labels)} non ${labels.length>1?'esistono':'esiste'} più.`,
-  loopTakes:(round,shown)=>`${round?`Giro ${round}`:'Un altro giro'} del ciclo: l’elemento preso dalla sequenza è ${cut(shown,40)}.`,
+  gone:labels=>it`${labels.length>1?it`I nomi`:it`Il nome`} ${list(labels)} non ${labels.length>1?it`esistono`:it`esiste`} più.`,
+  loopTakes:(round,shown)=>it`${round?it`Giro ${round}`:it`Un altro giro`} del ciclo: l’elemento preso dalla sequenza è ${cut(shown,40)}.`,
   entra(name,frame){
-    const values=frame.vars.slice(0,4).map(({label,text:shown})=>shown==='…'?`${label} ancora da calcolare`:`${label} = ${cut(shown,24)}`);
-    return `Comincia ${name}: nasce un ambiente${values.length?' con '+list(values):' vuoto per i suoi nomi'}. Chi ha chiamato resta in attesa.${frame.vars.some(({text:shown})=>shown==='…')?' R calcola un argomento solo quando la funzione lo usa.':''}`;
+    const values=frame.vars.slice(0,4).map(({label,text:shown})=>shown==='…'?it`${label} ancora da calcolare`:`${label} = ${cut(shown,24)}`);
+    return it`Comincia ${name}: nasce un ambiente${values.length?it` con `+list(values):it` vuoto per i suoi nomi`}. Chi ha chiamato resta in attesa.${frame.vars.some(({text:shown})=>shown==='…')?it` R calcola un argomento solo quando la funzione lo usa.`:''}`;
   },
-  torna:(name,{result})=>!result||result.text==='NULL'?`${name} termina e restituisce NULL. Il suo ambiente sparisce.`:`${name} restituisce ${cut(result.text,40)} e il suo ambiente sparisce.`,
-  esce:name=>`${name} si interrompe per un errore, che passa a chi l’ha chiamata. Il suo ambiente sparisce.`,
-  error:said=>`Errore: ${flat(said).replace(/\.$/,'')}. L’istruzione si interrompe.`,
+  torna:(name,{result})=>!result||result.text==='NULL'?it`${name} termina e restituisce NULL. Il suo ambiente sparisce.`:it`${name} restituisce ${cut(result.text,40)} e il suo ambiente sparisce.`,
+  esce:name=>it`${name} si interrompe per un errore, che passa a chi l’ha chiamata. Il suo ambiente sparisce.`,
+  error:said=>it`Errore: ${flat(said).replace(/\.$/,'')}. L’istruzione si interrompe.`,
 };
 const object_=object=>object.title+measure(object);
 
@@ -111,24 +113,24 @@ class ScriptTale extends Tale{
     if(reads.length)this.add('Legge',VOICE.read(reads.slice(0,4),reads.length-4),{moves:reads.slice(0,4).map((item,i,all)=>this.move(item.from,'conto',item.object?'':cut(item.text,14),[.03+.12*i,.6+.3*(i+1)/all.length])),lit:reads.map(({from})=>from),formula:first});
     let simple=[];const flush=(test='')=>{if(!simple.length&&!test)return;this.add('Valuta',say(...simple.map(({said})=>said),test),{lit:['conto'],formula:simple.map(({shown})=>shown).slice(-2).join('   ')||(step.value&&step.value.source!==step.test?`${this.source(step.value)} = ${step.test}`:step.test)});simple=[];};
     for(const sum of sums){if(VECTORS.includes(sum.kind)){flush();this.vector(sum);}else simple.push(this.simple(sum));}
-    if(kind==='For'&&step.value)simple.push({said:`${this.source(step.value)} ha ${size(step.value.size)}: il ciclo ne prenderà uno per ogni giro.`,shown:cut(step.value.text,60)});
+    if(kind==='For'&&step.value)simple.push({said:it`${this.source(step.value)} ha ${size(step.value.size)}: il ciclo ne prenderà uno per ogni giro.`,shown:cut(step.value.text,60)});
     flush(step.test&&!this.broken?VOICE.outcome(kind,step.test,statement.more==='else'):'');
     // The calls that cannot be looked into are named, before what they produce.
     const call=!back&&!step.value&&!this.broken&&!step.error&&kind!=='FunctionDef'&&!PLAIN[kind]?this.called():'';
-    if(call&&!step.draws&&step.plots<1)this.add('Valuta',`R esegue ${cut(call,70)}.`,{lit:['conto'],formula:cut(call,60)});
-    if(this.broken&&!back)this.add('Valuta',`Per completare l’istruzione R esegue prima ${recording.step(n+1).name}.`,{lit:['conto'],formula:cut(recording.source(statement),60)});
+    if(call&&!step.draws&&step.plots<1)this.add('Valuta',it`R esegue ${cut(call,70)}.`,{lit:['conto'],formula:cut(call,60)});
+    if(this.broken&&!back)this.add('Valuta',it`Per completare l’istruzione R esegue prima ${recording.step(n+1).name}.`,{lit:['conto'],formula:cut(recording.source(statement),60)});
     // What it leaves: new objects, names, text, plots.
     const objects=[...after.heap.values()].filter(({id})=>!before.heap.has(id)),middle={...before,heap:new Map([...before.heap,...objects.map(item=>[item.id,item])])};
     if(objects.length)this.add('Crea',this.copied(step,own[0],objects)||VOICE.creates(objects),{to:middle,lit:objects.map(({id})=>'oggetto:'+id),moves:objects.slice(0,3).map(({id},i)=>this.move('conto','oggetto:'+id,'',[.05+.1*i,.7+.08*i]))});
     if(kind==='FunctionDef'&&own.length&&!back)this.add('Crea',VOICE.define(kind,own[0]),{to:{...after,out:before.out},lit:own.map(name=>this.place(after,name)).filter(Boolean)});
     const lost=kind==='FunctionDef'?'':this.assigns(kind==='Modifica'?'Change':kind,middle,objects);
     if(after.out>before.out)this.add('Stampa',VOICE.prints(recording,before.out,after.out),{from:{...after,out:before.out},to:after,lit:['schermo'],moves:[this.move('conto','schermo',cut(this.printed(before.out,after.out).trim().split('\n')[0]||'↵',14))]});
-    if(step.plots>0||step.draws&&!step.error)this.add('Disegna',step.plots>0?`${cut(this.called()||'L’istruzione',60)} disegna un grafico nuovo, nella scheda Grafici.`:`${cut(this.called(),60)} aggiunge i suoi segni al grafico aperto.`,{from:after,to:after,lit:['conto'],formula:cut(this.called(),60)});
-    const notes=say(step.message&&`R scrive un messaggio: ${cut(flat(step.message),90)}.`.replace(/\.\.$/,'.'),step.warning&&`R avvisa: ${cut(flat(step.warning),120)}. Lo script va avanti.`);
+    if(step.plots>0||step.draws&&!step.error)this.add('Disegna',step.plots>0?it`${cut(this.called()||it`L’istruzione`,60)} disegna un grafico nuovo, nella scheda Grafici.`:it`${cut(this.called(),60)} aggiunge i suoi segni al grafico aperto.`,{from:after,to:after,lit:['conto'],formula:cut(this.called(),60)});
+    const notes=say(step.message&&it`R scrive un messaggio: ${cut(flat(step.message),90)}.`.replace(/\.\.$/,'.'),step.warning&&it`R avvisa: ${cut(flat(step.warning),120)}. Lo script va avanti.`);
     if(notes)this.add('Stampa',notes,{from:after,to:after,lit:['conto'],formula:cut(flat(step.warning||step.message),60)});
     if(lost)this.add('Assegna',lost,{from:{...after,stack:middle.stack},to:after});
     if(step.error)this.add('Errore',VOICE.error(step.error),{from:after,to:after,lit:['conto'],formula:cut(flat(step.error),60)});
-    if(!this.made.length)this.add('Valuta',PLAIN[kind]?.()??'L’istruzione non cambia nessuna variabile.',{from:after,to:after});
+    if(!this.made.length)this.add('Valuta',PLAIN[kind]?.()??it`L’istruzione non cambia nessuna variabile.`,{from:after,to:after});
   }
   source({source}){return this.recording.written(source,this.statement);}
   // The text of the call of a statement, without the name that receives its value.
@@ -139,10 +141,10 @@ class ScriptTale extends Tale{
   }
   // An operation between single values, or one that has no drawing of its own.
   simple(sum){
-    const {operands,result,name}=sum,many=/^(?:tabella|matrice|lista|oggetto|funzione)/,values=operands.map(({text:shown,source})=>shown.length>28||many.test(shown)?this.source({source}):shown),infix=operands.length===2&&!/^[\w.]+$/.test(name)&&!name.startsWith('['),source=this.source(sum);
+    const {operands,result,name}=sum,many=/^(?:tabella|matrice|lista|oggetto|funzione|table|matrix|list|object|function)\b/,values=operands.map(({text:shown,source})=>shown.length>28||many.test(shown)?this.source({source}):shown),infix=operands.length===2&&!/^[\w.]+$/.test(name)&&!name.startsWith('['),source=this.source(sum);
     const filled=infix?values.join(` ${name} `):name.startsWith('[')||name==='c'||name==='('?source:name==='!'||operands.length===1&&name==='-'?name+values[0]:`${name}(${values.join(', ')})`;
     const truth=/^(?:TRUE|FALSE)$/.test(result.text);
-    return {said:truth&&infix?`${cut(filled,60)} è ${result.text}.`:`${cut(filled,60)} dà ${/^(?:tabella|matrice|lista) /.test(result.text)?'una ':''}${cut(result.text,40)}.`,shown:`${cut(filled,46)} = ${cut(result.text,24)}`};
+    return {said:truth&&infix?it`${cut(filled,60)} è ${result.text}.`:it`${cut(filled,60)} dà ${/^(?:tabella|matrice|lista|table|matrix|list) /.test(result.text)?both('una ','a '):''}${cut(result.text,40)}.`,shown:`${cut(filled,46)} = ${cut(result.text,24)}`};
   }
   // An operation on whole vectors, with its operands on the bench.
   vector(sum){
@@ -152,21 +154,21 @@ class ScriptTale extends Tale{
     if(kind==='vettori'){
       const most=Math.max(left.size,right.size),rows=[left,right].map(item=>{const made=row(item),length=item.cells.length;if(item.size<most&&length)for(let i=length;i<Math.min(most,12);i++)made.cells.push({text:item.cells[i%length],ghost:true});return made;}),short=left.size<right.size?0:1;
       if(left.size!==right.size){
-        const less=operands[short],long=operands[1-short],said=less.size===1?`${told(less)} è un valore solo: R lo ripete accanto a ciascuno dei ${size(long.size)} di ${told(long)}.`:`${told(less)} ha ${size(less.size)}, ${told(long)} ne ha ${long.size}: R riprende da capo il vettore più corto fino a coprirli tutti.${long.size%less.size?` ${long.size} non è un multiplo di ${less.size}, e R lo segnala con un avviso.`:''}`;
+        const less=operands[short],long=operands[1-short],said=less.size===1?it`${told(less)} è un valore solo: R lo ripete accanto a ciascuno dei ${size(long.size)} di ${told(long)}.`:it`${told(less)} ha ${size(less.size)}, ${told(long)} ne ha ${long.size}: R riprende da capo il vettore più corto fino a coprirli tutti.${long.size%less.size?it` ${long.size} non è un multiplo di ${less.size}, e R lo segnala con un avviso.`:''}`;
         this.add('Ricicla',said,{lit:['conto'],formula:cut(source,60),bench:{...bench(rows,name),result:{...row(result),cells:[]}},moves:rows[short].cells.flatMap((cell,i)=>cell.ghost?[this.move(`banco:${short}:${i%less.cells.length}`,`banco:${short}:${i}`,'',[.05+.03*i,.5+.035*i])]:[]).slice(0,8)});
       }
       const [a,b]=rows.map(({cells})=>cells[0].text);
-      this.add('Valuta',`${cut(source,60)} lavora elemento per elemento: ${a} ${name} ${b} dà ${result.cells[0]}${result.size===2?', e lo stesso vale per l’altro elemento':`, e lo stesso vale per gli altri ${result.size-1}`}.`,{lit:['conto'],formula,bench:bench(rows,name),moves:fall([0,1],result.size)});
+      this.add('Valuta',it`${cut(source,60)} lavora elemento per elemento: ${a} ${name} ${b} dà ${result.cells[0]}${result.size===2?it`, e lo stesso vale per l’altro elemento`:it`, e lo stesso vale per gli altri ${result.size-1}`}.`,{lit:['conto'],formula,bench:bench(rows,name),moves:fall([0,1],result.size)});
     }else if(kind==='filtro'){
       const rows=[row(left),row(right)],most=left.size;for(let i=right.cells.length;i<Math.min(most,12);i++)rows[1].cells.push({text:right.cells[i%right.cells.length],ghost:true});
       for(const line of rows)line.cells.forEach((cell,i)=>{cell.out=!taken.includes(i+1);});
-      const what=left.table?['riga','righe']:['posizione','posizioni'],kept=result.size,moves=taken.filter(at=>at>0&&at<=12).slice(0,6).map((at,i)=>this.move(`banco:0:${at-1}`,`banco:r:${i}`,'',[.05+.07*i,.55+.07*i]));
-      this.add('Filtra',kept?`${cut(told(right),50)} vale TRUE in ${kept===1?'una '+what[0]:`${kept} ${what[1]}`} su ${most}: R conserva ${left.table?kept===1?'quella riga':'quelle righe':`${kept===1?'l’elemento corrispondente':'gli elementi corrispondenti'}, ${cut(list(result.cells.slice(0,3))+(kept>3?' e gli altri':''),50)}`}.`:`${cut(told(right),50)} non vale TRUE in nessuna ${what[0]}: il risultato è ${left.table?'una tabella senza righe':'un vettore vuoto'}.`,{lit:['conto'],formula,bench:bench(rows,'[ ]'),moves});
+      const what=left.table?[it`riga`,it`righe`]:[it`posizione`,it`posizioni`],kept=result.size,moves=taken.filter(at=>at>0&&at<=12).slice(0,6).map((at,i)=>this.move(`banco:0:${at-1}`,`banco:r:${i}`,'',[.05+.07*i,.55+.07*i]));
+      this.add('Filtra',kept?it`${cut(told(right),50)} vale TRUE in ${kept===1?both('una ','one ')+what[0]:`${kept} ${what[1]}`} su ${most}: R conserva ${left.table?kept===1?it`quella riga`:it`quelle righe`:`${kept===1?it`l’elemento corrispondente`:it`gli elementi corrispondenti`}, ${cut(list(result.cells.slice(0,3))+(kept>3?it` e gli altri`:''),50)}`}.`:it`${cut(told(right),50)} non vale TRUE in nessuna ${what[0]}: il risultato è ${left.table?it`una tabella senza righe`:it`un vettore vuoto`}.`,{lit:['conto'],formula,bench:bench(rows,'[ ]'),moves});
     }else if(kind==='scelta'){
-      const rows=[row(left)];rows[0].cells.forEach((cell,i)=>{cell.out=!taken.includes(i+1);});const good=taken.filter(at=>at>0),what=left.table?['la riga','le righe']:['la posizione','le posizioni'];
-      this.add('Filtra',`L’indice ${cut(told(right),40)} indica ${good.length===1?`${what[0]} ${good[0]}`:`${what[1]} ${cut(list(good.slice(0,6).map(String)),30)}${good.length>6?' e altre':''}`}: R prende ${good.length===1?left.table?'quella riga':'quell’elemento':left.table?'le righe in quest’ordine':'gli elementi in quest’ordine'}.`,{lit:['conto'],formula,bench:bench(rows,'[ ]'),moves:good.filter(at=>at<=12).slice(0,6).map((at,i)=>this.move(`banco:0:${at-1}`,`banco:r:${i}`,'',[.05+.07*i,.55+.07*i]))});
-    }else if(kind==='riassunto')this.add('Valuta',`${cut(source,60)} riassume ${size(left.size)} in un solo valore: ${cut(result.text,30)}.`,{lit:['conto'],formula,bench:bench([row(left)],name),moves:left.cells.slice(0,6).map((_,i)=>this.move(`banco:0:${i}`,'banco:r:0','',[.05+.05*i,.6+.05*i]))});
-    else this.add('Valuta',EACH.has(name)?`${cut(source,60)} si applica a ciascuno dei ${size(left.size)} e dà un vettore della stessa lunghezza.`:`${cut(source,60)} dà ${cut(result.text,40)}: un vettore lungo quanto quello di partenza.`,{lit:['conto'],formula,bench:bench([row(left)],name),moves:EACH.has(name)?fall([0],result.size):[]});
+      const rows=[row(left)];rows[0].cells.forEach((cell,i)=>{cell.out=!taken.includes(i+1);});const good=taken.filter(at=>at>0),what=left.table?[it`la riga`,it`le righe`]:[it`la posizione`,it`le posizioni`];
+      this.add('Filtra',it`L’indice ${cut(told(right),40)} indica ${good.length===1?`${what[0]} ${good[0]}`:`${what[1]} ${cut(list(good.slice(0,6).map(String)),30)}${good.length>6?it` e altre`:''}`}: R prende ${good.length===1?left.table?it`quella riga`:it`quell’elemento`:left.table?it`le righe in quest’ordine`:it`gli elementi in quest’ordine`}.`,{lit:['conto'],formula,bench:bench(rows,'[ ]'),moves:good.filter(at=>at<=12).slice(0,6).map((at,i)=>this.move(`banco:0:${at-1}`,`banco:r:${i}`,'',[.05+.07*i,.55+.07*i]))});
+    }else if(kind==='riassunto')this.add('Valuta',it`${cut(source,60)} riassume ${size(left.size)} in un solo valore: ${cut(result.text,30)}.`,{lit:['conto'],formula,bench:bench([row(left)],name),moves:left.cells.slice(0,6).map((_,i)=>this.move(`banco:0:${i}`,'banco:r:0','',[.05+.05*i,.6+.05*i]))});
+    else this.add('Valuta',EACH.has(name)?it`${cut(source,60)} si applica a ciascuno dei ${size(left.size)} e dà un vettore della stessa lunghezza.`:it`${cut(source,60)} dà ${cut(result.text,40)}: un vettore lungo quanto quello di partenza.`,{lit:['conto'],formula,bench:bench([row(left)],name),moves:EACH.has(name)?fall([0],result.size):[]});
   }
   add(phase,said,{bench,...more}={}){
     // The cells of a table stay in the drawing.
@@ -184,7 +186,7 @@ class ScriptTale extends Tale{
     if(step.event!=='riga'||this.statement?.kind!=='Modifica'||objects.length!==1)return '';
     const old=this.before.stack.at(-1)?.vars.find(({label})=>label===name),now=this.after.stack.at(-1)?.vars.find(({label})=>label===name),others=old?.ref?names(this.before,old.ref).filter(item=>item!==name):[];
     if(!others.length||now?.ref!==objects[0].id)return '';
-    return `${name} e ${list(others.slice(0,2))} indicavano ${the(this.before.heap.get(old.ref).title)} in comune: prima di cambiarlo R ne fa una copia per ${name}, e ${list(others.slice(0,2))} resta com’era.`;
+    return it`${name} e ${list(others.slice(0,2))} indicavano ${the(this.before.heap.get(old.ref).title)} in comune: prima di cambiarlo R ne fa una copia per ${name}, e ${list(others.slice(0,2))} resta com’era.`;
   }
 }
 
@@ -192,8 +194,8 @@ class ScriptTale extends Tale{
 // instructions of its statements.
 async function source(name){
   const answer=await fetch(new URL('../engines/'+name,import.meta.url));
-  if(!answer.ok)throw Error('Il file che segue lo script non è disponibile. Controlla la rete e riprova.');
-  return answer.text();
+  if(!answer.ok)throw Error(it`Il file che segue lo script non è disponibile. Controlla la rete e riprova.`);
+  return worded(name,await answer.text());
 }
 export const recorder=()=>source('observe.R'),translator=()=>source('bytecode.R');
 // The instructions of a script for the lens. ask(texts): a promise of the instructions of each statement.

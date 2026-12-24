@@ -1,5 +1,6 @@
 // The copy of the work in the browser: one record for each language. Only one tab saves a language at a
 // time; the others say so, and can take the place of the first.
+import {it} from '../i18n.mjs';
 const DATABASE='Laboratorio-linguaggi-v1',STORE='progetti',REQUEST='lab-salvataggio-richiesto',DRAFT='lab-bozza-',ERASED='lab-cancellato';
 let opened;
 function database(){
@@ -15,7 +16,7 @@ async function transact(mode,action){
   return new Promise((resolve,reject)=>{
     const transaction=db.transaction(STORE,mode),request=action(transaction.objectStore(STORE));
     transaction.oncomplete=()=>resolve(request.result);
-    transaction.onerror=transaction.onabort=()=>reject(transaction.error??Error('Salvataggio interrotto.'));
+    transaction.onerror=transaction.onabort=()=>reject(transaction.error??Error(it`Salvataggio interrotto.`));
   });
 }
 export const read=language=>transact('readonly',store=>store.get(language));

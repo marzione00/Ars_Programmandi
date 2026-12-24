@@ -1,5 +1,6 @@
 // From the text of a program to its sections: labels, data, constants and the list of its instructions. The
 // instructions themselves belong to the assembler of each processor.
+import {it,OPEN,SHUT} from '../../i18n.mjs';
 import {TEXT,DATA,tokens,calculate,nearest,split} from './text.mjs';
 import {Lines} from './lines.mjs';
 import {addressOf,isKnown,EXPORTED,fromSingle,fromDouble} from './library.mjs';
@@ -11,7 +12,7 @@ const REAL=/^\.(?:float|single|double)$/;
 class AssemblyError extends Error{constructor(message,line){super(message);this.line=line;}}
 
 // An expression with thousands of parentheses ends the room of the browser, not that of the assembler.
-const told=error=>error instanceof RangeError&&/call stack|recursion/i.test(error.message)?'La riga è troppo complicata.':error.message;
+const told=error=>error instanceof RangeError&&/call stack|recursion/i.test(error.message)?it`La riga è troppo complicata.`:error.message;
 // The program read once. places: the distance of each piece of the section .text from the first one, when it is
 // known. files: the other files of the project, by path.
 // dialect: {style, isRegister, define: {directive: bytes}, reserve, alignPower, zeros, mark, make(tools)}; make returns
@@ -22,7 +23,7 @@ export function readSource(source,places,dialect,files){
   return first.grouped?readOnce(source,places,dialect,files,first.grouped):first;
 }
 function readOnce(source,places,dialect,files,bases=null){
-  if(source.split('\n').length>MAX_LINES)return {errors:[{line:MAX_LINES,message:'Programma troppo lungo.'}]};
+  if(source.split('\n').length>MAX_LINES)return {errors:[{line:MAX_LINES,message:it`Programma troppo lungo.`}]};
   const {style,isRegister,define:DEFINE,reserve:RESERVE}=dialect,gnu=style!=='nasm',symbols=new Map(),numeric=[],pending=[];
   // Where each kind of data begins, as a distance from the first byte, and how much of it has been written.
   const kinds=new Map(),chunks=[],total=()=>[...kinds.values()].reduce((sum,{size})=>sum+size,0);
@@ -41,25 +42,25 @@ function readOnce(source,places,dialect,files,bases=null){
     if(name==='$'||gnu&&name==='.')return at+drift;
     if(name==='$$')return (at<DATA?TEXT:DATA+BigInt(store().base))+drift;
     const local=/^(\d+)([bf])$/.exec(name);
-    if(local){const found=numeric.filter(l=>l.name===local[1]&&(local[2]==='b'?l.order<=order:l.order>order));if(!found.length)fail('Etichetta '+name+' non trovata.');return (local[2]==='b'?found.at(-1):found[0]).value+drift;}
+    if(local){const found=numeric.filter(l=>l.name===local[1]&&(local[2]==='b'?l.order<=order:l.order>order));if(!found.length)fail(it`Etichetta `+name+it` non trovata.`);return (local[2]==='b'?found.at(-1):found[0]).value+drift;}
     const key=scoped(name);
     for(const known of [key,name])if(symbols.has(known))return symbols.get(known)+(moving.has(known)?drift:0n);
     const outside=addressOf(name.replace(/@(?:PLT|GOTPCREL|GOT)$/i,''));if(outside!==null)return outside;
     const similar=nearest(name,[...symbols.keys(),...EXPORTED]);
-    fail('«'+name+'» non è definito.'+(similar?' Intendevi «'+similar+'»?':' Manca un’etichetta con questo nome.'));
+    fail(OPEN+name+it`» non è definito.`+(similar?it` Intendevi «`+similar+SHUT+'?':it` Manca un’etichetta con questo nome.`));
   }
   function define(name,value,isAddress=true,again=false){
     const key=scoped(name);
-    if(isRegister(name.toLowerCase()))fail('«'+name+'» è il nome di un registro e non può essere un’etichetta.');
-    if(symbols.has(key)&&!again)fail('L’etichetta «'+name+'» è definita due volte.');
+    if(isRegister(name.toLowerCase()))fail(OPEN+name+it`» è il nome di un registro e non può essere un’etichetta.`);
+    if(symbols.has(key)&&!again)fail(it`L’etichetta «`+name+it`» è definita due volte.`);
     if(!name.startsWith('.')||gnu)parent=name;
     symbols.set(key,value);if(isAddress&&section!=='struttura')moving.add(key);else if(again)moving.delete(key);
   }
   function emit(size,write){
     if(section==='struttura'){offset+=BigInt(size);return;}
     // Data among the instructions: an assembler puts them where they are written.
-    if(section==='text'){if(size>MAX_DATA)fail('I dati superano 32 MiB.');if(size){pending.push({line,order,parent,address:here(),data:size,write});reached+=size;}return;}
-    const at=reach();if(total()+size>MAX_DATA)fail('I dati superano 32 MiB.');
+    if(section==='text'){if(size>MAX_DATA)fail(it`I dati superano 32 MiB.`);if(size){pending.push({line,order,parent,address:here(),data:size,write});reached+=size;}return;}
+    const at=reach();if(total()+size>MAX_DATA)fail(it`I dati superano 32 MiB.`);
     if(write)chunks.push({at,line,order,parent,write,zero:kind==='bss'});
     if(kind==='rodata'&&size)readonly.push([at,at+size]);
     store().size+=size;
@@ -67,33 +68,33 @@ function readOnce(source,places,dialect,files,bases=null){
   function dataDirective(word,rest){
     if(word==='.fill'){
       const [count,size,value]=split(rest).map(part=>evaluate(part,name=>lookup(name,here()))),wide=Math.min(8,Number(size??1n));
-      if(!(count>=0n&&wide>=0&&count*BigInt(wide)<=BigInt(MAX_DATA)))fail('Dimensione non valida.');
+      if(!(count>=0n&&wide>=0&&count*BigInt(wide)<=BigInt(MAX_DATA)))fail(it`Dimensione non valida.`);
       const one=Array.from({length:wide},(_,k)=>k<4?Number(BigInt.asUintN(64,value??0n)>>BigInt(8*k)&255n):0);emit(Number(count)*wide,()=>Uint8Array.from({length:Number(count)*wide},(_,k)=>one[k%wide]));return true;
     }
     if(word==='times'||word==='.rept'){
       const at=rest.findIndex(t=>Object.hasOwn(DEFINE,t.t?.toLowerCase())||Object.hasOwn(RESERVE,t.t?.toLowerCase()));
-      if(at<1)fail('times richiede un numero e una direttiva, per esempio: times 10 db 0');
+      if(at<1)fail(it`times richiede un numero e una direttiva, per esempio: times 10 db 0`);
       const count=Number(evaluate(rest.slice(0,at),name=>lookup(name,here())));
-      if(!(count>=0&&count<=MAX_DATA))fail('Numero di ripetizioni non valido.');
+      if(!(count>=0&&count<=MAX_DATA))fail(it`Numero di ripetizioni non valido.`);
       for(let i=0;i<count;i++)dataDirective(rest[at].t.toLowerCase(),rest.slice(at+1));
       return true;
     }
     if(Object.hasOwn(DEFINE,word)){
       const size=DEFINE[word],parts=split(rest);
-      if(!parts.length)fail(word+' richiede almeno un valore.');
+      if(!parts.length)fail(word+it` richiede almeno un valore.`);
       if(section==='data')cells.set(reach(),size);
       for(const part of parts){
         const text=part.length===1&&part[0].t==='\"'&&!(gnu&&part[0].quote==="'")?part[0].bytes:null;
         if(text&&(size===1||text.length>size)){const padded=Math.ceil(text.length/size)*size;emit(padded,()=>Uint8Array.from({length:padded},(_,i)=>text[i]??0));}
         else if(REAL.test(word)||part.some(token=>token.real!==undefined)){
           const sign=part[0]?.t==='-'?-1:1,[token,...more]=part.slice(/^[+-]$/.test(part[0]?.t)?1:0),number=token?.real??({inf:Infinity,infinity:Infinity,nan:NaN,__infinity__:Infinity,__qnan__:NaN}[token?.t.toLowerCase()]??Number(token?.t));
-          if(more.length||!token||size!==4&&size!==8)fail('Un numero con la virgola occupa 4 o 8 byte: '+(gnu?'.float o .double':'dd o dq')+'.');
+          if(more.length||!token||size!==4&&size!==8)fail(it`Un numero con la virgola occupa 4 o 8 byte: `+(gnu?it`.float o .double`:it`dd o dq`)+'.');
           const bits=size===4?fromSingle(sign*number):fromDouble(sign*number);if(section==='data')points.set(reach(),size);
           emit(size,()=>Uint8Array.from({length:size},(_,i)=>Number(bits>>BigInt(8*i)&255n)));
         }
         else emit(size,at=>{
           const value=evaluate(part,name=>lookup(name,at)),bits=BigInt(size*8);
-          if(value>=1n<<bits||value<-(1n<<(bits-1n)))fail('Il valore '+value+' non entra in '+size+' byte.');
+          if(value>=1n<<bits||value<-(1n<<(bits-1n)))fail(it`Il valore `+value+it` non entra in `+size+it` byte.`);
           return Uint8Array.from({length:size},(_,i)=>Number((BigInt.asUintN(64,value)>>BigInt(8*i))&255n));
         });
       }
@@ -101,14 +102,14 @@ function readOnce(source,places,dialect,files,bases=null){
     }
     if(Object.hasOwn(RESERVE,word)||['.zero','.skip','.space'].includes(word)){
       const [length,filled]=split(rest),count=Number(evaluate(length??[],name=>lookup(name,here())))*(RESERVE[word]??1);
-      if(!(count>=0&&count<=MAX_DATA))fail('Dimensione non valida.');
+      if(!(count>=0&&count<=MAX_DATA))fail(it`Dimensione non valida.`);
       const byte=filled?Number(evaluate(filled,name=>lookup(name,here()))&255n):0;if(byte){emit(count,()=>new Uint8Array(count).fill(byte));return true;}
       if(section==='data'&&RESERVE[word]>1)cells.set(reach(),RESERVE[word]);
       emit(count);return true;
     }
     if(['.ascii','.asciz','.string'].includes(word)){
       const parts=split(rest);
-      if(!parts.length||parts.some(p=>p.length!==1||p[0].t!=='\"'))fail(word+' richiede un testo fra virgolette.');
+      if(!parts.length||parts.some(p=>p.length!==1||p[0].t!=='\"'))fail(word+it` richiede un testo fra virgolette.`);
       for(const [text] of parts){const bytes=Uint8Array.from(word==='.ascii'?text.bytes:[...text.bytes,0]);emit(bytes.length,()=>bytes);}
       return true;
     }
@@ -125,31 +126,31 @@ function readOnce(source,places,dialect,files,bases=null){
     // «printf wrt ..plt»: how the linker reaches a name, which makes no difference here.
     for(let k;(k=list.findIndex((token,n)=>n&&token.t.toLowerCase?.()==='wrt'))>0;)list=list.toSpliced(k,2);
     const word=list[0].t.toLowerCase(),rest=list.slice(1),second=rest[0]?.t?.toLowerCase();
-    if(rest[0]?.t==='.req'){if(!isRegister(rest[1]?.t?.toLowerCase()))fail('.req dà un altro nome a un registro, per esempio: conta .req x19');constants.set(list[0].t,[rest[1]]);return;}
+    if(rest[0]?.t==='.req'){if(!isRegister(rest[1]?.t?.toLowerCase()))fail(it`.req dà un altro nome a un registro, per esempio: conta .req x19`);constants.set(list[0].t,[rest[1]]);return;}
     if(second==='equ'||second==='='){const find=name=>lookup(name,here()),value=rest.slice(1);define(list[0].t,evaluate(value,find),moves(value,find),second==='='||gnu);return;}
-    if(word==='.equ'||word==='.set'){const [name,value]=split(rest);if(!value)fail(word+' richiede un nome e un valore.');const find=n=>lookup(n,here());define(name[0].t,evaluate(value,find),moves(value,find),true);return;}
+    if(word==='.equ'||word==='.set'){const [name,value]=split(rest);if(!value)fail(word+it` richiede un nome e un valore.`);const find=n=>lookup(n,here());define(name[0].t,evaluate(value,find),moves(value,find),true);return;}
     if(word==='section'||word==='.section'||word==='segment'){
       const name=rest[0]?.t==='\"'?new TextDecoder().decode(Uint8Array.from(rest[0].bytes)):second??'',found=/^\.?(data|bss|rodata)/.exec(name);
       if(/^(?:\.text|text|\.code|code$|\.init$)/.test(name))section='text';else if(found){section='data';kind=found[1];}
       // Notes for the linker and the debugger never reach the memory of the program.
       else if(/^\.(?:note|debug|comment|eh_frame|gnu|symtab|strtab|stab|llvm|arm\.attributes|drectve)/.test(name))section='nota';
-      else fail('Sezione sconosciuta: '+(rest[0]?.t??'')+'. Usa .text, .data o .bss.');
+      else fail(it`Sezione sconosciuta: `+(rest[0]?.t??'')+it`. Usa .text, .data o .bss.`);
       return;
     }
     if(word==='.text'){section='text';return;}
     if(['.data','.bss','.rodata'].includes(word)){section='data';kind=word.slice(1);return;}
     // Offsets of the fields of a structure.
     if(word==='.struct'||word==='absolute'||word==='struc'){structure={section,kind,name:word==='struc'?rest[0]?.t:null};offset=word==='struc'?0n:evaluate(rest,name=>lookup(name,here()));section='struttura';if(structure.name)define(structure.name,0n,false);return;}
-    if(word==='endstruc'||word==='ends'){if(!structure)fail(word+' senza struc.');if(structure.name)define(structure.name+'_size',offset,false);({section,kind}=structure);structure=null;return;}
+    if(word==='endstruc'||word==='ends'){if(!structure)fail(word+it` senza struc.`);if(structure.name)define(structure.name+'_size',offset,false);({section,kind}=structure);structure=null;return;}
     if(word==='istruc'){structure={from:here(),filling:true};return;}
     if(word==='at'&&structure?.filling||word==='iend'){
       const [field,...more]=split(rest),size=word==='iend'?null:evaluate(field,name=>lookup(name,here()));
-      if(size!==null){const gap=Number(structure.from+size-here());if(gap<0)fail('I campi di istruc vanno nell’ordine della struttura.');emit(gap);const list=more.flatMap((part,k)=>k?[{t:','},...part]:part);if(!dataDirective(list[0]?.t?.toLowerCase()??'',list.slice(1)))fail('Dopo il nome del campo serve una direttiva come dd o db.');}
+      if(size!==null){const gap=Number(structure.from+size-here());if(gap<0)fail(it`I campi di istruc vanno nell’ordine della struttura.`);emit(gap);const list=more.flatMap((part,k)=>k?[{t:','},...part]:part);if(!dataDirective(list[0]?.t?.toLowerCase()??'',list.slice(1)))fail(it`Dopo il nome del campo serve una direttiva come dd o db.`);}
       else structure=null;
       return;
     }
     if(word==='.comm'||word==='.lcomm'||word==='common'){
-      const [name,length,edge]=word==='common'?[[rest[0]],[rest[1]]]:split(rest);if(!name?.[0]||!length?.[0])fail(word+' richiede un nome e una dimensione.');
+      const [name,length,edge]=word==='common'?[[rest[0]],[rest[1]]]:split(rest);if(!name?.[0]||!length?.[0])fail(word+it` richiede un nome e una dimensione.`);
       const back=[section,kind];section='data';kind='bss';
       const n=edge?Number(evaluate(edge,key=>lookup(key,here()))):8;emit((n-reach()%n)%n);define(name[0].t,here());emit(Number(evaluate(length,key=>lookup(key,here()))));[section,kind]=back;return;
     }
@@ -163,7 +164,7 @@ function readOnce(source,places,dialect,files,bases=null){
     if(SILENT.test(word)||language.directive(word,rest))return;
     if(['align','.align','.balign','.p2align','alignb'].includes(word)){
       const given=Number(evaluate(split(rest)[0]??[],name=>lookup(name,here()))),n=word==='.p2align'||word==='.align'&&dialect.alignPower?2**given:given;
-      if(!(n>0&&n<=4096))fail('Allineamento non valido.');
+      if(!(n>0&&n<=4096))fail(it`Allineamento non valido.`);
       if(section==='struttura')offset+=(BigInt(n)-offset%BigInt(n))%BigInt(n);
       else if(section==='data')emit((n-reach()%n)%n);
       else if(section==='text'){const gap=Number((BigInt(n)-here()%BigInt(n))%BigInt(n));if(gap){emit(gap,at=>dialect.padding(gap,at));pending.at(-1).padding=true;}}
@@ -172,8 +173,8 @@ function readOnce(source,places,dialect,files,bases=null){
     if(dataDirective(word,rest))return;
     // NASM accepts a label without a colon in front of data: conta dq 0
     if(second&&(Object.hasOwn(DEFINE,second)||Object.hasOwn(RESERVE,second)||second==='times')){define(list[0].t,here());dataDirective(second,rest.slice(1));return;}
-    if(word.startsWith('.')&&!language.knows(word))fail('Direttiva sconosciuta: '+word);
-    if(section!=='text')fail('Le istruzioni vanno nella sezione .text. Scrivi «'+(gnu?'.text':'section .text')+'» prima di questa riga.');
+    if(word.startsWith('.')&&!language.knows(word))fail(it`Direttiva sconosciuta: `+word);
+    if(section!=='text')fail(it`Le istruzioni vanno nella sezione .text. Scrivi «`+(gnu?'.text':'section .text')+it`» prima di questa riga.`);
     pending.push({line,order,parent,row,address:here(),...language.statement(word,rest,list)});reached+=4;
   }
   // %define and %assign give a name to a value; the other words of the macros belong to lines.mjs.
@@ -183,12 +184,12 @@ function readOnce(source,places,dialect,files,bases=null){
     const word=gnu?'':(list[0]?.t?.toLowerCase()??'').replace(/^%[ix]+(?=define|assign)/,'%');
     if(word==='%define'||word==='%assign'){
       const name=list[1]?.t;
-      if(!name||!/^[a-z_.?@\u00c0-\u024f]/i.test(name))fail(word+' richiede un nome, per esempio '+word+' LIMITE 10');
+      if(!name||!/^[a-z_.?@\u00c0-\u024f]/i.test(name))fail(word+it` richiede un nome, per esempio `+word+it` LIMITE 10`);
       constants.set(name,word==='%assign'?[{t:String(evaluate(expand(list.slice(2)),n=>lookup(n,here())))}]:expand(list.slice(2)));
       return [];
     }
     if(word==='%undef'){constants.delete(list[1]?.t);return [];}
-    if(/^%[a-z]/.test(word))fail('La direttiva '+word+' di NASM non è disponibile nel simulatore.');
+    if(/^%[a-z]/.test(word))fail(it`La direttiva `+word+it` di NASM non è disponibile nel simulatore.`);
     return expand(list);
   }
   const expand=list=>constants.size?list.flatMap(token=>constants.get(token.t)?[...constants.get(token.t)]:[token]):list;
@@ -211,7 +212,7 @@ function readOnce(source,places,dialect,files,bases=null){
   const inOrder=[...kinds].sort(([a],[b])=>(a==='bss')-(b==='bss')),grouped=new Map();let from=0;
   for(const [name,{size}] of inOrder){grouped.set(name,from);from+=size;}
   if(!errors.length&&!bases&&inOrder.some(([name,{base}])=>base!==grouped.get(name)))return {errors,grouped};
-  for(const [name,at] of wanted)if(!symbols.has(name))errors.push({line:at,message:`«${name}» non è fra le funzioni della libreria C che il simulatore conosce. Ci sono, fra le altre, printf, puts, scanf, malloc, free, strlen, atoi, exit.`});
+  for(const [name,at] of wanted)if(!symbols.has(name))errors.push({line:at,message:it`«${name}» non è fra le funzioni della libreria C che il simulatore conosce. Ci sono, fra le altre, printf, puts, scanf, malloc, free, strlen, atoi, exit.`});
   const instructions=[],items=[],among=[];
   for(const item of pending){
     ({line,order,parent}=item);pendingAddress=item.address;
@@ -230,12 +231,12 @@ function readOnce(source,places,dialect,files,bases=null){
     ({line,order,parent}=chunk);
     try{
       const bytes=chunk.write(DATA+BigInt(chunk.at));
-      if(chunk.zero&&bytes.some(Boolean))fail('La sezione .bss contiene soltanto spazio a zero, da riservare con '+dialect.zeros+'. I valori iniziali vanno nella sezione .data.');
+      if(chunk.zero&&bytes.some(Boolean))fail(it`La sezione .bss contiene soltanto spazio a zero, da riservare con `+dialect.zeros+it`. I valori iniziali vanno nella sezione .data.`);
       data.set(bytes,chunk.at);
     }catch(e){errors.push({line,message:told(e)});if(errors.length>=20)break;}
   }
   if(errors.length)return {errors:errors.sort((a,b)=>a.line-b.line)};
-  if(!instructions.length)return {errors:[{line:1,message:'Il programma non contiene istruzioni.'}]};
+  if(!instructions.length)return {errors:[{line:1,message:it`Il programma non contiene istruzioni.`}]};
   const entry=symbols.get('_start')??symbols.get('main')??TEXT;
   const skips=new Map(items.filter(item=>item.padding).map(({address,size})=>[address,address+BigInt(size)]));
   return {errors:[],text:source,skips,instructions,items,written,floating:instructions.some(i=>i.family==='vector'||i.ops?.some(o=>o.vector)),data,symbols,cells,points,readonly,entry,gnu,hasStart:symbols.has('_start')||symbols.has('main'),...language.finish?.()};

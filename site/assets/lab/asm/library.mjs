@@ -1,6 +1,7 @@
 // The functions of the library of C that a program in assembly calls most often. A call to one of them is a single
 // step: its instructions are not those of the user. Arguments, answer and effects are the ones of the real
 // library; the registers that a function may change are changed, because a program must not count on them.
+import {it} from '../../i18n.mjs';
 
 // Where a program finds them: a table in front of its instructions, as a linker makes it.
 export const LIBRARY=0x400100n;
@@ -100,7 +101,7 @@ function malloc(m,size){
 }
 function free(m,at){
   if(!at)return;const block=m.blocks.get(at);
-  if(!block||block.free)m.abort(block?'free(): double free detected':'free(): invalid pointer',block?`Il blocco 0x${at.toString(16)} era già stato restituito.`:`0x${at.toString(16)} non è l’indirizzo di un blocco ottenuto con malloc.`);
+  if(!block||block.free)m.abort(block?'free(): double free detected':'free(): invalid pointer',block?it`Il blocco 0x${at.toString(16)} era già stato restituito.`:it`0x${at.toString(16)} non è l’indirizzo di un blocco ottenuto con malloc.`);
   m.undo({block:[at,{...block}]});m.blocks.set(at,{...block,free:true});
 }
 const number=(words,base=10n)=>{const found=/^\s*([+-]?)(0x)?([\da-z]*)/i.exec(words);let value=0n;for(const c of found[3].toLowerCase()){const digit=BigInt(parseInt(c,36));if(digit>=base)break;value=value*base+digit;}return found[1]==='-'?-value:value;};
@@ -127,7 +128,7 @@ export const FUNCTIONS={
   getchar:m=>{const now=m.input[m.inputAt];if(now===undefined)return m.inputClosed?-1n:wait(m);m.show(Uint8Array.of(now));m.inputAt++;return BigInt(now);},
   gets:(m,a)=>{const words=line(m);if(words===null)return null;if(!words)return 0n;take(m,words);return put(m,a(0),[...encoder.encode(words.replace(/\n$/,'')),0]);},
   fgets:(m,a)=>{const words=line(m,Math.max(0,Number(int(a(1)))-1));if(words===null)return null;if(!words)return 0n;take(m,words);return put(m,a(0),[...encoder.encode(words),0]);},
-  exit:(m,a)=>m.finish(Number(a(0)&0xffn)),_exit:(m,a)=>m.finish(Number(a(0)&0xffn)),abort:m=>m.abort('Aborted','Il programma ha chiamato abort.'),
+  exit:(m,a)=>m.finish(Number(a(0)&0xffn)),_exit:(m,a)=>m.finish(Number(a(0)&0xffn)),abort:m=>m.abort('Aborted',it`Il programma ha chiamato abort.`),
   malloc:(m,a)=>malloc(m,a(0)),calloc:(m,a)=>{const size=a(0)*a(1),at=malloc(m,size);if(at)for(let k=0n;k<size;k+=8n)m.store(at+k,size-k>=8n?8:1,0n);return at;},free:(m,a)=>free(m,a(0)),
   realloc:(m,a)=>{const old=m.blocks.get(a(0)),at=malloc(m,a(1));if(old&&at){const size=old.size<a(1)?old.size:a(1);put(m,at,m.bytes(a(0),Number(size)));free(m,a(0));}return at;},
   strlen:(m,a)=>BigInt(encoder.encode(text(m,a(0))).length),strcmp:(m,a)=>compare(text(m,a(0)),text(m,a(1))),strncmp:(m,a)=>compare(text(m,a(0)).slice(0,Number(a(2))),text(m,a(1)).slice(0,Number(a(2)))),
@@ -148,7 +149,7 @@ export const FUNCTIONS={
   __snprintf_chk:(m,a)=>{const bytes=encoder.encode(format(text(m,a(4)),varied(m,5))),room=Number(a(1));if(room)put(m,a(0),[...bytes.slice(0,room-1),0]);return BigInt(bytes.length);},
   __ctype_b_loc:m=>table(m,'b',2,code=>{const c=String.fromCharCode(code),is=name=>code<128&&kinds[name].test(c);return (is('isupper')?0x100:0)|(is('islower')?0x200:0)|(is('isalpha')?0x400:0)|(is('isdigit')?0x800:0)|(is('isxdigit')?0x1000:0)|(code<128&&/[\t-\r ]/.test(c)?0x2000:0)|(is('isprint')?0x4000:0)|(is('isprint')&&c!==' '?0x8000:0)|(c==='\t'||c===' '?1:0)|(code<32||code===127?2:0)|(is('ispunct')?4:0)|(is('isalnum')?8:0);}),
   __ctype_toupper_loc:m=>table(m,'up',4,code=>code>=97&&code<=122?code-32:code),__ctype_tolower_loc:m=>table(m,'low',4,code=>code>=65&&code<=90?code+32:code),
-  fflush:()=>0n,sleep:()=>0n,usleep:()=>0n,system:m=>{m.notice('system avvia un altro programma: il simulatore non può farlo.');return -1n;},
+  fflush:()=>0n,sleep:()=>0n,usleep:()=>0n,system:m=>{m.notice(it`system avvia un altro programma: il simulatore non può farlo.`);return -1n;},
   ...REAL,pow:(m,a,d)=>({real:d(0)**d(1)}),fmod:(m,a,d)=>({real:d(0)%d(1)}),atan2:(m,a,d)=>({real:Math.atan2(d(0),d(1))}),hypot:(m,a,d)=>({real:Math.hypot(d(0),d(1))}),round:(m,a,d)=>{const x=d(0);return {real:Math.sign(x)*Math.floor(Math.abs(x)+.5)};},fmax:(m,a,d)=>({real:Math.max(d(0),d(1))}),fmin:(m,a,d)=>({real:Math.min(d(0),d(1))}),
 };
 const NAMES=Object.keys(FUNCTIONS),SAME={__strcat_chk:'strcat',__strcpy_chk:'strcpy',__strncpy_chk:'strncpy',__memcpy_chk:'memcpy',__memset_chk:'memset',__memmove_chk:'memmove',__fgets_chk:'fgets',__isoc23_strtol:'strtol',__isoc99_scanf:'scanf',__isoc23_scanf:'scanf',__isoc99_sscanf:'sscanf',_printf:'printf',_puts:'puts',putc:'fputc',_IO_putc:'fputc'};
@@ -160,4 +161,4 @@ export const functionAt=address=>address>=LIBRARY&&address<LIBRARY+16n*BigInt(NA
 export const streamAt=address=>address>=LIBRARY-32n&&address<LIBRARY-8n?Number((address-LIBRARY+32n)/8n):null;
 export const EXPORTED=[...NAMES,...STREAMS];
 // What a function takes and does, in a few words, for the story of the call.
-export const PURPOSE={printf:'scrive sullo schermo un testo con i valori al loro posto',puts:'scrive un testo e va a capo',putchar:'scrive un carattere',scanf:'legge valori dalla tastiera',getchar:'legge un carattere dalla tastiera',fgets:'legge una riga dalla tastiera',gets:'legge una riga dalla tastiera, senza controllare lo spazio',exit:'termina il programma',malloc:'riserva un blocco nello heap',calloc:'riserva un blocco nello heap e lo azzera',realloc:'cambia la dimensione di un blocco',free:'restituisce un blocco dello heap',strlen:'conta i caratteri di un testo',strcmp:'confronta due testi',strcpy:'copia un testo',strcat:'aggiunge un testo in fondo a un altro',memcpy:'copia dei byte',memset:'riempie dei byte',atoi:'trasforma un testo in un numero',sprintf:'compone un testo in memoria',rand:'dà un numero pseudocasuale',srand:'sceglie il seme di rand',time:'dà l’ora, in secondi dal 1970',sqrt:'calcola una radice quadrata',pow:'calcola una potenza'};
+export const PURPOSE={printf:it`scrive sullo schermo un testo con i valori al loro posto`,puts:it`scrive un testo e va a capo`,putchar:it`scrive un carattere`,scanf:it`legge valori dalla tastiera`,getchar:it`legge un carattere dalla tastiera`,fgets:it`legge una riga dalla tastiera`,gets:it`legge una riga dalla tastiera, senza controllare lo spazio`,exit:it`termina il programma`,malloc:it`riserva un blocco nello heap`,calloc:it`riserva un blocco nello heap e lo azzera`,realloc:it`cambia la dimensione di un blocco`,free:it`restituisce un blocco dello heap`,strlen:it`conta i caratteri di un testo`,strcmp:it`confronta due testi`,strcpy:it`copia un testo`,strcat:it`aggiunge un testo in fondo a un altro`,memcpy:it`copia dei byte`,memset:it`riempie dei byte`,atoi:it`trasforma un testo in un numero`,sprintf:it`compone un testo in memoria`,rand:it`dà un numero pseudocasuale`,srand:it`sceglie il seme di rand`,time:it`dà l’ora, in secondi dal 1970`,sqrt:it`calcola una radice quadrata`,pow:it`calcola una potenza`};

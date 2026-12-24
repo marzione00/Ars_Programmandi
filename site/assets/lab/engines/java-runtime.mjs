@@ -4,6 +4,7 @@
 // see vendor/java/THIRD-PARTY-NOTICES.md). The original builds small functions from text with
 // new Function(), which the security policy of this site forbids. Here they are ordinary closures, and
 // the few JavaScript bodies the Java library asks for are listed in BODIES: any other text is refused.
+import {it} from '../../i18n.mjs';
 const JAVA=Symbol('javaException'),OBJECT=Symbol('javaObject'),FUNCTIONS=Symbol('functions'),ORIGIN=Symbol('functionOrigin'),MARKER=Symbol('wrapperCall');
 const FRAME=/.+:wasm-function\[[0-9]+\]:0x([0-9a-f]+).*/;
 
@@ -35,7 +36,7 @@ function libraryFunctions(files){
   const bodies=BODIES(files);
   return (...parts)=>{
     const body=parts.at(-1).replace(/\s+/g,'').replace(/^\{([\s\S]*)\}$/,'$1'),known=bodies[[...parts.slice(0,-1),body].join('\n')];
-    return known??(()=>{throw Error('Funzione della libreria Java non disponibile nel laboratorio: '+body.slice(0,200));});
+    return known??(()=>{throw Error(it`Funzione della libreria Java non disponibile nel laboratorio: `+body.slice(0,200));});
   };
 }
 // Global names that the library reads, such as console or Date.now: a path of properties, never code.
@@ -126,7 +127,7 @@ function interopImports(context,builtins,libraryFunction){
   const parameters=(count,given,variadic)=>Array.from({length:count},(_,i)=>variadic&&i===count-1?given.slice(i):given[i]);
   const defineFunction=(fn,variadic)=>(...given)=>inJs(()=>fn(...parameters(fn.length,given,variadic)));
   const property=(getter,setter)=>({get:getter,...(setter?{set:setter}:{})});
-  const set=(target,name,value)=>{if(target===null)throw Error('Variabile globale JavaScript non modificabile: '+name);target[name]=value;};
+  const set=(target,name,value)=>{if(target===null)throw Error(it`Variabile globale JavaScript non modificabile: `+name);target[name]=value;};
   const imports={
     stringBuiltinsSupported:()=>builtins,
     isUndefined:x=>typeof x==='undefined',emptyArray:()=>[],appendToArray:(a,x)=>a.push(x),

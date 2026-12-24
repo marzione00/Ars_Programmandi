@@ -134,10 +134,12 @@
   // webr::eval_js() reaches the engine as this call.
   const EVAL_JS = /^globalThis\.Module\.webr\.evalJs\(0x[0-9a-f]+, [01]\)$/;
 
-  const refusal = what => 'Ars Programmandi: il motore R non può ' + what + '.';
-  const NO_SCRIPT = refusal('eseguire JavaScript in questo laboratorio');
-  const NO_ADDRESS = refusal('contattare questo indirizzo');
-  const NO_LIBRARY = refusal('caricare questa libreria: contiene JavaScript che il laboratorio non ha verificato');
+  // The page gives its language to the worker as a name.
+  const english = self.name === 'en';
+  const refusal = what => english ? 'Ars Programmandi: the R engine cannot ' + what + '.' : 'Ars Programmandi: il motore R non può ' + what + '.';
+  const NO_SCRIPT = refusal(english ? 'run JavaScript in this laboratory' : 'eseguire JavaScript in questo laboratorio');
+  const NO_ADDRESS = refusal(english ? 'contact this address' : 'contattare questo indirizzo');
+  const NO_LIBRARY = refusal(english ? 'load this library: it contains JavaScript that the laboratory has not verified' : 'caricare questa libreria: contiene JavaScript che il laboratorio non ha verificato');
   // The shape of the text of a library, as the engine evaluates it while loading the library.
   const CARRIED = /^\([\w$, ]*\) => /;
   // Where webR itself raises R errors from JavaScript (eval_js, mounts) a refusal becomes an ordinary
@@ -216,12 +218,12 @@
     if (web && NETWORK.has(target.origin)) return {address: target.href};
     const origin = web ? site(target.origin) : '';
     report(origin);
-    return {refused: origin ? 'Ars Programmandi: il sito ' + origin + ' non è autorizzato. Il laboratorio chiede conferma prima che R contatti un sito esterno.' : NO_ADDRESS};
+    return {refused: !origin ? NO_ADDRESS : english ? 'Ars Programmandi: the site ' + origin + ' is not authorized. The laboratory asks for confirmation before R contacts an external site.' : 'Ars Programmandi: il sito ' + origin + ' non è autorizzato. Il laboratorio chiede conferma prima che R contatti un sito esterno.'};
   };
 
   // Dynamic code.
   const nativeEval = self.eval;
-  const reserved = () => raise('Ars Programmandi: da codice R non si possono montare o sincronizzare archivi persistenti. Usa i comandi del laboratorio.');
+  const reserved = () => raise(english ? 'Ars Programmandi: R code cannot mount or synchronize persistent storage. Use the commands of the laboratory.' : 'Ars Programmandi: da codice R non si possono montare o sincronizzare archivi persistenti. Usa i comandi del laboratorio.');
   everywhere('eval', function (code) {
     if (typeof code === 'string') {
       if (TRUSTED.has(code)) return paced(code, nativeEval(code));
@@ -238,7 +240,7 @@
       if (code.startsWith(HEAD)) { report(''); return failure(); }
       if (EVAL_JS.test(code)) return raise(NO_SCRIPT);
       // The text helps whoever maintains the list above; it goes to the console of the engine.
-      console.warn('Ars Programmandi: JavaScript rifiutato al motore R:', code.slice(0, 2000));
+      console.warn(english ? 'Ars Programmandi: JavaScript refused to the R engine:' : 'Ars Programmandi: JavaScript rifiutato al motore R:', code.slice(0, 2000));
       if (CARRIED.test(code)) throw new Error(NO_LIBRARY);
     }
     throw new Error(NO_SCRIPT);
@@ -276,13 +278,13 @@
   const nativeImport = self.importScripts;
   everywhere('importScripts', function (...urls) {
     const addresses = urls.map(url => { try { return new URL(String(url), self.location.href).href; } catch { return ''; } });
-    if (!addresses.every(address => address.startsWith(ENGINE))) throw new Error(refusal('caricare questo script'));
+    if (!addresses.every(address => address.startsWith(ENGINE))) throw new Error(refusal(english ? 'load this script' : 'caricare questo script'));
     return nativeImport.apply(self, addresses);
   });
   // webR replaces WebSocket and Worker with proxies served by the page, where the policy of the page
   // and its own limit on workers apply. Until then, and in any mode where webR keeps the native
   // ones, they stay unusable from the engine.
-  const blocked = function () { throw new Error(refusal('aprire questo canale')); };
+  const blocked = function () { throw new Error(refusal(english ? 'open this channel' : 'aprire questo canale')); };
   for (const name of ['WebSocket', 'Worker']) if (name in self) lock(self, name, blocked, true);
   for (const name of ['SharedWorker', 'EventSource', 'WebTransport', 'BroadcastChannel']) if (name in self) everywhere(name, blocked);
 
@@ -291,11 +293,11 @@
   // is the one below). The projects of the laboratory and the application cache are out of reach.
   const IDBFS_SCHEMA = 21;
   if ('caches' in self) everywhere('caches', undefined);
-  if (typeof CacheStorage === 'function') for (const name of ['open', 'match', 'has', 'delete', 'keys']) lock(CacheStorage.prototype, name, () => Promise.reject(new Error(refusal('usare la cache del sito'))));
+  if (typeof CacheStorage === 'function') for (const name of ['open', 'match', 'has', 'delete', 'keys']) lock(CacheStorage.prototype, name, () => Promise.reject(new Error(refusal(english ? 'use the cache of the site' : 'usare la cache del sito'))));
   if (typeof IDBFactory === 'function') {
     const own = name => typeof name === 'string' && name.startsWith('/');
     const open = IDBFactory.prototype.open, remove = IDBFactory.prototype.deleteDatabase, list = IDBFactory.prototype.databases;
-    const denied = () => new DOMException(refusal('aprire questo archivio'), 'SecurityError');
+    const denied = () => new DOMException(refusal(english ? 'open this storage' : 'aprire questo archivio'), 'SecurityError');
     lock(IDBFactory.prototype, 'open', function (database, version) {
       if (!own(database) || version !== IDBFS_SCHEMA) throw denied();
       return open.call(this, database, version);
@@ -306,7 +308,7 @@
     });
     if (list) lock(IDBFactory.prototype, 'databases', function () { return list.call(this).then(all => all.filter(entry => own(entry.name))); });
   }
-  if (typeof StorageManager === 'function' && StorageManager.prototype.getDirectory) lock(StorageManager.prototype, 'getDirectory', () => Promise.reject(new Error(refusal('usare i file privati del sito'))));
+  if (typeof StorageManager === 'function' && StorageManager.prototype.getDirectory) lock(StorageManager.prototype, 'getDirectory', () => Promise.reject(new Error(refusal(english ? 'use the private files of the site' : 'usare i file privati del sito'))));
 })();
 
 importScripts(new URL('../vendor/webr/webr-worker.js', self.location.href).href);

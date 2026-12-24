@@ -1,17 +1,18 @@
 // Bounded, DOM-free helpers shared by the workbench and its regression tests.
+import {both,it} from './i18n.mjs';
 import {rQuote} from './core.mjs';
 
 export const PAGE_ROWS = 100, PAGE_COLUMNS = 30;
 export const MAX_NOTEBOOK_IMAGES = 6 * 1024 * 1024, MAX_CELL_IMAGES = 12, MAX_IMAGE = 1024 * 1024;
 export function cleanImages(images) {
   if (images === undefined) return [];
-  if (!Array.isArray(images) || images.length > MAX_CELL_IMAGES) throw Error('Massimo dodici figure per cella.');
+  if (!Array.isArray(images) || images.length > MAX_CELL_IMAGES) throw Error(it`Massimo dodici figure per cella.`);
   return images.map(image => {
-    if (typeof image !== 'string' || image.length > MAX_IMAGE || !/^data:image\/png;base64,iVBORw0KGgo[A-Za-z0-9+/]*={0,2}$/.test(image)) throw Error('Figura notebook non valida o troppo grande.');
+    if (typeof image !== 'string' || image.length > MAX_IMAGE || !/^data:image\/png;base64,iVBORw0KGgo[A-Za-z0-9+/]*={0,2}$/.test(image)) throw Error(it`Figura notebook non valida o troppo grande.`);
     const header=atob(image.slice(22,70));
     const dimension=offset=>[0,1,2,3].reduce((n,i)=>n*256+header.charCodeAt(offset+i),0);
     const width=dimension(16),height=dimension(20);
-    if(header.slice(12,16)!=='IHDR'||!Number.isInteger(width)||!Number.isInteger(height)||width<1||height<1||width>4096||height>4096||width*height>4000000)throw Error('Dimensioni figura notebook non valide.');
+    if(header.slice(12,16)!=='IHDR'||!Number.isInteger(width)||!Number.isInteger(height)||width<1||height<1||width>4096||height>4096||width*height>4000000)throw Error(it`Dimensioni figura notebook non valide.`);
     return image;
   });
 }
@@ -72,10 +73,10 @@ export function dataSelection(name,options={}) {
   const o=viewerOptions(options);
   return `x <- base::get(${rQuote(name)},envir=.GlobalEnv,inherits=FALSE)
     if(inherits(x,'table')) x<-as.data.frame(x,responseName='Freq',stringsAsFactors=FALSE)
-    if (is.null(dim(x))) { if(!is.atomic(x)) stop('Oggetto non tabellare'); x<-data.frame(valore=x) }
-    if(length(dim(x))!=2L) stop('Sono supportati vettori, matrici e data.frame')
+    if (is.null(dim(x))) { if(!is.atomic(x)) stop('${it`Oggetto non tabellare`}'); x<-data.frame(${both('valore','value')}=x) }
+    if(length(dim(x))!=2L) stop('${it`Sono supportati vettori, matrici e data.frame`}')
     x<-as.data.frame(x); total<-nrow(x)
-    names<-attr(x,'row.names'); if(is.character(names)) x<-structure(c(list(\`(riga)\`=names),unclass(x)),row.names=.set_row_names(total),class='data.frame')
+    names<-attr(x,'row.names'); if(is.character(names)) x<-structure(c(list(\`${both('(riga)','(row)')}\`=names),unclass(x)),row.names=.set_row_names(total),class='data.frame')
     columns<-ncol(x); ids<-seq_len(total)
     query<-${rQuote(o.query)}
     if(nzchar(query) && columns>0L) {
@@ -90,7 +91,7 @@ export function dataSelection(name,options={}) {
     sortColumn<-${o.sort}L
     if(sortColumn>0L && sortColumn<=columns) {
       z<-x[[sortColumn]]
-      if(!is.atomic(z)||!is.null(dim(z))) stop('Questa colonna non supporta l’ordinamento')
+      if(!is.atomic(z)||!is.null(dim(z))) stop('${it`Questa colonna non supporta l’ordinamento`}')
       ids<-ids[order(z[ids],decreasing=${o.ascending?'FALSE':'TRUE'},na.last=TRUE)]
     }`;
 }
@@ -111,9 +112,9 @@ export function dataPageExpression(name,options={}) {
   })`;
 }
 export function parseDataPage(data) {
-  if(!Array.isArray(data)||data.length<7)throw Error('Risposta tabellare non valida.');
+  if(!Array.isArray(data)||data.length<7)throw Error(it`Risposta tabellare non valida.`);
   const [nr,nc,total,columns,filtered,page,columnPage]=data.slice(0,7).map(Number);
-  if(![nr,nc,total,columns,filtered,page,columnPage].every(x=>Number.isSafeInteger(x)&&x>=0)||nr>PAGE_ROWS||nc>PAGE_COLUMNS||nr>filtered||filtered>total||nc>columns||data.length!==7+3*nc+nr*nc)throw Error('Dimensioni tabellari non valide.');
+  if(![nr,nc,total,columns,filtered,page,columnPage].every(x=>Number.isSafeInteger(x)&&x>=0)||nr>PAGE_ROWS||nc>PAGE_COLUMNS||nr>filtered||filtered>total||nc>columns||data.length!==7+3*nc+nr*nc)throw Error(it`Dimensioni tabellari non valide.`);
   const text=x=>String(x??'').slice(0,500);
   return {total,columns,filtered,page,columnPage,head:data.slice(7,7+nc).map(text),types:data.slice(7+nc,7+2*nc).map(text),missing:data.slice(7+2*nc,7+3*nc).map(text),rows:Array.from({length:nr},(_,i)=>Array.from({length:nc},(_,j)=>text(data[7+3*nc+j*nr+i])))};
 }

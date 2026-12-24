@@ -3,13 +3,14 @@ const OK=0,BADF=8,EXIST=20,INVAL=28,ISDIR=31,NOENT=44,NOTDIR=54,NOTEMPTY=55,SPIP
 const DIRECTORY=3,REGULAR=4,CHARACTER=2,RIGHTS=0xffffffffffffffffn;
 const MAX_FILE=32<<20;
 import {trap} from './trap.mjs';
+import {both} from '../../i18n.mjs';
 export class Exit extends Error{constructor(code){super('exit '+code);this.code=code;}}
 const encoder=new TextEncoder(),decoder=new TextDecoder();
 
 export class Wasi{
   // files: Map path → bytes, changed in place. read(max) gives the bytes of standard input (empty at the
   // end) and can throw to stop the program; write(stream, bytes); tape gives time and random numbers.
-  constructor({files=new Map(),args=['programma'],read=()=>new Uint8Array(0),write=()=>{},tape}){
+  constructor({files=new Map(),args=[both('programma','program')],read=()=>new Uint8Array(0),write=()=>{},tape}){
     this.files=files;this.args=args;this.read=read;this.write=write;this.tape=tape;
     this.directories=new Set(['']);this.slept=0n;
     for(const path of files.keys())path.split('/').slice(0,-1).reduce((parent,name)=>{const full=parent?parent+'/'+name:name;this.directories.add(full);return full;},'');

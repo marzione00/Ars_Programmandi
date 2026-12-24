@@ -28,7 +28,7 @@ Il comando esegue le prove Node e controlla le impronte SHA-256 e SRI. Per le su
 
 ## Una versione nuova
 
-1. Modificare i file in `site/`; aggiungendo esempi eseguire `node tools/example_index.mjs`.
+1. Modificare i file in `site/`, in tutte e due le [lingue](struttura.md#le-due-lingue): `node tools/english_pages.mjs` riscrive le pagine inglesi e `node tools/example_index.mjs` gli indici degli esempi.
 2. Aggiornare il numero di versione in `site/sw.js`, `site/r.html`, `site/aggiorna.html`, `CITATION.cff`, `README.md` e `tests/upgrade.py`.
 3. Eseguire `python3 tools/verify_release.py --refresh`: senza questo passaggio il browser rifiuta i file modificati.
 4. Eseguire `python3 tools/check.py --browser` e annotare l’esito in `docs/collaudo/rapporto.md`; il rapporto precedente passa in `docs/collaudo/storico/`.

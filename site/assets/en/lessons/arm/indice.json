@@ -1,0 +1,10 @@
+[
+  {"file":"01-registri.md","titolo":"Registers and instructions","obiettivo":"Running a program one instruction at a time and reading the registers.","simbolo":"cpu"},
+  {"file":"02-memoria.md","titolo":"Data and memory","obiettivo":"Declaring data, reading them with ldr and writing them with str.","simbolo":"memory"},
+  {"file":"03-aritmetica.md","titolo":"Arithmetic and flags","obiettivo":"Multiplying, dividing, combining shifts and understanding what the flags record.","simbolo":"alu"},
+  {"file":"04-salti.md","titolo":"Comparisons and jumps","obiettivo":"Building a decision with cmp, conditional jumps and csel.","simbolo":"flag"},
+  {"file":"05-cicli-e-array.md","titolo":"Loops and arrays","obiettivo":"Repeating a group of instructions and going through a sequence of values.","simbolo":"clock"},
+  {"file":"06-funzioni-e-stack.md","titolo":"Functions and stack","obiettivo":"Calling a function, passing arguments and saving registers.","simbolo":"pila"},
+  {"file":"07-ingresso-e-uscita.md","titolo":"Input and output","obiettivo":"Writing and reading through the operating system, converting a number into text.","simbolo":"dispositivo"},
+  {"file":"08-bit.md","titolo":"Bits and masks","obiettivo":"Isolating, setting, shifting and extracting groups of bits.","simbolo":"byte"}
+]

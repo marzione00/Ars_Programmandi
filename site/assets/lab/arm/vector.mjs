@@ -1,6 +1,7 @@
 // Numbers with the point on AArch64: the registers d (8 bytes) and s (4 bytes), which are the lower part of the same
 // 32 registers, and the instructions that work on one number. The operations on many numbers together (v0.4s) are
 // not here. Names, machine code, execution and story: the rest of the simulator only knows that they exist.
+import {it} from '../../i18n.mjs';
 import {toDouble,toSingle,fromDouble,fromSingle} from '../asm/library.mjs';
 import {single} from '../x86/vector.mjs';
 import {Fault,signed} from '../asm/computer.mjs';
@@ -10,17 +11,17 @@ export const VECTORS=new Map(Array.from({length:32},(_,k)=>[['d',8],['s',4],['q'
 const M64=(1n<<64n)-1n;
 
 // Shapes: F register s or d of the size of the instruction, R register x or w, i number, z the number 0.0, c condition.
-const T={},add=(name,shape,form,text,extra={})=>{T[name]={name,shape,form,text,family:'vector',group:'Virgola mobile',...extra};};
-for(const [name,code,verb,sign] of [['fmul',0,'Moltiplica i due numeri.','×'],['fdiv',1,'Divide il secondo operando per il terzo.','/'],['fadd',2,'Somma i due numeri.','+'],['fsub',3,'Sottrae il terzo operando dal secondo.','−'],['fmax',4,'Conserva il maggiore dei due.','max'],['fmin',5,'Conserva il minore dei due.','min'],['fmaxnm',6,'Conserva il maggiore dei due; un valore che non è un numero viene ignorato.','max'],['fminnm',7,'Conserva il minore dei due; un valore che non è un numero viene ignorato.','min'],['fnmul',8,'Moltiplica i due numeri e cambia il segno.','× −']])add(name,'FFF','d0, d1, d2',verb,{two:code,sign});
-for(const [name,code,text] of [['fabs',1,'Toglie il segno.'],['fneg',2,'Cambia il segno.'],['fsqrt',3,'Calcola la radice quadrata.'],['frintn',8,'Arrotonda all’intero più vicino.'],['frintp',9,'Arrotonda verso l’alto.'],['frintm',10,'Arrotonda verso il basso.'],['frintz',11,'Toglie la parte dopo la virgola.'],['frinta',12,'Arrotonda all’intero più vicino; a metà strada, lontano dallo zero.'],['frintx',14,'Arrotonda all’intero più vicino.'],['frinti',15,'Arrotonda all’intero più vicino.']])add(name,'FF','d0, d1',text,{one:code});
-for(const [name,o1,o0,text] of [['fmadd',0,0,'Moltiplica il secondo e il terzo operando e somma il quarto, arrotondando una volta sola.'],['fmsub',0,1,'Sottrae dal quarto operando il prodotto degli altri due, arrotondando una volta sola.'],['fnmadd',1,0,'Come fmadd, con il segno cambiato.'],['fnmsub',1,1,'Moltiplica il secondo e il terzo operando e sottrae il quarto.']])add(name,'FFFF','d0, d1, d2, d3',text,{three:[o1,o0]});
-add('movi','Fi','d0, #0','Azzera un registro d.',{zero:true});
-add('fcvt','GG','d0, s1','Passa dalla precisione singola alla doppia o viceversa.',{});
-add('fmov','FF FR RF Fi','d0, d1','Copia un numero fra registri, oppure i bit fra un registro d e uno x senza trasformarli.',{});
-add('fcmp','FF Fz','d0, d1','Confronta due numeri e scrive l’esito nei flag. Dopo si usano b.gt, b.mi, b.eq.',{compares:0});add('fcmpe','FF Fz','d0, d1','Come fcmp; se un operando non è un numero segnala un’eccezione, che di solito viene ignorata.',{compares:1});
-add('fcsel','FFFc','d0, d1, d2, gt','Copia uno dei due numeri secondo la condizione.',{});
-for(const [name,code,text] of [['scvtf',[0,2],'Trasforma un intero con segno in un numero con la virgola.'],['ucvtf',[0,3],'Trasforma un intero senza segno in un numero con la virgola.']])add(name,'FR FF','d0, x1',text,{from:code});
-for(const [name,code,how,sign] of [['fcvtzs',[3,0],'trunc',true],['fcvtzu',[3,1],'trunc',false],['fcvtns',[0,0],'near',true],['fcvtnu',[0,1],'near',false],['fcvtas',[0,4],'away',true],['fcvtau',[0,5],'away',false],['fcvtps',[1,0],'ceil',true],['fcvtpu',[1,1],'ceil',false],['fcvtms',[2,0],'floor',true],['fcvtmu',[2,1],'floor',false]])add(name,'RF FF','x0, d1',`Trasforma un numero in un intero ${sign?'con segno':'senza segno'}: ${{trunc:'la parte dopo la virgola si perde',near:'il più vicino',away:'il più vicino; a metà strada, il più lontano dallo zero',ceil:'arrotonda verso l’alto',floor:'arrotonda verso il basso'}[how]}.`,{to:code,how,sign});
+const T={},add=(name,shape,form,text,extra={})=>{T[name]={name,shape,form,text,family:'vector',group:it`Virgola mobile`,...extra};};
+for(const [name,code,verb,sign] of [['fmul',0,it`Moltiplica i due numeri.`,'×'],['fdiv',1,it`Divide il secondo operando per il terzo.`,'/'],['fadd',2,it`Somma i due numeri.`,'+'],['fsub',3,it`Sottrae il terzo operando dal secondo.`,'−'],['fmax',4,it`Conserva il maggiore dei due.`,'max'],['fmin',5,it`Conserva il minore dei due.`,'min'],['fmaxnm',6,it`Conserva il maggiore dei due; un valore che non è un numero viene ignorato.`,'max'],['fminnm',7,it`Conserva il minore dei due; un valore che non è un numero viene ignorato.`,'min'],['fnmul',8,it`Moltiplica i due numeri e cambia il segno.`,'× −']])add(name,'FFF','d0, d1, d2',verb,{two:code,sign});
+for(const [name,code,text] of [['fabs',1,it`Toglie il segno.`],['fneg',2,it`Cambia il segno.`],['fsqrt',3,it`Calcola la radice quadrata.`],['frintn',8,it`Arrotonda all’intero più vicino.`],['frintp',9,it`Arrotonda verso l’alto.`],['frintm',10,it`Arrotonda verso il basso.`],['frintz',11,it`Toglie la parte dopo la virgola.`],['frinta',12,it`Arrotonda all’intero più vicino; a metà strada, lontano dallo zero.`],['frintx',14,it`Arrotonda all’intero più vicino.`],['frinti',15,it`Arrotonda all’intero più vicino.`]])add(name,'FF','d0, d1',text,{one:code});
+for(const [name,o1,o0,text] of [['fmadd',0,0,it`Moltiplica il secondo e il terzo operando e somma il quarto, arrotondando una volta sola.`],['fmsub',0,1,it`Sottrae dal quarto operando il prodotto degli altri due, arrotondando una volta sola.`],['fnmadd',1,0,it`Come fmadd, con il segno cambiato.`],['fnmsub',1,1,it`Moltiplica il secondo e il terzo operando e sottrae il quarto.`]])add(name,'FFFF','d0, d1, d2, d3',text,{three:[o1,o0]});
+add('movi','Fi','d0, #0',it`Azzera un registro d.`,{zero:true});
+add('fcvt','GG','d0, s1',it`Passa dalla precisione singola alla doppia o viceversa.`,{});
+add('fmov','FF FR RF Fi','d0, d1',it`Copia un numero fra registri, oppure i bit fra un registro d e uno x senza trasformarli.`,{});
+add('fcmp','FF Fz','d0, d1',it`Confronta due numeri e scrive l’esito nei flag. Dopo si usano b.gt, b.mi, b.eq.`,{compares:0});add('fcmpe','FF Fz','d0, d1',it`Come fcmp; se un operando non è un numero segnala un’eccezione, che di solito viene ignorata.`,{compares:1});
+add('fcsel','FFFc','d0, d1, d2, gt',it`Copia uno dei due numeri secondo la condizione.`,{});
+for(const [name,code,text] of [['scvtf',[0,2],it`Trasforma un intero con segno in un numero con la virgola.`],['ucvtf',[0,3],it`Trasforma un intero senza segno in un numero con la virgola.`]])add(name,'FR FF','d0, x1',text,{from:code});
+for(const [name,code,how,sign] of [['fcvtzs',[3,0],'trunc',true],['fcvtzu',[3,1],'trunc',false],['fcvtns',[0,0],'near',true],['fcvtnu',[0,1],'near',false],['fcvtas',[0,4],'away',true],['fcvtau',[0,5],'away',false],['fcvtps',[1,0],'ceil',true],['fcvtpu',[1,1],'ceil',false],['fcvtms',[2,0],'floor',true],['fcvtmu',[2,1],'floor',false]])add(name,'RF FF','x0, d1',it`Trasforma un numero in un intero ${sign?it`con segno`:it`senza segno`}: ${{trunc:it`la parte dopo la virgola si perde`,near:it`il più vicino`,away:it`il più vicino; a metà strada, il più lontano dallo zero`,ceil:it`arrotonda verso l’alto`,floor:it`arrotonda verso il basso`}[how]}.`,{to:code,how,sign});
 export const NAMES=Object.keys(T);
 export const vector=name=>Object.hasOwn(T,name)?T[name]:null;
 // The instructions on memory also accept these registers.
@@ -30,13 +31,13 @@ export const LOADS=/^(?:ldr|str|ldp|stp|ldur|stur)$/;
 export function check(known,ops,fail){
   const {name}=known,isF=o=>o.vector&&o.size<16,fits=(letter,o)=>({F:isF(o),G:isF(o),R:o.kind==='reg'&&!o.vector&&!o.sp,i:o.kind==='real'||o.kind==='imm',z:(o.kind==='real'||o.kind==='imm')&&Number(o.value)===0,c:o.kind==='cond'})[letter];
   const shape=known.shape.split(' ').find(form=>form.length===ops.length&&[...form].every((letter,k)=>fits(letter,ops[k])));
-  if(!shape)fail(`${name} lavora con i registri d (precisione doppia) e s (singola). Si scrive, per esempio, ${name} ${known.form}.`);
+  if(!shape)fail(it`${name} lavora con i registri d (precisione doppia) e s (singola). Si scrive, per esempio, ${name} ${known.form}.`);
   const points=ops.filter(o=>o.vector),size=points[0].size;
-  if(shape==='GG'){if(ops[0].size===ops[1].size)fail('fcvt cambia la precisione: serve un registro d e uno s.');}
-  else if(points.some(o=>o.size!==size))fail(`Gli operandi hanno precisioni diverse: ${points.map(o=>o.name).join(', ')}. Per passare da una all’altra si usa fcvt.`);
-  if(name==='fmov'&&/^(?:FR|RF)$/.test(shape)){const whole=ops.find(o=>!o.vector);if(whole.size!==size)fail(`fmov copia i bit fra registri della stessa dimensione: d con x, s con w.`);}
-  if(name==='movi'){if(ops[0].size!==8||Number(ops[1].value)!==0)fail('Di movi il simulatore conosce soltanto la forma che azzera un registro: movi d0, #0.');return {size,shape};}
-  if(shape==='Fi'&&immediate(Number(ops[1].value))===null)fail(`Il numero ${ops[1].value} non si può scrivere in fmov, che accetta soltanto valori come 0.5, 1.0, 3.25, 10.0. Mettilo nei dati con .double e leggilo con ldr.${Number(ops[1].value)===0?' Per lo zero: fmov d0, xzr.':''}`);
+  if(shape==='GG'){if(ops[0].size===ops[1].size)fail(it`fcvt cambia la precisione: serve un registro d e uno s.`);}
+  else if(points.some(o=>o.size!==size))fail(it`Gli operandi hanno precisioni diverse: ${points.map(o=>o.name).join(', ')}. Per passare da una all’altra si usa fcvt.`);
+  if(name==='fmov'&&/^(?:FR|RF)$/.test(shape)){const whole=ops.find(o=>!o.vector);if(whole.size!==size)fail(it`fmov copia i bit fra registri della stessa dimensione: d con x, s con w.`);}
+  if(name==='movi'){if(ops[0].size!==8||Number(ops[1].value)!==0)fail(it`Di movi il simulatore conosce soltanto la forma che azzera un registro: movi d0, #0.`);return {size,shape};}
+  if(shape==='Fi'&&immediate(Number(ops[1].value))===null)fail(it`Il numero ${ops[1].value} non si può scrivere in fmov, che accetta soltanto valori come 0.5, 1.0, 3.25, 10.0. Mettilo nei dati con .double e leggilo con ldr.${Number(ops[1].value)===0?it` Per lo zero: fmov d0, xzr.`:''}`);
   return {size,shape};
 }
 // The 256 numbers that fmov can hold: (16 to 31)/16 multiplied by a power of two from 1/8 to 16.
@@ -134,7 +135,7 @@ export function execute(m,i){
   if(name==='fmov'){
     if(shape==='RF')m.set(a,bits(b));else if(shape==='FR')set(a,b.zero?0n:m.regs[b.reg]&mask(b.size));else set(a,shape==='Fi'?write(Number(b.value),size):bits(b));return;
   }
-  throw new Fault('illegal','Istruzione non disponibile nel simulatore: '+name+'.');
+  throw new Fault('illegal',it`Istruzione non disponibile nel simulatore: `+name+'.');
 }
 
 // ---- The story. tale: see asm/tale.mjs.
@@ -142,12 +143,12 @@ export function tell(tale,machine,i,condition){
   const {known,name,ops:[a,b,c,d],size,shape}=i,{regs,after,S,reg,scene,writeBack,compute}=tale,mask=n=>(1n<<BigInt(8*n))-1n;
   const text=(bits,n)=>{const value=read(bits&mask(n),n);return String(n===4?Number(value.toPrecision(8)):value).replace('-','−');};
   const held=o=>o.vector&&known.from?S(regs[o.reg]&mask(o.size),o.size):o.vector?text(regs[o.reg],o.size):o.kind==='reg'?o.zero?'0':S(regs[o.reg]&mask(o.size),o.size):String(o.value),from=o=>o.kind==='reg'&&!o.zero?reg(o.reg):'controllo',input=o=>({from:from(o),tag:held(o)});
-  const out=()=>a.vector&&known.to?S(after[a.reg]&mask(a.size),a.size):a.vector?text(after[a.reg],a.size):S(after[a.reg]&mask(a.size),a.size),done=way=>{if(a.zero)scene('Write back',`La destinazione è ${a.name}, il registro che vale sempre zero: il risultato va perduto.`);else writeBack([{r:a.reg,from:way}]);};
-  if(known.two!==undefined){const formula=known.sign.length>1&&known.sign!=='× −'?`${known.sign}(${held(b)}, ${held(c)})`:known.sign==='× −'?`−(${held(b)} × ${held(c)})`:`${held(b)} ${known.sign} ${held(c)}`;compute(`${formula} = ${out()}`,[input(b),input(c)],`L’unità per i numeri con la virgola calcola ${formula} = ${out()}. I flag non cambiano.`,{withFlags:false});done('alu.r');return;}
-  if(known.three){const product=`${held(b)} × ${held(c)}`,last=held(d),formula={fmadd:`${product} + ${last}`,fmsub:`${last} − ${product}`,fnmadd:`−(${product}) − ${last}`,fnmsub:`${product} − ${last}`}[name];compute(`${formula} = ${out()}`,[input(b),input(c)],`Il prodotto e la somma si calcolano insieme, con un solo arrotondamento: ${formula} = ${out()}.`,{withFlags:false});done('alu.r');return;}
-  if(known.compares!==undefined){const other=shape==='Fz'?'0':held(b);compute(`${held(a)} con ${other}`,[input(a),...(shape==='Fz'?[]:[input(b)])],`L’unità per i numeri con la virgola confronta ${held(a)} e ${other} e scrive l’esito nei flag.`);return;}
+  const out=()=>a.vector&&known.to?S(after[a.reg]&mask(a.size),a.size):a.vector?text(after[a.reg],a.size):S(after[a.reg]&mask(a.size),a.size),done=way=>{if(a.zero)scene('Write back',it`La destinazione è ${a.name}, il registro che vale sempre zero: il risultato va perduto.`);else writeBack([{r:a.reg,from:way}]);};
+  if(known.two!==undefined){const formula=known.sign.length>1&&known.sign!=='× −'?`${known.sign}(${held(b)}, ${held(c)})`:known.sign==='× −'?`−(${held(b)} × ${held(c)})`:`${held(b)} ${known.sign} ${held(c)}`;compute(`${formula} = ${out()}`,[input(b),input(c)],it`L’unità per i numeri con la virgola calcola ${formula} = ${out()}. I flag non cambiano.`,{withFlags:false});done('alu.r');return;}
+  if(known.three){const product=`${held(b)} × ${held(c)}`,last=held(d),formula={fmadd:`${product} + ${last}`,fmsub:`${last} − ${product}`,fnmadd:`−(${product}) − ${last}`,fnmsub:`${product} − ${last}`}[name];compute(`${formula} = ${out()}`,[input(b),input(c)],it`Il prodotto e la somma si calcolano insieme, con un solo arrotondamento: ${formula} = ${out()}.`,{withFlags:false});done('alu.r');return;}
+  if(known.compares!==undefined){const other=shape==='Fz'?'0':held(b);compute(it`${held(a)} con ${other}`,[input(a),...(shape==='Fz'?[]:[input(b)])],it`L’unità per i numeri con la virgola confronta ${held(a)} e ${other} e scrive l’esito nei flag.`);return;}
   if(name==='fcsel'){const {text:words,looked}=condition(d);const holds=machine.constructor.holds(tale.flags,d.name);tale.condition(words,looked,holds);done(from(holds?b:c));return;}
   if(name==='fmov'||known.zero){done(from(b));return;}
-  const what=known.from?`L’intero ${held(b)} diventa un numero con la virgola: cambia la disposizione dei bit, non il valore.`:known.to?`Il numero ${held(b)} diventa l’intero ${out()}.`:name==='fcvt'?`Il numero passa da ${b.size*8} a ${a.size*8} bit: ${out()}.`:name==='fsqrt'?`L’unità per i numeri con la virgola calcola la radice di ${held(b)}: ${out()}.`:`L’unità per i numeri con la virgola trasforma ${held(b)} in ${out()}.`;
+  const what=known.from?it`L’intero ${held(b)} diventa un numero con la virgola: cambia la disposizione dei bit, non il valore.`:known.to?it`Il numero ${held(b)} diventa l’intero ${out()}.`:name==='fcvt'?it`Il numero passa da ${b.size*8} a ${a.size*8} bit: ${out()}.`:name==='fsqrt'?it`L’unità per i numeri con la virgola calcola la radice di ${held(b)}: ${out()}.`:it`L’unità per i numeri con la virgola trasforma ${held(b)} in ${out()}.`;
   compute(`${name==='fsqrt'?'√':''}${held(b)} → ${out()}`,[input(b)],what,{withFlags:false});void size;done('alu.r');
 }

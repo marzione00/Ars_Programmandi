@@ -2,6 +2,7 @@
 // origin before the destination, % in front of registers, $ in front of numbers, the size at the end of the
 // name of the instruction, addresses as distance(base,index,scale). Here a statement becomes the same statement
 // in the syntax of Intel, as tokens.
+import {it} from '../../i18n.mjs';
 import {instruction} from './isa.mjs';
 
 const REGISTER=/%(?:[re]?(?:[a-d]x|[sb]p|[sd]i)|[a-d][lh]|(?:[sb]p|[sd]i)l|r\d+[dwb]?|rip|[xy]mm\d+)\b/i;
@@ -15,7 +16,7 @@ export const isAtt=source=>!/^[ \t]*\.intel_syntax/m.test(source)&&REGISTER.test
 export function translate(word,parts,fail){
   let name=word,size='',from='';
   const extend=/^mov([sz])([bwl])([wlq])$/.exec(word);
-  if(extend&&parts.length===2){name=extend[2]==='l'?'movsxd':extend[1]==='s'?'movsx':'movzx';from=SIZES[extend[2]];if(word==='movzlq')fail('movzlq non esiste: movl su un registro a 32 bit azzera già la metà alta.');}
+  if(extend&&parts.length===2){name=extend[2]==='l'?'movsxd':extend[1]==='s'?'movsx':'movzx';from=SIZES[extend[2]];if(word==='movzlq')fail(it`movzlq non esiste: movl su un registro a 32 bit azzera già la metà alta.`);}
   else if(!parts.length&&Object.hasOwn(LONG,word))name=LONG[word];
   else if(word.startsWith('movabs'))name='mov';
   // movq is also the ordinary copy of 8 bytes, when no register xmm takes part.
@@ -33,7 +34,7 @@ function operand(list,{size,branch,fail}){
   let items=list,indirect=false;
   if(items[0]?.t==='*'){items=items.slice(1);indirect=true;}
   const first=items[0]?.t??'';
-  if(/^%[cdefgs]s$/i.test(first)&&items[1]?.t===':')fail('I segmenti come '+first+' servono ai thread e alle librerie: il simulatore non li ha.');
+  if(/^%[cdefgs]s$/i.test(first)&&items[1]?.t===':')fail(it`I segmenti come `+first+it` servono ai thread e alle librerie: il simulatore non li ha.`);
   if(first.startsWith('%')&&items.length===1)return [{t:first.slice(1)}];
   if(first==='$')return [...named(items.slice(1)),...items.slice(1)];
   if(first.startsWith('$'))return [{t:'offset'},{t:first.slice(1)},...items.slice(1)];

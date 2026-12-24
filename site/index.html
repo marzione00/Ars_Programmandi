@@ -11,18 +11,19 @@
 <meta name="description" content="Imparare a programmare nel browser: R, Python, C++, Java, assembly x86 e ARM, senza installare nulla.">
 <title>Ars Programmandi · Scegli il linguaggio</title>
 <link rel="license" href="https://creativecommons.org/licenses/by-nc-sa/4.0/">
+<link rel="alternate" hreflang="it" href="./"><link rel="alternate" hreflang="en" href="en/">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="assets/icon-192.png">
-<script src="assets/recover.js" integrity="sha384-iDCXiIRB8y5tntWjGs0212ZKt2BemSMnwKO/a2dPjqcbH1wg6cA0+PG/zZpbrCtx"></script>
+<script src="assets/recover.js" integrity="sha384-OkOCKTLAh4upZBBPLplmlh7l19KwZKnsvNVF8/jdan8GxMnmHBxqDf2pl5+4QVnO"></script>
 <script src="assets/guard.js" integrity="sha384-NNX8yWFrkSUz/P5Z1gHMy+qg2RC84uuCX2EbiOLVcYrgVMQ7H5/9TFRDnNslmqUP"></script>
 <script src="assets/theme.js" integrity="sha384-4vsUfm17SZEwgOstH2m81z2/5r8vL5Stv5Av4cL9CqHLjNe9qmFRBPUJuM+AjbtG"></script>
 <script src="assets/entry.js" integrity="sha384-UnfpgAn0qEscqB9EYbSlnR3DHlHNfrwqRVT2RU94uqRLfNcOkv6aWk3hr/f1f+as"></script>
 <link rel="stylesheet" href="assets/fonts.css" integrity="sha384-2fe4Cal4MPdVH6d2bqchMKDV4eU/t0CMkeVirBX6k7rpBObot8IEVi80UyNzCnbP">
-<link rel="stylesheet" href="assets/theme.css" integrity="sha384-llsye9RoM1a9CtxX32nRcnlcDfJXMFtUIQs5j6NihAjbVOzteWgBNNotlQJOmMSQ">
+<link rel="stylesheet" href="assets/theme.css" integrity="sha384-MWmLs95vYgEVCHHYo0RH2WS+eQK3Y31z6CLS2Lq74MxFkm7uSuiKsX0CCvkWZ22C">
 <link rel="stylesheet" href="assets/entry.css" integrity="sha384-GZ7NXe52sUh4cwIoezkhpe/0PM8I9JXL8KiS9nc7SlyQbC3LD0waSLLxO4QJpxv5">
 <link rel="stylesheet" href="assets/signature.css" integrity="sha384-mclxAVskH3kxN3LUFc3qXBb9FnitghQ9TNwFbUdjIGKaulj7Y4UlccKQTTbZcDTs">
-<script type="module" src="assets/entry.mjs" integrity="sha384-nDF4v5uUBofs+kcCr3KME1BDGH979dlsEduJzDO+cz5lfHELkPfMeY/tj5QSi4Yr"></script>
+<script type="module" src="assets/entry.mjs" integrity="sha384-8aLUaN8huMNUY2f1q/wR++neTeo9nQ1aHqYOk8afw8Mvw9GK2mIxWy+Op8sNXJSB"></script>
 <script defer src="assets/background.js" integrity="sha384-ZeYsmdJ/s4ylrTWPE8LwjbAu8uMv5KyM8PrYKFZ5S0ylT9vfGhFrJX7I5vrtbhzU"></script>
 </head>
 <body>
@@ -30,6 +31,7 @@
 <header class="top">
   <a class="brand" href="./" aria-current="page"><img src="assets/mark.svg" width="32" height="32" alt=""><span>Ars <strong>Programmandi</strong></span></a>
   <nav class="languages" aria-label="Laboratori"><a href="lab.html?linguaggio=r">R</a><a href="lab.html?linguaggio=python">Python</a><a href="lab.html?linguaggio=cpp">C++</a><a href="lab.html?linguaggio=java">Java</a><a href="lab.html?linguaggio=assembly">Assembly x86</a><a href="lab.html?linguaggio=arm">Assembly ARM</a></nav>
+  <a class="tongue" id="tongue" href="en/" hreflang="en" lang="en" title="English">EN</a>
   <button type="button" id="theme" class="quiet">Tema chiaro</button>
 </header>
 <main class="page">
@@ -37,6 +39,7 @@
     <div><h1>Ars <em>Programmandi</em></h1><p class="ask">Quale linguaggio vuoi usare?</p></div>
     <p class="lead">Ogni laboratorio contiene un editor, lezioni, esercizi ed esempi, e mostra al rallentatore qualunque programma tu scriva: le variabili, le istruzioni, la memoria, il sistema operativo, la scheda madre. I programmi vengono eseguiti sul tuo dispositivo, senza account e senza installare nulla.</p>
   </div>
+  <p id="english" class="again" lang="en" hidden><a class="button" href="en/" hreflang="en">This site is also available in English</a></p>
   <p id="again" class="again" hidden><a id="again-link" class="button primary" href="./">Riprendi</a></p>
   <ol id="scelta" class="choices">
     <li id="scelta-r">

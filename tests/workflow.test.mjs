@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {LOCALE,it,both,word} from '../site/assets/i18n.mjs';
 import vm from 'node:vm';
 import {cleanIde,cleanRegistry,validTitle} from '../site/assets/advanced.mjs';
 import {scriptName} from '../site/assets/core.mjs';
@@ -42,7 +43,7 @@ function harness({write,commit,execute}={}) {
   const $=id=>{if(!byId.has(id))byId.set(id,new Element());return byId.get(id);};
   const terminal=new Element();
   terminal.inert=false;
-  const ctx=vm.createContext({
+  const ctx=vm.createContext({LOCALE,it,both,word,
     console,Map,Promise,Error,cleanIde,cleanRegistry,validTitle,scriptName,checkScript,checkedState,boundedText,MAX_NOTEBOOK_IMAGES,MAX_CELL_IMAGES,MAX_IMAGE,WeakMap,omittedFigures:new WeakMap(),
     MAX_RMD_CELL,chunkInfo,cellHead,headInner,chunkHead,defaultYaml,missingPackage,
     installed:[],exclusive:async(label,fn)=>{try{await fn();}catch(error){logs.push(['install',error.message]);}},install:async()=>{},

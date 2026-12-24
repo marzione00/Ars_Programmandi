@@ -11,6 +11,7 @@
     const show = () => { const status = document.getElementById('status'); if (status) status.textContent = text; };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', show, {once: true}); else show();
   };
+  const english = document.documentElement.lang === 'en';
   let started = false;
   addEventListener('error', event => {
     const element = event.target;
@@ -22,11 +23,11 @@
     let last = Date.now();
     try { last = Number(sessionStorage.getItem(KEY)) || 0; } catch { /* without session storage there is no second attempt */ }
     if (Date.now() - last < PAUSE) {
-      say('Il laboratorio non si è caricato completamente. Chiudi tutte le schede del laboratorio e riaprilo.');
+      say(english ? 'The laboratory did not load completely. Close all its tabs and open it again.' : 'Il laboratorio non si è caricato completamente. Chiudi tutte le schede del laboratorio e riaprilo.');
       return;
     }
     try { sessionStorage.setItem(KEY, String(Date.now())); } catch { /* the reload below happens once anyway */ }
-    say('Aggiornamento del laboratorio in corso…');
+    say(english ? 'Updating the laboratory…' : 'Aggiornamento del laboratorio in corso…');
     const reload = () => location.reload();
     // The registration of this page only: other sites of the same origin keep their workers.
     workers.getRegistration().then(registration => registration && registration.unregister()).then(reload, reload);

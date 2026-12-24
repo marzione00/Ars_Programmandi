@@ -1,5 +1,6 @@
 // The values of a simulated processor as a reader finds them: an address with the name of the place where it
 // points, any other number in decimal. Every text about the processor writes them in this way.
+import {both,it} from '../../i18n.mjs';
 import {TEXT,DATA} from './text.mjs';
 import {STACK_TOP,EXIT,HEAP} from './computer.mjs';
 import {toDouble,toSingle,functionAt} from './library.mjs';
@@ -8,34 +9,34 @@ const STACK_LOW=STACK_TOP-(1n<<20n);
 export const hex=value=>'0x'+BigInt.asUintN(64,value).toString(16);
 // A number with the point, from its bits: 4 or 8 bytes; 16 when a register holds more than one.
 export const real=(bits,size)=>size===16?'0x'+bits.toString(16):String(size===4?Number(toSingle(bits).toPrecision(8)):toDouble(bits)).replace('-','−').replace('Infinity','∞');
-export const list=items=>items.length<2?items.join(''):items.slice(0,-1).join(', ')+' e '+items.at(-1);
-export const bytesText=n=>n===1?'un byte':n+' byte';
+export const list=items=>items.length<2?items.join(''):items.slice(0,-1).join(', ')+both(' e ',' and ')+items.at(-1);
+export const bytesText=n=>n===1?it`un byte`:n+it` byte`;
 // The last digits are enough to tell apart two addresses of the stack.
 export const brief=value=>'…'+BigInt.asUintN(64,value).toString(16).slice(-4);
 
 // Where an address points: the part of the memory and the closest label of the program.
 export function place(program,address){
-  if(address===EXIT)return {area:'istruzioni',name:'fine del programma'};
+  if(address===EXIT)return {area:'istruzioni',name:it`fine del programma`};
   if(address>=STACK_LOW&&address<STACK_TOP)return {area:'stack',name:'stack'};
   if(address>=HEAP&&address<HEAP+(1n<<26n))return {area:'heap',name:'heap'};
-  const outside=functionAt(address);if(outside)return {area:'istruzioni',name:outside+', nella libreria C'};
+  const outside=functionAt(address);if(outside)return {area:'istruzioni',name:outside+it`, nella libreria C`};
   // One position beyond the last value is where a pointer stops at the end of a loop.
   if(address>=DATA&&address<=DATA+BigInt(program.data.length)){
     let name='',at=-1n;
     for(const [label,where] of program.symbols)if(where>=DATA&&where<=address&&where>at){name=label.replace(/^.+(?=\.)/,'');at=where;}
-    return {area:'dati',name:at<0n?'dati':at===address?name:`${name} + ${address-at}`};
+    return {area:'dati',name:at<0n?it`dati`:at===address?name:`${name} + ${address-at}`};
   }
   const instruction=program.at.get(address);
   if(instruction){
     const label=[...program.symbols].find(([,where])=>where===address)?.[0].replace(/^.+(?=\.)/,''),{line}=instruction;
-    return {area:'istruzioni',name:label?`${label}, riga ${line}`:`riga ${line}`};
+    return {area:'istruzioni',name:label?it`${label}, riga ${line}`:it`riga ${line}`};
   }
   // The constants that the assembler of ARM keeps after the instructions, and the data written among them.
-  if(program.pool?.length&&address>=program.poolAt&&address<program.poolAt+BigInt(program.pool.length))return {area:'istruzioni',name:'costanti dopo le istruzioni'};
+  if(program.pool?.length&&address>=program.poolAt&&address<program.poolAt+BigInt(program.pool.length))return {area:'istruzioni',name:it`costanti dopo le istruzioni`};
   if(address>=TEXT&&address<program.end){
     let name='',at=-1n;
     for(const [label,where] of program.symbols)if(where>=TEXT&&where<=address&&where>at){name=label.replace(/^.+(?=\.)/,'');at=where;}
-    return {area:'istruzioni',name:at<0n?'fra le istruzioni':at===address?name:`${name} + ${address-at}`};
+    return {area:'istruzioni',name:at<0n?it`fra le istruzioni`:at===address?name:`${name} + ${address-at}`};
   }
   return null;
 }

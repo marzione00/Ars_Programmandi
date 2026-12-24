@@ -4,6 +4,7 @@
 // machine does: a mistake stops the module without an exception, or goes unnoticed. This pass adds the
 // checks to the bytecode, as calls to the methods of LabRuntime (java-support.mjs), so that a program
 // throws, and can catch, the same exceptions as with an ordinary Java.
+import {it} from '../../i18n.mjs';
 const SUPPORT='LabRuntime',INPUT='LabInput',REPLACED={'java/util/Scanner':'LabScanner','java/io/Console':'LabTerminal','java/nio/file/Files':'LabFiles','java/util/StringJoiner':'LabStringJoiner','java/util/MissingFormatArgumentException':'LabMissingFormatArgumentException'};
 // Classes the program creates through a class of the laboratory that extends them.
 const PARENTS={'java/lang/Thread':'LabThread'};
@@ -73,7 +74,7 @@ export class Pool{
     while(this.entries.length<count){
       const tag=reader.u1();
       if(tag===UTF8){const length=reader.u2();this.entries.push({tag,data:reader.take(length)});}
-      else{if(!SIZES[tag])throw Error('Costante sconosciuta nel file di classe: '+tag);this.entries.push({tag,data:reader.take(SIZES[tag])});if(tag===LONG||tag===DOUBLE)this.entries.push(null);}
+      else{if(!SIZES[tag])throw Error(it`Costante sconosciuta nel file di classe: `+tag);this.entries.push({tag,data:reader.take(SIZES[tag])});if(tag===LONG||tag===DOUBLE)this.entries.push(null);}
     }
   }
   write(writer){
@@ -86,7 +87,7 @@ export class Pool{
   member(i){const pair=this.index(i,2);return {owner:this.className(this.index(i)),name:this.text(this.index(pair)),type:this.text(this.index(pair,2))};}
   add(tag,data){
     const key=tag+':'+Array.from(data);
-    if(!this.known.has(key)){if(this.entries.length>=65000)throw Error('Classe troppo grande.');this.known.set(key,this.entries.push({tag,data})-1);}
+    if(!this.known.has(key)){if(this.entries.length>=65000)throw Error(it`Classe troppo grande.`);this.known.set(key,this.entries.push({tag,data})-1);}
     return this.known.get(key);
   }
   // Every mention of a class, in names and descriptors, becomes another class.
@@ -130,7 +131,7 @@ export function decode(code){
       out.push(item);continue;
     }
     if(op===196){const wide=reader.u1();out.push({at,op,raw:reader.take(wide===132?4:2),wide});continue;}
-    if(op>201)throw Error('Istruzione sconosciuta nel file di classe: '+op);
+    if(op>201)throw Error(it`Istruzione sconosciuta nel file di classe: `+op);
     const raw=reader.take(LENGTHS[op]);
     out.push(isBranch(op)?{at,op,target:at+((raw[0]<<8|raw[1])<<16>>16)}:op===200||op===201?{at,op,target:at+(raw[0]<<24|raw[1]<<16|raw[2]<<8|raw[3])}:{at,op,raw});
   }
@@ -270,10 +271,10 @@ function rewrite(pool,code,locals,isConstructor,handlers,type){
       else{writer.u4(item.pairs.length);for(const [key,target] of item.pairs)writer.u4(key,jump(target));}
     }else if(item.target!==undefined){
       const offset=jump(item.target);
-      if(item.op>=200)writer.u4(offset);else{if(offset<-32768||offset>32767)throw Error('Metodo troppo lungo per i controlli aggiunti.');writer.u2(offset&0xffff);}
+      if(item.op>=200)writer.u4(offset);else{if(offset<-32768||offset>32767)throw Error(it`Metodo troppo lungo per i controlli aggiunti.`);writer.u2(offset&0xffff);}
     }else{if(item.op===196)writer.u1(item.wide);writer.bytes(item.raw);}
   }
-  if(size>65535)throw Error('Metodo troppo lungo per i controlli aggiunti.');
+  if(size>65535)throw Error(it`Metodo troppo lungo per i controlli aggiunti.`);
   return {code:writer.done(),place,extra,levels};
 }
 

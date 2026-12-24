@@ -1,5 +1,6 @@
 // Assembly: the simulator runs in the page, in short turns, so that the program can be stopped, wait for
 // the keyboard and go forward or back one instruction at a time.
+import {it} from '../../i18n.mjs';
 import {DATA} from '../asm/text.mjs';
 import {Fault,STACK_TOP} from '../asm/computer.mjs';
 
@@ -83,7 +84,7 @@ export class AssemblyEngine{
     const {machine}=this,STATUS={finito:'ok',errore:'error',ingresso:'input',fermato:'stopped',limite:'limit',pausa:'pause',pronto:'pause'};
     return {
       status:STATUS[state],exit:machine.exitCode??(state==='errore'?139:0),steps:machine.steps,notices:machine.notices,
-      error:state==='errore'?machine.fault.message:state==='limite'?'Il programma ha scritto più di un milione di caratteri ed è stato fermato.':'',
+      error:state==='errore'?machine.fault.message:state==='limite'?it`Il programma ha scritto più di un milione di caratteri ed è stato fermato.`:'',
       line:state==='errore'?machine.fault.line:machine.instruction?.line??0,
       registers:Object.fromEntries(this.processor.names.map((name,i)=>[name,machine.regs[i]])),
       read:(label,length)=>{const at=machine.program.symbols.get(label);return at===undefined?null:machine.data.slice(Number(at-DATA),Number(at-DATA)+length);},

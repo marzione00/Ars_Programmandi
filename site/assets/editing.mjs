@@ -1,4 +1,5 @@
 // Editing and running code: pure helpers, no DOM. The R text below only parses; it never evaluates user code.
+import {it} from './i18n.mjs';
 import {rQuote,tokenize} from './core.mjs';
 
 const INDENT='  ';
@@ -82,9 +83,9 @@ const STATEMENT=`function(code,line) {
 export function statementExpression(code,line){return `base::as.character((${STATEMENT})(${rQuote(code)},${Number(line)}L))`;}
 // {from,to,next,state}: 1-based lines; state is ok, end (nothing to run), error or after-error.
 export function parseStatement(rows){
-  if(!Array.isArray(rows)||rows.length!==4||!['ok','end','error','after-error'].includes(rows[3]))throw Error('Risposta del parser non valida.');
+  if(!Array.isArray(rows)||rows.length!==4||!['ok','end','error','after-error'].includes(rows[3]))throw Error(it`Risposta del parser non valida.`);
   const [from,to,next]=rows.slice(0,3).map(Number);
-  if(![from,to,next].every(x=>Number.isSafeInteger(x)&&x>=0)||from>to)throw Error('Risposta del parser non valida.');
+  if(![from,to,next].every(x=>Number.isSafeInteger(x)&&x>=0)||from>to)throw Error(it`Risposta del parser non valida.`);
   return {from,to,next,state:rows[3]};
 }
 

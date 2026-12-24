@@ -22,8 +22,18 @@ PAGES = {
 }
 
 
-def update_sri():
+# The English pages are written by tools/english_pages.mjs and use the same files, one folder up.
+ENGLISH = {'index.html': 'en/index.html', 'crediti.html': 'en/credits.html', 'r.html': 'en/r.html', 'lab.html': 'en/lab.html'}
+
+
+def pages():
     for page, sources in PAGES.items():
+        yield page, '', sources
+        yield ENGLISH[page], '../', sources
+
+
+def update_sri():
+    for page, up, sources in pages():
         p = ROOT / page
         h = p.read_text(encoding='utf-8')
         for src in sources:
@@ -32,7 +42,7 @@ def update_sri():
             def replace(m):
                 return re.sub(r'\s+integrity="[^"]*"', '', m.group(0))[:-1] + ' integrity="' + sri(ROOT / src) + '">'
 
-            h, n = re.subn(rf'<{tag}\b[^>]*\b{attr}="{re.escape(src)}"[^>]*>', replace, h)
+            h, n = re.subn(rf'<{tag}\b[^>]*\b{attr}="{re.escape(up + src)}"[^>]*>', replace, h)
             assert n == 1, (page, src)
         p.write_text(h, encoding='utf-8')
 
@@ -43,7 +53,7 @@ def kept():
     worker = (ROOT / 'sw.js').read_text(encoding='utf-8')
     shell = re.search(r'const paths = \[(.*?)\];', worker, re.S).group(1)
     names = {name for name in re.findall(r"'([^']+)'", shell) if name != './'}
-    names |= {p.relative_to(ROOT).as_posix() for p in included() if re.match(r'(?:lab\.html$|assets/lab/|vendor/(?:clang|java|pyodide)/)', p.relative_to(ROOT).as_posix()) and p.suffix != '.md' or p.match('assets/lab/lessons/**/*.md') or p.match('assets/lab/examples/**/*.md')}
+    names |= {p.relative_to(ROOT).as_posix() for p in included() if re.match(r'(?:lab\.html$|en/|assets/(?:lab|en)/|vendor/(?:clang|java|pyodide)/)', p.relative_to(ROOT).as_posix()) and p.suffix != '.md' or p.match('assets/en/lessons/**/*.md') or p.match('assets/en/examples/**/*.md') or p.match('assets/lab/lessons/**/*.md') or p.match('assets/lab/examples/**/*.md')}
     return {name: base64.b64encode(hashlib.sha256((ROOT / name).read_bytes()).digest()).decode('ascii') for name in sorted(names)}
 
 
@@ -76,7 +86,7 @@ def main():
     if sums_text() not in (ROOT / 'sw.js').read_text(encoding='utf-8'):
         print('Impronte di sw.js non aggiornate', file=sys.stderr)
         return 1
-    for page, sources in PAGES.items():
+    for page, up, sources in pages():
         html = (ROOT / page).read_text(encoding='utf-8')
         for src in sources:
             if f'integrity="{sri(ROOT / src)}"' not in html:
@@ -84,9 +94,9 @@ def main():
                 return 1
         # Every local script and style sheet of the page must be in the list above.
         found = set(re.findall(r'<script\b[^>]*\bsrc="([^"]+)"', html)) | set(re.findall(r'<link rel="stylesheet" href="([^"]+)"', html))
-        if found != set(sources):
-            print('Risorse non controllate:', page, sorted(found ^ set(sources)), file=sys.stderr)
+        if found != {up + src for src in sources}:
+            print('Risorse non controllate:', page, sorted(found ^ {up + src for src in sources}), file=sys.stderr)
             return 1
-    print(f'PASS: SHA-256 di {len(actual)} file e SRI di {sum(map(len, PAGES.values()))} risorse locali coerenti')
+    print(f'PASS: SHA-256 di {len(actual)} file e SRI di {2 * sum(map(len, PAGES.values()))} risorse locali coerenti')
     return 0
 if __name__=='__main__': sys.exit(main())

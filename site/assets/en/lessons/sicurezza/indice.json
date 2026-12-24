@@ -1,0 +1,10 @@
+[
+  {"file":"01-di-chi-ci-si-fida.md","titolo":"Whom to trust","obiettivo":"Recognizing the point where a piece of data enters the program and checking it there.","simbolo":"gate"},
+  {"file":"02-oltre-il-confine.md","titolo":"Beyond the boundary of an array","obiettivo":"Understanding why writing one element too many is dangerous and how to avoid it.","simbolo":"memory"},
+  {"file":"03-numeri-che-traboccano.md","titolo":"Numbers that overflow","obiettivo":"Recognizing a calculation that goes beyond the maximum and the consequences of a wrong size.","simbolo":"alu"},
+  {"file":"04-quando-un-dato-diventa-un-comando.md","titolo":"When a piece of data becomes a command","obiettivo":"Understanding injections and keeping data separate from instructions.","simbolo":"terminale"},
+  {"file":"05-password-e-impronte.md","titolo":"Passwords and fingerprints","obiettivo":"Keeping a password without knowing it and comparing it without revealing it.","simbolo":"byte"},
+  {"file":"06-caso-e-cifratura.md","titolo":"Chance and encryption","obiettivo":"Distinguishing random numbers from unpredictable ones and seeing how a message is hidden.","simbolo":"puntatore"},
+  {"file":"07-fra-il-controllo-e-l-uso.md","titolo":"Between the check and the use","obiettivo":"Recognizing a check that no longer holds when it matters.","simbolo":"clock"},
+  {"file":"08-quando-qualcosa-va-storto.md","titolo":"When something goes wrong","obiettivo":"Failing safely, saying the right thing, trusting only what can be verified.","simbolo":"lente"}
+]

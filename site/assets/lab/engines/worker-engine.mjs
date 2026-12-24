@@ -3,11 +3,12 @@
 //
 // The worker starts from a blob, so the browser applies to it the security policy of the page: no site
 // other than this one, no code built from text. worker-host.mjs then removes the stored data from reach.
+import {LANG,it} from '../../i18n.mjs';
 const MAX_TEXT=1<<20;
 const text=value=>typeof value==='string'?value.slice(0,MAX_TEXT):'';
 
 // The user asked to stop while the engine was still being prepared.
-export class Stopped extends Error{constructor(){super('Avvio interrotto.');}}
+export class Stopped extends Error{constructor(){super(it`Avvio interrotto.`);}}
 
 export class WorkerEngine{
   #worker=null;#pending=null;#ready=null;#abandon=null;#next=0;
@@ -18,11 +19,11 @@ export class WorkerEngine{
   start(handlers={}){
     if(this.#ready)return this.#ready;
     const source=URL.createObjectURL(new Blob([`import(${JSON.stringify(this.module)}).then(()=>postMessage({type:'loaded'}),error=>postMessage({type:'broken',message:String(error?.message??error)}));`],{type:'text/javascript'}));
-    const worker=new Worker(source,{type:'module'});
+    const worker=new Worker(source,{type:'module',name:LANG});
     this.#worker=worker;
     worker.addEventListener('message',event=>this.#receive(worker,event.data));
-    worker.addEventListener('error',event=>{event.preventDefault?.();this.#fail(worker,Error('Il motore si è interrotto: '+(event.message||'file non raggiungibile o browser non compatibile')+'.'));});
-    const loaded=new Promise((resolve,reject)=>worker.addEventListener('message',({data})=>{if(data?.type==='loaded')resolve();if(data?.type==='broken')reject(Error('Il motore non si è avviato: '+text(data.message)));}));
+    worker.addEventListener('error',event=>{event.preventDefault?.();this.#fail(worker,Error(it`Il motore si è interrotto: `+(event.message||it`file non raggiungibile o browser non compatibile`)+'.'));});
+    const loaded=new Promise((resolve,reject)=>worker.addEventListener('message',({data})=>{if(data?.type==='loaded')resolve();if(data?.type==='broken')reject(Error(it`Il motore non si è avviato: `+text(data.message)));}));
     this.#ready=Promise.race([loaded,new Promise((_,reject)=>{this.#abandon=reject;})]).then(()=>this.#request('start',{},handlers)).then(answer=>{this.version=text(answer.version);return this;}).finally(()=>URL.revokeObjectURL(source));
     this.#ready.catch(()=>{if(this.#worker===worker)this.stop();});
     return this.#ready;
@@ -42,7 +43,7 @@ export class WorkerEngine{
     this.#abandon?.(new Stopped());this.#abandon=null;
   }
   #request(type,payload,handlers){
-    if(this.#pending)return Promise.reject(Error('Il motore sta già lavorando.'));
+    if(this.#pending)return Promise.reject(Error(it`Il motore sta già lavorando.`));
     return new Promise((resolve,reject)=>{
       const id=++this.#next;
       this.#pending={id,type,handlers,resolve,reject};
@@ -67,6 +68,6 @@ export class WorkerEngine{
       if(message.result?.broken)this.stop();
       pending.resolve(message.result??{});
     }
-    else if(message.type==='failure'){this.#pending=null;pending.reject(Error(text(message.message)||'Errore del motore.'));}
+    else if(message.type==='failure'){this.#pending=null;pending.reject(Error(text(message.message)||it`Errore del motore.`));}
   }
 }

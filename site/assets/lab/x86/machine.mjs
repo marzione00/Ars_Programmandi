@@ -1,17 +1,18 @@
 // An x86-64 processor with memory, stack and the few Linux services a first program needs. It executes
 // the instructions of assembler.mjs; nothing here touches the page or the network.
+import {it} from '../../i18n.mjs';
 import {REGISTER_NAMES,RSP} from './isa.mjs';
 import {functionAt} from '../asm/library.mjs';
 import {execute as executeVector} from './vector.mjs';
 import {Computer,Fault,hex,signed,M64,MASK,SIGN,STACK_TOP,EXIT} from '../asm/computer.mjs';
 
 const RAX=0,RCX=1,RDX=2,RBX=3,RBP=5,RSI=6,RDI=7;
-const ARCH={registers:32,floats:16,given:[RDI,RSI,RDX,RCX,8,9],spare:[RAX,RCX,RDX,RSI,RDI,8,9,10,11],stack:'rsp',sp:RSP,result:RAX,overrun:'ci sono più pop che push',said:'syscall',
+const ARCH={registers:32,floats:16,given:[RDI,RSI,RDX,RCX,8,9],spare:[RAX,RCX,RDX,RSI,RDI,8,9,10,11],stack:'rsp',sp:RSP,result:RAX,overrun:it`ci sono più pop che push`,said:'syscall',
   services:{0:'read',1:'write',2:'open',3:'close',8:'lseek',9:'mmap',11:'munmap',12:'brk',16:'ioctl',35:'nanosleep',39:'getpid',60:'exit',85:'creat',87:'unlink',96:'gettimeofday',201:'time',228:'clock_gettime',230:'clock_nanosleep',231:'exit_group',257:'openat',318:'getrandom'},
-  call:[RAX,RDI,RSI,RDX,10,8,9,RAX],names:['rax','rdi','rsi','rdx','r10','r8','r9'],offered:'fra gli altri 0 (read), 1 (write), 2 (open), 12 (brk) e 60 (exit)'};
+  call:[RAX,RDI,RSI,RDX,10,8,9,RAX],names:['rax','rdi','rsi','rdx','r10','r8','r9'],offered:it`fra gli altri 0 (read), 1 (write), 2 (open), 12 (brk) e 60 (exit)`};
 // The services of 32-bit programs, which 64-bit Linux still answers: other numbers, other registers.
 export const OLD={said:'int 0x80',width:4,services:{1:'exit',3:'read',4:'write',5:'open',6:'close',8:'creat',10:'unlink',13:'time',19:'lseek',20:'getpid',45:'brk',54:'ioctl',78:'gettimeofday',91:'munmap',162:'nanosleep',252:'exit_group',265:'clock_gettime',355:'getrandom'},
-  call:[RAX,RBX,RCX,RDX,RSI,RDI,RBP,RAX],names:['eax','ebx','ecx','edx','esi','edi','ebp'],offered:'fra gli altri 1 (exit), 3 (read), 4 (write) e 45 (brk)'};
+  call:[RAX,RBX,RCX,RDX,RSI,RDI,RBP,RAX],names:['eax','ebx','ecx','edx','esi','edi','ebp'],offered:it`fra gli altri 1 (exit), 3 (read), 4 (write) e 45 (brk)`};
 
 export class Machine extends Computer{
   constructor(program,options={}){
@@ -25,9 +26,9 @@ export class Machine extends Computer{
   flags(){const {cf,pf,af,zf,sf,of,df}=this;return {cf,pf,af,zf,sf,of,df};}
   // Why there is no instruction where the program has arrived.
   lost(){
-    if(this.executed?.name==='ret'&&this.program.hasStart&&this.program.symbols.has('_start')&&this.regs[RSP]===STACK_TOP-56n)return 'Il programma comincia da _start, che nessuno ha chiamato: ret non trova un punto a cui tornare. Per terminare serve la syscall exit: mov rax, 60, poi il codice in rdi, poi syscall.';
-    return this.pc===this.program.end?'L’esecuzione ha superato l’ultima istruzione. Un programma termina con la syscall exit (rax = 60), una funzione con ret.'
-      :this.amongData()??`L’esecuzione è saltata a ${hex(this.pc)}, che non è l’indirizzo di un’istruzione. Se è successo con ret, lo stack non era nello stato di partenza: ogni push deve avere la sua pop.`;
+    if(this.executed?.name==='ret'&&this.program.hasStart&&this.program.symbols.has('_start')&&this.regs[RSP]===STACK_TOP-56n)return it`Il programma comincia da _start, che nessuno ha chiamato: ret non trova un punto a cui tornare. Per terminare serve la syscall exit: mov rax, 60, poi il codice in rdi, poi syscall.`;
+    return this.pc===this.program.end?it`L’esecuzione ha superato l’ultima istruzione. Un programma termina con la syscall exit (rax = 60), una funzione con ret.`
+      :this.amongData()??it`L’esecuzione è saltata a ${hex(this.pc)}, che non è l’indirizzo di un’istruzione. Se è successo con ret, lo stack non era nello stato di partenza: ogni push deve avere la sua pop.`;
   }
   push(value,size=8){const address=BigInt.asUintN(64,this.regs[RSP]-BigInt(size));this.store(address,size,value);this.regs[RSP]=address;}
   pop(size=8){const value=this.load(this.regs[RSP],size);this.regs[RSP]+=BigInt(size);return value;}
@@ -149,9 +150,9 @@ export class Machine extends Computer{
       case 'cld':this.df=false;break;case 'std':this.df=true;break;
       case 'nop':case 'endbr64':break;
       case 'hlt':this.finish(0);break;
-      case 'int':if(a.value===3n)throw new Fault('trap','int 3 ferma il programma: Linux invia al processo il segnale SIGTRAP. Senza un debugger il programma termina.');if(a.value!==0x80n)throw new Fault('segfault',`int ${hex(a.value)} non è permesso a un programma: su Linux esiste soltanto int 0x80.`);this.serve(OLD);break;
+      case 'int':if(a.value===3n)throw new Fault('trap',it`int 3 ferma il programma: Linux invia al processo il segnale SIGTRAP. Senza un debugger il programma termina.`);if(a.value!==0x80n)throw new Fault('segfault',it`int ${hex(a.value)} non è permesso a un programma: su Linux esiste soltanto int 0x80.`);this.serve(OLD);break;
       case 'syscall':if(this.serve()!==null){this.regs[RCX]=this.pc;this.regs[11]=this.flagsWord();}break;
-      default:throw new Fault('illegal','Istruzione non disponibile nel simulatore: '+i.name+'.');
+      default:throw new Fault('illegal',it`Istruzione non disponibile nel simulatore: `+i.name+'.');
     }
   }
   // Where a jump leads. A place of the table of the library stands for its function.
@@ -165,12 +166,12 @@ export class Machine extends Computer{
   }
   divide(divisor,size,withSign){
     const bits=BigInt(size*8);
-    if(divisor===0n)throw new Fault('divide','Divisione per zero.');
+    if(divisor===0n)throw new Fault('divide',it`Divisione per zero.`);
     let dividend=size===1?this.getReg(RAX,2):this.getReg(RDX,size)<<bits|this.getReg(RAX,size),by=divisor;
     if(withSign){dividend=BigInt.asIntN(size*16,dividend);by=signed(divisor,size);}
     const quotient=dividend/by,rest=dividend%by;
     const fits=withSign?quotient>=-SIGN[size]&&quotient<SIGN[size]:quotient<=MASK[size];
-    if(!fits)throw new Fault('divide','Il quoziente non entra nel registro. '+(withSign?'Prima di idiv usa cqo (o cdq a 32 bit) per preparare rdx.':'Prima di div azzera rdx, per esempio con xor edx, edx.'));
+    if(!fits)throw new Fault('divide',it`Il quoziente non entra nel registro. `+(withSign?it`Prima di idiv usa cqo (o cdq a 32 bit) per preparare rdx.`:it`Prima di div azzera rdx, per esempio con xor edx, edx.`));
     const q=quotient&MASK[size],r=rest&MASK[size];
     if(size===1)this.setReg(RAX,2,r<<8n|q);else{this.setReg(RAX,size,q);this.setReg(RDX,size,r);}
   }

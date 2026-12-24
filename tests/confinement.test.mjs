@@ -1,3 +1,4 @@
+import {it} from '../site/assets/i18n.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,readdirSync} from 'node:fs';
@@ -304,7 +305,7 @@ test('the page starts the engine only through the confinement and asks about ref
   assert.ok(a>0&&b>a);
   const created=[],posted=[],logs=[],answers=[];
   class Worker{constructor(url,options){created.push([String(url),options]);this.listeners=[];}postMessage(data){posted.push(data);}addEventListener(type,listener){this.listeners.push([type,listener]);}}
-  const context=vm.createContext({Worker,URL,DOMException,String,BASE:'https://lab.example/Ars_Programmandi/vendor/webr/',MODULE:'https://lab.example/Ars_Programmandi/assets/app.mjs',siteOrigin,
+  const context=vm.createContext({it,LANG:'it',Worker,URL,DOMException,String,BASE:'https://lab.example/Ars_Programmandi/vendor/webr/',MODULE:'https://lab.example/Ars_Programmandi/assets/app.mjs',siteOrigin,
     location:{protocol:'https:'},purging:false,log:text=>logs.push(text),confirm:text=>{answers.push(text);return answers.length>1;}});
   vm.runInContext('globalThis.globalThis=globalThis;'+app.slice(a,b).replaceAll('import.meta.url','MODULE')+';globalThis.offerSites=offerSites;',context);
   const Locked=context.Worker;
@@ -314,7 +315,8 @@ test('the page starts the engine only through the confinement and asks about ref
   assert.equal(created.length,0);
   const worker=new Locked('https://lab.example/Ars_Programmandi/vendor/webr/webr-worker.js',{name:'webR'});
   assert.ok(worker instanceof Worker);
-  assert.deepEqual(created,[['https://lab.example/Ars_Programmandi/assets/r-worker.js',{name:'webR'}]]);
+  // The worker receives the language of the page as its name.
+  assert.deepEqual(created.map(([url,options])=>[url,{...options}]),[['https://lab.example/Ars_Programmandi/assets/r-worker.js',{name:'it'}]]);
   // The engine reports through messages that webR never sees; anything else passes untouched.
   const deliver=(target,data)=>{let stopped=false;for(const [type,listener] of target.listeners)if(type==='message')listener({data,stopImmediatePropagation(){stopped=true;}});return stopped;};
   const refused=site=>assert.equal(deliver(worker,{type:'lab-r-refused',site}),true);

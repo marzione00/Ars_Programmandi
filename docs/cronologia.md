@@ -2,6 +2,10 @@
 
 I percorsi citati nelle voci fino alla 4.3.0 sono quelli di allora: `assets/` e `vendor/` stavano nella cartella principale, oggi sono in `site/`. Il collaudo di ogni versione è in [collaudo/storico](collaudo/storico).
 
+## 5.0.0
+
+Il sito è in due lingue. Pagine, comandi, spiegazioni, messaggi, racconto delle esecuzioni, lezioni, esempi, commenti e uscite dei programmi esistono in italiano e in inglese; `IT` ed `EN` in alto portano alla stessa pagina nell’altra lingua. Le pagine inglesi stanno in `site/en/` e vengono ricavate da quelle italiane con `tools/english_pages.mjs`. `site/assets/i18n.mjs` sceglie i testi del codice, `site/assets/en/` contiene le traduzioni. Il lavoro salvato è comune alle due lingue. `tests/i18n.test.mjs` controlla che non manchi nessuna traduzione e che le due versioni di ogni lezione abbiano la stessa struttura; le prove nel browser eseguono anche i programmi in inglese.
+
 ## 4.4.0
 
 Il progetto ha una repository propria, `Ars_Programmandi`, con lo stesso nome del sito; prima si trovava in `R_Lab`, di cui conserva la storia. Il sito sta tutto in `site/`, la documentazione in `docs/`. Sul sito arriva soltanto `site/`: prove, strumenti e documenti, prima raggiungibili dal suo indirizzo, restano nella repository. La pubblicazione parte da un flusso che prima esegue i controlli. I lavori già salvati nel browser si ritrovano, perché l’origine del sito è la stessa.

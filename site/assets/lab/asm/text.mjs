@@ -1,5 +1,6 @@
 // The words of an assembly program and the values written in them, common to the assemblers of the
 // laboratories.
+import {it} from '../../i18n.mjs';
 export const TEXT=0x401000n,DATA=0x404000n;
 
 const ESCAPES={n:10,t:9,r:13,0:0,a:7,b:8,f:12,v:11,e:27};
@@ -15,17 +16,17 @@ export function tokens(line,style='nasm'){
     if(/\s/.test(c)){i++;continue;}
     if(c===';'){if(gnu){out.push({t:';'});i++;continue;}break;}
     if(gnu&&(c==='#'&&!arm||(c==='/'&&line[i+1]==='/')))break;
-    if(c==='#'&&!arm)throw Error('In NASM i commenti cominciano con ; e non con #.');
+    if(c==='#'&&!arm)throw Error(it`In NASM i commenti cominciano con ; e non con #.`);
     // A character for the GNU assembler: a quotation mark, one character, and the second mark when there is one.
     if(gnu&&c==="'"){
-      const found=/^'(?:\\(?:x([0-9a-f]{1,2})|([0-7]{1,3})|(.))|(.))'?/isu.exec(line.slice(i));if(!found)throw Error('Virgolette non chiuse.');
+      const found=/^'(?:\\(?:x([0-9a-f]{1,2})|([0-7]{1,3})|(.))|(.))'?/isu.exec(line.slice(i));if(!found)throw Error(it`Virgolette non chiuse.`);
       const [all,hex,octal,escape,plain]=found;
       out.push({t:'"',quote:c,bytes:hex?[parseInt(hex,16)]:octal?[parseInt(octal,8)&255]:escape&&Object.hasOwn(ESCAPES,escape)?[ESCAPES[escape]]:[...utf8.encode(escape??plain)]});i+=all.length;continue;
     }
     if(c==='"'||c==="'"||c==='`'){
       const escapes=c==='`'||gnu;let j=i+1;const bytes=[];
       for(;;){
-        if(j>=line.length)throw Error('Virgolette non chiuse.');
+        if(j>=line.length)throw Error(it`Virgolette non chiuse.`);
         if(line[j]===c)break;
         if(escapes&&line[j]==='\\'){
           const hex=/^x([0-9a-f]{1,2})/i.exec(line.slice(j+1)),octal=/^[0-7]{1,3}/.exec(line.slice(j+1));
@@ -86,30 +87,30 @@ class Expression{
     let left=this.parse(level+1);
     while(LEVELS[level].includes(this.peek())){
       const op=this.list[this.i++].t,right=this.parse(level+1);
-      if(['/','%','//','%%'].includes(op)&&right===0n)throw Error('Divisione per zero nell’espressione.');
-      if((op==='<<'||op==='>>')&&(right<0n||right>64n))throw Error('Spostamento non valido nell’espressione.');
+      if(['/','%','//','%%'].includes(op)&&right===0n)throw Error(it`Divisione per zero nell’espressione.`);
+      if((op==='<<'||op==='>>')&&(right<0n||right>64n))throw Error(it`Spostamento non valido nell’espressione.`);
       left={'|':()=>left|right,'^':()=>left^right,'&':()=>left&right,'<<':()=>left<<right,'>>':()=>(this.gnu?left:unsigned(left))>>right,'+':()=>left+right,'-':()=>left-right,'*':()=>left*right,'/':()=>this.gnu?left/right:unsigned(left)/unsigned(right),'%':()=>this.gnu?left%right:unsigned(left)%unsigned(right),'//':()=>left/right,'%%':()=>left%right}[op]();
     }
     return left;
   }
   unary(){
     const token=this.list[this.i++];
-    if(!token)throw Error('Manca un valore.');
+    if(!token)throw Error(it`Manca un valore.`);
     if(token.t==='-')return -this.unary();
     if(token.t==='+')return this.unary();
     if(token.t==='~')return ~this.unary();
-    if(token.t==='('){const value=this.parse();if(this.list[this.i++]?.t!==')')throw Error('Manca la parentesi chiusa.');return value;}
-    if(token.real!==undefined)throw Error('Un numero con la virgola si scrive nei dati, con '+(this.gnu?'.double o .float':'dq o dd')+'.');
-    if(token.t==='\"'){if(!token.bytes.length||token.bytes.length>8)throw Error('Qui serve un numero o un carattere, non una stringa.');return token.bytes.reduceRight((n,b)=>(n<<8n)|BigInt(b),0n);}
+    if(token.t==='('){const value=this.parse();if(this.list[this.i++]?.t!==')')throw Error(it`Manca la parentesi chiusa.`);return value;}
+    if(token.real!==undefined)throw Error(it`Un numero con la virgola si scrive nei dati, con `+(this.gnu?it`.double o .float`:it`dq o dd`)+'.');
+    if(token.t==='\"'){if(!token.bytes.length||token.bytes.length>8)throw Error(it`Qui serve un numero o un carattere, non una stringa.`);return token.bytes.reduceRight((n,b)=>(n<<8n)|BigInt(b),0n);}
     const value=number(token.t,this.style);
     if(value!==null)return value;
-    if(this.isRegister(token.t.toLowerCase()))throw Error('Il registro '+token.t+' non può stare in questa espressione.');
-    if(!/^[\w.$@?~\u00c0-\u024f]+$/.test(token.t))throw Error('Simbolo inatteso: '+token.t);
+    if(this.isRegister(token.t.toLowerCase()))throw Error(it`Il registro `+token.t+it` non può stare in questa espressione.`);
+    if(!/^[\w.$@?~\u00c0-\u024f]+$/.test(token.t))throw Error(it`Simbolo inatteso: `+token.t);
     return this.symbols(token.t);
   }
 }
 // symbols(name): the value of a name; dialect: {style, isRegister(name)}.
-export const calculate=(list,symbols,dialect)=>{const e=new Expression(list,symbols,dialect),value=e.parse();if(e.i<list.length)throw Error('Simbolo inatteso: '+(list[e.i].t==='\"'?'stringa':list[e.i].t));return value;};
+export const calculate=(list,symbols,dialect)=>{const e=new Expression(list,symbols,dialect),value=e.parse();if(e.i<list.length)throw Error(it`Simbolo inatteso: `+(list[e.i].t==='\"'?it`stringa`:list[e.i].t));return value;};
 export function split(list){
   const parts=[[]];let depth=0;
   for(const token of list){if(token.t==='['||token.t==='(')depth++;if(token.t===']'||token.t===')')depth--;if(token.t===','&&!depth)parts.push([]);else parts.at(-1).push(token);}

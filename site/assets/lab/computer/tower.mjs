@@ -1,5 +1,6 @@
 // A desktop computer: the motherboard with its processor, two modules of memory, a disk, the chipset and a
 // graphics card, and around it the power supply, the monitor and the keyboard.
+import {it} from '../../i18n.mjs';
 import {prism} from '../draw.mjs';
 import {Ground} from './solids.mjs';
 
@@ -50,9 +51,9 @@ export function tower(){
     ground:g,full:[98,128,1204,930],ghz:4,
     // name, where it is, where its plate stands in the whole view, what it is.
     labels:{
-      cpu:['Processore',[250,130,40],[718,304],'quattro nuclei'],ram:['RAM',[440,64,70],[992,420],'canale A, 16 GiB'],gpu:['Scheda grafica',[60,412,50],[148,772],'disegna i punti'],
-      ssd:['Disco SSD',[543,286,20],[930,792],'NVMe, 4 corsie'],chipset:['Chipset',[480,404,22],[768,948],'USB, suono, rete'],flash:['Firmware',[568,372,16],[900,876],'UEFI, 32 MiB'],vrm:['Regolatori',[300,44,26],[810,380],'da 12 V a 1,1 V'],
-      psu:['Alimentatore',[723,60,86],[1120,520],'da 230 V a 12 V'],monitor:['Schermo',[-130,130,186],[424,210],'60 immagini al secondo'],keyboard:['Tastiera',[400,600,2],[270,966],'USB'],
+      cpu:[it`Processore`,[250,130,40],[718,304],it`quattro nuclei`],ram:['RAM',[440,64,70],[992,420],it`canale A, 16 GiB`],gpu:[it`Scheda grafica`,[60,412,50],[148,772],it`disegna i punti`],
+      ssd:[it`Disco SSD`,[543,286,20],[930,792],it`NVMe, 4 corsie`],chipset:['Chipset',[480,404,22],[768,948],it`USB, suono, rete`],flash:['Firmware',[568,372,16],[900,876],'UEFI, 32 MiB'],vrm:[it`Regolatori`,[300,44,26],[810,380],it`da 12 V a 1,1 V`],
+      psu:[it`Alimentatore`,[723,60,86],[1120,520],it`da 230 V a 12 V`],monitor:[it`Schermo`,[-130,130,186],[424,210],it`60 immagini al secondo`],keyboard:[it`Tastiera`,[400,600,2],[270,966],'USB'],
     },
     routes:{
       inside:[[262,120,38],[284,124,37],[262,128,38]],coreL2:[[262,120,42],[284,124,41]],l2Core:[[284,124,41],[262,120,42]],coreL3:[[262,120,38],[262,170,34]],l3Core:[[246,176,34],[262,120,38]],

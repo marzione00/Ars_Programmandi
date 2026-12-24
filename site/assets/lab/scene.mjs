@@ -1,6 +1,7 @@
 // The drawing of the machine: memory, processor and screen as solids seen from above, in the style of the
 // symbols of the site, with flat labels where a value must be read. It shows one scene of story.mjs at a
 // time; the caller decides how much of the scene has passed.
+import {it} from '../i18n.mjs';
 import {DATA,TEXT} from './asm/text.mjs';
 import {STACK_TOP,EXIT} from './asm/computer.mjs';
 import {hex,place,real,short} from './asm/values.mjs';
@@ -11,7 +12,7 @@ export const PHASES=['Fetch','Decode','Execute','Memory','Write back','PC'];
 // Two arrangements: side by side, and one above the other for a phone or a narrow panel.
 const WIDE={width:880,height:492,chip:[648,14,1],trunk:398,port:[50,250],side:'right',slab:{x:74,k:1},
   plates:{istruzioni:{x:150,y:14,w:226,rows:6},dati:{x:150,y:186,w:226,rows:5},stack:{x:150,y:342,w:226,rows:6}},chars:25,
-  screen:[748,398,1.04],text:[13,16,5],formula:{x:424,y:384,w:262},ground:474,names:[['RAM',12,146],['istruzioni e dati insieme',12,161,true],['CPU',446,44],['bus',406,330,true]]};
+  screen:[748,398,1.04],text:[13,16,5],formula:{x:424,y:384,w:262},ground:474,names:[['RAM',12,146],[it`istruzioni e dati insieme`,12,161,true],['CPU',446,44],['bus',406,330,true]]};
 const TALL={width:400,height:496,chip:[212,196,.82],trunk:10,port:[0,190],side:'left',slab:{x:346,k:.62},
   plates:{istruzioni:{x:26,y:4,w:262,rows:4},dati:{x:26,y:88,w:180,rows:4,plain:true,chars:19},stack:{x:212,y:88,w:184,rows:4,plain:true,below:176,chars:20}},chars:29,
   screen:[316,446,.6],text:[9,24,3],formula:{x:4,y:452,w:226},ground:442,names:[['CPU',24,226],['RAM',330,80]]};
@@ -50,7 +51,7 @@ export class Scene{
     const flags=this.processor.flags.map(([key,name],k)=>{const x=34,y=8+k*24,lamp=part('flag:'+key,...prism(at,x,y,TOP,20,20,9),word('0',top(x+10,y+10,5.5)),word(name,top(x-11,y+19,3),'on-chip'));this.digits.set(key,lamp.children[3]);return lamp;});
     const alu=[[0,0],[42,0],[51,15],[60,0],[102,0],[80,56],[22,56]].map(([x,y])=>[x+126,y+182]),h=20;
     const body=part('alu',face('side-l',[top(...alu[6],h),top(...alu[5],h),top(...alu[5]),top(...alu[6])]),face('side-r',[top(...alu[4],h),top(...alu[5],h),top(...alu[5]),top(...alu[4])]),face('top',alu.map(point=>top(...point,h))),word('ALU',top(177,216,h-4),'on-big'));
-    const control=part('controllo',...prism(at,16,140,TOP,62,90,14),word('controllo',top(47,185,11),'on-big'));
+    const control=part('controllo',...prism(at,16,140,TOP,62,90,14),word(it`controllo`,top(47,185,11),'on-big'));
     this.instruction=s('text',{class:'on-control','text-anchor':'middle',x:round(top(47,185,11)[0]),y:round(top(47,185,11)[1]+15)});control.append(this.instruction);
     const lanes=s('path',{class:'lane',d:line([top(87,14),top(87,240)])+line([top(20,LANE-19),top(87,LANE-19)])+line([top(87,LANE),top(236,LANE)])});
     const shelves=Object.entries(plates).map(([name,plate])=>this.shelf(name,plate,slab,part));
@@ -66,7 +67,7 @@ export class Scene{
   }
   // One of the three parts of the memory in use: a solid and the plate where its content can be read.
   shelf(name,plate,{x,k},part){
-    const height=plate.rows*ROW+8,middle=plate.y+height/2,at=plane(x,middle-(name==='stack'?14:34)*k-4,k),TITLES={istruzioni:'Istruzioni',dati:'Dati',stack:'Stack, dalla cima'};
+    const height=plate.rows*ROW+8,middle=plate.y+height/2,at=plane(x,middle-(name==='stack'?14:34)*k-4,k),TITLES={istruzioni:it`Istruzioni`,dati:it`Dati`,stack:it`Stack, dalla cima`};
     const solid=part('ram:'+name);this.parts.set('ram-at:'+name,at);
     if(name!=='stack'){
       solid.append(...prism(at,0,0,0,84,72,16));
@@ -179,7 +180,7 @@ export class Scene{
       const label=s('g',{class:`tag ${colour(phase)}${done?' done':''}`},s('path',{class:'leader',d:line([[x,y-4],[x,up+20]])}),s('rect',{x:round(left),y:round(up),width,height:20}),s('text',{x:round(left+width/2),y:round(up+14.5),'text-anchor':'middle'},shown));if(this.gradual)appear(label);return label;
     }));
   }
-  compute(text){this.formula.lastChild.textContent=cut(text||'La ALU non lavora',Math.floor((this.layout.formula.w-12)/(13*MONO)));this.formula.classList.toggle('on',Boolean(text));this.formulaLine.classList.toggle('on',Boolean(text));}
+  compute(text){this.formula.lastChild.textContent=cut(text||it`La ALU non lavora`,Math.floor((this.layout.formula.w-12)/(13*MONO)));this.formula.classList.toggle('on',Boolean(text));this.formulaLine.classList.toggle('on',Boolean(text));}
 
   // The registers, the flags and the memory as they are once the parts in `done` have happened.
   content(machine,done,whole){
@@ -201,7 +202,7 @@ export class Scene{
     this.rows.stack.forEach((row,r)=>{
       const address=top+BigInt(r)*8n;if(address<low||address+8n>STACK_TOP){this.row(row,'','','');return;}
       const value=word(machine.stackView,Number(address-low),8),where=place(program,value);
-      this.row(row,'…'+hex(address).slice(-4)+' '+(where?.area==='istruzioni'?(row.chars<22?'→ ':'torna a ')+where.name.replace(/^.*, /,''):short(program,value)),address===regs[sp]?names[sp]:address===regs[fp]?names[fp]:'',address===regs[sp]?'top':'');
+      this.row(row,'…'+hex(address).slice(-4)+' '+(where?.area==='istruzioni'?(row.chars<22?'→ ':it`torna a `)+where.name.replace(/^.*, /,''):short(program,value)),address===regs[sp]?names[sp]:address===regs[fp]?names[fp]:'',address===regs[sp]?'top':'');
     });
     this.pile(Number((STACK_TOP-64n-top)/8n));
     // The last lines of the screen.
@@ -216,12 +217,12 @@ export class Scene{
     row.end.textContent=end;row.back.setAttribute('class','row '+mark);}
   // A line for each name of the program, in groups: the one used by the instruction is always there.
   dataRows(machine,byte,word){
-    const {program}=machine,size=program.data.length,rows=this.rows.dati,labels=[...program.symbols].filter(([,at])=>at>=DATA&&at<DATA+BigInt(size)).sort((a,b)=>a[1]<b[1]?-1:1),starts=labels.length?labels:size?[['dati',DATA]]:[];
+    const {program}=machine,size=program.data.length,rows=this.rows.dati,labels=[...program.symbols].filter(([,at])=>at>=DATA&&at<DATA+BigInt(size)).sort((a,b)=>a[1]<b[1]?-1:1),starts=labels.length?labels:size?[[it`dati`,DATA]]:[];
     const touched=[...(machine.last?.reads??[]),...(machine.last?.writes??[]).map(([,,,address])=>({address}))].map(item=>item.address).find(address=>address>=DATA&&address<DATA+BigInt(size))??(machine.last?.service?.bytes?machine.last.regs[machine.arch.call[2]]:undefined);
     const which=touched===undefined?-1:starts.findLastIndex(([,at])=>at<=touched),first=Math.max(0,Math.min(which-1,starts.length-rows.length));
     this.dataShown=[];
     rows.forEach((row,r)=>{
-      const item=starts[first+r];if(!item){this.row(row,!size&&!r?'nessun dato':'','','');return;}
+      const item=starts[first+r];if(!item){this.row(row,!size&&!r?it`nessun dato`:'','','');return;}
       const [label,at]=item,start=Number(at-DATA),end=first+r+1<starts.length?Number(starts[first+r+1][1]-DATA):size,cell=program.cells.get(start)??1,name=cut(label.replace(/^.+(?=\.)/,''),10),room=row.chars-name.length-1;
       const skip=which===first+r?Math.max(0,Math.floor((Number(touched-DATA)-start)/cell)-(cell>1?1:4)):0,parts=[];let used=0,k=start+skip*cell;
       // The element used by the instruction stands out from the others of the same name.

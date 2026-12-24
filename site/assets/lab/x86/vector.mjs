@@ -1,6 +1,7 @@
 // Numbers with the point on x86-64: the registers xmm, 16 bytes each, and the instructions that work on one number
 // (scalar, ss and sd) or on all those that a register holds (packed, ps and pd, and the integer ones). Names,
 // machine code, execution and story are here; the rest of the simulator only knows that they exist.
+import {both,it} from '../../i18n.mjs';
 import {toDouble,toSingle,fromDouble,fromSingle} from '../asm/library.mjs';
 import {Fault,signed} from '../asm/computer.mjs';
 
@@ -10,33 +11,33 @@ const M64=(1n<<64n)-1n,M128=(1n<<128n)-1n;
 
 // prefix, operation bytes, shapes (v register xmm, w the same or memory, r register, x register or memory, m memory,
 // i number), size: bytes of the operand in memory, unit: bytes of each number (0: only bits), one: a single number.
-const T={},add=(name,prefix,code,shape,size,unit,one,text,extra={})=>{T[name]={name,prefix,code:[0x0f,...[code].flat()],shape,size,unit,one,text,family:'vector',group:'Virgola mobile',...extra};};
-const KINDS=[['ss',0xf3,4,4,true,'numeri a precisione singola'],['sd',0xf2,8,8,true,'numeri a precisione doppia'],['ps',null,16,4,false,'quattro numeri a precisione singola, tutti insieme'],['pd',0x66,16,8,false,'due numeri a precisione doppia, tutti insieme']];
-for(const [name,code,verb] of [['add',0x58,'Somma'],['mul',0x59,'Moltiplica'],['sub',0x5c,'Sottrae dal primo il secondo:'],['min',0x5d,'Conserva il minore fra'],['div',0x5e,'Divide il primo per il secondo:'],['max',0x5f,'Conserva il maggiore fra'],['sqrt',0x51,'Calcola la radice quadrata del secondo operando:']])for(const [end,prefix,size,unit,one,what] of KINDS)add(name+end,prefix,code,'vw',size,unit,one,`${verb} ${what}.`,{does:name});
-for(const [name,code,does] of [['and',0x54,'AND'],['andn',0x55,'AND con il primo invertito'],['or',0x56,'OR'],['xor',0x57,'XOR']])for(const [end,prefix] of [['ps',null],['pd',0x66]])add(name+end,prefix,code,'vw',16,0,false,`${does} fra tutti i bit dei due registri.${name==='xor'?' Un registro con sé stesso dà zero.':''}`,{does:name});
-for(const [name,code] of [['pand',0xdb],['pandn',0xdf],['por',0xeb],['pxor',0xef]])add(name,0x66,code,'vw',16,0,false,`${name.slice(1).toUpperCase()} fra tutti i bit dei due registri.${name==='pxor'?' Un registro con sé stesso dà zero: è il modo più breve per azzerarlo.':''}`,{does:{pand:'and',pandn:'andn',por:'or',pxor:'xor'}[name]});
-for(const [name,code,size,does] of [['paddb',0xfc,1,'+'],['paddw',0xfd,2,'+'],['paddd',0xfe,4,'+'],['paddq',0xd4,8,'+'],['psubb',0xf8,1,'-'],['psubw',0xf9,2,'-'],['psubd',0xfa,4,'-'],['psubq',0xfb,8,'-'],['pmullw',0xd5,2,'*'],['pcmpeqb',0x74,1,'=='],['pcmpeqw',0x75,2,'=='],['pcmpeqd',0x76,4,'=='],['pcmpgtb',0x64,1,'>'],['pcmpgtw',0x65,2,'>'],['pcmpgtd',0x66,4,'>']])add(name,0x66,code,'vw',16,size,false,`${{'+':'Somma','-':'Sottrae','*':'Moltiplica','==':'Confronta, uguali o no,','>':'Confronta, maggiore o no,'}[does]} i ${16/size} interi da ${size*8} bit dei due registri.`,{integer:does});
-add('pmulld',0x66,[0x38,0x40],'vw',16,4,false,'Moltiplica i quattro interi da 32 bit dei due registri.',{integer:'*'});
-for(const [end,prefix,unit] of [['ss',null,4],['sd',0x66,8]])for(const [name,code] of [['ucomi',0x2e],['comi',0x2f]])add(name+end,prefix,code,'vw',unit,unit,true,'Confronta due numeri e scrive l’esito nei flag, come un confronto senza segno: dopo si usano ja, jb, je.',{compares:true});
+const T={},add=(name,prefix,code,shape,size,unit,one,text,extra={})=>{T[name]={name,prefix,code:[0x0f,...[code].flat()],shape,size,unit,one,text,family:'vector',group:it`Virgola mobile`,...extra};};
+const KINDS=[['ss',0xf3,4,4,true,it`numeri a precisione singola`],['sd',0xf2,8,8,true,it`numeri a precisione doppia`],['ps',null,16,4,false,it`quattro numeri a precisione singola, tutti insieme`],['pd',0x66,16,8,false,it`due numeri a precisione doppia, tutti insieme`]];
+for(const [name,code,verb] of [['add',0x58,it`Somma`],['mul',0x59,it`Moltiplica`],['sub',0x5c,it`Sottrae dal primo il secondo:`],['min',0x5d,it`Conserva il minore fra`],['div',0x5e,it`Divide il primo per il secondo:`],['max',0x5f,it`Conserva il maggiore fra`],['sqrt',0x51,it`Calcola la radice quadrata del secondo operando:`]])for(const [end,prefix,size,unit,one,what] of KINDS)add(name+end,prefix,code,'vw',size,unit,one,`${verb} ${what}.`,{does:name});
+for(const [name,code,does] of [['and',0x54,'AND'],['andn',0x55,it`AND con il primo invertito`],['or',0x56,'OR'],['xor',0x57,'XOR']])for(const [end,prefix] of [['ps',null],['pd',0x66]])add(name+end,prefix,code,'vw',16,0,false,it`${does} fra tutti i bit dei due registri.${name==='xor'?it` Un registro con sé stesso dà zero.`:''}`,{does:name});
+for(const [name,code] of [['pand',0xdb],['pandn',0xdf],['por',0xeb],['pxor',0xef]])add(name,0x66,code,'vw',16,0,false,it`${name.slice(1).toUpperCase()} fra tutti i bit dei due registri.${name==='pxor'?it` Un registro con sé stesso dà zero: è il modo più breve per azzerarlo.`:''}`,{does:{pand:'and',pandn:'andn',por:'or',pxor:'xor'}[name]});
+for(const [name,code,size,does] of [['paddb',0xfc,1,'+'],['paddw',0xfd,2,'+'],['paddd',0xfe,4,'+'],['paddq',0xd4,8,'+'],['psubb',0xf8,1,'-'],['psubw',0xf9,2,'-'],['psubd',0xfa,4,'-'],['psubq',0xfb,8,'-'],['pmullw',0xd5,2,'*'],['pcmpeqb',0x74,1,'=='],['pcmpeqw',0x75,2,'=='],['pcmpeqd',0x76,4,'=='],['pcmpgtb',0x64,1,'>'],['pcmpgtw',0x65,2,'>'],['pcmpgtd',0x66,4,'>']])add(name,0x66,code,'vw',16,size,false,it`${{'+':it`Somma`,'-':it`Sottrae`,'*':it`Moltiplica`,'==':it`Confronta, uguali o no,`,'>':it`Confronta, maggiore o no,`}[does]} i ${16/size} interi da ${size*8} bit dei due registri.`,{integer:does});
+add('pmulld',0x66,[0x38,0x40],'vw',16,4,false,it`Moltiplica i quattro interi da 32 bit dei due registri.`,{integer:'*'});
+for(const [end,prefix,unit] of [['ss',null,4],['sd',0x66,8]])for(const [name,code] of [['ucomi',0x2e],['comi',0x2f]])add(name+end,prefix,code,'vw',unit,unit,true,it`Confronta due numeri e scrive l’esito nei flag, come un confronto senza segno: dopo si usano ja, jb, je.`,{compares:true});
 for(const [end,prefix,unit] of [['ss',0xf3,4],['sd',0xf2,8]]){
-  add('cvtsi2'+end,prefix,0x2a,'vx',0,unit,true,`Trasforma un intero in un numero ${unit===4?'a precisione singola':'a precisione doppia'}.`,{from:'int'});
-  add('cvtt'+end+'2si',prefix,0x2c,'rw',unit,unit,true,'Trasforma un numero in un intero: la parte dopo la virgola si perde.',{to:'int',round:'trunc'});
-  add('cvt'+end+'2si',prefix,0x2d,'rw',unit,unit,true,'Trasforma un numero nell’intero più vicino.',{to:'int',round:'near'});
-  add('mov'+end,prefix,[0x10],'vw mv',unit,unit,true,`Copia un numero ${unit===4?'a precisione singola, 4 byte':'a precisione doppia, 8 byte'}.`,{copies:true,back:0x11});
+  add('cvtsi2'+end,prefix,0x2a,'vx',0,unit,true,it`Trasforma un intero in un numero ${unit===4?it`a precisione singola`:it`a precisione doppia`}.`,{from:'int'});
+  add('cvtt'+end+'2si',prefix,0x2c,'rw',unit,unit,true,it`Trasforma un numero in un intero: la parte dopo la virgola si perde.`,{to:'int',round:'trunc'});
+  add('cvt'+end+'2si',prefix,0x2d,'rw',unit,unit,true,it`Trasforma un numero nell’intero più vicino.`,{to:'int',round:'near'});
+  add('mov'+end,prefix,[0x10],'vw mv',unit,unit,true,it`Copia un numero ${unit===4?it`a precisione singola, 4 byte`:it`a precisione doppia, 8 byte`}.`,{copies:true,back:0x11});
 }
-add('cvtss2sd',0xf3,0x5a,'vw',4,8,true,'Trasforma un numero da precisione singola a doppia.',{from:'single'});add('cvtsd2ss',0xf2,0x5a,'vw',8,4,true,'Trasforma un numero da precisione doppia a singola: può perdere cifre.',{from:'double'});
-add('cvtps2pd',null,0x5a,'vw',8,8,false,'Trasforma due numeri da precisione singola a doppia.',{lanes:'s2d'});add('cvtpd2ps',0x66,0x5a,'vw',16,4,false,'Trasforma due numeri da precisione doppia a singola.',{lanes:'d2s'});
-add('cvtdq2ps',null,0x5b,'vw',16,4,false,'Trasforma quattro interi in numeri a precisione singola.',{lanes:'i2s'});add('cvttps2dq',0xf3,0x5b,'vw',16,4,false,'Trasforma quattro numeri in interi: la parte dopo la virgola si perde.',{lanes:'s2i'});add('cvtdq2pd',0xf3,0xe6,'vw',8,8,false,'Trasforma due interi in numeri a precisione doppia.',{lanes:'i2d'});
-for(const [name,prefix,code,back,unit] of [['movaps',null,0x28,0x29,4],['movapd',0x66,0x28,0x29,8],['movups',null,0x10,0x11,4],['movupd',0x66,0x10,0x11,8],['movdqa',0x66,0x6f,0x7f,0],['movdqu',0xf3,0x6f,0x7f,0]])add(name,prefix,code,'vw mv',16,unit,false,`Copia tutti i 16 byte di un registro xmm.${/^mov(?:a|dqa)/.test(name)?' In memoria l’indirizzo deve essere un multiplo di 16.':''}`,{copies:true,back,aligned:/^mov(?:a|dqa)/.test(name)});
-add('movd',0x66,0x6e,'vx xv',4,0,true,'Copia 32 bit fra un registro ordinario e uno xmm, senza trasformarli.',{bits:true});add('movq',0x66,0x6e,'vr rv vw mv',8,0,true,'Copia 64 bit fra un registro ordinario, la memoria e un registro xmm, senza trasformarli.',{bits:true});
-add('unpcklps',null,0x14,'vw',16,4,false,'Intreccia i due numeri bassi dei due registri.',{weave:[0,4,1,5]});add('unpckhps',null,0x15,'vw',16,4,false,'Intreccia i due numeri alti dei due registri.',{weave:[2,6,3,7]});
-add('unpcklpd',0x66,0x14,'vw',16,8,false,'Mette insieme i numeri bassi dei due registri.',{weave:[0,2]});add('unpckhpd',0x66,0x15,'vw',16,8,false,'Mette insieme i numeri alti dei due registri.',{weave:[1,3]});add('movlhps',null,0x16,'vv',16,8,false,'Copia la metà bassa del secondo registro in quella alta del primo.',{weave:[0,2]});add('movhlps',null,0x12,'vv',16,8,false,'Copia la metà alta del secondo registro in quella bassa del primo.',{weave:[3,1]});
-for(const [name,code,unit,weave] of [['punpcklbw',0x60,1,[0,16,1,17,2,18,3,19,4,20,5,21,6,22,7,23]],['punpcklwd',0x61,2,[0,8,1,9,2,10,3,11]],['punpckldq',0x62,4,[0,4,1,5]],['punpcklqdq',0x6c,8,[0,2]],['punpckhbw',0x68,1,[8,24,9,25,10,26,11,27,12,28,13,29,14,30,15,31]],['punpckhwd',0x69,2,[4,12,5,13,6,14,7,15]],['punpckhdq',0x6a,4,[2,6,3,7]],['punpckhqdq',0x6d,8,[1,3]]])add(name,0x66,code,'vw',16,unit,false,'Intreccia gli elementi dei due registri.',{weave,whole:true});
+add('cvtss2sd',0xf3,0x5a,'vw',4,8,true,it`Trasforma un numero da precisione singola a doppia.`,{from:'single'});add('cvtsd2ss',0xf2,0x5a,'vw',8,4,true,it`Trasforma un numero da precisione doppia a singola: può perdere cifre.`,{from:'double'});
+add('cvtps2pd',null,0x5a,'vw',8,8,false,it`Trasforma due numeri da precisione singola a doppia.`,{lanes:'s2d'});add('cvtpd2ps',0x66,0x5a,'vw',16,4,false,it`Trasforma due numeri da precisione doppia a singola.`,{lanes:'d2s'});
+add('cvtdq2ps',null,0x5b,'vw',16,4,false,it`Trasforma quattro interi in numeri a precisione singola.`,{lanes:'i2s'});add('cvttps2dq',0xf3,0x5b,'vw',16,4,false,it`Trasforma quattro numeri in interi: la parte dopo la virgola si perde.`,{lanes:'s2i'});add('cvtdq2pd',0xf3,0xe6,'vw',8,8,false,it`Trasforma due interi in numeri a precisione doppia.`,{lanes:'i2d'});
+for(const [name,prefix,code,back,unit] of [['movaps',null,0x28,0x29,4],['movapd',0x66,0x28,0x29,8],['movups',null,0x10,0x11,4],['movupd',0x66,0x10,0x11,8],['movdqa',0x66,0x6f,0x7f,0],['movdqu',0xf3,0x6f,0x7f,0]])add(name,prefix,code,'vw mv',16,unit,false,it`Copia tutti i 16 byte di un registro xmm.${/^mov(?:a|dqa)/.test(name)?it` In memoria l’indirizzo deve essere un multiplo di 16.`:''}`,{copies:true,back,aligned:/^mov(?:a|dqa)/.test(name)});
+add('movd',0x66,0x6e,'vx xv',4,0,true,it`Copia 32 bit fra un registro ordinario e uno xmm, senza trasformarli.`,{bits:true});add('movq',0x66,0x6e,'vr rv vw mv',8,0,true,it`Copia 64 bit fra un registro ordinario, la memoria e un registro xmm, senza trasformarli.`,{bits:true});
+add('unpcklps',null,0x14,'vw',16,4,false,it`Intreccia i due numeri bassi dei due registri.`,{weave:[0,4,1,5]});add('unpckhps',null,0x15,'vw',16,4,false,it`Intreccia i due numeri alti dei due registri.`,{weave:[2,6,3,7]});
+add('unpcklpd',0x66,0x14,'vw',16,8,false,it`Mette insieme i numeri bassi dei due registri.`,{weave:[0,2]});add('unpckhpd',0x66,0x15,'vw',16,8,false,it`Mette insieme i numeri alti dei due registri.`,{weave:[1,3]});add('movlhps',null,0x16,'vv',16,8,false,it`Copia la metà bassa del secondo registro in quella alta del primo.`,{weave:[0,2]});add('movhlps',null,0x12,'vv',16,8,false,it`Copia la metà alta del secondo registro in quella bassa del primo.`,{weave:[3,1]});
+for(const [name,code,unit,weave] of [['punpcklbw',0x60,1,[0,16,1,17,2,18,3,19,4,20,5,21,6,22,7,23]],['punpcklwd',0x61,2,[0,8,1,9,2,10,3,11]],['punpckldq',0x62,4,[0,4,1,5]],['punpcklqdq',0x6c,8,[0,2]],['punpckhbw',0x68,1,[8,24,9,25,10,26,11,27,12,28,13,29,14,30,15,31]],['punpckhwd',0x69,2,[4,12,5,13,6,14,7,15]],['punpckhdq',0x6a,4,[2,6,3,7]],['punpckhqdq',0x6d,8,[1,3]]])add(name,0x66,code,'vw',16,unit,false,it`Intreccia gli elementi dei due registri.`,{weave,whole:true});
 // Half of a register from and to the memory: at says which one.
-for(const [name,prefix,code,at] of [['movlpd',0x66,0x12,0],['movhpd',0x66,0x16,1],['movlps',null,0x12,0],['movhps',null,0x16,1]])add(name,prefix,code,'vm mv',8,8,false,`Copia 8 byte fra la memoria e la metà ${at?'alta':'bassa'} di un registro xmm; l’altra metà resta com’è.`,{half:at,back:code+1});
-add('haddps',0xf2,0x7c,'vw',16,4,false,'Somma a due a due i numeri vicini di ciascun registro.',{pairs:true});add('haddpd',0x66,0x7c,'vw',16,8,false,'Somma i due numeri di ciascun registro.',{pairs:true});
-add('shufps',null,0xc6,'vwi',16,4,false,'Sceglie quattro numeri fra quelli dei due registri, secondo i bit dell’ultimo operando.',{pick:true});add('pshufd',0x66,0x70,'vwi',16,4,false,'Copia quattro numeri nell’ordine scelto dall’ultimo operando.',{pick:true});
-add('roundsd',0x66,[0x3a,0x0b],'vwi',8,8,true,'Arrotonda: 0 al più vicino, 1 verso il basso, 2 verso l’alto, 3 verso lo zero.',{rounds:true});add('roundss',0x66,[0x3a,0x0a],'vwi',4,4,true,'Arrotonda: 0 al più vicino, 1 verso il basso, 2 verso l’alto, 3 verso lo zero.',{rounds:true});
+for(const [name,prefix,code,at] of [['movlpd',0x66,0x12,0],['movhpd',0x66,0x16,1],['movlps',null,0x12,0],['movhps',null,0x16,1]])add(name,prefix,code,'vm mv',8,8,false,it`Copia 8 byte fra la memoria e la metà ${at?it`alta`:it`bassa`} di un registro xmm; l’altra metà resta com’è.`,{half:at,back:code+1});
+add('haddps',0xf2,0x7c,'vw',16,4,false,it`Somma a due a due i numeri vicini di ciascun registro.`,{pairs:true});add('haddpd',0x66,0x7c,'vw',16,8,false,it`Somma i due numeri di ciascun registro.`,{pairs:true});
+add('shufps',null,0xc6,'vwi',16,4,false,it`Sceglie quattro numeri fra quelli dei due registri, secondo i bit dell’ultimo operando.`,{pick:true});add('pshufd',0x66,0x70,'vwi',16,4,false,it`Copia quattro numeri nell’ordine scelto dall’ultimo operando.`,{pick:true});
+add('roundsd',0x66,[0x3a,0x0b],'vwi',8,8,true,it`Arrotonda: 0 al più vicino, 1 verso il basso, 2 verso l’alto, 3 verso lo zero.`,{rounds:true});add('roundss',0x66,[0x3a,0x0a],'vwi',4,4,true,it`Arrotonda: 0 al più vicino, 1 verso il basso, 2 verso l’alto, 3 verso lo zero.`,{rounds:true});
 
 export const NAMES=Object.keys(T);
 // movsd without operands is an instruction on strings.
@@ -47,15 +48,15 @@ const letters={v:o=>o.vector,w:o=>o.vector||o.kind==='mem',m:o=>o.kind==='mem',r
 export function check(known,ops,fail){
   const shape=known.shape.split(' ').find(form=>form.length===ops.length&&[...form].every((letter,k)=>letters[letter](ops[k])));
   if(!shape){
-    if(ops.some(o=>o.kind==='imm')&&!known.shape.includes('i'))fail(`${known.name} non accetta un numero scritto nell’istruzione: mettilo nella sezione .data, per esempio x dq 1.5, e poi ${known.name} ${ops[0]?.name??'xmm0'}, [x].`);
-    if(ops.filter(o=>o.kind==='mem').length>1)fail('Due operandi in memoria nella stessa istruzione non sono ammessi: passa da un registro.');
-    fail(`${known.name} si usa con i registri xmm. Per passare da un registro ordinario a uno xmm servono movq, movd o cvtsi2sd.`);
+    if(ops.some(o=>o.kind==='imm')&&!known.shape.includes('i'))fail(it`${known.name} non accetta un numero scritto nell’istruzione: mettilo nella sezione .data, per esempio x dq 1.5, e poi ${known.name} ${ops[0]?.name??'xmm0'}, [x].`);
+    if(ops.filter(o=>o.kind==='mem').length>1)fail(it`Due operandi in memoria nella stessa istruzione non sono ammessi: passa da un registro.`);
+    fail(it`${known.name} si usa con i registri xmm. Per passare da un registro ordinario a uno xmm servono movq, movd o cvtsi2sd.`);
   }
   const whole=ops.find(o=>o.kind==='reg'&&!o.vector),place=ops.find(o=>o.kind==='mem');
   // The size of the ordinary register, or the one written in front of the address.
   const size=known.name==='movd'?whole?.size===8?8:4:known.name==='movq'?8:known.from==='int'?whole?.size??place?.size??0:known.size;
-  if(!size)fail('Dimensione ambigua: scrivi dword o qword davanti all’indirizzo.');
-  if(place){if(place.size&&place.size!==size&&!(known.size===16))fail(`${known.name} legge o scrive ${size} byte in memoria, non ${place.size}.`);place.size=size;}
+  if(!size)fail(it`Dimensione ambigua: scrivi dword o qword davanti all’indirizzo.`);
+  if(place){if(place.size&&place.size!==size&&!(known.size===16))fail(it`${known.name} legge o scrive ${size} byte in memoria, non ${place.size}.`);place.size=size;}
   return {size,shape};
 }
 
@@ -88,7 +89,7 @@ function numbers(does,x,y,unit){
 }
 export function execute(m,i){
   const {known,ops:[a,b,c],size,shape}=i,{unit}=known,whole=o=>m.regs[o.reg]|m.high[o.reg-FIRST]<<64n;
-  const align=at=>{if((known.aligned||!known.one&&!known.copies)&&size===16&&at&15n)throw new Fault('segfault',`${i.name} richiede in memoria un indirizzo multiplo di 16, e 0x${at.toString(16)} non lo è. Con dati non allineati si usa movups.`);return at;};
+  const align=at=>{if((known.aligned||!known.one&&!known.copies)&&size===16&&at&15n)throw new Fault('segfault',it`${i.name} richiede in memoria un indirizzo multiplo di 16, e 0x${at.toString(16)} non lo è. Con dati non allineati si usa movups.`);return at;};
   const from=o=>{if(o.vector)return whole(o);const at=align(m.address(o));return size===16?m.load(at,8)|m.load(at+8n,8)<<64n:m.load(at,size);};
   const set=(o,value,kind)=>m.vector(o.reg-FIRST,value&M64,kind,value>>64n&M64);
   // Only the lower number changes; the rest of the register stays as it was.
@@ -132,7 +133,7 @@ export function execute(m,i){
     set(a,known.lanes==='s2d'?join(four.slice(0,2).map(widen),8):known.lanes==='d2s'?join(two.map(narrow),4):known.lanes==='i2s'?join(wholes.map(value=>fromSingle(value)),4):known.lanes==='i2d'?join(wholes.slice(0,2).map(fromDouble),8)
       :join(four.map(part=>{const value=Math.trunc(toSingle(part));return BigInt.asUintN(32,Number.isFinite(value)&&value>=-(2**31)&&value<2**31?BigInt(value):-(2n**31n));}),4),16);return;
   }
-  throw new Fault('illegal','Istruzione non disponibile nel simulatore: '+i.name+'.');
+  throw new Fault('illegal',it`Istruzione non disponibile nel simulatore: `+i.name+'.');
 }
 // Between the two precisions; a number that is not one keeps its bits.
 const widen=bits=>{const value=toSingle(bits);return Number.isNaN(value)?(bits>>31n&1n)<<63n|0x7ff8000000000000n|(bits&0x3fffffn)<<29n:fromDouble(value);};
@@ -150,19 +151,19 @@ export function tell(tale,machine,i){
   const text=(bits,n=unit)=>{const value=read(bits,n);return String(n===4?Number(value.toPrecision(8)):value).replace('-','−');};
   const held=o=>o.vector?text(regs[o.reg]&(1n<<BigInt(8*unit))-1n):o.kind==='reg'?S(regs[o.reg],o.size):'',got=()=>reads[0]&&(unit&&known.from!=='int'&&size<=8?text(reads[0].value,size):S(reads[0].value,reads[0].size));
   const value=o=>o.kind==='mem'?got():held(o),from=o=>o.kind==='mem'?'porta':reg(o.reg);void flags;void was;
-  if(reads.length)fetchData(reads[0],size===16?`La RAM riceve l’indirizzo ${L(reads[0].address)} e risponde con 16 byte.`:`La RAM riceve l’indirizzo ${L(reads[0].address)} e risponde con ${size} byte: ${got()}.`);
-  if(shape==='mv'||(known.bits&&a.kind==='mem')){storeData(writes[0],reg(b.reg),size===16?`Scrive 16 byte nella RAM a partire da ${L(writes[0].address)}.`:`Scrive ${held(b)} nella RAM all’indirizzo ${L(writes[0].address)}, ${size} byte.`);return;}
+  if(reads.length)fetchData(reads[0],size===16?it`La RAM riceve l’indirizzo ${L(reads[0].address)} e risponde con 16 byte.`:it`La RAM riceve l’indirizzo ${L(reads[0].address)} e risponde con ${size} byte: ${got()}.`);
+  if(shape==='mv'||(known.bits&&a.kind==='mem')){storeData(writes[0],reg(b.reg),size===16?it`Scrive 16 byte nella RAM a partire da ${L(writes[0].address)}.`:it`Scrive ${held(b)} nella RAM all’indirizzo ${L(writes[0].address)}, ${size} byte.`);return;}
   const done=()=>writeBack([{r:a.reg,from:known.copies||known.bits||known.half!==undefined?from(b):'alu.r'}]);
   if(known.copies||known.bits||known.half!==undefined){done();return;}
-  if(known.compares){compute(`${held(a)} con ${value(b)}`,[{from:reg(a.reg),tag:held(a)},{from:from(b),tag:value(b)}],`L’unità per i numeri con la virgola confronta ${held(a)} e ${value(b)} e scrive l’esito nei flag, come se fossero senza segno.`);return;}
+  if(known.compares){compute(it`${held(a)} con ${value(b)}`,[{from:reg(a.reg),tag:held(a)},{from:from(b),tag:value(b)}],it`L’unità per i numeri con la virgola confronta ${held(a)} e ${value(b)} e scrive l’esito nei flag, come se fossero senza segno.`);return;}
   if(known.from==='int'||known.to==='int'||known.from){
     const given=known.from==='single'?text(b.kind==='mem'?reads[0].value:regs[b.reg]&0xffffffffn,4):known.from==='double'?text(b.kind==='mem'?reads[0].value:regs[b.reg],8):value(b),out=a.vector?text(after[a.reg]&(1n<<BigInt(8*unit))-1n):S(after[a.reg],a.size);
-    compute(`${given} → ${out}`,[{from:from(b),tag:given}],known.to==='int'?`Il numero ${given} diventa l’intero ${out}${known.round==='trunc'?': la parte dopo la virgola si perde':', il più vicino'}.`:known.from==='int'?`L’intero ${given} diventa un numero con la virgola: cambia la disposizione dei bit, non il valore.`:`Il numero passa da ${known.from==='single'?'32 a 64':'64 a 32'} bit: ${out}.`,{withFlags:false});done();return;
+    compute(`${given} → ${out}`,[{from:from(b),tag:given}],known.to==='int'?it`Il numero ${given} diventa l’intero ${out}${known.round==='trunc'?it`: la parte dopo la virgola si perde`:it`, il più vicino`}.`:known.from==='int'?it`L’intero ${given} diventa un numero con la virgola: cambia la disposizione dei bit, non il valore.`:it`Il numero passa da ${known.from==='single'?both('32 a 64','32 to 64'):both('64 a 32','64 to 32')} bit: ${out}.`,{withFlags:false});done();return;
   }
   if(known.does&&unit&&known.one){
     const out=text(after[a.reg]&(1n<<BigInt(8*unit))-1n),formula=known.does==='sqrt'?`√${value(b)}`:SIGN[known.does].length>1?`${SIGN[known.does]}(${held(a)}, ${value(b)})`:`${held(a)} ${SIGN[known.does]} ${value(b)}`;
-    compute(`${formula} = ${out}`,known.does==='sqrt'?[{from:from(b),tag:value(b)}]:[{from:reg(a.reg),tag:held(a)},{from:from(b),tag:value(b)}],`L’unità per i numeri con la virgola calcola ${formula} = ${out}. I flag non cambiano.`,{withFlags:false});done();return;
+    compute(`${formula} = ${out}`,known.does==='sqrt'?[{from:from(b),tag:value(b)}]:[{from:reg(a.reg),tag:held(a)},{from:from(b),tag:value(b)}],it`L’unità per i numeri con la virgola calcola ${formula} = ${out}. I flag non cambiano.`,{withFlags:false});done();return;
   }
-  compute(known.does==='xor'&&a===b?'tutti i bit a 0':name,[{from:reg(a.reg),tag:a.name},...(b.kind==='mem'?[{from:'porta',tag:'16 byte'}]:[{from:reg(b.reg),tag:b.name}])],/^p?xor/.test(name)&&a.reg===b.reg?`${a.name} con sé stesso: ogni bit diventa 0, e il registro contiene il numero 0.`:unit&&!known.one?`Una sola istruzione lavora su ${16/unit} numeri affiancati, ciascuno per conto proprio.`:'I bit dei due operandi si combinano posto per posto.',{withFlags:false});
+  compute(known.does==='xor'&&a===b?it`tutti i bit a 0`:name,[{from:reg(a.reg),tag:a.name},...(b.kind==='mem'?[{from:'porta',tag:it`16 byte`}]:[{from:reg(b.reg),tag:b.name}])],/^p?xor/.test(name)&&a.reg===b.reg?it`${a.name} con sé stesso: ogni bit diventa 0, e il registro contiene il numero 0.`:unit&&!known.one?it`Una sola istruzione lavora su ${16/unit} numeri affiancati, ciascuno per conto proprio.`:it`I bit dei due operandi si combinano posto per posto.`,{withFlags:false});
   done();
 }

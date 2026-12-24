@@ -12,12 +12,20 @@ import {VOICES} from '../assets/lab/trace/voice.mjs';
 import {Board} from '../assets/lab/trace/board.mjs';
 import {PROGRAMS} from './execution-programs.mjs';
 import {Lens} from '../assets/lab/lens/lens.mjs';
+import {EN,both} from '../assets/i18n.mjs';
+import {ITALIAN} from './italian.mjs';
+
+// Where the contents are, for a page of either language. In English no sentence may have Italian words left;
+// one example takes the letter è as a character.
+const CONTENTS=new URL(both('../assets/lab/','../assets/en/'),import.meta.url).href;
+const italian=text=>EN&&ITALIAN.exec(text.replace(/è(?=['"]|\s+(?:c3|\d))|(?<=['"])è/g,''));
+const PREPARING=both('Preparo le istruzioni','Preparing the instructions'),SILENT=both(/Un’istruzione di servizio|non sono disponibili/,/A service instruction|The instructions are not available/);
 
 // The lessons of a language, those common to all of them included, and then its collection of examples: a theme
 // has the shape of a lesson without exercises.
 const R={id:'r',name:'R',file:'script.R',extensions:['R']};
 async function lessonsOf(language,only=''){
-  const get=async path=>{const answer=await fetch('assets/lab/lessons/'+path);if(!answer.ok)throw Error(path+' non raggiungibile');return answer.text();},out=[];
+  const get=async path=>{const answer=await fetch(CONTENTS+'lessons/'+path);if(!answer.ok)throw Error(path+' non raggiungibile');return answer.text();},out=[];
   for(const folder of [language.id,'calcolatore','sicurezza'])for(const {file,titolo} of JSON.parse(await get(folder+'/indice.json'))){
     const name=(folder===language.id?'':folder+'/')+file;if(!name.includes(only))continue;
     out.push({name,titolo,lesson:readLesson(await get(folder+'/'+file),language,name.replace('/','-').slice(0,-3))});
@@ -44,11 +52,11 @@ export async function look(lens,steps,code=''){
       if(name===views[0]){lens.show(view);turn++;}
       if(PARTS.includes(name)&&PARTS.indexOf(name)%4!==turn%4)continue;
       lens.choose(name);
-      for(let wait=0;/Preparo le istruzioni/.test(lens.body.textContent)&&wait<600;wait++)await new Promise(resolve=>setTimeout(resolve,50));
+      for(let wait=0;lens.body.textContent.includes(PREPARING)&&wait<600;wait++)await new Promise(resolve=>setTimeout(resolve,50));
       if(lens.drawings[name]&&lens.body.querySelector('svg')){for(const time of [0,.13,.31,.5,.72,.97])lens.pass(time);const all=lens.body.querySelector('svg').outerHTML,drawn=clean(written.includes(name)?all.replace(/>[^<]*</g,'><'):all),odd=/undefined|NaN|\[object/.exec(drawn.replace(/&quot;|undefined(?=[^<]*<\/text>)/g,''));if(odd)throw Error(`disegno ${name}, passo ${k}: ${drawn.slice(Math.max(0,odd.index-150),odd.index+100)}`);lens.rest();}
       const scenes=name==='perche'?view.scenes.map((_,i)=>i):[-1];
       for(const index of scenes){
-        lens.scene(index);const text=clean(lens.body.innerText),odd=/undefined|\[object|NaN(?=%| (?:byte|bit|cicli|passaggi|volte|accessi|istruzioni))|Infinity|Un’istruzione di servizio|non sono disponibili/.exec(text);
+        lens.scene(index);const text=clean(lens.body.innerText),odd=/undefined|\[object|NaN(?=%| (?:byte|bit|cicli|passaggi|volte|accessi|istruzioni|cycles|steps|times|accesses|instructions))|Infinity/.exec(text)??SILENT.exec(text)??italian(text);
         if(odd||!text.trim())throw Error(`vista ${name}, passo ${k}: ${text.slice(Math.max(0,(odd?.index??0)-120),(odd?.index??0)+160)||'vuota'}`);
       }
     }
@@ -107,7 +115,8 @@ export async function follow(id,only=''){
     examplesOf(lesson).forEach((example,i)=>programs.push({...example,name:`${file}, esempio ${i+1}`,collection}));
     for(const {id:name,solution,files} of lesson.exercises)programs.push({name:`${file}, ${name}`,code:solution,files,input});
   }
-  programs.push(...PROGRAMS[id]);
+  // The difficult programs have names and texts in Italian.
+  if(!EN)programs.push(...PROGRAMS[id]);
   const boards=drawings(),scripts=id==='r';
   for(const {name,code,files={},input='',collection,expected} of programs){
     if(!name.includes(only))continue;
@@ -152,7 +161,7 @@ export function draw(recording,tale,boards,strange=/undefined|NaN|\[object/){
   for(let n=recording.first;n<=recording.last;n++){
     const scenes=tale.scenes(n),state=recording.state(n);
     if(n>recording.first&&!scenes.length)throw Error(`passaggio ${n}: nessuna scena`);
-    for(const scene of scenes)if(strange.test(scene.text+scene.formula+JSON.stringify(scene.moves)))throw Error(`passaggio ${n}: ${scene.text} {${scene.formula}}`);
+    for(const scene of scenes)if(strange.test(scene.text+scene.formula+JSON.stringify(scene.moves))||italian(scene.text))throw Error(`passaggio ${n}: ${scene.text} {${scene.formula}}`);
     if(n%Math.ceil(recording.last/40+1)&&n!==recording.last)continue;
     for(const board of boards){
       for(let k=0;k<=scenes.length;k++)board.show({recording,n,state,scenes,index:k,whole:k===scenes.length,still:true});

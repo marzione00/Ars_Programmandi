@@ -1,21 +1,22 @@
 // How long things take in a computer, from an addition to the start of the whole machine. The times differ by
 // a factor of a hundred billion: a drawing can show them only counting how many times each is ten times longer.
+import {LOCALE,it} from '../../i18n.mjs';
 import {s,colour,line,plane,prism,round} from '../draw.mjs';
 import {Sketch} from '../lens/sketch.mjs';
 import {TIMES} from './journey.mjs';
 
-const tidy=(value,digits=3)=>value.toLocaleString('it-IT',{maximumSignificantDigits:digits});
-export function real(ns){return ns<1e3?`${tidy(ns)} ns`:ns<1e6?`${tidy(ns/1e3)} µs`:ns<1e9?`${tidy(ns/1e6)} ms`:ns<2e9?'1 secondo':`${tidy(ns/1e9)} secondi`;}
+const tidy=(value,digits=3)=>value.toLocaleString(LOCALE,{maximumSignificantDigits:digits});
+export function real(ns){return ns<1e3?`${tidy(ns)} ns`:ns<1e6?`${tidy(ns/1e3)} µs`:ns<1e9?`${tidy(ns/1e6)} ms`:ns<2e9?it`1 secondo`:it`${tidy(ns/1e9)} secondi`;}
 // If a cycle lasted one second.
 export function human(cycles){
-  const units=[[31557600,'un anno','anni'],[86400,'un giorno','giorni'],[3600,'un’ora','ore'],[60,'un minuto','minuti'],[1,'un secondo','secondi']];
+  const units=[[31557600,it`un anno`,it`anni`],[86400,it`un giorno`,it`giorni`],[3600,it`un’ora`,it`ore`],[60,it`un minuto`,it`minuti`],[1,it`un secondo`,it`secondi`]];
   for(const [size,one,many] of units)if(cycles>=size*.95){const n=cycles/size;return n<1.05?one:`${n<10&&size>1?tidy(n,2):tidy(Math.round(n))} ${many}`;}
-  return 'meno di un secondo';
+  return it`meno di un secondo`;
 }
 // The rows of the table: what it is, the cycles, the colour, how a step uses it.
 export function scale(small){
   const ghz=small?2.4:4,at=(ns)=>Math.round(ns*ghz);
-  return [['registro','Un calcolo fra registri',1,'Valuta'],['l1','Cache L1',4,'Legge'],['l2','Cache L2',14,'Legge'],['l3','Cache L3',50,'Legge'],['ram','RAM',200,'Crea'],['kernel','Una richiesta al kernel',at(TIMES.chiamata),'Chiama'],['disco',small?'Scheda microSD':'Disco SSD',at(small?TIMES.scheda:TIMES.disco),'Crea'],['tasto','Un tasto premuto',at(TIMES.tasto),'Stampa'],['schermo','Una nuova immagine',at(TIMES.schermo),'Stampa'],['avvio','L’accensione',at(TIMES.avvio),'Errore']].map(([id,name,cycles,phase])=>({id,name,cycles,ns:cycles/ghz,phase}));
+  return [['registro',it`Un calcolo fra registri`,1,'Valuta'],['l1',it`Cache L1`,4,'Legge'],['l2',it`Cache L2`,14,'Legge'],['l3',it`Cache L3`,50,'Legge'],['ram','RAM',200,'Crea'],['kernel',it`Una richiesta al kernel`,at(TIMES.chiamata),'Chiama'],['disco',small?it`Scheda microSD`:it`Disco SSD`,at(small?TIMES.scheda:TIMES.disco),'Crea'],['tasto',it`Un tasto premuto`,at(TIMES.tasto),'Stampa'],['schermo',it`Una nuova immagine`,at(TIMES.schermo),'Stampa'],['avvio',it`L’accensione`,at(TIMES.avvio),'Errore']].map(([id,name,cycles,phase])=>({id,name,cycles,ns:cycles/ghz,phase}));
 }
 // Which rows a step uses, and how many times.
 export function uses(accesses,events){
@@ -39,10 +40,10 @@ export class TimesDrawing extends Sketch{
       const x=20+k*step,at=plane(x,ground),height=Math.log10(cycles)*floor+3,lit=used.has(id),group=s('g',{class:'solid tower'},...prism(at,-width*.29,-width*.29,0,width*.58,width*.58,height));
       for(let floorAt=floor;floorAt<height;floorAt+=floor)group.append(s('path',{class:'floor',d:line([at(-width*.29,width*.29,floorAt),at(width*.29,width*.29,floorAt),at(width*.29,-width*.29,floorAt)])}));
       this.svg.append(group);if(lit)this.lights.push([.06*k,group,'lit',colour(phase)]);
-      this.label(x,ground+26+(k%2)*15,['1','4','14','50','200','kernel','disco','tasto','schermo','avvio'][k],{'text-anchor':'middle',class:'road-note tiny'+(lit?' now':'')});
+      this.label(x,ground+26+(k%2)*15,['1','4','14','50','200','kernel',it`disco`,it`tasto`,it`schermo`,it`avvio`][k],{'text-anchor':'middle',class:'road-note tiny'+(lit?' now':'')});
       this.svg.append(s('path',{class:'lane',d:line([[x,ground+10],[x,ground+15+(k%2)*15]])}));
-      if(lit)this.label(x,round(ground-height-20),used.get(id)>1?'×'+used.get(id).toLocaleString('it-IT'):'ora',{'text-anchor':'middle',class:'road-note now'});
+      if(lit)this.label(x,round(ground-height-20),used.get(id)>1?'×'+used.get(id).toLocaleString(LOCALE):it`ora`,{'text-anchor':'middle',class:'road-note now'});
     });
-    this.label(4,12,'ogni piano dura dieci volte quello sotto');
+    this.label(4,12,it`ogni piano dura dieci volte quello sotto`);
   }
 }

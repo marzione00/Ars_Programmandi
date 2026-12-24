@@ -3,6 +3,8 @@
 //
 // webR starts its own worker. Only the confined one of the site can start, assets/r-worker.js, which narrows what R
 // can reach before the engine runs.
+import {LANG,it} from '../../i18n.mjs';
+import {worded} from './words.mjs';
 import {ROOT as OLD,BASE,rQuote} from '../../core.mjs';
 import {Stopped} from './worker-engine.mjs';
 import {ScriptRecording} from '../trace/r.mjs';
@@ -11,19 +13,19 @@ const ROOT='/progetto',LIMIT=1<<20,LINE=16,PLOTS=40,text=value=>typeof value==='
 const WIDTH=560,HEIGHT=420;
 // webR would hold what R prints until the end, and turn messages into its own objects: here they go straight on.
 const PLAIN={captureStreams:false,captureConditions:false,captureGraphics:false,withAutoprint:false,withHandlers:false};
-const MISSING='Il motore di R ha bisogno di file che non riesce a scaricare. Controlla la rete e riprova.';
+const MISSING=it`Il motore di R ha bisogno di file che non riesce a scaricare. Controlla la rete e riprova.`;
 let started=null;
 // What webR asks for is replaced by the confined worker; any other worker is refused.
 {const Native=globalThis.Worker,engine=new URL('webr-worker.js',BASE).href,confined=new URL('../../r-worker.js',import.meta.url).href;
   if(Native)globalThis.Worker=class extends Native{constructor(url,options){
-    if(String(url)!==engine)throw new DOMException('Il laboratorio di R avvia soltanto il proprio motore.','SecurityError');
-    super(confined,options);started=this;
+    if(String(url)!==engine)throw new DOMException(it`Il laboratorio di R avvia soltanto il proprio motore.`,'SecurityError');
+    super(confined,{...options,name:LANG});started=this;
     // The addresses R was not allowed to reach: webR never sees these messages.
     this.refused=new Set();this.addEventListener('message',event=>{if(event.data?.type!=='lab-r-refused')return;event.stopImmediatePropagation();if(this.refused.size<4)this.refused.add(text(event.data.site));});
   }};}
-async function own(name){const answer=await fetch(new URL(name,import.meta.url).href);if(!answer.ok)throw Error('File del motore non raggiungibile: '+name);return answer.text();}
+async function own(name){const answer=await fetch(new URL(name,import.meta.url).href);if(!answer.ok)throw Error(it`File del motore non raggiungibile: `+name);return worded(name,await answer.text());}
 // What the page says when the engine itself stops.
-const broken=error=>{const said=String(error?.message??error).slice(0,300);return /call stack/i.test(said)?'troppe chiamate una dentro l’altra.':said.replace(/[^.!?]$/,'$&.');};
+const broken=error=>{const said=String(error?.message??error).slice(0,300);return /call stack/i.test(said)?it`troppe chiamate una dentro l’altra.`:said.replace(/[^.!?]$/,'$&.');};
 const ask=(r,kind,code)=>r[kind==='void'?'evalRVoid':'evalRString'](code,PLAIN);
 const mark=()=>[...crypto.getRandomValues(new Uint8Array(9))].map(n=>n.toString(36).padStart(2,'0')).join('')+':';
 const vector=(items,write)=>items.length?`c(${items.map(write).join(',')})`:'character()';
@@ -43,14 +45,14 @@ export class REngine{
     return this.#ready;
   }
   async #boot({progress}){
-    progress?.({label:'Primo avvio: scarico il motore di R, circa 26 MB'});
+    progress?.({label:it`Primo avvio: scarico il motore di R, circa 26 MB`});
     const {WebR,ChannelType}=await import(BASE+'webr.mjs').catch(()=>{throw Error(MISSING);}),r=new WebR({baseUrl:BASE,channelType:ChannelType.PostMessage});
     this.#r=r;this.#worker=started;
     // R asks for its files while it works: without network its worker ends with an error, and would leave the page waiting.
     started.addEventListener('error',event=>{event.preventDefault();if(r!==this.#r)return;const error=Error(MISSING);this.#abandon?.(error);this.#pending?.fail(error);});
     await r.init();
     this.#listen(r);
-    await ask(r,'void',`dir.create(${rQuote(ROOT)},showWarnings=FALSE);unlink(${rQuote(OLD)},recursive=TRUE);setwd(${rQuote(ROOT)});options(device=function(...) webr::canvas(width=${WIDTH},height=${HEIGHT},bg='white'),webr.show_menu=FALSE,browser=function(url) message('Il laboratorio non apre altre pagine: ',url))`);
+    await ask(r,'void',it`dir.create(${rQuote(ROOT)},showWarnings=FALSE);unlink(${rQuote(OLD)},recursive=TRUE);setwd(${rQuote(ROOT)});options(device=function(...) webr::canvas(width=${WIDTH},height=${HEIGHT},bg='white'),webr.show_menu=FALSE,browser=function(url) message('Il laboratorio non apre altre pagine: ',url))`);
     await ask(r,'void',await own('session.R'));
     this.version=await ask(r,'string','R.version.string');
   }
@@ -97,13 +99,13 @@ export class REngine{
   // One piece of work at a time; stopping ends the worker, whatever R is doing.
   async #work(type,handlers,action){
     await this.start(handlers);
-    if(this.#pending)throw Error('Il motore sta già lavorando.');
+    if(this.#pending)throw Error(it`Il motore sta già lavorando.`);
     let run;const ended=new Promise((resolve,reject)=>{run={type,handlers,mark:'',size:0,told:[],stop:()=>resolve({status:'stopped'}),fail:reject};});
     run.finished=new Promise(resolve=>{run.done=resolve;});this.#pending=run;this.#figures=0;this.#hidden=false;this.#sheet=null;
     const work=action(this.#r,run);work.catch(()=>{});
     // An engine that has written too much is still writing: it stops, and the next run starts another one.
     try{const result=await Promise.race([work,ended]);if(result?.broken)this.stop();return result;}
-    catch(error){this.stop();return {status:'error',exit:1,broken:true,error:`Il motore di R si è interrotto: ${broken(error)} Alla prossima esecuzione riparte da capo.`,changed:[],removed:[],variables:[]};}
+    catch(error){this.stop();return {status:'error',exit:1,broken:true,error:it`Il motore di R si è interrotto: ${broken(error)} Alla prossima esecuzione riparte da capo.`,changed:[],removed:[],variables:[]};}
     finally{if(this.#pending===run){this.#flush();this.#pending=null;}}
   }
   // The folder of the program holds its files and nothing else.
@@ -117,7 +119,7 @@ export class REngine{
   async #outcome(r,run,began){
     const milliseconds=performance.now()-began,{variables,files}=JSON.parse(await ask(r,'string','getOption("lab.sessione")$esito()')),changed=[],now=new Set(files.map(([path])=>path));
     for(const [path,stamp,size] of files)if(this.#stamps.get(path)!==stamp&&size<=32*1048576)changed.push([path,new Uint8Array(await r.FS.readFile(ROOT+'/'+path))]);
-    const removed=[...this.#stamps.keys()].filter(path=>!now.has(path)),note=[this.#hidden?`Il programma ha disegnato più di ${PLOTS} figure: la pagina mostra le prime ${PLOTS}.`:'',this.#worker?.refused?.size?'R ha chiesto un indirizzo di rete che questo laboratorio non raggiunge. Per leggere dati da un sito usa il banco di analisi, che chiede il permesso.':''].filter(Boolean).join(' ');
+    const removed=[...this.#stamps.keys()].filter(path=>!now.has(path)),note=[this.#hidden?it`Il programma ha disegnato più di ${PLOTS} figure: la pagina mostra le prime ${PLOTS}.`:'',this.#worker?.refused?.size?it`R ha chiesto un indirizzo di rete che questo laboratorio non raggiunge. Per leggere dati da un sito usa il banco di analisi, che chiede il permesso.`:''].filter(Boolean).join(' ');
     this.#worker?.refused?.clear();
     return {variables,changed,removed,milliseconds,...(note?{note}:{})};
   }
@@ -127,7 +129,7 @@ export class REngine{
       if(type==='trace'&&!this.#observer){await ask(r,'void',await own('observe.R'));this.#observer=true;}
       await ask(r,'void',`getOption("lab.sessione")$prepara(${seed}L)`);await this.#files(r,files,true);
       const began=performance.now(),end=await this.#execute(r,run,{source,entry,input,closed,rest:type==='trace'?`,TRUE,${Number(first)||0},as.integer(${vector(stops.map(([,line])=>Number(line)||0),String)})`:''});
-      if(end.status==='limit')return {status:'limit',exit:1,broken:true,error:'Il programma ha scritto troppo, oltre un milione di caratteri o 65.000 righe, ed è stato fermato.',changed:[],removed:[],variables:[]};
+      if(end.status==='limit')return {status:'limit',exit:1,broken:true,error:it`Il programma ha scritto troppo, oltre un milione di caratteri o 65.000 righe, ed è stato fermato.`,changed:[],removed:[],variables:[]};
       const data=type==='trace'&&end.status!=='compile'?JSON.parse(await ask(r,'string','getOption("lab.passi")$dati()')):null;
       // The functions that are followed are copies: the line of an error is the one of the last statement reached.
       if(data&&end.status==='error')end.line=data.statements[data.events.findLast(({event})=>event==='riga'||event==='giro')?.at]?.[1]??end.line;
@@ -152,9 +154,9 @@ export class REngine{
     return this.#work('evaluate',handlers,async(r,run)=>{
       const began=performance.now();await this.#files(r,files,false);
       const end=await this.#execute(r,run,{source:code,entry:'console',input,closed});
-      if(end.status==='limit')return {status:'error',broken:true,error:'Il comando ha scritto troppo, oltre un milione di caratteri o 65.000 righe, ed è stato fermato.',changed:[],removed:[]};
+      if(end.status==='limit')return {status:'error',broken:true,error:it`Il comando ha scritto troppo, oltre un milione di caratteri o 65.000 righe, ed è stato fermato.`,changed:[],removed:[]};
       if(end.status==='input')return {status:'input',changed:[],removed:[]};
-      return {...end,status:end.status==='compile'?'error':end.status,error:end.error||end.messages.replace(/^console:/,'riga '),...await this.#outcome(r,run,began)};
+      return {...end,status:end.status==='compile'?'error':end.status,error:end.error||end.messages.replace(/^console:/,it`riga `),...await this.#outcome(r,run,began)};
     });
   }
   // The instructions of the R virtual machine for each statement. Nothing is executed.
@@ -166,10 +168,10 @@ export class REngine{
   }
   // A package compiled for WebAssembly, with those it needs, from the repository of webR.
   async install({name},handlers={}){
-    if(!/^[A-Za-z][A-Za-z0-9.]{0,99}$/.test(name))throw Error('Nome di pacchetto non valido.');
-    handlers.progress?.({label:'Scarico il pacchetto '+name+' e quelli di cui ha bisogno'});
+    if(!/^[A-Za-z][A-Za-z0-9.]{0,99}$/.test(name))throw Error(it`Nome di pacchetto non valido.`);
+    handlers.progress?.({label:it`Scarico il pacchetto `+name+it` e quelli di cui ha bisogno`});
     const result=await this.#work('install',{},async r=>({found:await ask(r,'string',`tryCatch({suppressMessages(webr::install(${rQuote(name)},quiet=TRUE));if(nzchar(system.file(package=${rQuote(name)})))'ok' else ''},error=function(e) '')`)}));
-    if(result.found!=='ok')throw Error(`Il pacchetto «${name}» non è stato scaricato: non esiste per R nel browser, oppure la rete non è raggiungibile.`);
+    if(result.found!=='ok')throw Error(it`Il pacchetto «${name}» non è stato scaricato: non esiste per R nel browser, oppure la rete non è raggiungibile.`);
     return {name};
   }
   // What a recording of R means: its events, and where each one ends in the text that the page has received.

@@ -1,0 +1,11 @@
+[
+  {"file":"01-struttura.md","titolo":"Structure of a program","obiettivo":"Compiling, running and writing on the screen.","simbolo":"terminale"},
+  {"file":"02-tipi-e-ingresso.md","titolo":"Types and input","obiettivo":"Declaring variables, reading values with Scanner and converting them.","simbolo":"register"},
+  {"file":"03-decisioni.md","titolo":"Making decisions","obiettivo":"Choosing among several cases and comparing numbers and texts.","simbolo":"gate"},
+  {"file":"04-cicli.md","titolo":"Repeating","obiettivo":"Using for and while, accumulating a result.","simbolo":"clock"},
+  {"file":"05-array-e-liste.md","titolo":"Arrays and lists","obiettivo":"Gathering many values and processing them in sequence.","simbolo":"coda"},
+  {"file":"06-metodi.md","titolo":"Methods","obiettivo":"Dividing a program into parts with a name.","simbolo":"operation"},
+  {"file":"07-classi.md","titolo":"Classes and objects","obiettivo":"Gathering data and operations, protecting the state of an object.","simbolo":"bit"},
+  {"file":"08-interfacce.md","titolo":"Interfaces and polymorphism","obiettivo":"Treating objects of different classes in the same way.","simbolo":"inode"},
+  {"file":"09-raccolte-ed-eccezioni.md","titolo":"Collections and exceptions","obiettivo":"Associating values with keys and handling errors.","simbolo":"storage"}
+]

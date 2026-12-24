@@ -1,5 +1,6 @@
 // The instructions of WebAssembly for each line of a C++ program, read from the text that Clang writes when
 // it is asked for the assembly of a program.
+import {it} from '../../i18n.mjs';
 
 // A name as the compiler writes it, for example _ZNSt3__16vectorIiE9push_backEOi, as the program calls it.
 function plainName(name){
@@ -18,14 +19,14 @@ function plainName(name){
       if(!nested)break;
     }
     else if(name[at]==='B'){at++;const tag=/^\d+/.exec(name.slice(at));at+=tag?tag[0].length+Number(tag[0]):0;}
-    else if(/^C\d/.test(name.slice(at))){parts.push(parts.at(-1)??'costruttore');at+=2;}
+    else if(/^C\d/.test(name.slice(at))){parts.push(parts.at(-1)??it`costruttore`);at+=2;}
     else if(/^D\d/.test(name.slice(at))){parts.push('~'+(parts.at(-1)??''));at+=2;}
     else if(OPERATORS[name.substr(at,2)]){parts.push('operator'+OPERATORS[name.substr(at,2)]);at+=2;if(!nested)break;}
     else break;
   }
   return parts.join('::').replace(/^std::(?:std::)+/,'std::').replace(/\bbasic_(string|ostream|istream)\b/g,'$1')||name;
 }
-const OPERATORS={nw:' new',na:' new[]',dl:' delete',da:' delete[]',pl:'+',mi:'-',ml:'*',dv:'/',rm:'%',eq:'==',ne:'!=',lt:'<',gt:'>',le:'<=',ge:'>=',ss:'<=>',nt:'!',aa:'&&',oo:'||',aS:'=',pL:'+=',mI:'-=',mL:'*=',dV:'/=',pp:'++',mm:'--',ls:'<<',rs:'>>',cl:'()',ix:'[]',pt:'->',de:'*',cv:' di conversione',an:'&',or:'|',eo:'^',co:'~',cm:','};
+const OPERATORS={nw:' new',na:' new[]',dl:' delete',da:' delete[]',pl:'+',mi:'-',ml:'*',dv:'/',rm:'%',eq:'==',ne:'!=',lt:'<',gt:'>',le:'<=',ge:'>=',ss:'<=>',nt:'!',aa:'&&',oo:'||',aS:'=',pL:'+=',mI:'-=',mL:'*=',dV:'/=',pp:'++',mm:'--',ls:'<<',rs:'>>',cl:'()',ix:'[]',pt:'->',de:'*',cv:it` di conversione`,an:'&',or:'|',eo:'^',co:'~',cm:','};
 
 // The names of the variables of each function, by their distance from the start of its frame in the stack, as
 // the compiler tells them to those who look for errors. base: the variable of WebAssembly that holds the frame.
@@ -66,7 +67,7 @@ export function instructions(text,paths){
     const said=rest.replace(/\s*#.*$/,'').trim().replace(/:p2align=\d+$/,''),{names,base=-1}=current.frame??{},own=place=>texts.get(names?.get(place))??'',[one,two]=before;
     let argument=said;
     const initial=/^\.L__const\.(?:.*\.)?(\w+)(?:\+\d+)?$/.exec(said);
-    if(initial)argument='valore iniziale di '+initial[1];
+    if(initial)argument=it`valore iniziale di `+initial[1];
     else if(/^(?:return_)?call|^global/.test(name))argument=plainName(said.split(/[\s@]/)[0]);
     else if(/^f\d\d\.const$/.test(name))argument=real(said);
     else if(name==='local.get'&&Number(said)===base)argument='stack';

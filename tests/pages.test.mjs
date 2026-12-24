@@ -4,30 +4,31 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readdirSync,existsSync} from 'node:fs';
 import {ROOT,SITE,read} from './files.mjs';
+import {PAGES as ENGLISH,english,manifest} from '../tools/english_pages.mjs';
 
-const PAGES=['aggiorna.html','crediti.html','index.html','lab.html','r.html'],VERSION=/'(\d+\.\d+\.\d+)'/.exec(read('sw.js'))[1];
+const PAGES=['aggiorna.html','crediti.html','en/credits.html','en/index.html','en/lab.html','en/r.html','index.html','lab.html','r.html'],inEnglish=page=>page.startsWith('en/'),VERSION=/'(\d+\.\d+\.\d+)'/.exec(read('sw.js'))[1];
 const files=(root,folder='')=>readdirSync(new URL(folder||'.',root),{withFileTypes:true}).flatMap(item=>item.name==='.git'||item.name==='__pycache__'?[]:item.isDirectory()?files(root,folder+item.name+'/'):[folder+item.name]);
 const all=files(SITE),project=files(ROOT);
 const policy=html=>Object.fromEntries(/<meta http-equiv="Content-Security-Policy" content="([^"]+)">/.exec(html)[1].split(';').map(part=>part.trim().split(/\s+/)).map(([name,...values])=>[name,values]));
 
-test('nessun documento oltre alle cinque pagine del laboratorio',()=>{
+test('nessun documento oltre alle cinque pagine del laboratorio e alle quattro in inglese',()=>{
   assert.deepEqual(all.filter(name=>/\.(?:x?html?|xht|xml|mht|svgz|pdf|swf)$/i.test(name)),PAGES);
   for(const name of all.filter(name=>/\.svg$/i.test(name)))assert.doesNotMatch(read(name),/<script|\son\w+\s*=|<foreignObject|javascript:|https?:\/\/(?!www\.w3\.org|github\.com\/marzione00\/)/i,name);
 });
 test('ogni pagina ha la politica più stretta che le basta',()=>{
   for(const page of PAGES){
-    const html=read(page),rules=policy(html),engines={'lab.html':["'self'","'wasm-unsafe-eval'"],'r.html':["'self'","'wasm-unsafe-eval'"]}[page]??["'self'"];
+    const html=read(page),rules=policy(html),engines={'lab.html':["'self'","'wasm-unsafe-eval'"],'r.html':["'self'","'wasm-unsafe-eval'"]}[page.replace('en/','')]??["'self'"];
     assert.deepEqual(rules['default-src'],["'none'"],page);assert.deepEqual(rules['script-src'],engines,page);assert.deepEqual(rules['style-src'],["'self'"],page);
     assert.deepEqual(rules['base-uri'],["'none'"],page);assert.deepEqual(rules['form-action'],["'none'"],page);
     assert.deepEqual(rules['require-trusted-types-for'],["'script'"],page);assert.deepEqual(rules['trusted-types'],['default'],page);
-    assert.deepEqual(rules['connect-src'],{'lab.html':["'self'",'https://cdn.jsdelivr.net/pyodide/v314.0.8/full/'],'r.html':["'self'",'https://repo.r-wasm.org']}[page]??["'self'"],page);
+    assert.deepEqual(rules['connect-src'],{'lab.html':["'self'",'https://cdn.jsdelivr.net/pyodide/v314.0.8/full/'],'r.html':["'self'",'https://repo.r-wasm.org']}[page.replace('en/','')]??["'self'"],page);
     assert.ok(html.indexOf('Content-Security-Policy')<html.search(/<(?:script|link|style)\b/),page+': la politica precede ogni risorsa');
     assert.match(html,/<meta name="referrer" content="no-referrer">/,page);
     assert.doesNotMatch(html,/<style\b|\sstyle=|\son\w+=|<iframe|<object|<embed|<base\b/i,page);
     for(const [,address] of html.matchAll(/<(?:script|link rel="(?:stylesheet|icon|manifest|apple-touch-icon)"|img)\b[^>]*?\b(?:src|href)="([^"]+)"/g))assert.doesNotMatch(address,/^(?:[a-z]+:|\/\/)/i,page+': '+address);
     for(const [tag] of html.matchAll(/<script\b[^>]*>[^<]/g))assert.fail(page+': script nel testo '+tag);
     for(const [tag] of html.matchAll(/<a\b[^>]*target="_blank"[^>]*>/g))assert.match(tag,/rel="[^"]*noopener/,page);
-    assert.match(html,/<script src="assets\/guard\.js[^>]*>/,page);
+    assert.match(html,inEnglish(page)?/<script src="\.\.\/assets\/guard\.js[^>]*>/:/<script src="assets\/guard\.js[^>]*>/,page);
   }
 });
 test('nessun dato riservato e nessun indirizzo inatteso nel codice',()=>{
@@ -39,7 +40,7 @@ test('nessun dato riservato e nessun indirizzo inatteso nel codice',()=>{
 test('autore e licenza sono gli stessi in ogni pagina e in ogni documento',()=>{
   for(const page of PAGES){
     const html=read(page),foot=/<footer class="signature[^"]*">([\s\S]*?)<\/footer>/.exec(html);assert.ok(foot,page);
-    assert.match(foot[1].replace(/<[^>]+>/g,''),/^\s*Marzio De Corato · Licenza CC BY-NC-SA 4\.0/,page);
+    assert.match(foot[1].replace(/<[^>]+>/g,''),inEnglish(page)?/^\s*Marzio De Corato · License CC BY-NC-SA 4\.0/:/^\s*Marzio De Corato · Licenza CC BY-NC-SA 4\.0/,page);
     assert.match(html,/<meta name="author" content="Marzio De Corato">/,page);assert.match(html,/<link rel="license" href="https:\/\/creativecommons\.org\/licenses\/by-nc-sa\/4\.0\/">/,page);
   }
   assert.match(read('LICENSE'),/^Attribution-NonCommercial-ShareAlike 4\.0 International/);
@@ -56,6 +57,20 @@ test('le quantità dichiarate sono quelle dei contenuti',()=>{
   assert.ok(home.includes(`<p>${words[count('assets/lab/lessons/sicurezza').length]} lezioni sugli errori`));
   assert.ok(home.includes(`<p>${total} programmi divisi per tema`)&&read('README.md').includes(`${total} programmi`));
   for(const [id,name] of [['python','Python'],['r','R'],['cpp','C++'],['java','Java'],['assembly','assembly x86'],['arm','assembly ARM']])assert.ok(home.includes(`${programs[id]} in ${name}`),name);
+});
+// The English pages are written from the Italian ones: same structure, same scripts, nothing left to translate.
+test('le pagine in inglese sono quelle ricavate dalle pagine italiane',()=>{
+  const same=html=>html.replace(/ integrity="[^"]*"/g,'');
+  for(const [page,target] of Object.entries(ENGLISH)){
+    const missing=new Set();assert.equal(same(read(target)),same(english(page,missing)),target+': node tools/english_pages.mjs');assert.deepEqual([...missing],[],page);
+    assert.match(read(target),/^<!doctype html>\n<html lang="en">/i);assert.match(read(page),/<html lang="it">/);
+    // Each page leads to the other one, for who reads and for the search engines.
+    const [here,there]=[read(page),read(target)].map(html=>[/<link rel="alternate" hreflang="it" href="([^"]+)"><link rel="alternate" hreflang="en" href="([^"]+)">/.exec(html).slice(1),/<a class="tongue" id="tongue" href="([^"]+)"/.exec(html)[1]]),at=(address,from)=>new URL(address,'https://lab.example/Ars_Programmandi/'+from).pathname.replace(/index\.html$/,'');
+    assert.deepEqual(here[0].map(address=>at(address,page)),there[0].map(address=>at(address,target)),page);
+    assert.equal(at(here[1],page),at(target,''),page);assert.equal(at(there[1],target),at(page,''),target);
+    for(const [,address] of read(target).matchAll(/\b(?:src|href)="(?![a-z]+:|#)([^"#?]+)/g))assert.ok(existsSync(new URL(address,new URL(target,SITE))),target+': '+address);
+  }
+  assert.equal(read('en/manifest.webmanifest'),manifest());
 });
 // What the project says about itself: links between the documents lead somewhere, and the site is only site/.
 test('ogni collegamento fra i documenti porta a un file che esiste',()=>{

@@ -40,7 +40,8 @@ def check(playwright, folder, version):
     (folder / 'index.html').write_text('<p id="previous">Editor</p>')
     (folder / 'sw.js').write_text(LEGACY_WORKER.replace('VERSION', version))
     (folder / 'assets').mkdir()
-    shutil.copyfile(SITE / 'assets/storage.mjs', folder / 'assets/storage.mjs')
+    for name in ('storage.mjs', 'i18n.mjs'):
+        shutil.copyfile(SITE / 'assets' / name, folder / 'assets' / name)
     with RUNTIME['serve'](folder) as (url, pin):
         browser = playwright.chromium.launch(
             executable_path=os.environ.get('CHROMIUM') or shutil.which('chromium'),
@@ -72,7 +73,7 @@ def check(playwright, folder, version):
         deploy(folder)
         current = context.new_page()
         current.goto(url + 'aggiorna.html', wait_until='commit')
-        current.wait_for_url(url + 'r.html?notebook=1&v=4.4.0', timeout=25000)
+        current.wait_for_url(url + 'r.html?notebook=1&v=5.0.0', timeout=25000)
         expect(current.locator('#open-rmd')).to_be_visible()
         expect(current.locator('#open-rmd')).to_be_enabled()
         expect(current.locator('#notebook-csv')).to_be_visible()

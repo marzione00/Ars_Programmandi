@@ -4,6 +4,7 @@
 //   registers: how many; sp: the stack pointer; result: the register of the value of a function;
 //   overrun: how its programs go wrong; services: {number: name}, call: [number, arguments…, answer], the
 //   registers of a request, said: the instruction that makes it, names and offered for the messages: see system.mjs.
+import {it,SHUT} from '../../i18n.mjs';
 import {TEXT,DATA} from './text.mjs';
 import {serve} from './system.mjs';
 import {FUNCTIONS,functionAt,streamAt,toDouble,fromDouble} from './library.mjs';
@@ -34,7 +35,7 @@ export class Computer{
     this.input=options.input??new Uint8Array(0);this.inputAt=0;this.inputClosed=Boolean(options.inputClosed);
     this.status='pronto';this.exitCode=null;this.fault=null;this.steps=0;this.notices=[];this.history=[];this.writes=this.reads=null;this.service=null;this.outside=null;this.printed=[];this.last=null;this.executed=null;
     const name=options.call,entry=name?program.symbols.get(name):program.entry;
-    if(entry===undefined)throw new Fault('entry','Manca l’etichetta «'+name+'».');
+    if(entry===undefined)throw new Fault('entry',it`Manca l’etichetta «`+name+SHUT+'.');
     this.pc=this.past(entry);
     this.regs[arch.sp]=STACK_TOP-64n;
   }
@@ -42,32 +43,32 @@ export class Computer{
   get called(){return Boolean(this.options.call)||this.program.symbols.get('main')===this.program.entry&&!this.program.symbols.has('_start');}
   // What Linux leaves on the stack of a new program: how many arguments, and the first one, its name.
   start(){
-    const path=STACK_TOP-24n,top=this.regs[this.arch.sp];new TextEncoder().encode('./programma\0').forEach((byte,i)=>this.stackView.setUint8(Number(path+BigInt(i)-STACK_TOP)+STACK_SIZE,byte));
+    const path=STACK_TOP-24n,top=this.regs[this.arch.sp];new TextEncoder().encode(`${it`./programma`}\0`).forEach((byte,i)=>this.stackView.setUint8(Number(path+BigInt(i)-STACK_TOP)+STACK_SIZE,byte));
     this.store(top,8,1n);this.store(top+8n,8,path);
   }
 
   // The arguments of main: how many words the command had, and where they are.
-  given(){const path=STACK_TOP-24n,list=STACK_TOP-48n;new TextEncoder().encode('./programma\0').forEach((byte,i)=>this.stackView.setUint8(Number(path+BigInt(i)-STACK_TOP)+STACK_SIZE,byte));this.stackView.setBigUint64(Number(list-STACK_TOP)+STACK_SIZE,path,true);return [1n,list];}
+  given(){const path=STACK_TOP-24n,list=STACK_TOP-48n;new TextEncoder().encode(`${it`./programma`}\0`).forEach((byte,i)=>this.stackView.setUint8(Number(path+BigInt(i)-STACK_TOP)+STACK_SIZE,byte));this.stackView.setBigUint64(Number(list-STACK_TOP)+STACK_SIZE,path,true);return [1n,list];}
 
   // Memory
   locate(address,size,writing){
     const offset=address-DATA;
     if(offset>=0n&&offset+BigInt(size)<=BigInt(this.data.length)){
       const at=Number(offset);
-      if(writing&&this.program.readonly?.some(([from,to])=>at<to&&at+size>from))throw new Fault('segfault',`L’indirizzo ${hex(address)} si trova nella sezione .rodata, che si può soltanto leggere. I dati da modificare vanno in .data o in .bss.`);
+      if(writing&&this.program.readonly?.some(([from,to])=>at<to&&at+size>from))throw new Fault('segfault',it`L’indirizzo ${hex(address)} si trova nella sezione .rodata, che si può soltanto leggere. I dati da modificare vanno in .data o in .bss.`);
       return [this.dataView,at];
     }
     const below=address-(STACK_TOP-BigInt(STACK_SIZE));
     if(below>=0n&&below+BigInt(size)<=BigInt(STACK_SIZE))return [this.stackView,Number(below)];
     const beyond=address-HEAP;if(beyond>=0n&&beyond+BigInt(size)<=BigInt(this.heapSize))return [this.heapView,Number(beyond)];
-    const action=writing?'scrivere':'leggere';
-    if(address<BigInt(PAGE))throw new Fault('segfault',`Il programma ha tentato di ${action} all’indirizzo ${hex(address)}. Un indirizzo così piccolo indica quasi sempre un registro usato come puntatore senza averci messo un indirizzo.`);
+    const action=writing?it`scrivere`:it`leggere`;
+    if(address<BigInt(PAGE))throw new Fault('segfault',it`Il programma ha tentato di ${action} all’indirizzo ${hex(address)}. Un indirizzo così piccolo indica quasi sempre un registro usato come puntatore senza averci messo un indirizzo.`);
     // The section .text can be read, instructions included.
     const code=address-TEXT;
-    if(code>=0n&&code+BigInt(size)<=BigInt(this.codeView.byteLength)){if(!writing)return [this.codeView,Number(code)];throw new Fault('segfault',`L’indirizzo ${hex(address)} appartiene alla sezione .text, che contiene le istruzioni e si può soltanto leggere. I dati da modificare vanno in .data o in .bss.`);}
-    if(below<0n&&below>=-BigInt(PAGE*16))throw new Fault('segfault',`Lo stack è esaurito (${hex(address)}). La causa più comune è una ricorsione che non si ferma.`);
-    if(address>=STACK_TOP)throw new Fault('segfault',`Il programma ha tentato di ${action} oltre l’inizio dello stack (${hex(address)}): ${this.arch.overrun}.`);
-    throw new Fault('segfault',`Il programma ha tentato di ${action} all’indirizzo ${hex(address)}, che non appartiene né ai dati né allo stack.`);
+    if(code>=0n&&code+BigInt(size)<=BigInt(this.codeView.byteLength)){if(!writing)return [this.codeView,Number(code)];throw new Fault('segfault',it`L’indirizzo ${hex(address)} appartiene alla sezione .text, che contiene le istruzioni e si può soltanto leggere. I dati da modificare vanno in .data o in .bss.`);}
+    if(below<0n&&below>=-BigInt(PAGE*16))throw new Fault('segfault',it`Lo stack è esaurito (${hex(address)}). La causa più comune è una ricorsione che non si ferma.`);
+    if(address>=STACK_TOP)throw new Fault('segfault',it`Il programma ha tentato di ${action} oltre l’inizio dello stack (${hex(address)}): ${this.arch.overrun}.`);
+    throw new Fault('segfault',it`Il programma ha tentato di ${action} all’indirizzo ${hex(address)}, che non appartiene né ai dati né allo stack.`);
   }
   load(address,size){
     // The table of the library holds the addresses of the functions and of the streams.
@@ -84,7 +85,7 @@ export class Computer{
   }
 
   // Where the program has arrived there are data written among the instructions.
-  amongData(){return this.program.items.some(({address,size,name})=>!name&&this.pc>=address&&this.pc<address+BigInt(size))?`L’esecuzione è arrivata a ${hex(this.pc)}, dove ci sono dati scritti fra le istruzioni: un processore cercherebbe di eseguirli. I dati vanno dopo l’istruzione che termina il programma o la funzione.`:null;}
+  amongData(){return this.program.items.some(({address,size,name})=>!name&&this.pc>=address&&this.pc<address+BigInt(size))?it`L’esecuzione è arrivata a ${hex(this.pc)}, dove ci sono dati scritti fra le istruzioni: un processore cercherebbe di eseguirli. I dati vanno dopo l’istruzione che termina il programma o la funzione.`:null;}
 
   // Execution
   at(address){
@@ -166,7 +167,7 @@ export class Computer{
   external(address,shift=0){
     const name=functionAt(address),{result,floats,given,spare,sp}=this.arch;this.offset=shift;
     this.outside={name,arguments:given.slice(0,4).map((_,k)=>this.argument(k)),answer:null,real:null,bytes:null,typed:null};
-    if((this.regs[sp]+BigInt(shift*8))&15n)this.notice(`${name} viene chiamata con ${this.arch.stack} che non è un multiplo di 16: la convenzione lo richiede, e su un computer vero la funzione può interrompersi.`);
+    if((this.regs[sp]+BigInt(shift*8))&15n)this.notice(it`${name} viene chiamata con ${this.arch.stack} che non è un multiplo di 16: la convenzione lo richiede, e su un computer vero la funzione può interrompersi.`);
     const answer=FUNCTIONS[name](this,k=>this.argument(k),k=>this.real(k,0,()=>k));
     if(this.status==='ingresso')return false;
     if(this.status==='finito')return true;
@@ -182,6 +183,6 @@ export class Computer{
   // Argument number k with the point; beyond the registers it is on the stack, at the place that spare() gives.
   real(k,_,place){const {floats,sp,given}=this.arch;return toDouble(k<8?this.regs[floats+k]:this.load(this.regs[sp]+BigInt(8*(place()-given.length+this.offset)),8));}
   stream(address){return streamAt(address)??1;}
-  reject(address){throw new Fault('segfault',`${this.outside.name} ha cercato un testo all’indirizzo ${hex(address)}, che non appartiene al programma.`);}
-  abort(kind,message){throw new Fault('abort',`${message} La libreria interrompe il programma: ${kind}.`);}
+  reject(address){throw new Fault('segfault',it`${this.outside.name} ha cercato un testo all’indirizzo ${hex(address)}, che non appartiene al programma.`);}
+  abort(kind,message){throw new Fault('abort',it`${message} La libreria interrompe il programma: ${kind}.`);}
 }

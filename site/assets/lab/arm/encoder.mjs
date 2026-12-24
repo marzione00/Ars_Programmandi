@@ -1,5 +1,6 @@
 // The machine code of AArch64: every instruction is a word of 32 bits, stored with the lowest byte first. What
 // does not fit in the word is refused here, with the way to write it.
+import {it} from '../../i18n.mjs';
 import {CONDITION,opposite} from './isa.mjs';
 import {encode as encodeVector,memoryBits,FIRST} from './vector.mjs';
 
@@ -33,8 +34,8 @@ export const widthOf=(name,size)=>name==='ldr'||name==='str'||name==='ldp'||name
 
 export function encode(i){
   const {name,size,ops:[a,b,c,d],ops,address}=i,sf=wide(size),shift=ops.find(o=>o.kind==='shift');
-  const rel=(target,bits,scale,what)=>{const away=target-address;if(away&BigInt(scale-1))refuse('La destinazione di un salto è l’indirizzo di un’istruzione, multiplo di 4.');const n=away/BigInt(scale),half=1n<<BigInt(bits-1);if(n<-half||n>=half)refuse(what);return Number(BigInt.asUintN(bits,n));};
-  const branch=bits=>rel(ops.at(-1).value,bits,4,'La destinazione del salto è troppo lontana per '+name+'.');
+  const rel=(target,bits,scale,what)=>{const away=target-address;if(away&BigInt(scale-1))refuse(it`La destinazione di un salto è l’indirizzo di un’istruzione, multiplo di 4.`);const n=away/BigInt(scale),half=1n<<BigInt(bits-1);if(n<-half||n>=half)refuse(what);return Number(BigInt.asUintN(bits,n));};
+  const branch=bits=>rel(ops.at(-1).value,bits,4,it`La destinazione del salto è troppo lontana per `+name+'.');
   const condition=o=>CONDITION.get(o.name).code;
   const data3=(op31,o0,rn,rm,ra,rd,s=sf)=>word([s,31],[0b11011,24],[op31,21],[rm,16],[o0,15],[ra,10],[rn,5],[rd,0]);
   const data2=(opcode,rn,rm,rd)=>word([sf,31],[0b11010110,21],[rm,16],[opcode,10],[rn,5],[rd,0]);
@@ -45,18 +46,18 @@ export function encode(i){
     if(y.kind==='imm'){
       let value=y.value,minus=op;if(value<0n&&!y.low){value=-value;minus=op?0:1;}
       let high=more?Number(more.amount)===12?1:0:0;if(!more&&value>4095n&&!(value&4095n)){value>>=12n;high=1;}
-      if(value>4095n)refuse(`Il numero ${y.value} non entra in ${name}, che accetta valori da 0 a 4095 oppure multipli di 4096 fino a 16773120. Mettilo prima in un registro con ldr registro, =${y.value}.`);
+      if(value>4095n)refuse(it`Il numero ${y.value} non entra in ${name}, che accetta valori da 0 a 4095 oppure multipli di 4096 fino a 16773120. Mettilo prima in un registro con ldr registro, =${y.value}.`);
       return word([sf,31],[minus,30],[s,29],[0b100010,23],[high,22],[value,10],[rn.reg,5],[rd.reg,0]);
     }
     const extended=more&&Object.hasOwn(EXTENDS,more.name);
-    if(extended||rd.sp||rn.sp){const kind=extended?EXTENDS[more.name]:sf?3:2,amount=Number(more?.amount??0n);if(amount>4)refuse('Con l’estensione di un registro lo spostamento va da 0 a 4.');return word([sf,31],[op,30],[s,29],[0b01011001,21],[y.reg,16],[kind,13],[amount,10],[rn.reg,5],[rd.reg,0]);}
-    if(more?.name==='ror')refuse(name+' non accetta ror: usa lsl, lsr o asr.');
+    if(extended||rd.sp||rn.sp){const kind=extended?EXTENDS[more.name]:sf?3:2,amount=Number(more?.amount??0n);if(amount>4)refuse(it`Con l’estensione di un registro lo spostamento va da 0 a 4.`);return word([sf,31],[op,30],[s,29],[0b01011001,21],[y.reg,16],[kind,13],[amount,10],[rn.reg,5],[rd.reg,0]);}
+    if(more?.name==='ror')refuse(name+it` non accetta ror: usa lsl, lsr o asr.`);
     return word([sf,31],[op,30],[s,29],[0b01011,24],[more?SHIFTS[more.name]:0,22],[y.reg,16],[more?.amount??0,10],[rn.reg,5],[rd.reg,0]);
   }
   function logical(opc,invert,rd,rn,y,more){
     if(y.kind==='imm'){
       const found=pattern(invert?~y.value:y.value,size);
-      if(!found)refuse(`Il numero ${y.value} non si può scrivere in ${name}: le operazioni sui bit accettano gruppi di uno consecutivi, eventualmente ripetuti, come 0xff o 0xf0f0. Mettilo prima in un registro.`);
+      if(!found)refuse(it`Il numero ${y.value} non si può scrivere in ${name}: le operazioni sui bit accettano gruppi di uno consecutivi, eventualmente ripetuti, come 0xff o 0xf0f0. Mettilo prima in un registro.`);
       return word([sf,31],[opc,29],[0b100100,23],[found.n,22],[found.immr,16],[found.imms,10],[rn,5],[rd,0]);
     }
     return word([sf,31],[opc,29],[0b01010,24],[more?SHIFTS[more.name]:0,22],[invert?1:0,21],[y.reg,16],[more?.amount??0,10],[rn,5],[rd,0]);
@@ -75,8 +76,8 @@ export function encode(i){
     case 'mov':{
       if(b.kind==='reg')return a.sp||b.sp?arithmetic(0,0,a,b,{kind:'imm',value:0n}):logical(1,false,a.reg,31,b);
       const way=movable(b.value,size);
-      if(!way)refuse(`Il numero ${b.value} non entra in un solo mov. Usa ldr ${a.name}, =${b.value}, oppure movz seguito da movk.`);
-      if(a.sp&&way.name!=='orr')refuse('Un numero non si copia direttamente in sp: passa da un registro.');
+      if(!way)refuse(it`Il numero ${b.value} non entra in un solo mov. Usa ldr ${a.name}, =${b.value}, oppure movz seguito da movk.`);
+      if(a.sp&&way.name!=='orr')refuse(it`Un numero non si copia direttamente in sp: passa da un registro.`);
       return way.name==='orr'?logical(1,false,a.reg,31,b):wideMove(way.name==='movz'?2:0,way.imm,way.shift,a.reg);
     }
     case 'movz':case 'movn':case 'movk':return wideMove({movz:2,movn:0,movk:3}[name],b.value,Number(shift?.amount??0n)/16,a.reg);
@@ -106,30 +107,30 @@ export function encode(i){
     case 'br':return word([0xd61f0000,0],[a.reg,5]);case 'blr':return word([0xd63f0000,0],[a.reg,5]);case 'ret':return word([0xd65f0000,0],[a?.reg??30,5]);
     case 'cbz':case 'cbnz':return word([sf,31],[0b011010,25],[name==='cbnz'?1:0,24],[branch(19),5],[a.reg,0]);
     case 'tbz':case 'tbnz':return word([b.value>>5n,31],[0b011011,25],[name==='tbnz'?1:0,24],[b.value&31n,19],[branch(14),5],[a.reg,0]);
-    case 'adr':case 'adrp':{const n=name==='adr'?b.value-address:(b.value>>12n)-(address>>12n);if(n<-(1n<<20n)||n>=1n<<20n)refuse('L’etichetta è troppo lontana per '+name+'.');const all=BigInt.asUintN(21,n);return word([name==='adrp'?1:0,31],[all&3n,29],[0b10000,24],[all>>2n,5],[a.reg,0]);}
+    case 'adr':case 'adrp':{const n=name==='adr'?b.value-address:(b.value>>12n)-(address>>12n);if(n<-(1n<<20n)||n>=1n<<20n)refuse(it`L’etichetta è troppo lontana per `+name+'.');const all=BigInt.asUintN(21,n);return word([name==='adrp'?1:0,31],[all&3n,29],[0b10000,24],[all>>2n,5],[a.reg,0]);}
     case 'nop':return 0xd503201f;
     case 'svc':return word([0xd4000001,0],[a.value,5]);case 'brk':return word([0xd4200000,0],[a.value,5]);
   }
   if(i.family==='b')return word([0b01010100,24],[branch(19),5],[CONDITION.get(i.condition).code,0]);
   if(i.family==='vector')return encodeVector(i,word,condition);
   if(name==='ldp'||name==='stp'){
-    const scale=size,n=c.disp/BigInt(scale);if(c.disp%BigInt(scale))refuse(`La distanza di ${name} deve essere un multiplo di ${scale}.`);
-    if(n<-64n||n>63n)refuse(`La distanza di ${name} va da ${-64*scale} a ${63*scale}.`);
+    const scale=size,n=c.disp/BigInt(scale);if(c.disp%BigInt(scale))refuse(it`La distanza di ${name} deve essere un multiplo di ${scale}.`);
+    if(n<-64n||n>63n)refuse(it`La distanza di ${name} va da ${-64*scale} a ${63*scale}.`);
     if(a.vector)return word(...memoryBits(name,size,true),[0b101,27],[{post:1,offset:2,pre:3}[c.mode],23],[name==='ldp'?1:0,22],[BigInt.asUintN(7,n),15],[b.reg-FIRST,10],[c.base.reg,5],[a.reg-FIRST,0]);
     return word([size===8?2:0,30],[0b101,27],[{post:1,offset:2,pre:3}[c.mode],23],[name==='ldp'?1:0,22],[BigInt.asUintN(7,n),15],[b.reg,10],[c.base.reg,5],[a.reg,0]);
   }
   if(Object.hasOwn(LOADS,name)){
     const [bytes,kind]=LOADS[name],scale=name==='ldr'||name==='str'?size:bytes,sizeField={1:0,2:1,4:2,8:3}[scale],opc=kind===2?size===8?2:3:kind;
-    if(b.kind==='literal'&&a.vector)return word([{4:0,8:1,16:2}[size],30],[0b011100,24],[rel(b.address,19,4,'La costante è troppo lontana.'),5],[a.reg-FIRST,0]);
-    if(b.kind==='literal')return word([name==='ldrsw'?2:size===8?1:0,30],[0b011000,24],[rel(b.address,19,4,'La costante è troppo lontana.'),5],[a.reg,0]);
+    if(b.kind==='literal'&&a.vector)return word([{4:0,8:1,16:2}[size],30],[0b011100,24],[rel(b.address,19,4,it`La costante è troppo lontana.`),5],[a.reg-FIRST,0]);
+    if(b.kind==='literal')return word([name==='ldrsw'?2:size===8?1:0,30],[0b011000,24],[rel(b.address,19,4,it`La costante è troppo lontana.`),5],[a.reg,0]);
     const base=a.vector?word(...memoryBits(name,size,false),[0b111,27],[size===16?opc|2:opc,22],[b.base.reg,5],[a.reg-FIRST,0]):word([sizeField,30],[0b111,27],[opc,22],[b.base.reg,5],[a.reg,0]);
-    if(b.index){const amount=Number(b.extend?.amount??0n);if(amount&&1<<amount!==scale)refuse(`L’indice si può moltiplicare soltanto per la dimensione del dato: qui ${scale===1?'nessuno spostamento':'#'+Math.log2(scale)}.`);
+    if(b.index){const amount=Number(b.extend?.amount??0n);if(amount&&1<<amount!==scale)refuse(it`L’indice si può moltiplicare soltanto per la dimensione del dato: qui ${scale===1?it`nessuno spostamento`:'#'+Math.log2(scale)}.`);
       return word([base,0],[1,21],[b.index.reg,16],[b.extend?EXTENDS[b.extend.name==='lsl'?'uxtx':b.extend.name]:3,13],[amount?1:b.extend?.shown&&scale===1?1:0,12],[2,10]);}
-    if(b.mode!=='offset'){if(b.disp<-256n||b.disp>255n)refuse('Quando la base cambia, la distanza va da −256 a 255.');return word([base,0],[BigInt.asUintN(9,b.disp),12],[b.mode==='post'?1:3,10]);}
+    if(b.mode!=='offset'){if(b.disp<-256n||b.disp>255n)refuse(it`Quando la base cambia, la distanza va da −256 a 255.`);return word([base,0],[BigInt.asUintN(9,b.disp),12],[b.mode==='post'?1:3,10]);}
     if(!i.unscaled&&b.disp>=0n&&b.disp%BigInt(scale)===0n&&b.disp/BigInt(scale)<4096n)return word([base,0],[1,24],[b.disp/BigInt(scale),10]);
     if(b.disp>=-256n&&b.disp<=255n)return word([base,0],[BigInt.asUintN(9,b.disp),12]);
-    refuse(`La distanza ${b.disp} non entra in ${name}: va da −256 a 255, oppure fino a ${4095*scale} se è un multiplo di ${scale}. Calcola prima l’indirizzo con add.`);
+    refuse(it`La distanza ${b.disp} non entra in ${name}: va da −256 a 255, oppure fino a ${4095*scale} se è un multiplo di ${scale}. Calcola prima l’indirizzo con add.`);
   }
-  throw Error('Codifica mancante: '+name);
+  throw Error(it`Codifica mancante: `+name);
 }
 export const bytesOf=code=>[code&255,code>>>8&255,code>>>16&255,code>>>24];

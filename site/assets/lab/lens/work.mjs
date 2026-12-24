@@ -1,6 +1,7 @@
 // How much work a program has done up to a step: how many times each line has run, and what kind of operations.
 // Goes along the steps of an execution. add(work, n) counts the step n; the counts start again when the program
 // goes back or when another program takes its place.
+import {it} from '../../i18n.mjs';
 class Work{
   constructor(){this.reset();}
   reset(){this.at=null;this.lines=new Map();this.kinds=new Map();this.calls=this.deepest=0;}
@@ -41,7 +42,7 @@ export class MachineWork extends Work{
       const {instruction:i,next}=history[k-first-1];
       work.line(':'+i.line);work.kind(families.find(([pattern])=>pattern.test(i.name))?.[1]??'altro');
       if(calls.test(i.name))work.calls++;
-      if(may.test(i.name))work.kind(next===i.next?'salti non avvenuti':'salti avvenuti');
+      if(may.test(i.name))work.kind(next===i.next?it`salti non avvenuti`:it`salti avvenuti`);
     });
   }
 }

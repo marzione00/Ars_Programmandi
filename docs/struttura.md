@@ -20,6 +20,9 @@ site/index.html                 scelta del linguaggio
 site/crediti.html               licenza, attribuzioni, componenti di terzi
 site/lab.html                   laboratorio dei sei linguaggi
 site/r.html                     banco di analisi di R: notebook, progetti, pacchetti (assets/app.mjs e moduli collegati)
+site/en/                        le stesse pagine in inglese, ricavate da quelle italiane
+site/assets/i18n.mjs            le due lingue: segno dei testi, traduzione, forme dei numeri
+site/assets/en/                 testi del codice, lezioni ed esempi in inglese
 site/assets/guard.js            regole del browser sui contenuti inseriti nelle pagine (Trusted Types)
 site/assets/signature.css       autore e licenza in fondo a ogni pagina
 site/assets/theme.css           colori, caratteri e comandi comuni
@@ -56,13 +59,29 @@ Le lezioni sono file Markdown in `site/assets/lab/lessons/`: [Scrivere le lezion
 
 Il disegno dell’esecuzione segue i programmi scritti da chi usa il laboratorio, non soltanto gli esempi. `tests/corpus.py` segue raccolte pubbliche di programmi scritti da altri e conta quelli che non si riescono a seguire: gli esiti sono nel [rapporto di collaudo](collaudo/rapporto.md). Se il compilatore rifiuta una funzione con gli annunci aggiunti, quella sola funzione viene eseguita tutta insieme, e la pagina lo dice (`site/assets/lab/engines/gently.mjs`).
 
+## Le due lingue
+
+La struttura di una pagina e il codice esistono una volta sola; in inglese cambiano i testi.
+
+| Che cosa | Italiano | Inglese |
+|---|---|---|
+| Pagine | `site/*.html` | `site/en/*.html`, scritte da `tools/english_pages.mjs` con le traduzioni di `tools/english_pages.json` |
+| Testi del codice | nel codice, segnati con `` it`…` `` | `site/assets/en/texts.mjs`: testo italiano, traduzione |
+| Parole scritte dai registratori | nei file di `engines/` | `site/assets/lab/engines/words.mjs` |
+| Lezioni ed esempi | `site/assets/lab/lessons/`, `examples/` | `site/assets/en/lessons/`, `examples/`, con gli stessi nomi di file |
+
+Dopo aver cambiato una pagina italiana si esegue `node tools/english_pages.mjs`, che si ferma se una frase non ha traduzione. Un testo nuovo nel codice va segnato con `` it`…` `` e aggiunto a `texts.mjs`; `{0}`, `{1}` indicano i valori. Una lezione corretta in italiano va corretta anche nella copia inglese. `tests/i18n.test.mjs` trova ciò che manca, le traduzioni che nessuno usa e le differenze di struttura fra i testi delle due lingue.
+
+La scelta della lingua porta alla pagina corrispondente, con lo stesso linguaggio di programmazione. Il lavoro salvato è lo stesso per tutte e due, perché l’origine è una sola.
+
 ## Gli strumenti
 
 | Comando | Effetto |
 |---|---|
 | `python3 tools/check.py` | prove Node e controllo dell’integrità; con `--browser` anche le prove nel browser |
 | `python3 tools/verify_release.py --refresh` | riscrive `site/SHA256SUMS`, gli attributi `integrity` e le impronte in `site/sw.js` dopo una modifica |
-| `node tools/example_index.mjs` | ricava gli indici delle raccolte di esempi dai loro testi |
+| `node tools/example_index.mjs` | ricava gli indici delle raccolte di esempi, e quelli delle lezioni in inglese, dai loro testi |
+| `node tools/english_pages.mjs` | riscrive le pagine in inglese a partire da quelle italiane |
 | `python3 tools/vendor_runtime.py` | verifica o ripristina il motore di R dalla distribuzione originale |
 | `node tools/cpp/build.mjs` | ricostruisce le librerie del C++ dai sorgenti pubblici |
 

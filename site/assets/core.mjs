@@ -1,16 +1,17 @@
 // Pure helpers: no remote services, no DOM, no evaluation of user-supplied JavaScript.
+import {it} from './i18n.mjs';
 export const ROOT = '/lab-r';
 export const VERSION = '0.6.0';
 export const BASE = new URL('../vendor/webr/', import.meta.url).href;
 export const MAX_FILE = 32 * 1024 * 1024;
 export const MAX_PROJECT = 96 * 1024 * 1024;
 export const EXAMPLES = {
-  'Vettori, filtri e tabelle': '# Da seguire con «Al rallentatore»\nvoti <- c(24, 30, 27, 19)\nvoti + 1\nvoti + c(0, 2)\nalti <- voti[voti >= 24]\ncopia <- voti\ncopia[1] <- 18\nmedia <- function(v) {\n  sum(v) / length(v)\n}\nmedia(alti)\nesami <- data.frame(nome = c("Ada", "Ugo", "Lia", "Teo"), voto = voti)\nesami$promosso <- esami$voto >= 20\nesami[esami$promosso, ]\n',
-  'Statistica descrittiva': '# Statistica descrittiva\nset.seed(42)\nx <- rnorm(100, mean = 20, sd = 4)\nsummary(x)\nsd(x)\nhist(x, col = "steelblue", main = "Distribuzione di x", xlab = "x")\n',
-  'Regressione lineare': '# Regressione lineare\nmodello <- lm(mpg ~ wt, data = mtcars)\nsummary(modello)\nplot(mtcars$wt, mtcars$mpg, pch = 19, col = "steelblue")\nabline(modello, col = "firebrick", lwd = 2)\n',
-  'Importazione CSV': '# Prima importa campione.csv dal tablet\ndati <- read.csv("campione.csv")\nhead(dati)\nsummary(dati)\n',
-  'ggplot2': '# Pacchetto aggiuntivo (richiede Internet)\ninstall.packages("ggplot2")\nlibrary(ggplot2)\nggplot(mtcars, aes(wt, mpg)) +\n  geom_point() + geom_smooth(method = "lm") + theme_minimal()\n',
-  'Excel / readxl': '# Prima importa il file campione.xlsx\ninstall.packages("readxl")\nlibrary(readxl)\ndati <- read_excel("campione.xlsx")\nhead(dati)\nsummary(dati)\n',
+  [it`Vettori, filtri e tabelle`]: it`# Da seguire con «Al rallentatore»\nvoti <- c(24, 30, 27, 19)\nvoti + 1\nvoti + c(0, 2)\nalti <- voti[voti >= 24]\ncopia <- voti\ncopia[1] <- 18\nmedia <- function(v) {\n  sum(v) / length(v)\n}\nmedia(alti)\nesami <- data.frame(nome = c("Ada", "Ugo", "Lia", "Teo"), voto = voti)\nesami$promosso <- esami$voto >= 20\nesami[esami$promosso, ]\n`,
+  [it`Statistica descrittiva`]: it`# Statistica descrittiva\nset.seed(42)\nx <- rnorm(100, mean = 20, sd = 4)\nsummary(x)\nsd(x)\nhist(x, col = "steelblue", main = "Distribuzione di x", xlab = "x")\n`,
+  [it`Regressione lineare`]: it`# Regressione lineare\nmodello <- lm(mpg ~ wt, data = mtcars)\nsummary(modello)\nplot(mtcars$wt, mtcars$mpg, pch = 19, col = "steelblue")\nabline(modello, col = "firebrick", lwd = 2)\n`,
+  [it`Importazione CSV`]: it`# Prima importa campione.csv dal tablet\ndati <- read.csv("campione.csv")\nhead(dati)\nsummary(dati)\n`,
+  'ggplot2': it`# Pacchetto aggiuntivo (richiede Internet)\ninstall.packages("ggplot2")\nlibrary(ggplot2)\nggplot(mtcars, aes(wt, mpg)) +\n  geom_point() + geom_smooth(method = "lm") + theme_minimal()\n`,
+  'Excel / readxl': it`# Prima importa il file campione.xlsx\ninstall.packages("readxl")\nlibrary(readxl)\ndati <- read_excel("campione.xlsx")\nhead(dati)\nsummary(dati)\n`,
 };
 // R refuses the characters that change the direction of the text in a string, unless they are written as escapes.
 export function rQuote(s) { return '"' + String(s).replace(/\\/g,'\\\\').replace(/"/g,'\\"').replace(/\n/g,'\\n').replace(/\r/g,'\\r').replace(/\t/g,'\\t').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\u202a-\u202e\u2066-\u2069]/g,c=>'\\u'+c.charCodeAt(0).toString(16).padStart(4,'0')) + '"'; }
@@ -21,10 +22,10 @@ export function safeFilename(name) { return validPath(name) && !name.includes('/
 export function scriptName(value) {
   const name=String(value).trim();
   const path=/\.r$/i.test(name)?name:name+'.R';
-  if(!validPath(name) || !name.split('/').every(safeFilename) || !validPath(path)) throw Error('Percorso script non valido.');
+  if(!validPath(name) || !name.split('/').every(safeFilename) || !validPath(path)) throw Error(it`Percorso script non valido.`);
   return path;
 }
-export function packageNames(s) {const list=[...new Set(String(s).split(/[,\s]+/).filter(Boolean))];if(!list.length||list.length>50||list.some(p=>! /^[A-Za-z][A-Za-z0-9.]*$/.test(p)||p.length>100))throw new Error('Inserisci nomi validi di pacchetti R, separati da virgola.');return list;}
+export function packageNames(s) {const list=[...new Set(String(s).split(/[,\s]+/).filter(Boolean))];if(!list.length||list.length>50||list.some(p=>! /^[A-Za-z][A-Za-z0-9.]*$/.test(p)||p.length>100))throw new Error(it`Inserisci nomi validi di pacchetti R, separati da virgola.`);return list;}
 export function selectedCode(value,start,end){ if(start!==end)return value.slice(start,end);const a=start===0?0:value.lastIndexOf('\n',start-1)+1;let b=value.indexOf('\n',start);if(b<0)b=value.length;return value.slice(a,b); }
 export function tokenize(code) {
   const out = [];

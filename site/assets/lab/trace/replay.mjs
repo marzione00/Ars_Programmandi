@@ -1,5 +1,6 @@
 // The commands that move along the recording of a script of R. The script has already run: here nothing is
 // executed, and going back is always possible.
+import {LOCALE,it} from '../../i18n.mjs';
 import {$} from '../dom.mjs';
 import {ScriptRecording,VOICE,scriptCode} from './r.mjs';
 import {TraceView} from './view.mjs';
@@ -24,7 +25,7 @@ export class Replay{
     const {recording}=this;if(!recording)return;
     this.steps=Math.max(0,Math.min(n,recording.last));
     const end=this.steps===recording.last,failed=recording.step(recording.last)?.error;
-    this.view.show({steps:this.steps,recording,status:!end?'pronto':failed?'errore':'finito',note:end&&recording.more?`La registrazione si ferma dopo ${recording.last.toLocaleString('it-IT')} passaggi. Lo script è andato avanti fino alla fine: i risultati sono nella console.`:''},recording.last);
+    this.view.show({steps:this.steps,recording,status:!end?'pronto':failed?'errore':'finito',note:end&&recording.more?it`La registrazione si ferma dopo ${recording.last.toLocaleString(LOCALE)} passaggi. Lo script è andato avanti fino alla fine: i risultati sono nella console.`:''},recording.last);
     this.moved(end?0:recording.following(this.steps)?.line??0);this.#buttons();
   }
   async play(){
@@ -37,7 +38,7 @@ export class Replay{
   pause(){this.#turn++;this.playing=false;this.view.hurry();this.#buttons();}
   #buttons(){
     const {recording,steps,playing}=this,none=!recording;
-    $('trace-play').textContent=playing?'❚❚ Pausa':'▶ Riproduci';$('trace-play').disabled=none||!recording.last;
+    $('trace-play').textContent=playing?it`❚❚ Pausa`:it`▶ Riproduci`;$('trace-play').disabled=none||!recording.last;
     for(const [id,off] of [['trace-step',steps===recording?.last],['trace-last',steps===recording?.last],['trace-back',!steps],['trace-first',!steps]])$(id).disabled=none||off;
   }
 }

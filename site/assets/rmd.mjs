@@ -4,6 +4,7 @@
 // A document is cut into segments that keep their original text (`raw`).
 // A cell that was not edited is written back from `raw`, byte for byte;
 // only edited or new cells are regenerated.
+import {it} from './i18n.mjs';
 export const RMD_EXT = /\.(?:rmd|qmd)$/i;
 export const MAX_RMD_CELL = 50_000, MAX_RMD_RAW = 60_000, MAX_RMD_CELLS = 200, MAX_RMD_TOTAL = 500_000;
 
@@ -32,7 +33,7 @@ function chunkMatch(open) {
 
 // Segments: {type:'yaml'|'text'|'chunk', raw}. Their `raw` strings concatenate to the input.
 export function parseRmd(text) {
-  if (typeof text !== 'string') throw Error('Documento non valido.');
+  if (typeof text !== 'string') throw Error(it`Documento non valido.`);
   const all = splitLines(text), segments = [];
   let i = 0, textStart = 0;
   const pushText = end => { if (end > textStart) segments.push({type: 'text', raw: all.slice(textStart, end).join('')}); };
@@ -97,7 +98,7 @@ export function headInner(head) {
 export function chunkHead(inner, previous) {
   const text = String(inner).trim();
   if (text.length > 500 || !/^[rR](?:$|[ ,])/.test(text) || /[`{}\r\n\0]/.test(text)) {
-    throw Error('Opzioni del chunk non valide: iniziano con «r» e non contengono graffe né accenti gravi.');
+    throw Error(it`Opzioni del chunk non valide: iniziano con «r» e non contengono graffe né accenti gravi.`);
   }
   const open = fenceOpen(previous ?? '');
   return (open?.prefix ?? '') + (open?.fence[0] === '`' ? open.fence : '```') + '{' + text + '}';
@@ -157,7 +158,7 @@ function splitProse(raw) {
     }
     size += all[i].length;
     if (size > MAX_RMD_CELL) {
-      if (cut <= start) throw Error('Un blocco di testo supera 50.000 caratteri senza righe vuote.');
+      if (cut <= start) throw Error(it`Un blocco di testo supera 50.000 caratteri senza righe vuote.`);
       pieces.push(all.slice(start, cut).join(''));
       size = all.slice(cut, i + 1).reduce((n, line) => n + line.length, 0);
       start = cut;
@@ -169,23 +170,23 @@ function splitProse(raw) {
 
 // Notebook cells for a document. Outputs are never stored in the file.
 export function cellsFromRmd(text) {
-  if (typeof text !== 'string' || text.includes('\0')) throw Error('Documento non valido.');
-  if (text.length > MAX_RMD_TOTAL) throw Error('Documento oltre 500.000 caratteri.');
+  if (typeof text !== 'string' || text.includes('\0')) throw Error(it`Documento non valido.`);
+  if (text.length > MAX_RMD_TOTAL) throw Error(it`Documento oltre 500.000 caratteri.`);
   const crlf = (text.match(/\r\n/g) ?? []).length, breaks = (text.match(/\n/g) ?? []).length;
   const cells = [];
   for (const segment of parseRmd(text)) {
     if (segment.type === 'chunk') {
       const parts = chunkParts(segment.raw);
-      if (parts.body.length > MAX_RMD_CELL || segment.raw.length > MAX_RMD_RAW) throw Error('Un chunk supera 50.000 caratteri.');
+      if (parts.body.length > MAX_RMD_CELL || segment.raw.length > MAX_RMD_RAW) throw Error(it`Un chunk supera 50.000 caratteri.`);
       cells.push({type: 'r', source: parts.body, raw: segment.raw, output: ''});
     } else if (segment.type === 'yaml') {
-      if (segment.raw.length > MAX_RMD_CELL) throw Error('Intestazione YAML oltre 50.000 caratteri.');
+      if (segment.raw.length > MAX_RMD_CELL) throw Error(it`Intestazione YAML oltre 50.000 caratteri.`);
       cells.push({type: 'text', yaml: true, source: shown(segment.raw), raw: segment.raw});
     } else {
       for (const raw of splitProse(segment.raw)) cells.push({type: 'text', source: shown(raw), raw});
     }
   }
-  if (cells.length > MAX_RMD_CELLS) throw Error(`Il documento ha ${cells.length} sezioni: il notebook ne gestisce al massimo ${MAX_RMD_CELLS}.`);
+  if (cells.length > MAX_RMD_CELLS) throw Error(it`Il documento ha ${cells.length} sezioni: il notebook ne gestisce al massimo ${MAX_RMD_CELLS}.`);
   return {cells, eol: crlf * 2 > breaks ? '\r\n' : '\n'};
 }
 
@@ -236,7 +237,7 @@ export function rmdFromCells(cells, {eol = '\n'} = {}) {
 
 export function rmdName(value) {
   const name = String(value ?? '').trim();
-  if (!RMD_EXT.test(name)) throw Error('Il nome del notebook termina con .Rmd o .qmd.');
+  if (!RMD_EXT.test(name)) throw Error(it`Il nome del notebook termina con .Rmd o .qmd.`);
   return name;
 }
 

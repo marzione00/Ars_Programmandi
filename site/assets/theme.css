@@ -67,3 +67,7 @@ input, textarea { background: var(--field); border: 1px solid var(--edge); borde
   .top { padding: 4px 12px 0; gap: 0 10px; } .brand { min-height: 44px; font-size: 1.15rem; padding: 0; } .top .quiet { margin: 0 0 0 auto; }
   .languages { order: 3; flex: 1 0 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .languages a { min-height: 42px; padding: 0 11px; white-space: nowrap; }
 }
+/* The same page in the other language. */
+.tongue { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; font-weight: 600; text-decoration: none; color: var(--soft); border: solid transparent; border-width: 3px 0 2px; }
+.tongue:hover { color: var(--bright); border-bottom-color: var(--gold); }
+@media (max-width: 480px) { .top { gap: 0 4px; } .top .tongue { min-width: 40px; margin-left: auto; } .top .quiet { margin-left: 0; padding: 0 6px; } }

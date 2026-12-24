@@ -1,4 +1,5 @@
 // The story of an instruction of x86-64: see asm/tale.mjs for the phases.
+import {it} from '../../i18n.mjs';
 import {REGISTER_NAMES,CONDITION,RSP} from './isa.mjs';
 import {begin} from '../asm/tale.mjs';
 import {tell} from './vector.mjs';
@@ -46,7 +47,7 @@ export function story(machine,describe=()=>''){
     if(mem.index>=0)parts.push(S(regs[mem.index])+(mem.scale>1n?` · ${mem.scale}`:''));
     const shift=signed(mem.disp,8);
     let formula=parts.join(' + ');if(shift)formula+=shift<0n?` − ${-shift}`:` + ${S(mem.disp)}`;
-    if(parts.length>1||shift||mem.scale>1n)scene('Execute',name==='lea'?`Calcola ${formula} = ${L(where)}. La memoria non viene letta.`:`Calcola l’indirizzo fra parentesi: ${formula} = ${L(where)}.`,
+    if(parts.length>1||shift||mem.scale>1n)scene('Execute',name==='lea'?it`Calcola ${formula} = ${L(where)}. La memoria non viene letta.`:it`Calcola l’indirizzo fra parentesi: ${formula} = ${L(where)}.`,
       {moves:[mem.base,mem.index].filter(r=>r>=0).map((r,k)=>({from:reg(r),to:k?'alu.b':'alu.a',tag:S(regs[r]),kind:'address',at:[0,.6]})),lit:['alu'],alu:`${formula} = ${S(where)}`});
   }
 
@@ -61,7 +62,7 @@ export function story(machine,describe=()=>''){
   if(outside)tale.external(name);
   else if(i.family==='vector')tell(tale,machine,i);
   else if(name==='mov'){loaded();if(a.kind==='mem')storeData(writes[0],source(b));else writeBack([{r:a.reg,from:source(b),tag:S(valueOf(b,size),size)}]);}
-  else if(['movzx','movsx','movsxd'].includes(name)){loaded();const value=register(after,a);compute(`${S(valueOf(b),b.size)} → ${S(value,a.size)}`,[input(b,b.size)],`Il valore passa da ${b.size*8} a ${a.size*8} bit e ${name==='movzx'?'i bit aggiunti valgono 0':'i bit aggiunti ripetono il segno'}: ${S(value,a.size)}.`,{withFlags:false});writeBack([{r:a.reg,from:'alu.r'}]);}
+  else if(['movzx','movsx','movsxd'].includes(name)){loaded();const value=register(after,a);compute(`${S(valueOf(b),b.size)} → ${S(value,a.size)}`,[input(b,b.size)],it`Il valore passa da ${b.size*8} a ${a.size*8} bit e ${name==='movzx'?it`i bit aggiunti valgono 0`:it`i bit aggiunti ripetono il segno`}: ${S(value,a.size)}.`,{withFlags:false});writeBack([{r:a.reg,from:'alu.r'}]);}
   else if(name==='lea')writeBack([{r:a.reg,from:calculated?'alu.r':'controllo'}]);
   else if(name==='xchg'){
     loaded();
@@ -72,68 +73,68 @@ export function story(machine,describe=()=>''){
   else if(name==='push'||name==='call'){
     if(mem&&reads.length)loaded();
     const top=after[RSP],by=regs[RSP]-top;
-    compute(`rsp − ${by} = ${brief(top)}`,[{from:reg(RSP),tag:hex(regs[RSP])}],`Lo stack cresce verso indirizzi più bassi: rsp − ${by} = ${hex(top)}.`,{withFlags:false});
-    storeData(writes.at(-1),name==='call'?'controllo':source(a),name==='call'?`Scrive in cima allo stack l’indirizzo di ritorno ${L(writes.at(-1).value)}: ret lo userà per tornare qui.`:'');
+    compute(`rsp − ${by} = ${brief(top)}`,[{from:reg(RSP),tag:hex(regs[RSP])}],it`Lo stack cresce verso indirizzi più bassi: rsp − ${by} = ${hex(top)}.`,{withFlags:false});
+    storeData(writes.at(-1),name==='call'?'controllo':source(a),name==='call'?it`Scrive in cima allo stack l’indirizzo di ritorno ${L(writes.at(-1).value)}: ret lo userà per tornare qui.`:'');
     writeBack([{r:RSP,from:'alu.r'}]);
   }
   else if(name==='pop'||name==='ret'){
-    fetchData(reads[0],name==='ret'?`Legge in cima allo stack l’indirizzo di ritorno: ${L(reads[0].value)}.`:'');
+    fetchData(reads[0],name==='ret'?it`Legge in cima allo stack l’indirizzo di ritorno: ${L(reads[0].value)}.`:'');
     const top=regs[RSP]+BigInt(reads[0].size);
-    compute(`rsp + ${reads[0].size} = ${brief(top)}`,[{from:reg(RSP),tag:hex(regs[RSP])}],`Il valore letto esce dallo stack: rsp + ${reads[0].size} = ${hex(top)}. I byte restano nella RAM, sotto la cima.`,{withFlags:false});
+    compute(`rsp + ${reads[0].size} = ${brief(top)}`,[{from:reg(RSP),tag:hex(regs[RSP])}],it`Il valore letto esce dallo stack: rsp + ${reads[0].size} = ${hex(top)}. I byte restano nella RAM, sotto la cima.`,{withFlags:false});
     if(name==='pop'&&a.kind==='mem'){storeData(writes.at(-1),'porta');writeBack([{r:RSP,from:'alu.r'}]);}
     else writeBack([...(name==='pop'&&a.reg!==RSP?[{r:a.reg,from:'porta',tag:S(reads[0].value,a.size)}]:[]),{r:RSP,from:name==='pop'&&a.reg===RSP?'porta':'alu.r'}]);
   }
-  else if(name==='leave'){fetchData(reads[0],`Legge dallo stack, all’indirizzo contenuto in rbp, il valore precedente di rbp: ${L(reads[0].value)}.`);writeBack([{r:RBP,from:'porta'},{r:RSP,from:reg(RBP)}]);}
+  else if(name==='leave'){fetchData(reads[0],it`Legge dallo stack, all’indirizzo contenuto in rbp, il valore precedente di rbp: ${L(reads[0].value)}.`);writeBack([{r:RBP,from:'porta'},{r:RSP,from:reg(RBP)}]);}
   else if(OPERATORS[name]&&b){
     loaded();
     const shifts=['shl','shr','sar','rol','ror'].includes(name),[x,y]=c?[b,c]:[a,b],n=shifts?1:size,left=valueOf(x,size),right=valueOf(y,n),operator=OPERATORS[name],borrow=name==='adc'||name==='sbb'?` ${operator} CF (${Number(flags.cf)})`:'';
     const result=name==='cmp'?(left-right)&((1n<<BigInt(size*8))-1n):name==='test'?left&right:a.kind==='reg'?register(after,a):writes.at(-1).value;
     const formula=`${S(left,size)} ${operator} ${S(right,n)}${borrow} = ${S(result,size)}`;
-    compute(formula,[input(x,size),{from:source(y),tag:S(right,n)}],`${name==='cmp'||name==='test'?'La ALU calcola':'La ALU esegue'} ${formula}.${name==='cmp'||name==='test'?' Il risultato non viene conservato: servono i flag.':''}`);
+    compute(formula,[input(x,size),{from:source(y),tag:S(right,n)}],`${name==='cmp'||name==='test'?it`La ALU calcola`:it`La ALU esegue`} ${formula}.${name==='cmp'||name==='test'?it` Il risultato non viene conservato: servono i flag.`:''}`);
     if(name!=='cmp'&&name!=='test')destination(a,'alu.r',S(result,size));
   }
   else if(['shl','shr','sar','rol','ror','inc','dec','neg','not','bswap','popcnt','bsf','bsr','bt'].includes(name)){
     loaded();
     const from=['popcnt','bsf','bsr'].includes(name)?b:a,x=S(valueOf(from,size),size),result=name==='bt'?0n:a.kind==='reg'?register(after,a):writes.at(-1).value,r=S(result,size);
-    const formula={inc:`${x} + 1 = ${r}`,dec:`${x} − 1 = ${r}`,neg:`0 − ${x} = ${r}`,not:`NOT ${x} = ${r}`,bswap:`byte invertiti: ${r}`,popcnt:`bit a 1 in ${x}: ${r}`,bsf:`primo bit a 1 di ${x}: ${r}`,bsr:`ultimo bit a 1 di ${x}: ${r}`,bt:name==='bt'?`bit ${S(valueOf(b,1),1)} di ${x} = ${Number(now.cf)}`:''}[name]??`${x} ${OPERATORS[name]} 1 = ${r}`;
-    compute(formula,[input(from,size)],`La ALU esegue ${formula}.`,{withFlags:!['not','bswap'].includes(name)});
+    const formula={inc:`${x} + 1 = ${r}`,dec:`${x} − 1 = ${r}`,neg:`0 − ${x} = ${r}`,not:`NOT ${x} = ${r}`,bswap:it`byte invertiti: ${r}`,popcnt:it`bit a 1 in ${x}: ${r}`,bsf:it`primo bit a 1 di ${x}: ${r}`,bsr:it`ultimo bit a 1 di ${x}: ${r}`,bt:name==='bt'?it`bit ${S(valueOf(b,1),1)} di ${x} = ${Number(now.cf)}`:''}[name]??`${x} ${OPERATORS[name]} 1 = ${r}`;
+    compute(formula,[input(from,size)],it`La ALU esegue ${formula}.`,{withFlags:!['not','bswap'].includes(name)});
     if(name!=='bt')destination(a,'alu.r',r);
   }
   else if(name==='mul'||name==='imul'){
     loaded();
     const high=size>1&&register(after,{reg:RDX,size}),low=register(after,{reg:RAX,size:size===1?2:size}),sign=name==='imul',product=sign?signed(register(regs,{reg:RAX,size}),size)*signed(valueOf(a,size),size):register(regs,{reg:RAX,size})*valueOf(a,size);
     const formula=`${S(register(regs,{reg:RAX,size}),size)} × ${S(valueOf(a,size),size)} = ${product.toString().length<14?product.toString().replace('-','−'):hex(product)}`;
-    compute(formula,[{from:reg(RAX),tag:S(register(regs,{reg:RAX,size}),size)},input(a,size)],`La ALU esegue ${formula}.`);
+    compute(formula,[{from:reg(RAX),tag:S(register(regs,{reg:RAX,size}),size)},input(a,size)],it`La ALU esegue ${formula}.`);
     writeBack([{r:RAX,from:'alu.r',tag:S(low,size===1?2:size)},...(size>1?[{r:RDX,from:'alu.r',tag:S(high,size)}]:[])]);
   }
   else if(name==='div'||name==='idiv'){
     loaded();
     const sign=name==='idiv',bits=BigInt(size*8);let dividend=size===1?register(regs,{reg:RAX,size:2}):register(regs,{reg:RDX,size})<<bits|register(regs,{reg:RAX,size});if(sign)dividend=BigInt.asIntN(size*16,dividend);
     const by=sign?signed(valueOf(a,size),size):valueOf(a,size),text=v=>{const t=v.toString();return t.length<14?t.replace('-','−'):hex(v);};
-    compute(`${text(dividend)} ÷ ${text(by)} = ${text(dividend/by)}, resto ${text(dividend%by)}`,[{from:reg(RAX),tag:text(dividend)},input(a,size)],`${size>1?'rdx e rax insieme contengono il dividendo. ':''}La ALU divide ${text(dividend)} per ${text(by)}: quoziente ${text(dividend/by)}, resto ${text(dividend%by)}.`,{withFlags:false});
+    compute(it`${text(dividend)} ÷ ${text(by)} = ${text(dividend/by)}, resto ${text(dividend%by)}`,[{from:reg(RAX),tag:text(dividend)},input(a,size)],it`${size>1?it`rdx e rax insieme contengono il dividendo. `:''}La ALU divide ${text(dividend)} per ${text(by)}: quoziente ${text(dividend/by)}, resto ${text(dividend%by)}.`,{withFlags:false});
     writeBack([{r:RAX,from:'alu.r',tag:text(dividend/by)},...(size>1?[{r:RDX,from:'alu.r',tag:text(dividend%by)}]:[])]);
   }
-  else if(['cbw','cwde','cdqe','cwd','cdq','cqo'].includes(name)){const into=name.startsWith('cw')&&name!=='cwde'||name==='cdq'||name==='cqo'?RDX:RAX;compute('bit del segno ripetuto',[{from:reg(RAX),tag:S(regs[RAX])}],'Ripete il bit del segno per occupare lo spazio più grande.',{withFlags:false});writeBack([{r:into,from:'alu.r'}]);}
+  else if(['cbw','cwde','cdqe','cwd','cdq','cqo'].includes(name)){const into=name.startsWith('cw')&&name!=='cwde'||name==='cdq'||name==='cqo'?RDX:RAX;compute(it`bit del segno ripetuto`,[{from:reg(RAX),tag:S(regs[RAX])}],it`Ripete il bit del segno per occupare lo spazio più grande.`,{withFlags:false});writeBack([{r:into,from:'alu.r'}]);}
   else if(i.family==='set'){const holds=condition(name.slice(3));destination(a,'controllo',holds?'1':'0');}
   else if(i.family==='cmov'){loaded();const holds=condition(name.slice(4));writeBack([{r:a.reg,from:holds?source(b):null}]);}
   else if(i.family==='j')condition(name.slice(1));
-  else if(name==='loop'){compute(`${S(regs[RCX])} − 1 = ${S(after[RCX])}`,[{from:reg(RCX),tag:S(regs[RCX])}],`rcx conta i giri che mancano: ${S(regs[RCX])} − 1 = ${S(after[RCX])}.${after[RCX]?' Non è zero: il ciclo continua.':' È zero: il ciclo termina.'}`,{withFlags:false});writeBack([{r:RCX,from:'alu.r'}]);}
-  else if(name==='jrcxz')scene('Execute',`Il controllo guarda rcx: ${regs[RCX]?'non è zero, il salto non avviene.':'è zero, il salto avviene.'}`,{moves:[{from:reg(RCX),to:'controllo',tag:S(regs[RCX]),kind:'value',at:[0,.7]}],lit:[reg(RCX)]});
+  else if(name==='loop'){compute(`${S(regs[RCX])} − 1 = ${S(after[RCX])}`,[{from:reg(RCX),tag:S(regs[RCX])}],it`rcx conta i giri che mancano: ${S(regs[RCX])} − 1 = ${S(after[RCX])}.${after[RCX]?it` Non è zero: il ciclo continua.`:it` È zero: il ciclo termina.`}`,{withFlags:false});writeBack([{r:RCX,from:'alu.r'}]);}
+  else if(name==='jrcxz')scene('Execute',it`Il controllo guarda rcx: ${regs[RCX]?it`non è zero, il salto non avviene.`:it`è zero, il salto avviene.`}`,{moves:[{from:reg(RCX),to:'controllo',tag:S(regs[RCX]),kind:'value',at:[0,.7]}],lit:[reg(RCX)]});
   else if(name==='jmp')loaded();
   else if(i.string){
     const count=Math.max(reads.length,writes.length),many=i.prefix&&(regs[RCX]-after[RCX]);
-    if(i.prefix&&!count)scene('Execute','rcx vale 0: non c’è nulla da ripetere.',{lit:[reg(RCX)]});
+    if(i.prefix&&!count)scene('Execute',it`rcx vale 0: non c’è nulla da ripetere.`,{lit:[reg(RCX)]});
     else{
-      if(reads.length)fetchData(reads[0],many?`Con ${i.prefix} l’operazione si ripete ${many} ${many===1n?'volta':'volte'}, una per elemento. La prima lettura è all’indirizzo ${L(reads[0].address)}.`:'');
-      if(writes.length)storeData(writes[0],reads.length?'porta':reg(RAX),many>1n?`Scrive ${many} elementi da ${shownBytes(writes[0].size)}, a partire da ${L(writes[0].address)}.`:'');
-      if(['scas','cmps'].includes(name.slice(0,-1)))compute('confronto',[{from:'porta',tag:S(reads[0].value,reads[0].size)}],'La ALU confronta i valori e conserva soltanto i flag.');
+      if(reads.length)fetchData(reads[0],many?it`Con ${i.prefix} l’operazione si ripete ${many} ${many===1n?it`volta`:it`volte`}, una per elemento. La prima lettura è all’indirizzo ${L(reads[0].address)}.`:'');
+      if(writes.length)storeData(writes[0],reads.length?'porta':reg(RAX),many>1n?it`Scrive ${many} elementi da ${shownBytes(writes[0].size)}, a partire da ${L(writes[0].address)}.`:'');
+      if(['scas','cmps'].includes(name.slice(0,-1)))compute(it`confronto`,[{from:'porta',tag:S(reads[0].value,reads[0].size)}],it`La ALU confronta i valori e conserva soltanto i flag.`);
     }
     const moved=[RSI,RDI,RCX,RAX].filter(r=>regs[r]!==after[r]);
     if(moved.length)writeBack(moved.map(r=>({r,from:r===RAX?'porta':'alu.r'})));
   }
   else if(service){if(tale.system({number:service.way.names[0],reading,code:service.way.call[1]}))writeBack([{r:RAX,from:'controllo'},...(name==='syscall'?[{r:RCX,from:'controllo'},{r:11,from:'controllo'}]:[])]);}
-  else if(name==='nop'||name==='endbr64')scene('Execute','Nessuna unità lavora: l’istruzione occupa soltanto tempo.');
-  else if(changed.length||['clc','stc','cmc','cld','std'].includes(name))scene('Execute','Il controllo modifica il flag.'+(changed.length?tale.flagText():''),{lit:tale.lights(),done:['flags']});
+  else if(name==='nop'||name==='endbr64')scene('Execute',it`Nessuna unità lavora: l’istruzione occupa soltanto tempo.`);
+  else if(changed.length||['clc','stc','cmc','cld','std'].includes(name))scene('Execute',it`Il controllo modifica il flag.`+(changed.length?tale.flagText():''),{lit:tale.lights(),done:['flags']});
 
   return tale.end({may:i.family==='j'||name==='jrcxz'||name==='loop',jumps:i.family==='j'||['jmp','call','ret','loop','jrcxz'].includes(name)});
 }

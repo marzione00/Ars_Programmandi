@@ -1,6 +1,7 @@
 // Reads what observe.h writes about a running C++ program: functions in progress with their variables,
 // memory asked with new, values that pass by. The result is in the form of trace/recording.mjs: a pointer
 // becomes a reference to the variable, to the object or to the element that is at its address.
+import {both,it} from '../../i18n.mjs';
 const NAMES=[[/std::__\w+::|std::(?=\w)/g,''],[/basic_string<char(?:, char_traits<char>)?(?:, allocator<char>)?>/g,'string'],[/, (?:allocator|less|hash|equal_to|default_delete|greater|char_traits)<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>/g,''],[/, deque<(?:[^<>]|<[^<>]*>)*>/g,''],[/^const /,''],[/ \*/g,'*']];
 export const typeName=text=>NAMES.reduce((name,[pattern,by])=>name.replace(pattern,by),text);
 const hex=address=>'0x'+address.toString(16),cut=(text,length)=>text.length>length?text.slice(0,length-1)+'…':text;
@@ -17,7 +18,7 @@ export class State{
     if(value.t!==undefined&&value.e===undefined)return value.t;
     if(value.e!==undefined){const type=typeName(value.e),name=this.enums[type.replace(/^.*::/,'')]?.[value.t];return name?`${type.replace(/^.*::/,'')}::${name}`:value.t;}
     if(value.s!==undefined&&value.p===undefined)return JSON.stringify(value.s)+(value.n>80&&value.k===undefined?'…':'');
-    if(value.p!==undefined)return value.p===0?value.c?'vuoto':'nullptr':value.s!==undefined?JSON.stringify(cut(value.s,40)):value.c?typeName(value.c).replace(/<.*/,''):hex(value.p);
+    if(value.p!==undefined)return value.p===0?value.c?both('vuoto','empty'):'nullptr':value.s!==undefined?JSON.stringify(cut(value.s,40)):value.c?typeName(value.c).replace(/<.*/,''):hex(value.p);
     if(value.o!==undefined)return typeName(value.o).replace(/^\(lambda at .*\)$/,'lambda').replace(/^.*\(lambda at .*$/,'lambda');
     const parts=value.i?value.i.map(([key,,item])=>(key?this.brief(key,12)+': ':'')+this.brief(item,14)):value.f.map(([,,,item])=>this.brief(item,14)),shown=[];let used=2;
     for(const part of parts){if(used+part.length>room-3&&shown.length)break;shown.push(part);used+=part.length+2;}
@@ -27,10 +28,10 @@ export class State{
   // One state. raw: JSON of observe.h. last: the statement whose step ends here.
   read(raw,last){
     const {calls,depth,globals,heap}=raw,stack=[],objects=new Map();this.places=[];this.links=[];
-    const frames=[...(globals.length?[[GLOBAL,'variabili globali',-1,globals]]:[]),...[...calls].reverse()];
+    const frames=[...(globals.length?[[GLOBAL,it`variabili globali`,-1,globals]]:[]),...[...calls].reverse()];
     // Memory asked with new first: what it contains is not described again by the pointers.
     const seen=new Set();
-    for(const [address,size,value] of heap){if(seen.has(address))continue;seen.add(address);this.object('h'+address,address,size,value,'nello heap',objects);}
+    for(const [address,size,value] of heap){if(seen.has(address))continue;seen.add(address);this.object('h'+address,address,size,value,it`nello heap`,objects);}
     this.initial(frames,last);
     for(const [id,title,,names] of frames){
       const vars=[];for(const [name,address,size,alias,value] of names)this.variable(id,name,address,size,Boolean(alias),value,vars,objects);
@@ -39,7 +40,7 @@ export class State{
     for(const {row,address,wide,self} of this.links){
       let target=this.find(address,wide);
       // An object that is being built, or destroyed, before it has a name or after it has lost it.
-      if(!target&&self?.f?.length)target={ref:this.object('s'+address,address,wide,self,'in costruzione',objects),more:{}};
+      if(!target&&self?.f?.length)target={ref:this.object('s'+address,address,wide,self,it`in costruzione`,objects),more:{}};
       if(!target)continue;
       if(target.ref)row[2]=target.ref;
       row[3]={...row[3],...target.more};
@@ -64,7 +65,7 @@ export class State{
     }
     if(size)this.places.push([address,address+size,target]);
     if(value.i){
-      const id=this.object(frame+':'+label,address,size,value,value.k==='array'?'nello stack':'',objects,raw);
+      const id=this.object(frame+':'+label,address,size,value,value.k==='array'?it`nello stack`:'',objects,raw);
       target.more={...target.more,holds:id};rows.push([label,raw?'?':this.brief(value),id,{...more,own:true}]);return;
     }
     if(value.f&&size){
@@ -86,15 +87,15 @@ export class State{
       else if(item.p)this.links.push({row,address:item.p,wide:item.z});
     };
     if(value.i){
-      object.form=value.k==='array'?'sequenza':value.k;object.title=typeName(value.c)+(value.k==='array'&&where==='nello heap'?`[${value.n}]`:'');if(value.room>value.n)object.where=`posto per ${value.room}`;
+      object.form=value.k==='array'?'sequenza':value.k;object.title=typeName(value.c)+(value.k==='array'&&where===it`nello heap`?`[${value.n}]`:'');if(value.room>value.n)object.where=it`posto per ${value.room}`;
       value.i.forEach(([label,at,item],i)=>add(label?this.brief(label,24):value.k==='insieme'?'':String(i),at,item,i));
     }else if(value.f){
       object.form='campi';object.title=typeName(value.c);
       value.f.forEach(([label,at,wide,item],i)=>add(label,at,item,i,wide));object.size=items.length;
-    }else{object.form='sequenza';object.title=value.e?typeName(value.e):where==='nello heap'?this.titleOf(value):'';add('',address,value,0);}
+    }else{object.form='sequenza';object.title=value.e?typeName(value.e):where===it`nello heap`?this.titleOf(value):'';add('',address,value,0);}
     return id;
   }
-  titleOf(value){return value.s!==undefined?'string':value.p!==undefined?'puntatore':/^'/.test(value.t)?'char':/^(?:true|false)$/.test(value.t)?'bool':/[.e]/.test(value.t)?'double':'int';}
+  titleOf(value){return value.s!==undefined?'string':value.p!==undefined?both('puntatore','pointer'):/^'/.test(value.t)?'char':/^(?:true|false)$/.test(value.t)?'bool':/[.e]/.test(value.t)?'double':'int';}
   // What is at an address: the smallest place that contains it and that is not smaller than what is wanted, so
   // that a pointer to an object is not taken for one to its first field.
   find(address,wide=0){

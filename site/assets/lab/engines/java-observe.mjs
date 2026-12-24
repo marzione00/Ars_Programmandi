@@ -1,6 +1,7 @@
 // Prepares a Java program to be followed one step at a time. A small parser finds statements and expressions
 // with their positions; calls to labtrace.LabTrace (observe.java) go between the characters of the source, without
 // adding lines, so that the program does the same things and also tells them.
+import {it} from '../../i18n.mjs';
 import {treeOf} from './java-tree.mjs';
 
 const T='labtrace.LabTrace.';
@@ -63,7 +64,7 @@ export function instrument(sources,{main='',expressions=true,whole=new Map()}={}
         else if(item.name==='MethodDeclaration'&&owner)method(item,owner);
         else if(item.name==='ConstructorDeclaration'&&owner)body(item.getChild('ConstructorBody'),owner,{name:`new ${owner.name}()`,header:item,own:true});
         else if(item.name==='CompactConstructorDeclaration'&&owner)body(item.getChild('Block'),owner,{name:`new ${owner.name}()`,header:item,parameters:owner.components});
-        else if(item.name==='StaticInitializer'&&owner)body(item.getChild('Block'),owner,{name:`inizio di ${owner.name}`,header:item});
+        else if(item.name==='StaticInitializer'&&owner)body(item.getChild('Block'),owner,{name:it`inizio di ${owner.name}`,header:item});
         else if(item.name==='FieldDeclaration'&&owner)for(const one of item.getChildren('VariableDeclarator'))for(const value of children(one))inside(value,owner);
         else if(/^(?:EnumBodyDeclarations|EnumConstant)$/.test(item.name))members(item,owner);
         else if(/Body$/.test(item.name))members(item,owner);

@@ -1,5 +1,6 @@
 // The part shared by the panels that show an execution: the bar of the time, the speed, the phases with
 // their text, and the scenes that follow one another. Each panel adds its own drawing and its own words.
+import {LOCALE,it,word} from '../i18n.mjs';
 import {el,button} from './dom.mjs';
 import {colour,appear} from './draw.mjs';
 import {Road} from './lens/road.mjs';
@@ -7,7 +8,7 @@ import {noteAt,everyNote} from './notes.mjs';
 
 // Milliseconds for each scene of a step, or for a whole step, and for each character of its text: a sentence
 // stays as long as it takes to read it.
-const SPEEDS=[['lenta','Lenta, per leggere',3800,64],['media','Media',2500,36],['veloce','Veloce',1000,0],['istruzioni','Un’istruzione alla volta',800,0],['rapida','Rapida',90,0]],WHOLE=['istruzioni','rapida'];
+const SPEEDS=[['lenta',it`Lenta, per leggere`,3800,64],['media',it`Media`,2500,36],['veloce',it`Veloce`,1000,0],['istruzioni',it`Un’istruzione alla volta`,800,0],['rapida',it`Rapida`,90,0]],WHOLE=['istruzioni','rapida'];
 const still=matchMedia('(prefers-reduced-motion:reduce)');
 
 export class Player{
@@ -17,27 +18,27 @@ export class Player{
   constructor(host,{unit,phases,empty,seek,drawing,lens,preface}){
     this.host=host;this.names=phases;this.scenes=[];this.speed='media';this.lens=lens;this.preface=preface;this.road=new Road(lens.language);
     this.count=el('span',{class:'count'});
-    this.time=el('input',{type:'range',min:0,max:0,value:0,step:1,class:'time','aria-label':unit+(unit==='Istruzione'?' mostrata':' mostrato'),oninput:()=>{this.hurry();seek(Number(this.time.value));}});
-    this.pace=el('select',{'aria-label':'Velocità del rallentatore',onchange:()=>{this.speed=this.pace.value;this.hurry();}},...SPEEDS.map(([id,name])=>el('option',{value:id,selected:id===this.speed},name)));
-    this.code=el('p',{class:'step-code'});this.phases=el('div',{class:'phases',role:'group','aria-label':'Fasi dell’istruzione'});this.words=el('p',{class:'step-words'});this.next=el('p',{class:'step-next'});this.note=el('p',{class:'step-note',hidden:true});
+    this.time=el('input',{type:'range',min:0,max:0,value:0,step:1,class:'time','aria-label':unit+(unit===it`Istruzione`?it` mostrata`:it` mostrato`),oninput:()=>{this.hurry();seek(Number(this.time.value));}});
+    this.pace=el('select',{'aria-label':it`Velocità del rallentatore`,onchange:()=>{this.speed=this.pace.value;this.hurry();}},...SPEEDS.map(([id,name])=>el('option',{value:id,selected:id===this.speed},name)));
+    this.code=el('p',{class:'step-code'});this.phases=el('div',{class:'phases',role:'group','aria-label':it`Fasi dell’istruzione`});this.words=el('p',{class:'step-words'});this.next=el('p',{class:'step-next'});this.note=el('p',{class:'step-note',hidden:true});
     this.text=el('div',{class:'step-text','aria-live':'polite'},el('div',{class:'step-head'},this.code,this.phases),this.note,this.words,this.next);
     this.stage=el('div',{class:'machine-scene'});this.tables=el('div');
     this.empty=el('div',{class:'empty'},...empty);
-    this.body=el('div',{class:'player',hidden:true},el('div',{class:'machine-bar'},el('label',{class:'timeline'},this.count,this.time),el('label',{},'Velocità ',this.pace)),this.text,lens.bar,this.road.node,el('div',{class:'sight-frame'},el('div',{class:'sight'},lens.body,this.stage)),this.tables);
+    this.body=el('div',{class:'player',hidden:true},el('div',{class:'machine-bar'},el('label',{class:'timeline'},this.count,this.time),el('label',{},it`Velocità `,this.pace)),this.text,lens.bar,this.road.node,el('div',{class:'sight-frame'},el('div',{class:'sight'},lens.body,this.stage)),this.tables);
     host.replaceChildren(this.empty,this.body);
     this.unit=unit;this.drawing=drawing(this.stage);
   }
   // first and last: the steps that can be shown.
   clock(now,first,last){
-    const number=value=>value.toLocaleString('it-IT');
+    const number=value=>value.toLocaleString(LOCALE);
     this.time.min=first;this.time.max=last;this.time.value=now;this.time.disabled=first===last;
-    this.count.textContent=`${this.unit} ${number(now)}`+(last>now?` di ${number(last)}`:'');
+    this.count.textContent=`${this.unit} ${number(now)}`+(last>now?it` di ${number(last)}`:'');
     this.time.setAttribute('aria-valuetext',this.count.textContent);
   }
   heading(source,line){this.code.replaceChildren(...(source?[el('code',{},source),el('span',{},' '+line)]:[]));}
   // What the author of the program wrote about this line. The longest comment decides the room for all.
   comment(program,line){
-    const grammar=this.lens.language,{note}=this,said=program&&line?noteAt(program,grammar,line):'',write=text=>note.replaceChildren(...(text?[el('strong',{},'Il commento: '),text]:['\u00a0']));
+    const grammar=this.lens.language,{note}=this,said=program&&line?noteAt(program,grammar,line):'',write=text=>note.replaceChildren(...(text?[el('strong',{},it`Il commento: `),text]:['\u00a0']));
     note.hidden=false;const width=note.offsetWidth;
     if(program!==this.written||width!==this.span){
       this.written=program;this.span=width;this.notes=program?everyNote(program,grammar):[];note.style.minHeight='';let most=0;
@@ -58,10 +59,10 @@ export class Player{
   // The phases, each with its colour. Those that this step does not need stay in their place.
   chips(index){
     const items=[],failed=this.scenes.some(({phase})=>phase==='Errore'),place=phase=>this.names.includes(phase)?this.names.indexOf(phase):this.names.findIndex(name=>colour(name)===colour(phase));let next=0;
-    const skip=to=>{for(;next<to;next++)if(!failed&&!this.scenes.some(({phase})=>place(phase)===next))items.push(el('span',{class:'phase unused '+colour(this.names[next])},this.names[next],el('span',{class:'sr-only'},', non usata')));};
+    const skip=to=>{for(;next<to;next++)if(!failed&&!this.scenes.some(({phase})=>place(phase)===next))items.push(el('span',{class:'phase unused '+colour(this.names[next])},word(this.names[next]),el('span',{class:'sr-only'},it`, non usata`)));};
     this.scenes.forEach(({phase},k)=>{
       skip(place(phase));
-      items.push(button(phase,()=>{this.hurry();this.play(k,k+1);},{class:`phase ${colour(phase)}${index<0||k<index?' over':''}`,'aria-pressed':String(k===index)}));
+      items.push(button(word(phase),()=>{this.hurry();this.play(k,k+1);},{class:`phase ${colour(phase)}${index<0||k<index?' over':''}`,'aria-pressed':String(k===index)}));
     });
     if(this.scenes.length)skip(this.names.length);
     this.phases.replaceChildren(...items);

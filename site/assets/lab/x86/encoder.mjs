@@ -1,6 +1,7 @@
 // The bytes of the instructions, as they stand in the memory of a real processor. Where x86-64 offers more
 // than one way to write the same instruction, this module chooses the one of NASM. The bytes are divided in
 // fields, so that the page can say what each of them is for.
+import {it} from '../../i18n.mjs';
 import {CONDITION} from './isa.mjs';
 import {encode as encodeVector} from './vector.mjs';
 
@@ -123,7 +124,7 @@ export function encode(i,far=false){
   if(name==='bsf'||name==='bsr')return write([0x0f,name==='bsf'?0xbc:0xbd],{x:b,reg:a.reg});
   if(name==='popcnt')return write([0x0f,0xb8],{x:b,reg:a.reg,before:[0xf3]});
   if(name==='bswap')return write([0x0f,0xc8],{plus:a.reg});
-  throw Error('Codifica mancante: '+name);
+  throw Error(it`Codifica mancante: `+name);
 }
 export const lengthOf=fields=>fields.reduce((sum,[,bytes])=>sum+bytes.length,0);
 

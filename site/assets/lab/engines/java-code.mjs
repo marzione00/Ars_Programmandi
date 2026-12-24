@@ -1,5 +1,6 @@
 // The instructions of the Java virtual machine for each line of a program, read from the class files that
 // javac has just made and before the laboratory adds its own checks.
+import {it} from '../../i18n.mjs';
 import {Reader,Pool,decode} from './java-classfile.mjs';
 import {naming} from './java-names.mjs';
 
@@ -20,7 +21,7 @@ function constant(pool,index){
   if(tag===3)return String(view.getInt32(0));if(tag===5)return String(view.getBigInt64(0));
   if(tag===4||tag===6){const value=tag===4?view.getFloat32(0):view.getFloat64(0);return Number.isInteger(value)?value.toFixed(1):String(value);}
   if(tag===7)return type(pool.text(at(0)));if(tag===8)return JSON.stringify(pool.text(at(0)));
-  if([9,10,11].includes(tag)){const owner=last(pool.text(new DataView(pool.entries[at(0)].data.buffer,pool.entries[at(0)].data.byteOffset).getUint16(0))),name=pair(pool,at(2));return name==='<init>'?'costruttore di '+owner:owner+'.'+name;}
+  if([9,10,11].includes(tag)){const owner=last(pool.text(new DataView(pool.entries[at(0)].data.buffer,pool.entries[at(0)].data.byteOffset).getUint16(0))),name=pair(pool,at(2));return name==='<init>'?it`costruttore di `+owner:owner+'.'+name;}
   if(tag===18)return pair(pool,at(2));
   return '';
 }
@@ -36,13 +37,13 @@ export function instructions(bytes,find){
   const attributes=read=>{for(let n=reader.u2();n>0;n--){const label=pool.text(reader.u2());read(label,reader.take(reader.u4()));}};
   for(const isMethod of [false,true])for(let count=reader.u2();count>0;count--){
     const access=reader.u2(),name=pool.text(reader.u2()),type=pool.text(reader.u2()),anonymous=name.startsWith('lambda$');
-    const title=name==='<init>'?'new '+self:name==='<clinit>'?'inizio di '+self:self+'.'+name.replace(/^lambda\$(.*)\$\d+$/,'$1, funzione anonima');
+    const title=name==='<init>'?'new '+self:name==='<clinit>'?it`inizio di `+self:self+'.'+name.replace(/^lambda\$(.*)\$\d+$/,it`$1, funzione anonima`);
     attributes((label,data)=>{if(isMethod&&label==='Code'&&(!(access&0x1000)||anonymous))found.push([name,method(pool,data),(access&8)!==0,[...type.slice(1,type.indexOf(')')).matchAll(/\[*(?:L[^;]*;|[BCDFIJSZ])/g)].map(([item])=>/^[JD]$/.test(item)?2:1),title]);});
   }
   attributes((label,data)=>{if(label==='SourceFile')source=find(pool.text(data[0]<<8|data[1]));});
   if(!source)return null;
   const names=naming(source.text,found);
-  found.forEach(([,rows],m)=>{for(const row of rows)if(typeof row[3]==='number')row[3]=(names[m](row[3],row[0])||`variabile ${row[3]}`)+(row[4]??'');});
+  found.forEach(([,rows],m)=>{for(const row of rows)if(typeof row[3]==='number')row[3]=(names[m](row[3],row[0])||it`variabile ${row[3]}`)+(row[4]??'');});
   return {path:source.path,methods:found.map(([,rows,,,title])=>[title,rows.map(row=>row.slice(0,4))]).filter(([,rows])=>rows.length)};
 }
 // Where an instruction names a variable, its argument is still the number of the place.
@@ -57,7 +58,7 @@ function method(pool,bytes){
     if(op===196)return wide===132?row(index,`, ${(raw[2]<<8|raw[3])<<16>>16}`):row(index);
     if(op>=21&&op<=25||op>=54&&op<=58||op===169)return row(raw[0]);
     if(op===16)return row(String(raw[0]<<24>>24));if(op===17)return row(String(big));if(op===18)return row(constant(pool,raw[0]));
-    if(target!==undefined)return row('riga '+lineAt(target));
+    if(target!==undefined)return row(it`riga `+lineAt(target));
     if(op===188)return row(ARRAYS[raw[0]]??'');
     if([19,20,178,179,180,181,182,183,184,185,186,187,189,192,193,197].includes(op))return row(constant(pool,index)+(op===189?'[]':''));
     return row('');

@@ -1,5 +1,6 @@
 // The execution of a program recorded by its engine, one step after another, and the commands that move
 // along it: the same ones the simulator of the processor offers, so that the page treats them alike.
+import {it} from '../../i18n.mjs';
 import {Stopped} from '../engines/worker-engine.mjs';
 
 const text=(value,length=400)=>typeof value==='string'?value.slice(0,length):'',whole=value=>Number.isInteger(value)?value:0,array=value=>Array.isArray(value)?value:[];
@@ -88,7 +89,7 @@ export class Recorder{
   translate(texts=null){
     if(!this.#code||texts){
       const {files,entry}=this.#request,waiting=new Promise(resolve=>{const look=()=>this.engine.running?setTimeout(look,100):resolve();look();});
-      const work=waiting.then(()=>this.engine.translate(texts?{texts}:{files,entry})).then(({code})=>{if(!Array.isArray(code))throw Error('la traduzione è stata interrotta.');return code;});
+      const work=waiting.then(()=>this.engine.translate(texts?{texts}:{files,entry})).then(({code})=>{if(!Array.isArray(code))throw Error(it`la traduzione è stata interrotta.`);return code;});
       this.#code=work;this.#translating=work.catch(()=>{if(this.#code===work)this.#code=null;}).finally(()=>{this.#translating=null;});
     }
     return this.#code;
@@ -121,7 +122,7 @@ export class Recorder{
   // The program runs again with the answers given so far, and the recording goes on from where it was.
   async #again(stops=[]){
     const {steps}=this.machine,{first,last}=this.recording,loaded=await this.#record(stops.length?steps+1:Math.max(first,steps-(this.#answer.status==='oltre'?Math.min(KEPT,last-first>>1):KEPT)),stops);
-    if(loaded.status!=='pronto'||this.recording.last<steps)throw Error('Il programma non ha ripetuto lo stesso percorso: premi di nuovo Passo o Al rallentatore.');
+    if(loaded.status!=='pronto'||this.recording.last<steps)throw Error(it`Il programma non ha ripetuto lo stesso percorso: premi di nuovo Passo o Al rallentatore.`);
     if(!stops.length)this.#at(steps);
   }
   #more(){return this.machine.steps>=this.recording.last&&this.#answer.status==='oltre';}
@@ -145,7 +146,7 @@ export class Recorder{
     if(!this.#more())return this.machine.status;
     // Beyond what has been recorded: from the next breakpoint, or directly to the end.
     if(wanted.length){await this.#again(wanted);if(this.stopped())return 'pausa';}
-    else{const {steps}=this.machine,loaded=await this.#record(END,[]);if(loaded.status!=='pronto')throw Error('Il programma non ha ripetuto lo stesso percorso dopo il passaggio '+steps+'.');}
+    else{const {steps}=this.machine,loaded=await this.#record(END,[]);if(loaded.status!=='pronto')throw Error(it`Il programma non ha ripetuto lo stesso percorso dopo il passaggio `+steps+'.');}
     return this.machine.status;
   }
   stop(){this.#stopped=true;this.engine.stop();}

@@ -1,4 +1,5 @@
 // The code editor: an ordinary text area, readable by every assistive tool, with a coloured copy behind it.
+import {it} from '../i18n.mjs';
 import {el} from './dom.mjs';
 import {highlight} from './highlight.mjs';
 import {indentLines,closeBrace} from '../editing.mjs';
@@ -12,7 +13,7 @@ export class Editor{
     this.numbers=el('pre',{class:'numbers','aria-hidden':'true'});
     this.layer=el('div',{class:'marks','aria-hidden':'true'});
     this.paint=el('pre',{class:'paint','aria-hidden':'true'});
-    this.area=el('textarea',{id:'editor',class:'typed',spellcheck:false,autocapitalize:'off',autocomplete:'off',autocorrect:'off',wrap:'off',maxLength:MAX_TEXT,'aria-label':'Codice','aria-describedby':'editor-keys'});
+    this.area=el('textarea',{id:'editor',class:'typed',spellcheck:false,autocapitalize:'off',autocomplete:'off',autocorrect:'off',wrap:'off',maxLength:MAX_TEXT,'aria-label':it`Codice`,'aria-describedby':'editor-keys'});
     host.replaceChildren(this.numbers,el('div',{class:'stack'},this.layer,this.paint,this.area));
     this.area.addEventListener('input',()=>{if(!this.busy)this.#edited();});
     this.area.addEventListener('scroll',()=>this.follow());
@@ -31,7 +32,7 @@ export class Editor{
     return Math.floor((wide-2*(parseFloat(style.paddingLeft)||12))/letter);
   }
   get padding(){return parseFloat(getComputedStyle(this.area).paddingTop)||0;}
-  open(text,grammar,label,stops=new Set()){this.grammar=grammar;this.area.value=text;this.area.setAttribute('aria-label','Codice · '+label);this.area.setSelectionRange(0,0);this.area.scrollTop=this.area.scrollLeft=0;this.rows=text.split('\n');this.marks={error:new Set(),stop:stops,current:0};this.draw();}
+  open(text,grammar,label,stops=new Set()){this.grammar=grammar;this.area.value=text;this.area.setAttribute('aria-label',it`Codice · `+label);this.area.setSelectionRange(0,0);this.area.scrollTop=this.area.scrollLeft=0;this.rows=text.split('\n');this.marks={error:new Set(),stop:stops,current:0};this.draw();}
   position(){const before=this.value.slice(0,this.area.selectionStart).split('\n');return {line:before.length,column:before.at(-1).length+1};}
   #edited(){this.marks.error.clear();this.#moveStops();this.draw();this.change();}
   // A breakpoint stays with its line when lines are added or removed above it, and goes away with its line.

@@ -1,5 +1,6 @@
 // A single-board computer with an ARM processor: cores, graphics and controllers in one chip, the memory in
 // another beside it, a small card in the place of the disk. There are no slots: everything is soldered.
+import {it} from '../../i18n.mjs';
 import {prism} from '../draw.mjs';
 import {Ground} from './solids.mjs';
 
@@ -45,9 +46,9 @@ export function single(){
   return {
     ground:g,full:[60,130,1200,890],ghz:2.4,
     labels:{
-      cpu:['Processore',[238,128,34],[716,316],'nuclei e grafica insieme'],ram:['RAM',[410,120,18],[930,470],'saldata, 8 GiB'],gpu:['Grafica',[275,200,32],[850,372],'dentro il processore'],
-      ssd:['Scheda microSD',[-20,160,6],[250,400],'al posto del disco'],chipset:['Controllore USB',[424,304,16],[790,858],'tastiera, rete'],flash:['Avvio',[242,268,14],[318,812],'primo programma'],vrm:['Regolatori',[92,278,18],[250,756],'da 5 V a 0,9 V'],
-      psu:['Alimentatore',[86,480,28],[170,868],'USB-C, 5 V'],monitor:['Schermo',[-150,110,176],[420,196],'60 immagini al secondo'],keyboard:['Tastiera',[520,470,0],[880,960],'USB'],
+      cpu:[it`Processore`,[238,128,34],[716,316],it`nuclei e grafica insieme`],ram:['RAM',[410,120,18],[930,470],it`saldata, 8 GiB`],gpu:[it`Grafica`,[275,200,32],[850,372],it`dentro il processore`],
+      ssd:[it`Scheda microSD`,[-20,160,6],[250,400],it`al posto del disco`],chipset:[it`Controllore USB`,[424,304,16],[790,858],it`tastiera, rete`],flash:[it`Avvio`,[242,268,14],[318,812],it`primo programma`],vrm:[it`Regolatori`,[92,278,18],[250,756],it`da 5 V a 0,9 V`],
+      psu:[it`Alimentatore`,[86,480,28],[170,868],'USB-C, 5 V'],monitor:[it`Schermo`,[-150,110,176],[420,196],it`60 immagini al secondo`],keyboard:[it`Tastiera`,[520,470,0],[880,960],'USB'],
     },
     routes:{
       inside:[[230,122,34],[245,126,34],[230,130,34]],coreL2:[[230,122,36],[245,126,36]],l2Core:[[245,126,36],[230,122,36]],coreL3:[[232,126,34],[232,160,30]],l3Core:[[224,162,30],[232,126,34]],

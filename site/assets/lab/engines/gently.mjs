@@ -1,6 +1,7 @@
 // Prepares a program to be followed and, when the compiler refuses the prepared text, finds the function that it
 // refuses and asks less of that one: first only its statements, then nothing. The rest of the program keeps all
 // its steps.
+import {both,it} from '../../i18n.mjs';
 
 // The place of an error; when it is in the text added by the laboratory, the notes that follow say which line of
 // the program asked for it.
@@ -29,7 +30,7 @@ export async function gently(make,build){
 // What the page says of a program that is followed only in part, or not at all.
 export function halfway(left=[]){
   const names=[...new Set(left)];if(!names.length)return undefined;
-  const shown=names.length>4?names.slice(0,3).join(', ')+` e altre ${names.length-3} funzioni`:names.join(', ').replace(/, ([^,]*)$/,' e $1');
-  return `Il laboratorio non mostra i passaggi di ${shown}: ${names.length>1?'vengono eseguite tutte insieme, come funzioni':'viene eseguita tutta insieme, come una funzione'} di libreria.`;
+  const shown=names.length>4?names.slice(0,3).join(', ')+it` e altre ${names.length-3} funzioni`:names.join(', ').replace(/, ([^,]*)$/,both(' e $1',' and $1'));
+  return it`Il laboratorio non mostra i passaggi di ${shown}: ${names.length>1?it`vengono eseguite tutte insieme, come funzioni`:it`viene eseguita tutta insieme, come una funzione`} di libreria.`;
 }
-export const unfollowed=reason=>'Il programma è stato eseguito in modo ordinario, senza mostrare i passaggi. '+(reason||'Il laboratorio non riesce a seguire una delle costruzioni che contiene.');
+export const unfollowed=reason=>it`Il programma è stato eseguito in modo ordinario, senza mostrare i passaggi. `+(reason||it`Il laboratorio non riesce a seguire una delle costruzioni che contiene.`);

@@ -2,6 +2,7 @@
 // is being computed and the screen; on the right the objects in memory, in the middle on a phone. An arrow joins a name to its object.
 // Every object keeps its place for as long as it lives. A recording with operations on whole vectors also has
 // a bench at the top, with the operands one above the other and the result below them.
+import {it} from '../../i18n.mjs';
 import {s,line,plane,face,prism,cut,plate,colour,COLOURS,Packet,layers,appear,slide,COS} from '../draw.mjs';
 
 const ROW=18,TITLE=22,GAP=14;
@@ -134,9 +135,9 @@ export class Board{
     const floor=height-8-screen,sum=head?head+4:floor-GAP-SUM,side=tall?frames.x:frames.x+frames.w;
     this.formula=s('g',{class:'formula-plate'},s('rect',{x:frames.x,y:sum,width:frames.w,height:SUM}),s('text',{x:frames.x+frames.w/2,y:sum+23,'text-anchor':'middle'}));
     this.places.set('conto',[side,sum+SUM/2]);
-    this.svg.replaceChildren(s('g',{class:'names'},s('text',{x:heap.x,y:this.top-12},this.view.heading??'Oggetti in memoria'),
-      state.heap.size?null:s('text',{x:heap.x,y:this.top+14,class:'small'},'nessuno, per ora'),
-      hidden>0?s('text',{x:heap.x+heap.w,y:this.top-12,class:'small','text-anchor':'end'},hidden===1?'e un altro':`e altri ${hidden}`):null),
+    this.svg.replaceChildren(s('g',{class:'names'},s('text',{x:heap.x,y:this.top-12},this.view.heading??it`Oggetti in memoria`),
+      state.heap.size?null:s('text',{x:heap.x,y:this.top+14,class:'small'},it`nessuno, per ora`),
+      hidden>0?s('text',{x:heap.x+heap.w,y:this.top-12,class:'small','text-anchor':'end'},hidden===1?it`e un altro`:it`e altri ${hidden}`):null),
       arrows,...stack,...objects,this.formula,this.screen(state,floor,screen,side),recording.bench?this.bench(4):'',this.flows);
     // The state of a scene continues that of the scene before it; a step at rest is not followed by its beginning.
     if(this.linked&&this.drawn===layout)this.follow(before);this.drawn=layout;this.linked=this.gradual;
@@ -159,11 +160,11 @@ export class Board{
       this.parts.set('riquadro:'+id,[sheet]);this.places.set('riquadro:'+id,[tall?x:x+w,y+11]);
       const shown=whole?this.window(vars,rows,rest,item=>`nome:${id}:${item.label}`):{items:[],rest:0};
       shown.items.forEach((item,r)=>this.row(group,`nome:${id}:${item.label}`,item,x,y+TITLE+r*ROW,w,tall?'left':'right'));
-      if(shown.rest)group.append(s('text',{x:x+11,y:y+TITLE+(rows-1)*ROW+13,class:'row-text more'},shown.rest===1?'… un altro nome':`… altri ${shown.rest} nomi`));
-      if(whole&&!vars.length)group.append(s('text',{x:x+11,y:y+TITLE+13,class:'row-text more'},'ancora nessun nome'));
+      if(shown.rest)group.append(s('text',{x:x+11,y:y+TITLE+(rows-1)*ROW+13,class:'row-text more'},shown.rest===1?it`… un altro nome`:it`… altri ${shown.rest} nomi`));
+      if(whole&&!vars.length)group.append(s('text',{x:x+11,y:y+TITLE+13,class:'row-text more'},it`ancora nessun nome`));
       if(!whole)for(const {label} of vars)this.places.set(`nome:${id}:${label}`,[tall?x:x+w,y+11]);
       out.push(this.mark('riquadro:'+id,group,x,y));y+=height+(whole?GAP:8);
-      if(!k&&hidden){out.push(s('text',{x:x+11,y:y+4,class:'row-text more'},`… altre ${hidden} chiamate in attesa`));y+=16;}
+      if(!k&&hidden){out.push(s('text',{x:x+11,y:y+4,class:'row-text more'},it`… altre ${hidden} chiamate in attesa`));y+=16;}
     });
     return out;
   }
@@ -193,10 +194,10 @@ export class Board{
   }
   object(object,plan){
     const place=this.where.get(object.id),shape=plan.shapes.get(object.id);if(place===undefined)return null;
-    const {heap}=this.layout,x=heap.x,y=this.top+place,group=s('g',{class:'object'}),key='oggetto:'+object.id,said=`${object.title}${object.form==='campi'||object.where&&object.size===1||/\[\d+\]$/.test(object.title)?'':object.size===1?', 1 elemento':`, ${object.size} elementi`}${object.where?', '+object.where:''}`;
+    const {heap}=this.layout,x=heap.x,y=this.top+place,group=s('g',{class:'object'}),key='oggetto:'+object.id,said=`${object.title}${object.form==='campi'||object.where&&object.size===1||/\[\d+\]$/.test(object.title)?'':object.size===1?it`, 1 elemento`:it`, ${object.size} elementi`}${object.where?', '+object.where:''}`;
     if(shape.cubes){
       const {side,pitch,across,down,rise}=shape,most=across*down,wanted=this.touched(object),from=Math.max(0,Math.min(object.items.length-most,Math.max(0,wanted-most+2))),shown=object.items.slice(from,from+most),solids=[];
-      group.append(s('text',{x,y:y+12,class:'plate-title'},said+(object.size>shown.length?`, qui da ${from} a ${from+shown.length-1}`:'')));
+      group.append(s('text',{x,y:y+12,class:'plate-title'},said+(object.size>shown.length?it`, qui da ${from} a ${from+shown.length-1}`:'')));
       if(!shown.length){const tray=s('g',{class:'solid hollow'},...prism(plane(x+side*COS,y+34),0,0,0,side,side,6));group.append(tray);solids.push(tray);}
       shown.forEach((item,i)=>{
         const cx=x+side*COS+i%across*pitch,cy=y+34+Math.floor(i/across)*rise,at=plane(cx,cy),cube=s('g',{class:'solid'},...prism(at,0,0,0,side,side,12)),arrow=item.to||item.ref&&this.state.heap.has(item.ref);
@@ -214,8 +215,8 @@ export class Board{
     group.append(s('path',{class:'leader',d:line([[x+44,y+14],[left,y+14]])}),block,sheet,s('text',{x:left+11,y:y+15,class:'plate-title'},cut(said,30)));
     const shown=this.window(object.items,shape.rows,object.size-object.items.length,item=>`parte:${object.id}:${object.items.indexOf(item)}`);
     shown.items.forEach((item,r)=>{const name=`parte:${object.id}:${object.items.indexOf(item)}`,at=y+TITLE+r*ROW;this.row(group,name,item,left,at,w-56,'right');this.places.set('uscita:'+name,[[left+w-56,at+9]]);this.places.set(name,[left,at+9]);});
-    if(shown.rest)group.append(s('text',{x:left+11,y:y+TITLE+(shape.rows-1)*ROW+13,class:'row-text more'},`… altri ${shown.rest}`));
-    if(!object.items.length)group.append(s('text',{x:left+11,y:y+TITLE+13,class:'row-text more'},'vuoto'));
+    if(shown.rest)group.append(s('text',{x:left+11,y:y+TITLE+(shape.rows-1)*ROW+13,class:'row-text more'},it`… altri ${shown.rest}`));
+    if(!object.items.length)group.append(s('text',{x:left+11,y:y+TITLE+13,class:'row-text more'},it`vuoto`));
     this.parts.set(key,[block]);this.places.set(key,[x,y+18]);this.places.set('retro:'+key,[left+w-56,y+12]);
     return this.mark(key,group,x,y);
   }
@@ -229,20 +230,20 @@ export class Board{
       group.append(back,s('text',{x:x+9,y:top+13,class:'index'},cut(item.label,5)),...columns.map(([left,room],j)=>s('text',{x:x+left+room-7,y:top+13,'text-anchor':'end',class:'row-value'},short(cells[j]??'',Math.floor((room-10)/CELL)))));
       this.parts.set(name,[back]);this.places.set(name,[x,top+9]);
     });
-    if(!total)group.append(s('text',{x:x+9,y:y+TITLE+HEAD+13,class:'row-text more'},'nessuna riga'));
-    else if(size>total)group.append(s('text',{x:end-8,y:y+15,'text-anchor':'end',class:'index'},`qui le prime ${total} righe`));
+    if(!total)group.append(s('text',{x:x+9,y:y+TITLE+HEAD+13,class:'row-text more'},it`nessuna riga`));
+    else if(size>total)group.append(s('text',{x:end-8,y:y+15,'text-anchor':'end',class:'index'},it`qui le prime ${total} righe`));
     this.parts.set(key,[slab]);this.places.set(key,[x,y+12]);this.places.set('retro:'+key,[x+wide,y+12]);
     return this.mark(key,group,x,y);
   }
   // The operands of an operation, each element above the one it works with. ghost: an element that R repeats.
   bench(y){
     const {scenes=[],index,whole}=this.view,{x,w,label,row,height,above}=this.layout.bench,scene=whole?scenes.findLast(({bench})=>bench):scenes[index],bench=scene?.bench,group=s('g',{class:'bench'+(scene?' '+colour(scene.phase):'')},plate(x,y,w,height));
-    group.append(s('text',{x:x+11,y:y+15,class:'plate-title'},bench?'Banco: '+cut(bench.title,Math.floor((w-90)/7.4)):'Banco'));
-    if(!bench){group.append(s('text',{x:x+11,y:y+TITLE+16,class:'row-text more'},'qui le operazioni su interi vettori'));return group;}
+    group.append(s('text',{x:x+11,y:y+15,class:'plate-title'},bench?it`Banco: `+cut(bench.title,Math.floor((w-90)/7.4)):it`Banco`));
+    if(!bench){group.append(s('text',{x:x+11,y:y+TITLE+16,class:'row-text more'},it`qui le operazioni su interi vettori`));return group;}
     const pitch=TILE*COS*2+5,room=Math.floor((x+w-6-x-label)/pitch),rows=[...bench.rows.map((item,r)=>[item,r]),[bench.result,'r']];
     rows.forEach(([item,r],k)=>{
-      const top=y+TITLE+k*row+(above?25:4),last=r==='r',ready=!last||this.revealed||whole,cells=item.cells,many=item.size>Math.min(room,cells.length)&&(cells.length>=12||cells.length>room),shown=cells.slice(0,many?Math.min(room-1,cells.length):room),name=(last?'':item.table?'righe di ':'')+item.name;
-      group.append(above?s('text',{x:x+11,y:top-10,class:'sum-label'},cut(last?'risultato':name,46)):s('text',{x:x+label-36,y:top+TILE/2+1,'text-anchor':'end',class:'sum-label'},cut(last?'risultato':name,20)));
+      const top=y+TITLE+k*row+(above?25:4),last=r==='r',ready=!last||this.revealed||whole,cells=item.cells,many=item.size>Math.min(room,cells.length)&&(cells.length>=12||cells.length>room),shown=cells.slice(0,many?Math.min(room-1,cells.length):room),name=(last?'':item.table?it`righe di `:'')+item.name;
+      group.append(above?s('text',{x:x+11,y:top-10,class:'sum-label'},cut(last?it`risultato`:name,46)):s('text',{x:x+label-36,y:top+TILE/2+1,'text-anchor':'end',class:'sum-label'},cut(last?it`risultato`:name,20)));
       const sign=last?'=':k===1||bench.rows.length===1?bench.sign:'';
       if(sign)group.append(s('text',{x:x+label-16,y:top+TILE/2+(sign.length>2?1:3),'text-anchor':'middle',class:sign.length>2?'sum-word':'sum-sign'},cut(sign,above?4:6)));
       shown.forEach((cell,i)=>{
@@ -250,7 +251,7 @@ export class Board{
         if(last&&ready&&this.gradual)appear(cube);group.append(cube);this.places.set(`banco:${r}:${i}`,[cx,top+TILE/2-7]);
       });
       if(many)group.append(s('text',{x:x+label+shown.length*pitch+8,y:top+TILE/2+1,class:'sum-label'},`… ${item.size}`));
-      else if(last&&ready&&!cells.length)group.append(s('text',{x:x+label,y:top+TILE/2+1,class:'sum-label'},item.size?`${item.size} valori`:'vuoto'));
+      else if(last&&ready&&!cells.length)group.append(s('text',{x:x+label,y:top+TILE/2+1,class:'sum-label'},item.size?it`${item.size} valori`:it`vuoto`));
     });
     return group;
   }
@@ -281,7 +282,7 @@ export class Board{
     const {frames:{x,w},lines}=this.layout,text=this.view.recording.printed(0,state.out),room=Math.floor((w-22)/7.9),rows=text.split('\n').flatMap(row=>row.length?row.match(new RegExp(`.{1,${room}}`,'gu')):['']);
     if(rows.length>1&&rows.at(-1)==='')rows.pop();const fresh=this.linked&&text!==this.written;this.written=text;
     const sheet=plate(x,y,w,height);this.parts.set('schermo',[sheet]);this.places.set('schermo',[side,y+height/2]);
-    return s('g',{class:'screen'},sheet,s('text',{x:x+11,y:y+15,class:'plate-title'},'Schermo'),...rows.slice(-lines).map((row,i,all)=>{const node=s('text',{x:x+11,y:y+TITLE+13+i*ROW,class:'row-text shown'},row);if(fresh&&i===all.length-1)appear(node);return node;}));
+    return s('g',{class:'screen'},sheet,s('text',{x:x+11,y:y+15,class:'plate-title'},it`Schermo`),...rows.slice(-lines).map((row,i,all)=>{const node=s('text',{x:x+11,y:y+TITLE+13+i*ROW,class:'row-text shown'},row);if(fresh&&i===all.length-1)appear(node);return node;}));
   }
 
   // ---- Movements
@@ -298,7 +299,7 @@ export class Board{
     for(const name of places)for(const key of [name,'freccia:'+name])for(const node of this.parts.get(key)??[]){node.classList.remove(...COLOURS);node.classList.add('lit',colour(phase));this.shining.add(key+phase);if(this.gradual&&!before?.has(key+phase))appear(node);}
   }
   compute(text,phase){
-    const {frames}=this.layout,node=this.formula;if(this.linked&&text&&text!==this.computed)appear(node.lastChild);this.computed=text;node.lastChild.textContent=cut(text||'nessun calcolo',Math.floor((frames.w-14)/7.9));
+    const {frames}=this.layout,node=this.formula;if(this.linked&&text&&text!==this.computed)appear(node.lastChild);this.computed=text;node.lastChild.textContent=cut(text||it`nessun calcolo`,Math.floor((frames.w-14)/7.9));
     node.classList.remove(...COLOURS);node.classList.toggle('on',Boolean(text));if(text&&phase)node.classList.add(colour(phase));
   }
 }

@@ -1,16 +1,17 @@
 // The part of Linux that a program in assembly meets: keyboard, screen, the files of the project, memory on
 // request, the clock. A service answers as the kernel does, with a negative number when it refuses. Nothing here
 // touches the page, the network or the files of the user: the files are copies, given back at the end.
+import {it} from '../../i18n.mjs';
 import {HEAP,hex} from './computer.mjs';
 
 // What each service is for, as the page says it, and the device it works with.
 export const SERVICES={
-  read:['leggere','tastiera'],write:['scrivere','schermo'],exit:['terminare il programma','processi'],exit_group:['terminare il programma','processi'],getpid:['il numero del processo','processi'],
-  open:['aprire un file','disco'],openat:['aprire un file','disco'],creat:['creare un file','disco'],close:['chiudere un file','disco'],lseek:['spostarsi in un file','disco'],unlink:['cancellare un file','disco'],unlinkat:['cancellare un file','disco'],
-  brk:['spostare la fine dello heap','memoria'],mmap:['chiedere pagine di memoria','memoria'],munmap:['restituire pagine di memoria','memoria'],
-  nanosleep:['aspettare','processi'],clock_nanosleep:['aspettare','processi'],time:['l’ora','processi'],gettimeofday:['l’ora','processi'],clock_gettime:['l’ora','processi'],getrandom:['byte casuali','processi'],ioctl:['regolare un dispositivo','processi'],
+  read:[it`leggere`,'tastiera'],write:[it`scrivere`,'schermo'],exit:[it`terminare il programma`,'processi'],exit_group:[it`terminare il programma`,'processi'],getpid:[it`il numero del processo`,'processi'],
+  open:[it`aprire un file`,'disco'],openat:[it`aprire un file`,'disco'],creat:[it`creare un file`,'disco'],close:[it`chiudere un file`,'disco'],lseek:[it`spostarsi in un file`,'disco'],unlink:[it`cancellare un file`,'disco'],unlinkat:[it`cancellare un file`,'disco'],
+  brk:[it`spostare la fine dello heap`,'memoria'],mmap:[it`chiedere pagine di memoria`,'memoria'],munmap:[it`restituire pagine di memoria`,'memoria'],
+  nanosleep:[it`aspettare`,'processi'],clock_nanosleep:[it`aspettare`,'processi'],time:[it`l’ora`,'processi'],gettimeofday:[it`l’ora`,'processi'],clock_gettime:[it`l’ora`,'processi'],getrandom:[it`byte casuali`,'processi'],ioctl:[it`regolare un dispositivo`,'processi'],
 };
-export const REFUSED={'-2':'ENOENT, il file non esiste','-9':'EBADF, il descrittore non è aperto','-12':'ENOMEM, la memoria chiesta è troppa','-14':'EFAULT, l’indirizzo non appartiene al programma','-19':'ENODEV, il simulatore concede soltanto memoria anonima','-22':'EINVAL, un argomento non è valido','-25':'ENOTTY, non è un terminale','-38':'ENOSYS, il servizio non esiste'};
+export const REFUSED={'-2':it`ENOENT, il file non esiste`,'-9':it`EBADF, il descrittore non è aperto`,'-12':it`ENOMEM, la memoria chiesta è troppa`,'-14':it`EFAULT, l’indirizzo non appartiene al programma`,'-19':it`ENODEV, il simulatore concede soltanto memoria anonima`,'-22':it`EINVAL, un argomento non è valido`,'-25':it`ENOTTY, non è un terminale`,'-38':it`ENOSYS, il servizio non esiste`};
 const MOST=1n<<20n,ALIAS={exit_group:'exit',creat:'open',openat:'open',unlinkat:'unlink',clock_nanosleep:'nanosleep'};
 const TRUNC=0x200n,CREATE=0x40n,APPEND=0x400n;
 
@@ -23,7 +24,7 @@ export function serve(machine,way){
   const service=machine.service={number,name,kind,device:SERVICES[name]?.[1],bytes:null,answer:null,arguments:given,way};
   if(kind==='exit'){machine.finish(Number(given[0]&0xffn));return null;}
   let answer;
-  if(!kind){notice(`il servizio numero ${number} non è disponibile nel simulatore. Sono previsti ${way.offered}.`);answer=-38n;}
+  if(!kind){notice(it`il servizio numero ${number} non è disponibile nel simulatore. Sono previsti ${way.offered}.`);answer=-38n;}
   else if(kind==='read'&&given[0]===0n)answer=keyboard();
   else answer=KINDS[kind](machine,given,{service,notice,names,name});
   if(answer===null)return null;
@@ -32,7 +33,7 @@ export function serve(machine,way){
 
   function keyboard(){
     const [,buffer,size]=given,count=size>MOST?Number.MAX_SAFE_INTEGER:Number(size);
-    if(!machine.reaches(buffer,count)){notice(`i ${size} byte a partire da ${hex(buffer)} non sono tutti accessibili. In ${names[2]} va l’indirizzo, in ${names[3]} il numero di byte.`);return -14n;}
+    if(!machine.reaches(buffer,count)){notice(it`i ${size} byte a partire da ${hex(buffer)} non sono tutti accessibili. In ${names[2]} va l’indirizzo, in ${names[3]} il numero di byte.`);return -14n;}
     const left=machine.input.length-machine.inputAt;
     if(!left&&!machine.inputClosed&&count){machine.status='ingresso';return null;}
     let n=0;while(n<count&&n<left){const byte=machine.input[machine.inputAt+n];machine.store(buffer+BigInt(n),1,BigInt(byte));n++;if(byte===10)break;}
@@ -42,7 +43,7 @@ export function serve(machine,way){
 }
 const KINDS={
   read(machine,[file,buffer,size],{service,notice,names}){
-    const open=machine.open.get(Number(file));if(!open){notice(`il descrittore ${file} non è aperto. Per leggere dalla tastiera ${names[1]} vale 0.`);return -9n;}
+    const open=machine.open.get(Number(file));if(!open){notice(it`il descrittore ${file} non è aperto. Per leggere dalla tastiera ${names[1]} vale 0.`);return -9n;}
     const count=size>MOST?Number.MAX_SAFE_INTEGER:Number(size);if(!machine.reaches(buffer,count))return -14n;
     const bytes=(machine.files.get(open.path)??new Uint8Array(0)).slice(open.at,open.at+count);
     bytes.forEach((byte,k)=>machine.store(buffer+BigInt(k),1,BigInt(byte)));machine.undo({at:[open,open.at]});open.at+=bytes.length;
@@ -50,8 +51,8 @@ const KINDS={
   },
   write(machine,[file,buffer,size],{service,notice,names}){
     const screen=file===1n||file===2n,open=machine.open.get(Number(file)),count=size>MOST?Number.MAX_SAFE_INTEGER:Number(size);
-    if(!screen&&!open){notice(`il descrittore ${file} non è aperto. Per scrivere sul terminale ${names[1]} vale 1.`);return -9n;}
-    if(!machine.reaches(buffer,count)){notice(`i ${size} byte a partire da ${hex(buffer)} non sono tutti accessibili. In ${names[2]} va l’indirizzo, in ${names[3]} il numero di byte.`);return -14n;}
+    if(!screen&&!open){notice(it`il descrittore ${file} non è aperto. Per scrivere sul terminale ${names[1]} vale 1.`);return -9n;}
+    if(!machine.reaches(buffer,count)){notice(it`i ${size} byte a partire da ${hex(buffer)} non sono tutti accessibili. In ${names[2]} va l’indirizzo, in ${names[3]} il numero di byte.`);return -14n;}
     service.bytes=machine.bytes(buffer,count);
     if(screen)machine.print(Number(file),service.bytes);
     else{

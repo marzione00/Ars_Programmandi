@@ -10,7 +10,7 @@ class HTMLScriptElement { constructor(integrity) { this.integrity = integrity; }
 class HTMLLinkElement { constructor(integrity) { this.integrity = integrity; } }
 class HTMLImageElement { constructor() { this.integrity = ''; } }
 
-function page({controlled = true, storage = true, previous = null, now = 1_000_000} = {}) {
+function page({controlled = true, storage = true, previous = null, now = 1_000_000, lang = 'it'} = {}) {
   const calls = {reloads: 0, unregistered: [], status: null};
   const stored = new Map(previous === null ? [] : [['lab-r-recovery', String(previous)]]);
   let listener = null;
@@ -26,7 +26,7 @@ function page({controlled = true, storage = true, previous = null, now = 1_000_0
       getRegistrations: () => { throw new Error('the workers of other sites of the origin must not be touched'); },
     }},
     location: {reload: () => { calls.reloads += 1; }},
-    document: {readyState: 'complete', getElementById: id => (id === 'status' ? {set textContent(text) { calls.status = text; }} : null)},
+    document: {readyState: 'complete', documentElement: {lang}, getElementById: id => (id === 'status' ? {set textContent(text) { calls.status = text; }} : null)},
   });
   vm.runInContext(source, context);
   const fire = async target => { listener({target}); await new Promise(resolve => setTimeout(resolve, 0)); };

@@ -4,6 +4,7 @@ Every example of the lessons, every solution and a set of difficult programs mus
 run; then a visit to the page: slow motion, bar of the time, questions, breakpoints, long programs, phone.
 Arguments choose the languages, for example: python3 tests/execution.py python
 A second word after a colon restricts the programs: python3 tests/execution.py python:gen
+With en/ the programs of the English pages are followed and every sentence must be in English: python3 tests/execution.py en/java
 """
 import os
 import re
@@ -22,14 +23,14 @@ Student, serve, report = (common[name] for name in ('Student', 'serve', 'report'
 expect.set_options(timeout=20000)
 
 
-def follow(browser, url, language, only):
+def follow(browser, url, language, only, tongue=''):
     page = browser.new_page()
-    page.goto(url + ('r.html' if language == 'banco' else f'lab.html?linguaggio={language}'))
-    result = page.evaluate("async ([id, only]) => { const runs = await import(new URL('tests/lessons-run.mjs', location.href).href); return id === 'banco' ? runs.followScripts(only) : ['assembly', 'arm'].includes(id) ? runs.followProcessor(id, only) : runs.follow(id, only); }", [language, only])
+    page.goto(url + tongue + ('r.html' if language == 'banco' else f'lab.html?linguaggio={language}'))
+    result = page.evaluate("async ([id, only]) => { const runs = await import(new URL((document.documentElement.lang === 'en' ? '../' : '') + 'tests/lessons-run.mjs', location.href).href); return id === 'banco' ? runs.followScripts(only) : ['assembly', 'arm'].includes(id) ? runs.followProcessor(id, only) : runs.follow(id, only); }", [language, only])
     page.close()
     assert not result['problems'], '\n'.join(result['problems'])
     count = result['count']
-    report(f"{language}: {count['programs']} programmi, {count['steps']} passaggi come in un’esecuzione ordinaria, con tutte le viste")
+    report(f"{language}{' in inglese' if tongue else ''}: {count['programs']} programmi, {count['steps']} passaggi come in un’esecuzione ordinaria, con tutte le viste")
 
 
 class Follower(Student):
@@ -818,8 +819,11 @@ def main():
     with serve(SITE) as (url, pin), sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path=os.environ.get('CHROMIUM') or shutil.which('chromium'),
                                              args=['--disable-dev-shm-usage', '--ignore-certificate-errors-spki-list=' + pin])
-        for choice in sys.argv[1:] or VISITS:
+        for choice in sys.argv[1:] or [*VISITS, *('en/' + language for language in VISITS if language != 'banco')]:
             language, _, only = choice.partition(':')
+            if language.startswith('en/'):
+                follow(browser, url, language[3:], only, 'en/')
+                continue
             if only != 'visita':
                 follow(browser, url, language, only)
             # The rest of the visit to the simulators of the processor is in navigation.py.

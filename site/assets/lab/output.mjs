@@ -1,4 +1,5 @@
 // What a program writes, the line it asks for, and the explanation of an error.
+import {it} from '../i18n.mjs';
 import {el,button} from './dom.mjs';
 
 const MAX_SHOWN=300000;
@@ -18,7 +19,7 @@ export class OutputView{
   clear(){this.following=true;for(const image of this.host.querySelectorAll('img'))URL.revokeObjectURL(image.src);this.cut=false;this.host.replaceChildren();this.notes.replaceChildren();this.notes.hidden=true;this.size=0;this.last=null;}
   write(kind,text){
     if(!text)return;
-    if(this.size>MAX_SHOWN){if(!this.cut){this.cut=true;this.line('note','Il resto dell’uscita non viene mostrato.');}return;}
+    if(this.size>MAX_SHOWN){if(!this.cut){this.cut=true;this.line('note',it`Il resto dell’uscita non viene mostrato.`);}return;}
     this.size+=text.length;
     // Pieces of the same kind join, so that a screen reader and a selection see whole lines.
     if(this.last?.dataset.kind===kind)this.last.append(text);
@@ -29,7 +30,7 @@ export class OutputView{
   image(png){
     const url=URL.createObjectURL(new Blob([png],{type:'image/png'})),number=this.host.querySelectorAll('figure').length+1;
     this.last=null;
-    this.host.append(el('figure',{},el('img',{src:url,alt:'Figura '+number+' prodotta dal programma'}),el('figcaption',{},'Figura '+number,' · ',el('a',{href:url,download:'figura-'+number+'.png'},'Scarica'))));
+    this.host.append(el('figure',{},el('img',{src:url,alt:it`Figura `+number+it` prodotta dal programma`}),el('figcaption',{},it`Figura `+number,' · ',el('a',{href:url,download:'figura-'+number+'.png'},it`Scarica`))));
     this.#follow();
   }
   // Waits for a line. The promise gives the text, null at the end of the input, undefined if abandoned.
@@ -40,14 +41,14 @@ export class OutputView{
   #reply(value){
     const answer=this.answer;if(!answer)return;
     this.answer=null;this.form.hidden=true;
-    this.write('in',value===null?'[fine dell’ingresso]\n':value+'\n');this.last=null;
+    this.write('in',value===null?it`[fine dell’ingresso]\n`:value+'\n');this.last=null;
     answer(value);
   }
   abandon(){const answer=this.answer;this.answer=null;this.form.hidden=true;answer?.(undefined);}
   // {title,text,places,advice}
   explain({title,text,place,mild=false,extra=[]}){
     this.notes.hidden=false;
-    this.notes.append(el('div',{class:mild?'explanation mild':'explanation'},el('strong',{},title),el('p',{},text),place&&button(`Vai alla riga ${place.line}${place.other?' di '+place.other:''}`,()=>this.reveal(place)),...extra));
+    this.notes.append(el('div',{class:mild?'explanation mild':'explanation'},el('strong',{},title),el('p',{},text),place&&button(it`Vai alla riga ${place.line}${place.other?it` di `+place.other:''}`,()=>this.reveal(place)),...extra));
     this.#follow();
   }
 }

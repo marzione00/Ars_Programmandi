@@ -1,16 +1,17 @@
 // The choice of what to look at. Six levels, from the text of the program down to the whole computer; each has
 // a few views, and one line says what the open one shows.
+import {it} from '../../i18n.mjs';
 import {el,button} from '../dom.mjs';
 import {s,line,plane,prism} from '../draw.mjs';
 
 const narrow=matchMedia('(max-width: 900px)');
 export const LEVELS=[
-  ['programma','Programma',[['disegno','Disegno','I nomi, gli oggetti e i loro valori.'],['perche','Perché','Il motivo di ciò che accade in questa fase.'],['lavoro','Lavoro','Righe e operazioni contate fin qui.']]],
-  ['processore','Processore',[['istruzioni','Istruzioni','Le istruzioni in cui si trasforma la riga.'],['bit','Bit','Un valore così come sta in memoria.'],['nucleo','Nucleo','I reparti del nucleo che lavorano adesso.']]],
-  ['memoria','Memoria',[['cache','Cache','Dove vengono trovati i dati, livello per livello.'],['ram','RAM','Il banco, la riga e la colonna dell’ultimo dato.']]],
-  ['kernel','Sistema',[['sistema','Sistema operativo','Che cosa il programma chiede al kernel.']]],
-  ['dispositivi','Dispositivi',[['disco','Disco','La strada di un file fra il disco e la RAM.'],['schermo','Schermo','Dalle lettere ai punti luminosi.'],['tastiera','Tastiera','Dal tasto premuto al carattere.']]],
-  ['calcolatore','Calcolatore',[['scheda','Scheda madre','Tutto il calcolatore al lavoro.'],['corrente','Corrente','Dalla presa ai nuclei.'],['tempi','Tempi','Quanto dura ogni cosa.'],['accensione','Accensione','Dal pulsante al tuo programma.']]],
+  ['programma',it`Programma`,[['disegno',it`Disegno`,it`I nomi, gli oggetti e i loro valori.`],['perche',it`Perché`,it`Il motivo di ciò che accade in questa fase.`],['lavoro',it`Lavoro`,it`Righe e operazioni contate fin qui.`]]],
+  ['processore',it`Processore`,[['istruzioni',it`Istruzioni`,it`Le istruzioni in cui si trasforma la riga.`],['bit',it`Bit`,it`Un valore così come sta in memoria.`],['nucleo',it`Nucleo`,it`I reparti del nucleo che lavorano adesso.`]]],
+  ['memoria',it`Memoria`,[['cache','Cache',it`Dove vengono trovati i dati, livello per livello.`],['ram','RAM',it`Il banco, la riga e la colonna dell’ultimo dato.`]]],
+  ['kernel',it`Sistema`,[['sistema',it`Sistema operativo`,it`Che cosa il programma chiede al kernel.`]]],
+  ['dispositivi',it`Dispositivi`,[['disco',it`Disco`,it`La strada di un file fra il disco e la RAM.`],['schermo',it`Schermo`,it`Dalle lettere ai punti luminosi.`],['tastiera',it`Tastiera`,it`Dal tasto premuto al carattere.`]]],
+  ['calcolatore',it`Calcolatore`,[['scheda',it`Scheda madre`,it`Tutto il calcolatore al lavoro.`],['corrente',it`Corrente`,it`Dalla presa ai nuclei.`],['tempi',it`Tempi`,it`Quanto dura ogni cosa.`],['accensione',it`Accensione`,it`Dal pulsante al tuo programma.`]]],
 ];
 export const NAMES=Object.fromEntries(LEVELS.flatMap(([,,views])=>views.map(([id,name])=>[id,name])));
 export const levelOf=id=>LEVELS.find(([,,views])=>views.some(([view])=>view===id))[0];
@@ -33,10 +34,10 @@ export class Menu{
     for(const [level,name,views] of LEVELS){
       const item=button('',()=>choose(this.busyIn(level)??this.last[level]??views[0][0]),{class:'level','data-level':level,'aria-pressed':'false'});item.replaceChildren(symbol(level),el('span',{},name));this.levels.set(level,item);
       const row=views.map(([id,title])=>{const node=button(title,()=>choose(id),{'data-view':id,'aria-pressed':'false'});this.buttons.set(id,node);return node;});
-      this.rows.set(level,el('div',{class:'views',role:'group','aria-label':'Viste: '+name,hidden:true},...row));
+      this.rows.set(level,el('div',{class:'views',role:'group','aria-label':it`Viste: `+name,hidden:true},...row));
     }
     this.hint=el('p',{class:'view-hint'});
-    this.node=el('div',{class:'lens-bar'},el('div',{class:'levels',role:'group','aria-label':'Dove guardare'},...this.levels.values()),el('div',{class:'view-row'},...this.rows.values(),this.hint));
+    this.node=el('div',{class:'lens-bar'},el('div',{class:'levels',role:'group','aria-label':it`Dove guardare`},...this.levels.values()),el('div',{class:'view-row'},...this.rows.values(),this.hint));
     this.show('disegno');
   }
   // The device at work in this step, when the level is asked for.
@@ -53,7 +54,7 @@ export class Menu{
   // working: the views that have something to show in this step, also while another one is open.
   mark(working){
     this.working=working;
-    for(const [level,,views] of LEVELS){const busy=views.some(([id])=>working.has(id)),item=this.levels.get(level);item.classList.toggle('busy',busy);item.title=busy?'In questo passaggio succede qualcosa':'';}
+    for(const [level,,views] of LEVELS){const busy=views.some(([id])=>working.has(id)),item=this.levels.get(level);item.classList.toggle('busy',busy);item.title=busy?it`In questo passaggio succede qualcosa`:'';}
     for(const [id,node] of this.buttons)node.classList.toggle('busy',working.has(id));
   }
 }

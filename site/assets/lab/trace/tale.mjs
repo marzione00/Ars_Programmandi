@@ -4,9 +4,10 @@
 //
 // Places of the drawing: nome:<frame>:<variable>, riquadro:<frame>, oggetto:<object>, parte:<object>:<index>,
 // conto (where expressions are computed) and schermo.
+import {both,it} from '../../i18n.mjs';
 export const PHASES=['Legge','Valuta','Chiama','Crea','Assegna','Stampa'];
 
-const list=items=>items.length<2?items.join(''):items.slice(0,-1).join(', ')+' e '+items.at(-1);
+const list=items=>items.length<2?items.join(''):items.slice(0,-1).join(', ')+both(' e ',' and ')+items.at(-1);
 const contains=(a,b)=>(a.line<b.line||a.line===b.line&&a.column<=b.column)&&(a.endLine>b.endLine||a.endLine===b.endLine&&a.endColumn>=b.endColumn);
 const same=(a,b)=>contains(a,b)&&contains(b,a);
 const once=(items,key)=>[...new Map(items.map(item=>[key(item),item])).values()];
@@ -80,7 +81,7 @@ export class Tale{
     if(kind==='For'&&voice.tests.includes('For')){const [first,rest]=[true,false].map(wanted=>this.made.filter(({phase})=>(phase==='Assegna'||phase==='Crea')===wanted));for(const scene of rest)if(['Legge','Valuta'].includes(scene.phase))scene.from=scene.to=after;this.made.splice(0,this.made.length,...this.made.filter(({phase})=>phase==='Ritorna'),...first,...rest.filter(({phase})=>phase!=='Ritorna'));}
     if(step.middle){this.after=last;const gone=after.stack.at(-1)?.vars.filter(({label})=>!last.stack.at(-1)?.vars.some(item=>item.label===label)).map(({label})=>label)??[];if(gone.length)this.add('Assegna',voice.gone(gone),{from:after,to:last});}
     if(step.error&&step.event!=='esce')this.add('Errore',voice.error(step.error),{from:ends?quiet:after,to:ends?quiet:after,lit:['conto'],formula:cut(step.error,60)});
-    if(after.out>before.out&&ends)prints('Il programma si ferma qui e sullo schermo compare il messaggio dell’errore.');
+    if(after.out>before.out&&ends)prints(it`Il programma si ferma qui e sullo schermo compare il messaggio dell’errore.`);
     if(!this.made.length||kind==='Except')this.add('Valuta',voice.plain(kind,statement,step,this.broken),{from:after,to:after});
   }
   // The values that a statement had already computed when a call stopped it.
@@ -230,7 +231,7 @@ export class Tale{
     }
     if(!changes.length&&!moves.length)return lost.join(' ');
     const spread=moves.slice(0,5).map((move,i,all)=>({...move,at:[.03+.1*i,.6+.3*(i+1)/all.length]}));
-    this.add('Assegna',(changes.length?changes:[voice.quiet]).slice(0,4).join(' ')+(changes.length>4?` Cambiano anche altri ${changes.length-4} valori.`:''),{from:middle,to,moves:spread,lit,formula:written.slice(0,2).join('   ')});
+    this.add('Assegna',(changes.length?changes:[voice.quiet]).slice(0,4).join(' ')+(changes.length>4?it` Cambiano anche altri ${changes.length-4} valori.`:''),{from:middle,to,moves:spread,lit,formula:written.slice(0,2).join('   ')});
     return lost.join(' ');
   }
 }
