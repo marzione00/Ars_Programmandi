@@ -9,6 +9,7 @@ import os
 import re
 import runpy
 import shutil
+from urllib.parse import urlsplit
 
 from playwright.sync_api import expect, sync_playwright
 from served import ROOT, SITE
@@ -233,6 +234,31 @@ def programs(context, url):
     report('programs: no JavaScript, no page, no network from Python, Java and C++')
 
 
+PORTAL = 'https://www.mdctopologicalmanifolds.it/'
+# The site again, at a public address: from the page of another site the browser does not let a frame reach this computer.
+PUBLISHED = 'https://laboratorio.invalid/'
+WINDOW = """<!doctype html><iframe src="{}" width="1200" height="760"></iframe><script>
+addEventListener('message', e => {{
+  const frame = document.querySelector('iframe');
+  if (e.source === frame.contentWindow && e.data === 'mdc:module') e.source.postMessage('mdc:portal', e.origin);
+}});
+</script>"""
+
+
+def in_window(context, name):
+    """A page of the site inside the window that the author's site opens for it."""
+    page = context.new_page()
+    page.route(
+        PORTAL, lambda route: route.fulfill(content_type='text/html', body=WINDOW.format(PUBLISHED + name))
+    )
+    page.route(
+        PUBLISHED + '**',
+        lambda route: route.fulfill(path=SITE / urlsplit(route.request.url).path.lstrip('/')),
+    )
+    page.goto(PORTAL)
+    return page
+
+
 def frame(context, url):
     page = context.new_page()
     page.goto(url)
@@ -246,12 +272,16 @@ def frame(context, url):
             ),
         )
         page.goto(url + 'cornice.html')
-        page.wait_for_timeout(2500)
+        page.wait_for_timeout(4500)
         inner = page.frames[1]
         assert inner.evaluate("!document.querySelector('#run:not(:disabled), #run-all:not(:disabled)')"), name
         page.unroute('**/cornice.html')
+        inside = in_window(context, name)
+        inside.wait_for_timeout(4500)  # A page that is refused empties itself after three seconds.
+        expect(inside.frame_locator('iframe').locator('#run, #run-all').first).to_be_visible()
+        inside.close()
     page.close()
-    report('frame: the laboratories do not start inside another page')
+    report('frame: the laboratories start inside no other page than the window of the author’s site')
 
 
 def main():

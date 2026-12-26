@@ -40,7 +40,7 @@ Il codice è diviso in quattro parti. Ognuna conosce soltanto quelle elencate do
 
 ### `common/`
 
-Lingue (`i18n.mjs`, `texts-en.mjs`), elementi della pagina (`dom.mjs`), testi che arrivano da fuori (`text.mjs`, `markdown.mjs`, `math.mjs`), nomi di file e archivi (`paths.mjs`, `zip.mjs`), limiti (`limits.mjs`), lettura del codice R (`r-code.mjs`), avvio confinato del motore di R (`r-worker.js`), colori e caratteri (`theme.css`, `fonts.css`).
+Lingue (`i18n.mjs`, `texts-en.mjs`), elementi della pagina (`dom.mjs`), testi che arrivano da fuori (`text.mjs`, `markdown.mjs`, `math.mjs`), nomi di file e archivi (`paths.mjs`, `zip.mjs`), limiti (`limits.mjs`), regola sulle pagine che possono mostrare un laboratorio (`portal.mjs`), lettura del codice R (`r-code.mjs`), avvio confinato del motore di R (`r-worker.js`), colori e caratteri (`theme.css`, `fonts.css`).
 
 ### `lab/`
 

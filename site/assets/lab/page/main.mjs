@@ -2,6 +2,7 @@
 import { $, button } from '../../common/dom.mjs';
 import { LANG, it } from '../../common/i18n.mjs';
 import { offline } from '../../common/offline.mjs';
+import { admitted } from '../../common/portal.mjs';
 import { Gallery } from '../lessons/gallery.mjs';
 import { Study } from '../lessons/study.mjs';
 import { Project, encode } from '../project/project.mjs';
@@ -148,7 +149,7 @@ async function start() {
   offline({ keep: true }).catch(() => {});
 }
 
-if (window.top !== window.self) {
+if (!(await admitted())) {
   document.body.replaceChildren(it`Apri il laboratorio in una scheda propria.`);
   throw Error(it`Il laboratorio non si apre dentro un’altra pagina.`);
 }
