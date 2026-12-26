@@ -4,6 +4,7 @@ import { EN, it } from '../common/i18n.mjs';
 import { MAX_SCRIPT } from '../common/limits.mjs';
 import { offline } from '../common/offline.mjs';
 import { checkLocalFiles } from '../common/paths.mjs';
+import { admitted } from '../common/portal.mjs';
 import { boundedText } from '../common/text.mjs';
 import { connect as connectCatalog } from './catalog.mjs';
 import { checkedState } from './checks.mjs';
@@ -108,8 +109,9 @@ async function init() {
   ui();
 }
 
-// Do not initialize a framed laboratory; HTTP frame-ancestors is still required for robust protection.
-if (window.top !== window.self) {
+// Inside another page the bench runs only in the window of the author's site; HTTP frame-ancestors is still required for
+// robust protection.
+if (!(await admitted())) {
   document.body.replaceChildren(
     document.createTextNode(it`Ars Programmandi: apri il laboratorio direttamente, non dentro un iframe.`),
   );

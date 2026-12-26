@@ -1,4 +1,4 @@
-# Ars Programmandi 5.0.1
+# Ars Programmandi 5.0.2
 
 **Sito: <https://marzione00.github.io/Ars_Programmandi/>** · **In English: <https://marzione00.github.io/Ars_Programmandi/en/>**
 

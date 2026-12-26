@@ -107,7 +107,7 @@ test('nessun dato riservato e nessun indirizzo inatteso nel codice', () => {
   ))
     assert.doesNotMatch(read(name), secret, name);
   const known =
-    /^https?:\/\/(?:www\.w3\.org|creativecommons\.org|marzione00\.github\.io|github\.com|cdn\.jsdelivr\.net\/pyodide|repo\.r-wasm\.org|docs\.r-wasm\.org|cran\.r-project\.org|esempio\.|unapproved\.invalid|laboratorio\.invalid|[\w.]*example\.|local|127\.|www\.npmjs\.com|pypi\.org|github\.io)/;
+    /^https?:\/\/(?:www\.w3\.org|creativecommons\.org|marzione00\.github\.io|www\.mdctopologicalmanifolds\.it$|github\.com|cdn\.jsdelivr\.net\/pyodide|repo\.r-wasm\.org|docs\.r-wasm\.org|cran\.r-project\.org|esempio\.|unapproved\.invalid|laboratorio\.invalid|[\w.]*example\.|local|127\.|www\.npmjs\.com|pypi\.org|github\.io)/;
   for (const name of all.filter(name => /^assets\/.*\.m?js$/.test(name)))
     for (const [address] of read(name).matchAll(/https?:\/\/[\w.-]+[^\s'"`)]*/g))
       assert.match(address, known, name);

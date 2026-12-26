@@ -2,6 +2,10 @@
 
 I percorsi citati in ogni voce sono quelli di allora: fino alla 4.3.0 `assets/` e `vendor/` stavano nella cartella principale, dalla 5.0.0 le cartelle di `site/assets/` hanno la forma descritta in [Struttura del progetto](struttura.md). Il collaudo di ogni versione è in [collaudo/storico](collaudo/storico).
 
+## 5.0.2
+
+I laboratori e il banco di analisi di R si aprono anche nella finestra del sito dell’autore, Topological Manifolds, dalla quale si torna al sito senza perdere il punto di partenza. Dentro ogni altra pagina continuano a non avviarsi: `site/assets/common/portal.mjs` interroga i due soli indirizzi di quel sito e controlla l’origine della risposta.
+
 ## 5.0.1
 
 I tre riquadri sotto i linguaggi, nella pagina iniziale, si aprono: «Come funziona un calcolatore», «Scrivere codice sicuro» e «Raccolta di esempi» avevano l’aspetto degli altri ma erano soltanto testo. Il riquadro porta alle lezioni o agli esempi nel linguaggio usato l’ultima volta, Python alla prima visita; sotto il testo si può scegliere uno dei sei. L’indirizzo di un laboratorio accetta per questo `sezione=calcolatore`, `sicurezza` o `esempi` (`section=` nelle pagine inglesi).
